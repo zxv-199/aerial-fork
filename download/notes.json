@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "v": "0.33",
+      "zh": [
+        "「面板透明度」新增「不透明」选项，控制中心、状态栏与个性化面板使用 100% 不透明度",
+        "保留「清透」「均衡」「深色」，版本号 0.33（versionCode 210）"
+      ],
+      "en": [
+        "Adds Opaque to Panel opacity, using 100% opacity for Control Center, the status pill and Personalize",
+        "Clear, Balanced and Solid remain available; version 0.33 (versionCode 210)"
+      ]
+    },
+    {
       "v": "0.32",
       "zh": [
         "品牌侧栏顶部的 fastTv 标志与「个性化」标题固定显示，不再随菜单滚动被顶出屏幕",

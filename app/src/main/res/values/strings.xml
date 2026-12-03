@@ -180,6 +180,7 @@
     <string name="st_panel_clear">Clear</string>
     <string name="st_panel_balanced">Balanced</string>
     <string name="st_panel_solid">Solid</string>
+    <string name="st_panel_opaque">Opaque</string>
     <string name="st_surface_style">面板样式</string>
     <string name="st_surface_style_hint">切换控制中心、个性化和状态栏的整套配色；透明度仍单独调节。</string>
     <string name="st_surface_dark">深色玻璃</string>

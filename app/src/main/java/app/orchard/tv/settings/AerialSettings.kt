@@ -300,12 +300,14 @@ object AerialSettings {
     const val PANEL_CLEAR = 0
     const val PANEL_BALANCED = 1
     const val PANEL_SOLID = 2
-    val panelStyles = PANEL_CLEAR..PANEL_SOLID
+    const val PANEL_OPAQUE = 3
+    val panelStyles = PANEL_CLEAR..PANEL_OPAQUE
     var panelStyle by mutableIntStateOf(PANEL_BALANCED); private set
     val panelAlpha: Float
         get() = when (panelStyle) {
             PANEL_CLEAR -> 0.60f
             PANEL_SOLID -> 0.88f
+            PANEL_OPAQUE -> 1.00f
             else -> 0.74f
         }
 

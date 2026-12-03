@@ -377,8 +377,10 @@ fun WallpaperSheet(
                             AerialSettings.PANEL_CLEAR to R.string.st_panel_clear,
                             AerialSettings.PANEL_BALANCED to R.string.st_panel_balanced,
                             AerialSettings.PANEL_SOLID to R.string.st_panel_solid,
+                            AerialSettings.PANEL_OPAQUE to R.string.st_panel_opaque,
                         ),
                         AerialSettings.panelStyle, AerialSettings::choosePanelStyle,
+                        compact = true,
                     )
                     // Two page layouts: the console rail, and the light sidebar with a brand block.
                     Choices(
