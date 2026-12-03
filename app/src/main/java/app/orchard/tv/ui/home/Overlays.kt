@@ -109,10 +109,10 @@ fun MenuRow(
 ) {
     Pressable(onClick = onClick, focusRequester = focusRequester, focusedScale = 1.03f, modifier = modifier.fillMaxWidth()) { state ->
         val bg by animateColorAsState(
-            if (state.focused) Palette.Focus else Color.Transparent, tween(140, easing = Motion.EaseOut), label = "row-bg",
+            if (state.focused) Palette.CardFocused else Color.Transparent, tween(140, easing = Motion.EaseOut), label = "row-bg",
         )
         val fg = when {
-            state.focused -> if (destructive) Color(0xFFD70015) else Palette.OnFocus
+            state.focused -> if (destructive) Palette.Red else Palette.Accent
             destructive -> Palette.Red
             else -> Palette.Label
         }
@@ -120,6 +120,7 @@ fun MenuRow(
             Modifier
                 .fillMaxWidth()
                 .smoothBackground({ bg }, 12.dp)
+                .smoothBorder(if (state.focused) 2.dp else 0.dp, Palette.Accent, 12.dp)
                 .height(44.dp)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -149,7 +150,7 @@ fun MenuRow(
             if (trailing != null) {
                 BasicText(
                     trailing,
-                    style = Type.Callout.copy(color = if (state.focused) Palette.OnFocus.copy(alpha = 0.6f) else Palette.SecondaryLabel),
+                    style = Type.Callout.copy(color = if (state.focused) Palette.Accent else Palette.SecondaryLabel),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp),
                 )
             }

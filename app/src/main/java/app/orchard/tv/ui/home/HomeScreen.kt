@@ -21,6 +21,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
@@ -86,7 +87,6 @@ import app.orchard.tv.settings.Restricted
 import app.orchard.tv.guard.KidsWatch
 import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.ui.control.ControlCenter
-import app.orchard.tv.ui.wallpaper.SheetCovers
 import app.orchard.tv.ui.wallpaper.WallpaperSheet
 import app.orchard.tv.wallpaper.AerialFormats
 import app.orchard.tv.wallpaper.ScreensaverMode
@@ -99,6 +99,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Type
+import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.components.diagLayer
 import androidx.compose.runtime.snapshotFlow
 import android.annotation.SuppressLint
@@ -747,7 +748,6 @@ fun HomeScreen(
         val openFolder = (overlay as? Overlay.Folder)?.id ?: (overlay as? Overlay.AppMenu)?.inFolder
         val folderOpen = overlay is Overlay.HiddenApps || openFolder != null
         val ccOpen = overlay is Overlay.ControlCenter
-        var sheetIn by remember { mutableStateOf(false) }
         var sheetWarm by remember { mutableStateOf(false) }
         // Folders open on Home frosted, as on tvOS; Control Center keeps Home sharp, dimmed.
         val backdropFrost by animateFloatAsState(
@@ -863,9 +863,6 @@ fun HomeScreen(
                     if (ccOpen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                         homeLayer.record { this@drawWithContent.drawContent() }
                         drawLayer(homeLayer)
-                    } else if (sheetIn) {
-                        // Under Personalize's settled sheet, only what shows above it.
-                        clipRect(bottom = size.height - SheetCovers.toPx()) { this@drawWithContent.drawContent() }
                     } else drawContent()
                 },
         ) {
@@ -993,20 +990,6 @@ fun HomeScreen(
                         saving = vm.screensaverVisible,
                         away = carrying,
                     )
-                } else if ((AerialSettings.clockOn || AerialSettings.showWeather) && !clockRight) {
-                    CornerClock(
-                        now = now,
-                        showTime = AerialSettings.clockOn,
-                        modifier = Modifier
-                            .diagLayer("clock")
-                            .padding(start = metrics.margin, top = 28.dp)
-                            .graphicsLayer {
-                                alpha = 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
-                                compositingStrategy = CompositingStrategy.ModulateAlpha
-                            },
-                        toSaver = { toSaver.value },
-                        saving = vm.screensaverVisible,
-                    )
                 }
 
                 // The rows below the shelf stay out of sight until Home scrolls to them: in one row
@@ -1119,77 +1102,65 @@ fun HomeScreen(
         homeShot?.let { shot -> Canvas(Modifier.fillMaxSize()) { drawImage(shot) } }
         PanelBackdrop(Wallpapers.frosted.takeIf { Wallpapers.backdrop != null }, { backdropFrost }, { backdropVeil })
 
-        // The pill holds only the network and Control Center. The time joins it once the clock
-        // above the top row has scrolled away, so the screen never shows the time twice. The small
-        // clock on the right puts the time and weather just left of the pill.
+        // Transparent home chrome: no full-width plate. Clock placement and visibility retain
+        // the user's settings; the network/control pill can still hide until focused.
         Row(
             Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 28.dp, end = metrics.margin - 14.dp)
-                .graphicsLayer { alpha = if (overlay is Overlay.ControlCenter) 0f else 1f },
+                .fillMaxWidth()
+                .height(48.dp)
+                .padding(horizontal = metrics.margin)
+                .graphicsLayer { alpha = if (overlay != Overlay.None) 0f else 1f - (toSaver.value * 2f).coerceIn(0f, 1f) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if ((AerialSettings.clockOn || AerialSettings.showWeather) && !AerialSettings.largeClock && AerialSettings.clockRight) {
-                CornerClock(
+            val smallClock = AerialSettings.clockOn && !AerialSettings.largeClock
+            Box(Modifier.weight(1f)) {
+                if (smallClock && !AerialSettings.clockRight) {
+                    CornerClock(
+                        now = now,
+                        showTime = true,
+                        modifier = Modifier.diagLayer("clock").align(Alignment.CenterStart),
+                        toSaver = { toSaver.value },
+                        saving = vm.screensaverVisible,
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (smallClock && AerialSettings.clockRight) {
+                    CornerClock(
+                        now = now,
+                        showTime = true,
+                        modifier = Modifier.diagLayer("clock").padding(end = 14.dp),
+                        toSaver = { toSaver.value },
+                        saving = vm.screensaverVisible,
+                    )
+                }
+                StatusPill(
                     now = now,
-                    showTime = AerialSettings.clockOn,
+                    network = vm.network,
+                    showTime = !AerialSettings.clockOn || (if (dragged) pastShelf else inGrid),
+                    enabled = gridEnabled && moving == null,
+                    focusRequester = pillRequester,
                     modifier = Modifier
-                        .diagLayer("clock")
-                        .padding(end = 14.dp)
-                        .graphicsLayer {
-                            alpha = 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
-                            compositingStrategy = CompositingStrategy.ModulateAlpha
+                        .diagLayer("pill")
+                        .focusProperties {
+                            val key = focusedKey
+                            val rowEnd = minOf(apps.size, columns) - 1
+                            if (key != null && apps.indexOfFirst { it.key == key } in 0..rowEnd) {
+                                down = requester(key); left = requester(key); right = requester(key)
+                            } else if (rowEnd >= 0) {
+                                left = requester(apps[rowEnd].key); right = requester(apps[0].key)
+                            }
                         },
-                    toSaver = { toSaver.value },
-                    saving = vm.screensaverVisible,
+                    onFocused = { gained ->
+                        pillFocused = gained
+                        if (gained && focusedKey == null && apps.isNotEmpty()) focusApp(0)
+                    },
+                    onClick = {
+                        pillFocused = true
+                        vm.overlay = Overlay.ControlCenter()
+                    },
                 )
             }
-            StatusPill(
-                now = now,
-                network = vm.network,
-                showTime = !AerialSettings.clockOn || (if (dragged) pastShelf else inGrid),
-                enabled = gridEnabled && moving == null,
-                focusRequester = pillRequester,
-                modifier = Modifier
-                    .diagLayer("pill")
-                    // Down goes back to the top-row tile Up came from, not to the nearest one,
-                    // which under the pill is the last of the row (issue #703). Left and right do
-                    // too: an elder who strayed up here pressed them and nothing moved (#1215).
-                    // Without that tile, left is the row's last and right its first.
-                    .focusProperties {
-                        val key = focusedKey
-                        val rowEnd = minOf(apps.size, columns) - 1
-                        if (key != null && apps.indexOfFirst { it.key == key } in 0..rowEnd) {
-                            down = requester(key); left = requester(key); right = requester(key)
-                        } else if (rowEnd >= 0) {
-                            left = requester(apps[rowEnd].key); right = requester(apps[0].key)
-                        }
-                    }
-                    .graphicsLayer {
-                        // Focus alone decides whether the pill exists, when that mode is on: it is
-                        // gone while an app holds the focus, and back the moment Up reaches it.
-                        alpha = if (AerialSettings.pillOnFocusOnly && !pillFocused) 0f
-                        else 1f - (toSaver.value * 2f).coerceIn(0f, 1f)
-                        // No offscreen buffer: it would cut the focused pill's 8% growth to a box.
-                        compositingStrategy = CompositingStrategy.ModulateAlpha
-                    },
-                onFocused = { gained ->
-                    // The window hands its first focus to the top-most control; the top row is where Home starts.
-                    if (gained) {
-                        if (focusedKey == null) {
-                            if (apps.isNotEmpty()) focusApp(0)
-                        } else {
-                            pillFocused = true
-                        }
-                    }
-                },
-                onClick = {
-                    // A tap focuses the pill and opens Control Center in the same frame, before
-                    // onFocused hears of it: note it here so focus comes back to the pill.
-                    pillFocused = true
-                    vm.overlay = Overlay.ControlCenter()
-                },
-            )
         }
 
         // Once per process, while Home is idle: Control Center, then Personalize, drawn for a few
@@ -1358,7 +1329,6 @@ fun HomeScreen(
         WallpaperSheet(
             visible = overlay is Overlay.Wallpaper,
             focusTarget = (overlay as? Overlay.Wallpaper)?.focus ?: WallpaperFocus.Default,
-            onSettled = { sheetIn = it },
             warm = sheetWarm,
             onDismiss = { vm.overlay = Overlay.ControlCenter(CcPage.Main, focus = ControlCenterFocus.Personalize) },
             hiddenCount = vm.hiddenApps.size,

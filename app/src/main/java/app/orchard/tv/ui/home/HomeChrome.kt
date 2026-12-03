@@ -22,6 +22,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -44,6 +46,7 @@ import kotlin.math.ceil
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import app.orchard.tv.ui.components.smoothBorder
+import app.orchard.tv.ui.components.glassPill
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.State
@@ -986,28 +989,26 @@ fun CornerClock(
     showTime: Boolean = true,
 ) {
     val drift = heldDrift(saving, now)
-    val dim = Color.White.copy(alpha = 0.92f)
-    val shadow = Shadow(Color.Black.copy(alpha = 0.5f), blurRadius = 8f)
-    // The weather goes as the time moves to the screensaver's place.
-    val aside = Modifier.graphicsLayer {
-        alpha = 1f - (toSaver() * 2.5f).coerceIn(0f, 1f)
-        compositingStrategy = CompositingStrategy.ModulateAlpha
-    }
-    Row(modifier.height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+    val dim = Color.White.copy(alpha = 0.96f)
+    Row(
+        modifier.height(38.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
         if (showTime) {
             BasicText(
-                timeText(now), style = Type.SmallClock.copy(fontSize = Type.Title.fontSize, color = dim, shadow = shadow),
+                timeText(now), style = Type.SmallClock.copy(fontSize = Type.Title.fontSize, color = dim),
                 modifier = Modifier.toSaverClock(toSaver, Type.Title.fontSize, Type.Title.fontSize.value.dp * CAP_TOP, drift),
             )
-        }
-        val atMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        Weather.shown(atMs)?.takeIf { AerialSettings.showWeather }?.let { w ->
-            GlyphIcon(glyphFor(w), dim, 18.dp, aside.padding(start = 16.dp, end = 6.dp))
-            val place = Weather.place?.takeIf { it.length <= 12 }
-            val age = Weather.hoursOld(w, atMs)?.let { " · " + stringResource(R.string.weather_hours_ago, it) }.orEmpty()
-            BasicText(listOfNotNull(place, stringResource(R.string.weather_temperature, w.celsius)).joinToString(" ") + age, style = Type.Headline.copy(color = dim, shadow = shadow), modifier = aside)
+            BasicText(dateText(now), style = Type.Callout.copy(color = Palette.SecondaryLabel))
         }
     }
+}
+
+/** The hairline inside a capsule: 1 dp wide, a short vertical stroke, never a full divider. */
+@Composable
+fun GlassDivider(color: Color) {
+    Box(Modifier.width(1.dp).height(16.dp).drawBehind { drawRect(color.copy(alpha = 0.35f)) })
 }
 
 private fun glyphFor(w: WeatherNow): Glyph = when (w.kind) {
@@ -1051,37 +1052,50 @@ fun StatusPill(
         onClick = onClick,
         enabled = enabled,
         focusRequester = focusRequester,
-        focusedScale = 1.08f,
+        focusedScale = 1f,
         modifier = modifier,
         label = stringResource(R.string.cc_title),
     ) { state ->
         LaunchedEffect(state.focused) { onFocused(state.focused) }
-        val bg by animateColorAsState(
-            if (state.focused) Palette.Focus else Color.Transparent,
-            tween(160, easing = Motion.EaseOut), label = "pill-bg",
-        )
-        val fg = if (state.focused) Palette.OnFocus else Color.White.copy(alpha = 0.9f)
+        val fg = if (state.focused) Palette.Accent else Color.White.copy(alpha = 0.92f)
         Row(
             Modifier
-                .clip(RoundedCornerShape(50))
-                .drawBehind { drawRect(bg) }
-                .height(34.dp)
-                .padding(horizontal = 14.dp),
+                .graphicsLayer {
+                    // Focus itself owns visibility: a second cached flag can lag one key event
+                    // behind and leave the focused pill transparent.
+                    alpha = if (AerialSettings.pillOnFocusOnly && !state.focused) 0f else 1f
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                }
+                .clip(RoundedCornerShape(18.dp))
+                .background(Palette.Ink.copy(alpha = if (state.focused) 0.42f else 0.16f))
+                .smoothBorder(
+                    if (state.focused) 1.5.dp else 1.dp,
+                    if (state.focused) Palette.Accent.copy(alpha = 0.9f) else Color.Transparent,
+                    18.dp,
+                )
+                .height(36.dp)
+                .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
+            val atMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            Weather.shown(atMs)?.takeIf { AerialSettings.showWeather }?.let { w ->
+                GlyphIcon(glyphFor(w), fg, 16.dp)
+                BasicText(
+                    stringResource(R.string.weather_temperature, w.celsius),
+                    style = Type.Callout.copy(color = fg), maxLines = 1,
+                )
+            }
             val glyph = when (network.kind) {
                 NetKind.Wifi -> Glyph.Wifi
                 NetKind.Ethernet -> Glyph.Ethernet
                 NetKind.Offline -> Glyph.Offline
             }
-            GlyphIcon(glyph, fg, 17.dp, level = network.level)
+            GlyphIcon(glyph, fg, 16.dp, level = network.level)
             if (network.vpn) VpnBadge(fg)
             rememberBattery()?.let { BatteryBadge(it, fg) }
-            if (showTime) {
-                BasicText(timeText(now), style = Type.Headline.copy(color = fg))
-            }
-            GlyphIcon(Glyph.Switches, fg, 17.dp)
+            if (showTime) BasicText(timeText(now), style = Type.Headline.copy(color = fg))
+            GlyphIcon(Glyph.Switches, fg, 16.dp)
         }
     }
 }

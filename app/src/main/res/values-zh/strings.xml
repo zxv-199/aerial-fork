@@ -14,7 +14,7 @@
     <string name="cc_volume">音量</string>
     <string name="cc_muted">已静音</string>
     <string name="cc_volume_external">由音响控制</string>
-    <string name="cc_home_default">Aerial 是默认桌面</string>
+    <string name="cc_home_default">已设为主屏幕</string>
     <string name="cc_home_guarded">桌面守护已开启</string>
     <string name="cc_home_not_default">尚未设为默认桌面</string>
     <string name="cc_setup_title">设为主屏幕</string>
@@ -74,6 +74,7 @@
     <string name="cc_brightness_in_settings">在图像设置里调</string>
     <string name="cc_personalize">个性化</string>
     <string name="cc_mem">清理内存</string>
+    <string name="cc_clean">清理</string>
     <string name="cc_mem_free">可用 %1$d%%</string>
     <string name="cc_mem_clearing">清理中…</string>
     <string name="cc_mem_freed">已释放 %1$s</string>

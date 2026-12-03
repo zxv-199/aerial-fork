@@ -84,6 +84,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -235,14 +236,10 @@ fun WallpaperSheet(
         CompositionLocalProvider(LocalRailFocus provides railFocus) {
         Row(
             Modifier
-                .fillMaxWidth()
-                .height(SheetHeight)
+                .fillMaxSize()
                 .consumeTaps()
-                // Glass made from the wallpaper itself, opaque: Home is not blurred behind
-                // this sheet, so the wallpaper above it stays sharp while you choose, and the
-                // app grid must not show through.
-                .liquidGlass(SheetCorner, bottomCorners = false)
-                .padding(start = 40.dp, end = 32.dp, top = 24.dp),
+                .background(Palette.Ink.copy(alpha = 0.76f))
+                .padding(start = 36.dp, end = 36.dp, top = 28.dp, bottom = 24.dp),
         ) {
             val scroll = rememberScrollState()
             val scope = rememberCoroutineScope()
@@ -261,11 +258,12 @@ fun WallpaperSheet(
             val railScroll = rememberScrollState()
             Column(
                 Modifier
-                    .width(252.dp)
+                    .width(220.dp)
                     .fillMaxHeight()
+                    .background(Palette.Panel.copy(alpha = 0.62f))
                     .verticalScroll(railScroll)
                     .latestBringIntoView(railScroll)
-                    .padding(end = 8.dp),
+                    .padding(horizontal = 14.dp, vertical = 20.dp),
             ) {
                 BasicText(stringResource(R.string.wp_title), style = Type.LargeTitle, maxLines = 1)
                 Spacer(Modifier.height(8.dp))
@@ -281,7 +279,7 @@ fun WallpaperSheet(
                 }
                 Spacer(Modifier.height(4.dp))
             }
-            Spacer(Modifier.width(26.dp))
+            Spacer(Modifier.width(30.dp))
             Column(
                 Modifier.weight(1f).fillMaxHeight()
                     .verticalScroll(scroll).latestBringIntoView(scroll),
@@ -665,7 +663,19 @@ fun WallpaperSheet(
                 // About Aerial, last (issue #1606): Control Center shows only a new version.
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.cc_about)
-                Group(stringResource(R.string.cc_about_version, Updates.current) + " · " + BuildConfig.FLAVOR) { note ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 20.dp)) {
+                    Image(
+                        painterResource(R.drawable.ic_launcher_foreground), contentDescription = null,
+                        modifier = Modifier.size(72.dp).clip(RoundedCornerShape(16.dp)),
+                    )
+                    Spacer(Modifier.width(18.dp))
+                    Column {
+                        BasicText(stringResource(R.string.app_name), style = Type.LargeTitle)
+                        Spacer(Modifier.height(5.dp))
+                        BasicText(stringResource(R.string.cc_about_version, Updates.current), style = Type.Callout)
+                    }
+                }
+                Group(BuildConfig.FLAVOR) { note ->
                     val latest = Updates.available
                     SettingRow(R.string.cc_about_update, null, note, first = true) {
                         // Now the last row that takes focus: bring the note under it into view too.
@@ -909,12 +919,12 @@ private fun WallpaperCard(
             Box(
                 Modifier
                     .size(168.dp, 94.dp)
-                    .smoothBackground(if (thumb == null) Palette.Fill else Color.Transparent, CardCorner)
+                    .smoothBackground(if (thumb == null) Palette.Card.copy(alpha = 0.62f) else Color.Transparent, CardCorner)
                     .smoothBorder(
                         if (state.focused || selected) 3.dp else 1.dp,
                         when {
-                            state.focused -> Palette.Focus
-                            selected -> Palette.Focus.copy(alpha = 0.55f)
+                            state.focused -> Palette.Accent
+                            selected -> Palette.Accent.copy(alpha = 0.65f)
                             else -> Palette.Hairline
                         },
                         CardCorner,
@@ -927,9 +937,9 @@ private fun WallpaperCard(
                 }
                 if (selected) {
                     Box(
-                        Modifier.align(Alignment.TopEnd).padding(7.dp).size(22.dp).clip(CircleShape).background(Palette.Focus),
+                        Modifier.align(Alignment.TopEnd).padding(7.dp).size(22.dp).clip(CircleShape).background(Palette.Accent),
                         contentAlignment = Alignment.Center,
-                    ) { GlyphIcon(Glyph.Check, Palette.OnFocus, 13.dp) }
+                    ) { GlyphIcon(Glyph.Check, Palette.Ink, 13.dp) }
                 }
                 // The aerial wallpaper moves; its card shows the last frame it stopped on.
                 if (wp.kind == WallpaperKind.Live || wp.kind == WallpaperKind.Video) {
@@ -989,14 +999,18 @@ private fun RailItem(
             // nearest the rail's height: the rows start further right than the rail, so the top
             // row lost the race to the second one and the first setting was skipped.
             .focusProperties { if (rightFocus != null) right = rightFocus }
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(
                 when {
-                    focused -> Color.White.copy(alpha = 0.16f)
-                    selected -> Color.White.copy(alpha = 0.09f)
+                    focused -> Palette.CardFocused.copy(alpha = 0.72f)
+                    selected -> Palette.Card.copy(alpha = 0.58f)
                     else -> Color.Transparent
                 },
             )
+            .smoothBorder(if (focused) 2.dp else 0.dp, Palette.Accent, 8.dp)
+            .drawBehind {
+                if (selected) drawRect(Palette.Accent, size = Size(4.dp.toPx(), size.height))
+            }
             .onFocusChanged {
                 focused = it.isFocused
                 if (it.isFocused) onArrive()
@@ -1010,7 +1024,7 @@ private fun RailItem(
     ) {
         BasicText(
             stringResource(title),
-            style = Type.Body.copy(fontSize = 15.sp, color = if (selected) Color.White else Palette.SecondaryLabel),
+            style = Type.Body.copy(fontSize = 15.sp, color = if (selected) Palette.Accent else Palette.SecondaryLabel),
             maxLines = 1,
         )
     }
@@ -1021,8 +1035,8 @@ private fun SectionTitle(title: Int) {
     BasicText(
         stringResource(title),
         // The page's own heading now: the rail says which page, and this says it again larger.
-        style = Type.LargeTitle.copy(fontSize = 22.sp),
-        modifier = Modifier.padding(start = 4.dp),
+        style = Type.LargeTitle.copy(fontSize = 28.sp),
+        modifier = Modifier.padding(start = 0.dp),
     )
     Spacer(Modifier.height(12.dp))
 }
@@ -1073,7 +1087,8 @@ private fun Group(note: String? = null, rows: @Composable ColumnScope.(note: (St
                 .fillMaxWidth()
                 // A touch more lift than before and a softer corner: with cards now separated by
                 // their own headings, the card itself can read as one piece of glass.
-                .smoothBackground(Color.White.copy(alpha = 0.062f), 18.dp)
+                .smoothBackground(Palette.Card.copy(alpha = 0.68f), 14.dp)
+                .smoothBorder(1.dp, Palette.Hairline, 14.dp)
                 .onFocusChanged { inside = it.hasFocus },
         ) { rows { focusedNote = it } }
         Box(Modifier.height(38.dp).padding(start = 16.dp, top = 7.dp)) {
@@ -1232,9 +1247,23 @@ private fun Chip(
     ) { state ->
         if (onFocused != null) LaunchedEffect(state.focused) { if (state.focused) onFocused() }
         val focus by animateFloatAsState(if (state.focused) 1f else 0f, tween(140, easing = Motion.EaseOut), label = "chip-focus")
-        val fg = if (state.focused) Palette.OnFocus else Palette.Label
+        val fg = when {
+            state.focused -> Palette.Accent
+            on -> Palette.Accent
+            else -> Palette.Label
+        }
+        val bg = when {
+            state.focused -> Palette.CardFocused.copy(alpha = 0.76f)
+            on -> Palette.AccentDim.copy(alpha = 0.72f)
+            else -> Palette.Card.copy(alpha = 0.52f)
+        }
         Row(
-            Modifier.glassPill(focus = focus, on = on).height(40.dp).padding(horizontal = if (compact) 15.dp else 20.dp),
+            Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(bg)
+                .smoothBorder(if (state.focused || on) 2.dp else 1.dp, if (state.focused || on) Palette.Accent else Palette.Hairline, 10.dp)
+                .height(42.dp)
+                .padding(horizontal = if (compact) 15.dp else 20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
         ) {
@@ -1325,9 +1354,14 @@ private fun ActionChip(label: String, glyph: Glyph, onClick: () -> Unit, focusRe
         },
     ) { state ->
         val focus by animateFloatAsState(if (state.focused) 1f else 0f, tween(140, easing = Motion.EaseOut), label = "action-focus")
-        val fg = if (state.focused) Palette.OnFocus else Palette.Label
+        val fg = if (state.focused) Palette.Accent else Palette.Label
         Row(
-            Modifier.glassPill(focus = focus).height(40.dp).padding(start = 20.dp, end = 14.dp),
+            Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (state.focused) Palette.CardFocused.copy(alpha = 0.76f) else Palette.Card.copy(alpha = 0.52f))
+                .smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) Palette.Accent else Palette.Hairline, 10.dp)
+                .height(42.dp)
+                .padding(start = 20.dp, end = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -1414,8 +1448,8 @@ private fun PhonePage(url: String?, qr: ImageBitmap?) {
     }
 }
 
-private val SheetHeight = 360.dp
-private val SheetCorner = 30.dp
+private val SheetHeight = 540.dp
+private val SheetCorner = 0.dp
 
 /**
  * How much of the screen's bottom the settled sheet hides whole: its height less its rounded top

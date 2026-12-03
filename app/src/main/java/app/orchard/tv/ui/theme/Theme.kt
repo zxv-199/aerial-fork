@@ -37,6 +37,14 @@ object Palette {
     val Red = Color(0xFFFF453A)
     val Blue = Color(0xFF0A84FF)
 
+    // fastTv's dark console: opaque surfaces, quiet text and one unmistakable green focus.
+    val Ink = Color(0xFF080B09)
+    val Panel = Color(0xFF101511)
+    val Card = Color(0xFF191F1B)
+    val CardFocused = Color(0xFF202A22)
+    val Accent = Color(0xFF48E58A)
+    val AccentDim = Color(0xFF244D34)
+
     /** tvOS draws a focused control as a near-white plate with dark content. */
     val Focus = Color(0xFFF5F5F7)
     val OnFocus = Color(0xFF1D1D1F)
