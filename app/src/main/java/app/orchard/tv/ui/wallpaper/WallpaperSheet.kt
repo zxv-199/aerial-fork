@@ -419,6 +419,17 @@ fun WallpaperSheet(
                         AerialSettings.clockHours, AerialSettings::chooseClockHours,
                     )
                 }
+                // The weather sits with the clock it shows beside (the owner, 2026-12-03), not on
+                // Home Screen where a page of layout put it a screen away from the line it lives on.
+                GroupTitle(R.string.wp_weather)
+                Group(stringResource(if (Weather.chosen) R.string.wp_weather_chosen else R.string.wp_weather_guessed)) { note ->
+                    Choices(
+                        R.string.wp_weather_show, null, note,
+                        listOf(true to R.string.st_on, false to R.string.st_off),
+                        AerialSettings.showWeather, AerialSettings::chooseShowWeather, first = true,
+                    )
+                    SettingRow(R.string.wp_weather_city, null, note) { WeatherValue() }
+                }
                 GroupTitle(R.string.st_background)
                 Group { note ->
                     Choices(
@@ -735,18 +746,6 @@ fun WallpaperSheet(
                 }
 
                 }
-                if (section == SheetSection.Home) {
-                    GroupTitle(R.string.wp_weather)
-                    Group(stringResource(if (Weather.chosen) R.string.wp_weather_chosen else R.string.wp_weather_guessed)) { note ->
-                        Choices(
-                            R.string.wp_weather_show, null, note,
-                            listOf(true to R.string.st_on, false to R.string.st_off),
-                            AerialSettings.showWeather, AerialSettings::chooseShowWeather, first = true,
-                        )
-                        SettingRow(R.string.wp_weather_city, null, note) { WeatherValue() }
-                    }
-                }
-
                 if (section == SheetSection.Security) {
                 // The PIN and the children's mode are the two things that keep others out, so they
                 // get their own section rather than trailing the weather without a word over them.

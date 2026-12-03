@@ -871,7 +871,11 @@ fun ShelfClock(
     showTime: Boolean = true,
 ) {
     val drift = heldDrift(saving, now)
-    val shadow = Shadow(Color.Black.copy(alpha = 0.28f), Offset(0f, 2f), blurRadius = 18f)
+    // White whatever the panel skin: the wallpaper under it is the owner's, and on a dark picture
+    // the skin's ink read as black type on black (the owner, 2026-12-03). The shadow, deepened a
+    // little, is what keeps it legible on a bright photo.
+    val ink = Color.White.copy(alpha = 0.96f)
+    val shadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 2f), blurRadius = 20f)
     // The Chinese calendar's date and the weather's details in white too, only lighter in weight:
     // dimmed, they faded into an unshaded film (the owner, Xiaomi MiTV-MFTR0).
     val second = SpanStyle(fontWeight = FontWeight.W500)
@@ -901,7 +905,7 @@ fun ShelfClock(
                     append(dateText(now))
                     if (lunar != null) withStyle(second) { append("  $lunar") }
                 },
-                style = Type.ClockDate.copy(shadow = shadow),
+                style = Type.ClockDate.copy(color = ink, shadow = shadow),
                 modifier = aside.capBox(Type.ClockDate.fontSize),
             )
             val context = LocalContext.current
@@ -909,7 +913,7 @@ fun ShelfClock(
             var timeLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
             BasicText(
                 timeText(now),
-                style = Type.Clock.copy(shadow = shadow),
+                style = Type.Clock.copy(color = ink, shadow = shadow),
                 modifier = Modifier.padding(top = 16.dp)
                     .toSaverClock(toSaver, Type.Clock.fontSize, 0.dp, drift)
                     .capBox(Type.Clock.fontSize)
@@ -930,7 +934,7 @@ fun ShelfClock(
                         append(stringResource(R.string.weather_temperature, w.celsius))
                         withStyle(second) { append("  $detail") }
                     },
-                    style = Type.ClockDetail.copy(shadow = shadow),
+                    style = Type.ClockDetail.copy(color = ink, shadow = shadow),
                 )
             }
         }
@@ -1060,7 +1064,8 @@ fun CornerClock(
                 timeText(now), style = Type.SmallClock.copy(fontSize = Type.Title.fontSize, color = dim),
                 modifier = Modifier.toSaverClock(toSaver, Type.Title.fontSize, Type.Title.fontSize.value.dp * CAP_TOP, drift),
             )
-            BasicText(dateText(now), style = Type.Callout.copy(color = Palette.SecondaryLabel))
+            // White too: the skin's secondary label went dark on a dark wallpaper.
+            BasicText(dateText(now), style = Type.Callout.copy(color = Color.White.copy(alpha = 0.76f)))
         }
     }
 }
