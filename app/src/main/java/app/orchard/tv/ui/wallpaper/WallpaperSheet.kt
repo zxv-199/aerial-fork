@@ -11,6 +11,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -541,7 +543,7 @@ fun WallpaperSheet(
                             AerialSettings.PLATE_BORDER_ORBIT to R.string.st_plate_border_orbit,
                         ),
                         AerialSettings.plateBorder, AerialSettings::choosePlateBorder,
-                        compact = true, perLine = 3,
+                        compact = true,
                     )
                     // Its material, only while there is a plate to give one to.
                     if (AerialSettings.homePlate) Choices(
@@ -559,7 +561,6 @@ fun WallpaperSheet(
                         ),
                         AerialSettings.plateStyle, AerialSettings::choosePlateStyle,
                         compact = true,
-                        perLine = 5,
                         hintOf = {
                             stringResource(
                                 when (it) {
@@ -587,7 +588,7 @@ fun WallpaperSheet(
                             AerialSettings.ICON_CARBON to R.string.st_icon_carbon,
                         ),
                         AerialSettings.iconStyle, AerialSettings::chooseIconStyle,
-                        compact = true, perLine = 3,
+                        compact = true,
                     )
                     Choices(
                         R.string.st_names, stringResource(R.string.st_names_hint), note,
@@ -621,7 +622,7 @@ fun WallpaperSheet(
                             FocusStyle.Orbit to R.string.st_focus_orbit,
                         ),
                         AerialSettings.focusStyle, AerialSettings::chooseFocusStyle, first = true,
-                        compact = true, perLine = 3,
+                        compact = true,
                         hintOf = {
                             stringResource(
                                 when (it) {
@@ -1318,13 +1319,8 @@ private fun RailItem(
     light: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
-    // Arriving from the settings needs a visible hand-off, especially when this item was already
-    // the selected page. Keep its geometry perfectly still: only the wash, sheen and edge animate.
-    val arrival by animateFloatAsState(
-        targetValue = if (focused) 1f else 0f,
-        animationSpec = tween(320, easing = Motion.EaseOut),
-        label = "rail-arrival",
-    )
+    // Keep the item geometry fixed. The light rail uses the same short, eased fade as the Home
+    // tiles, without the old black arrival shade that looked like a trailing shadow.
     val background by animateColorAsState(
         targetValue = when {
             // Focus owns the deep filled pill. The current page keeps only a pale marker after
@@ -1333,9 +1329,16 @@ private fun RailItem(
             light && selected -> Palette.AccentDim
             focused -> Palette.CardFocused.copy(alpha = 0.72f)
             selected -> Palette.AccentDim.copy(alpha = 0.52f)
+            // Transparent black interpolates through grey and was the dark flash in the rail.
+            // Keep the accent's RGB while its alpha fades, and remove the old item immediately.
+            light -> Palette.Accent.copy(alpha = 0f)
             else -> Color.Transparent
         },
-        animationSpec = tween(300, easing = Motion.EaseOut),
+        animationSpec = if (light && !focused) {
+            snap()
+        } else {
+            tween(if (light) 170 else 300, easing = if (light) FastOutSlowInEasing else Motion.EaseOut)
+        },
         label = "rail-background",
     )
     val rainbowRail = Palette.accentIsRainbow && selected
@@ -1346,8 +1349,16 @@ private fun RailItem(
                 light && selected -> Palette.Ink.copy(alpha = 0.72f)
                 else -> Palette.Accent
             }
-        } else Color.Transparent,
-        animationSpec = tween(260, easing = Motion.EaseOut),
+        } else if (light) {
+            Palette.Accent.copy(alpha = 0f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = if (light && !focused) {
+            snap()
+        } else {
+            tween(if (light) 170 else 260, easing = if (light) FastOutSlowInEasing else Motion.EaseOut)
+        },
         label = "rail-edge",
     )
     Box(
@@ -1372,9 +1383,6 @@ private fun RailItem(
             )
             .smoothBorder(if (focused) 2.dp else 0.dp, edge, if (light) 16.dp else 8.dp)
             .drawBehind {
-                if (light && selected && focused && !rainbowRail) {
-                    drawRect(Color.Black.copy(alpha = 0.10f * arrival))
-                }
                 if (selected && !light) {
                     val stripeHeight = 22.dp.toPx()
                     val stripeTop = (size.height - stripeHeight) / 2f

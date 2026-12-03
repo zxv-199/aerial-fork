@@ -1,6 +1,60 @@
 {
   "releases": [
     {
+      "v": "0.37",
+      "zh": [
+        "修复浅色品牌侧栏连续上下切换时两个菜单项同时闪烁的问题",
+        "旧焦点项立即退出，当前项保留 170ms 柔和淡入，菜单不缩放、不位移",
+        "透明过渡保留主题色 RGB，不再经过透明黑产生灰黑色闪烁",
+        "版本号 0.37（versionCode 214）"
+      ],
+      "en": [
+        "Fixes two brand sidebar items flashing together during repeated vertical navigation",
+        "The previous focus item now clears immediately while the current item fades in gently over 170 ms, without scaling or movement",
+        "Transparent transitions preserve the accent RGB instead of passing through transparent black and producing grey flashes",
+        "Version 0.37 (versionCode 214)"
+      ]
+    },
+    {
+      "v": "0.36",
+      "zh": [
+        "「焦点颜色」恢复为两排、每排 4 个，避免 8 个选项挤在一排",
+        "浅色品牌侧栏上下切换使用 170ms 统一缓动的底色与描边淡入淡出，菜单尺寸和位置保持不变",
+        "移除左侧菜单焦点项额外的黑色到达阴影，减轻连续切换时的灰色拖影与涩滞感",
+        "版本号 0.36（versionCode 213）"
+      ],
+      "en": [
+        "Returns Focus color to two rows of four options so the eight choices are not crowded onto one line",
+        "Uses a coordinated 170 ms eased fade for the brand sidebar background and edge without scaling or moving menu items",
+        "Removes the extra black arrival shade from the focused rail item to reduce grey trails and rough repeated navigation",
+        "Version 0.36 (versionCode 213)"
+      ]
+    },
+    {
+      "v": "0.35",
+      "zh": [
+        "「焦点样式」5 个选项与「焦点颜色」8 个选项均各自一排显示，不再拆成两行",
+        "保留 0.34 的底板样式、底板效果和 App 图标样式单排布局",
+        "版本号 0.35（versionCode 212）"
+      ],
+      "en": [
+        "Keeps all five Focus style options and all eight Focus color options on one line per setting",
+        "Retains the single-line plate border, plate effect and app icon style layouts from 0.34",
+        "Version 0.35 (versionCode 212)"
+      ]
+    },
+    {
+      "v": "0.34",
+      "zh": [
+        "「底板样式」「底板效果」「App 图标样式」的全部选项各自一排显示，不再强制拆成两行",
+        "版本号 0.34（versionCode 211）"
+      ],
+      "en": [
+        "Keeps all options for Plate border, Plate effect and App icon style on one line per setting instead of wrapping them onto two lines",
+        "Version 0.34 (versionCode 211)"
+      ]
+    },
+    {
       "v": "0.33",
       "zh": [
         "「面板透明度」新增「不透明」选项，控制中心、状态栏与个性化面板使用 100% 不透明度",
