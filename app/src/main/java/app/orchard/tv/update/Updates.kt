@@ -50,8 +50,16 @@ import java.util.Locale
 object Updates {
     private const val TAG = "AerialUpdates"
     private const val PREFS = "updates"
-    private const val VERSION_URL = "https://aerial.qust.me/download/version.txt"
-    private const val NOTES_URL = "https://aerial.qust.me/download/notes.json"
+    /**
+     * This fork's own release channel: the public releases of [REPO]. Nothing here points at the
+     * upstream project any more, so a fork build can never be "updated" back into the original.
+     * The tag comes from the releases API (it needs no CDN cache); the plain file on jsDelivr is
+     * the fallback for networks that reach the CDN but not api.github.com.
+     */
+    private const val REPO = "zxv-199/aerial-fork"
+    private const val VERSION_URL = "https://api.github.com/repos/$REPO/releases/latest"
+    private const val VERSION_FILE_URL = "https://cdn.jsdelivr.net/gh/$REPO@main/download/version.txt"
+    private const val NOTES_URL = "https://cdn.jsdelivr.net/gh/$REPO@main/download/notes.json"
 
     /**
      * A source that delivers less than [STALL_BYTES] in [STALL_MS] is given up for the next one
@@ -95,7 +103,7 @@ object Updates {
         checker = UpdateCheck(
             scope = scope,
             lastSuccess = { prefs.getLong("checked_at", 0) },
-            read = { withContext(Dispatchers.IO) { read(VERSION_URL) } },
+            read = { withContext(Dispatchers.IO) { readVersion() } },
             save = { latest, checkedAt ->
                 prefs.edit { putString("latest", latest); putLong("checked_at", checkedAt) }
                 available = latest.takeIf { newer(it, current) }
@@ -180,6 +188,30 @@ object Updates {
         } finally {
             c.disconnect()
         }
+    }
+
+    /**
+     * The latest version of this fork: the release tag from the releases API (JSON), else the
+     * plain version file. Returns a bare version ("0.11"), the form [UpdateCheck] validates.
+     */
+    private fun readVersion(): String {
+        var failure: Exception? = null
+        for (url in listOf(VERSION_URL, VERSION_FILE_URL)) {
+            try {
+                val body = read(url).trim()
+                val tag = if (body.startsWith("{")) {
+                    Regex("\"tag_name\"\\s*:\\s*\"([^\"]*)\"").find(body)?.groupValues?.get(1)
+                } else {
+                    body
+                }
+                if (tag.isNullOrBlank()) throw IllegalStateException("no version in $url")
+                return tag.removePrefix("v")
+            } catch (e: Exception) {
+                failure = e
+                Log.w(TAG, "version from $url failed", e)
+            }
+        }
+        throw failure ?: IllegalStateException("no version source")
     }
 
     // ---- Installing the new version from Control Center ----
@@ -598,9 +630,12 @@ object Updates {
             return verify(context, file)
         }
         val name = "aerial-${BuildConfig.FLAVOR}.apk"
+        // The release this build was told about: its tag pins both sources, so neither can hand
+        // out some other build. GitHub first, the CDN mirror (reachable in China) second.
+        val tag = "v${available ?: current}"
         val sources = listOf(
-            "https://aerial.qust.me/download/$name",
-            "https://github.com/pengchujin/aerial-tv/releases/latest/download/$name",
+            "https://github.com/$REPO/releases/download/$tag/$name",
+            "https://cdn.jsdelivr.net/gh/$REPO@$tag/download/$name",
         )
         for (url in sources) {
             val ok = runCatching { download(url, file) }
