@@ -182,14 +182,12 @@
     <string name="st_surface_style_hint">切换控制中心、个性化和状态栏的整套配色；透明度仍单独调节。</string>
     <string name="st_surface_dark">深色玻璃</string>
     <string name="st_surface_light">暖白自然</string>
-    <string name="st_surface_cosmic">星空夜色</string>
     <string name="st_look_style">整套风格</string>
-    <string name="st_look_style_hint">一次换掉布局、底色和强调色：暗夜控制台、暖白自然、星空夜幕。下面的单项仍可继续微调。</string>
+    <string name="st_look_style_hint">一次换掉布局、底色和强调色：暗夜控制台或暖白自然。下面的单项仍可继续微调。</string>
     <string name="st_look_console">暗夜控制台</string>
     <string name="st_look_natural">暖白自然</string>
-    <string name="st_look_cosmic">星空夜幕</string>
     <string name="st_ui_style">界面布局</string>
-    <string name="st_ui_style_hint">整套个人化页面的排版：左侧控制台栏、浅色品牌侧栏，或顶部横向标签页。</string>
+    <string name="st_ui_style_hint">整套个人化页面的排版：左侧控制台栏，或浅色品牌侧栏。</string>
     <string name="st_ui_console">控制台侧栏</string>
     <string name="st_ui_sidebar">品牌侧栏</string>
     <string name="st_ui_tabs">顶部标签页</string>
@@ -212,8 +210,8 @@
     <string name="st_icon_carbon">碳黑</string>
     <string name="st_status_and_clock">状态栏与时钟</string>
     <string name="st_status_detailed">完整状态信息</string>
-    <string name="st_status_detailed_hint">在右上状态栏显示天气地点、网络名称和内存占用。</string>
-    <string name="status_memory">内存 %1$d%%</string>
+    <string name="st_status_detailed_hint">在右上状态栏显示 VPN 与内存占用。</string>
+    <string name="status_memory">%1$d%%</string>
     <string name="st_background">背景</string>
     <string name="st_home_interaction">主屏交互</string>
     <string name="wp_wallpaper_hint">选择后立即预览；长按确定键可移除自己导入的壁纸。</string>

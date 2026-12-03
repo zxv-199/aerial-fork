@@ -338,18 +338,16 @@ fun WallpaperSheet(
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.st_appearance, R.string.st_appearance_hint)
                 Group { note ->
-                    // The three whole looks first: each picks the page layout, the ground and the
-                    // accent together, the way the three references differ as sets rather than as
-                    // single switches. The rows below still fine-tune any of them.
+                    // The two whole looks first: each picks the page layout, the ground and the
+                    // accent together. The rows below still fine-tune either of them.
                     Choices(
                         R.string.st_look_style, stringResource(R.string.st_look_style_hint), note,
                         listOf(
                             AerialSettings.LOOK_CONSOLE to R.string.st_look_console,
                             AerialSettings.LOOK_NATURAL to R.string.st_look_natural,
-                            AerialSettings.LOOK_COSMIC to R.string.st_look_cosmic,
                         ),
                         AerialSettings.lookStyle, AerialSettings::chooseLookStyle,
-                        first = true, focusRequester = pageFirst, compact = true, perLine = 3,
+                        first = true, focusRequester = pageFirst, compact = true, perLine = 2,
                     )
                     Choices(
                         R.string.st_accent_theme, stringResource(R.string.st_accent_theme_hint), note,
@@ -377,27 +375,15 @@ fun WallpaperSheet(
                         ),
                         AerialSettings.panelStyle, AerialSettings::choosePanelStyle,
                     )
-                    Choices(
-                        R.string.st_surface_style, stringResource(R.string.st_surface_style_hint), note,
-                        listOf(
-                            AerialSettings.SURFACE_DARK to R.string.st_surface_dark,
-                            AerialSettings.SURFACE_LIGHT to R.string.st_surface_light,
-                            AerialSettings.SURFACE_COSMIC to R.string.st_surface_cosmic,
-                        ),
-                        AerialSettings.surfaceStyle, AerialSettings::chooseSurfaceStyle,
-                        compact = true, perLine = 3,
-                    )
-                    // Three whole layouts of this page: the console rail, the light sidebar with a
-                    // brand block, and tabs across the top (the second and third references).
+                    // Two page layouts: the console rail, and the light sidebar with a brand block.
                     Choices(
                         R.string.st_ui_style, stringResource(R.string.st_ui_style_hint), note,
                         listOf(
                             AerialSettings.UI_CONSOLE to R.string.st_ui_console,
                             AerialSettings.UI_SIDEBAR to R.string.st_ui_sidebar,
-                            AerialSettings.UI_TABS to R.string.st_ui_tabs,
                         ),
                         AerialSettings.uiStyle, AerialSettings::chooseUiStyle,
-                        compact = true, perLine = 3,
+                        compact = true, perLine = 2,
                     )
                 }
                 GroupTitle(R.string.st_status_and_clock)

@@ -314,30 +314,30 @@ object AerialSettings {
     /** The colour family of Control Center, Personalize and the status surfaces. */
     const val SURFACE_DARK = 0
     const val SURFACE_LIGHT = 1
-    /** Near-black navy with cool hairlines, the cosmic set's ground. */
-    const val SURFACE_COSMIC = 2
-    val surfaceStyles = SURFACE_DARK..SURFACE_COSMIC
+    val surfaceStyles = SURFACE_DARK..SURFACE_LIGHT
     var surfaceStyle by mutableIntStateOf(SURFACE_DARK); private set
 
     /**
-     * The page layout of the whole personalisation surface: the console rail it has always had, the
-     * light sidebar with a brand block, or tabs across the top. Colour stays with [surfaceStyle].
+     * The page layout of the whole personalisation surface: the console rail it has always had, or
+     * the light sidebar with a brand block. Colour stays with [surfaceStyle]. The tabs layout was
+     * dropped with the third look (0.21): its page row put only the first tab on screen and hid the
+     * way back to Appearance, which is worse than not offering it.
      */
     const val UI_CONSOLE = 0
     const val UI_SIDEBAR = 1
+    /** Kept only so older saved values can be recognised; not offered in [uiStyles] any more. */
     const val UI_TABS = 2
-    val uiStyles = UI_CONSOLE..UI_TABS
+    val uiStyles = UI_CONSOLE..UI_SIDEBAR
     var uiStyle by mutableIntStateOf(UI_CONSOLE); private set
 
     /**
-     * The three whole looks, each a layout, a ground and an accent chosen together: the dark console,
-     * the warm-white natural sidebar, and the cosmic tabs. Picking one sets [uiStyle], [surfaceStyle]
-     * and [accentTheme] in one go; each can still be changed afterwards.
+     * The two whole looks, each a layout, a ground and an accent chosen together: the dark console
+     * and the warm-white natural sidebar. Picking one sets [uiStyle], [surfaceStyle] and
+     * [accentTheme] in one go; each can still be changed afterwards.
      */
     const val LOOK_CONSOLE = 0
     const val LOOK_NATURAL = 1
-    const val LOOK_COSMIC = 2
-    val lookStyles = LOOK_CONSOLE..LOOK_COSMIC
+    val lookStyles = LOOK_CONSOLE..LOOK_NATURAL
     var lookStyle by mutableIntStateOf(LOOK_CONSOLE); private set
 
     /** A lit outline over the first-row plate, independent of its material. */
@@ -475,12 +475,25 @@ object AerialSettings {
         pillOnFocusOnly = prefs.getBoolean("pill_on_focus_only", true)
         accentTheme = prefs.getInt("accent_theme", ACCENT_GREEN).takeIf { it in accentThemes } ?: ACCENT_GREEN
         panelStyle = prefs.getInt("panel_style", PANEL_BALANCED).takeIf { it in panelStyles } ?: PANEL_BALANCED
+        // 0.20 removes the third (cosmic) look. A set that had it selected returns once to the
+        // console, rather than keeping its tabs with a ground that no longer exists. The tabs
+        // layout goes the same way in 0.21: anyone left on it falls back to the console rail.
+        val savedLook = prefs.getInt("look_style", LOOK_CONSOLE)
+        val savedUi = prefs.getInt("ui_style", UI_CONSOLE)
+        val keepLook = savedLook in lookStyles
         surfaceStyle = prefs.getInt("surface_style", SURFACE_DARK).takeIf { it in surfaceStyles } ?: SURFACE_DARK
-        uiStyle = prefs.getInt("ui_style", UI_CONSOLE).takeIf { it in uiStyles } ?: UI_CONSOLE
-        lookStyle = prefs.getInt("look_style", LOOK_CONSOLE).takeIf { it in lookStyles } ?: LOOK_CONSOLE
+        uiStyle = savedUi.takeIf { it in uiStyles } ?: UI_CONSOLE
+        lookStyle = if (keepLook) savedLook else LOOK_CONSOLE
+        if (!keepLook || uiStyle != savedUi || surfaceStyle !in surfaceStyles) {
+            prefs.edit {
+                putInt("surface_style", surfaceStyle)
+                putInt("ui_style", uiStyle)
+                putInt("look_style", lookStyle)
+            }
+        }
         plateBorder = prefs.getInt("plate_border", PLATE_BORDER_NONE).takeIf { it in plateBorders } ?: PLATE_BORDER_NONE
         iconStyle = prefs.getInt("icon_style", ICON_NATIVE).takeIf { it in iconStyles } ?: ICON_NATIVE
-        statusDetailed = prefs.getBoolean("status_detailed", false)
+        statusDetailed = prefs.getBoolean("status_detailed_v2", true)
         screensaverClock = prefs.getBoolean("screensaver_clock", true)
         screensaverCaption = prefs.getBoolean("screensaver_caption", true)
         // Before 1.28 this was on or off; on meant whichever sounds Aerial played.
@@ -690,7 +703,7 @@ object AerialSettings {
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("ui_style", chosen) }
     }
 
-    /** Applies one of the three whole looks: layout, ground and accent together, then saved. */
+    /** Applies one of the two whole looks: layout, ground and accent together, then saved. */
     fun chooseLookStyle(look: Int) {
         val chosen = look.takeIf { it in lookStyles } ?: LOOK_CONSOLE
         lookStyle = chosen
@@ -698,11 +711,6 @@ object AerialSettings {
             LOOK_NATURAL -> {
                 chooseUiStyle(UI_SIDEBAR)
                 chooseSurfaceStyle(SURFACE_LIGHT)
-                chooseAccentTheme(ACCENT_GREEN)
-            }
-            LOOK_COSMIC -> {
-                chooseUiStyle(UI_TABS)
-                chooseSurfaceStyle(SURFACE_COSMIC)
                 chooseAccentTheme(ACCENT_GREEN)
             }
             else -> {
@@ -727,7 +735,7 @@ object AerialSettings {
 
     fun chooseStatusDetailed(on: Boolean) {
         statusDetailed = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("status_detailed", on) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("status_detailed_v2", on) }
     }
 
     fun chooseScreensaverClock(on: Boolean) {

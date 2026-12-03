@@ -1108,7 +1108,7 @@ fun HomeScreen(
             Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .padding(horizontal = metrics.margin)
+                .padding(start = metrics.margin, top = 18.dp, end = 32.dp)
                 .graphicsLayer { alpha = if (overlay != Overlay.None) 0f else 1f - (toSaver.value * 2f).coerceIn(0f, 1f) },
             verticalAlignment = Alignment.CenterVertically,
         ) {

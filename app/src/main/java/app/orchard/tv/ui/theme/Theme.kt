@@ -31,8 +31,6 @@ object Palette {
     // without restarting Home. The wallpaper and app artwork keep their own colours.
     private val skinState = mutableIntStateOf(0)
     val lightPanels: Boolean get() = skinState.value == 1
-    /** The cosmic skin: deep navy panels, cool labels, for the tabs look. */
-    val cosmicPanels: Boolean get() = skinState.value == 2
 
     private val glassState = mutableStateOf(Color(0xE6202022))
     val Glass: Color get() = glassState.value
@@ -79,72 +77,19 @@ object Palette {
         accentDimState.value = dim
     }
 
-    /**
-     * 0 is the dark console; 1 is warm white glass with forest-green selection; 2 is the cosmic
-     * skin the third reference draws — near-black navy, cool hairlines, panels that read as glass
-     * over a star field.
-     */
+    /** 0 is the dark console; 1 is warm white glass with forest-green selection. */
     fun applyPanelSkin(skin: Int) {
         val light = skin == 1
-        val cosmic = skin == 2
-        skinState.value = when {
-            light -> 1
-            cosmic -> 2
-            else -> 0
-        }
-        inkState.value = when {
-            light -> Color(0xFFF4F2EC)
-            cosmic -> Color(0xFF06070E)
-            else -> Color(0xFF080B09)
-        }
-        panelState.value = when {
-            light -> Color(0xFFE8E6DF)
-            cosmic -> Color(0xFF0B0F1B)
-            else -> Color(0xFF101511)
-        }
-        cardState.value = when {
-            light -> Color(0xFFFFFFFF)
-            cosmic -> Color(0xFF151B2C)
-            else -> Color(0xFF191F1B)
-        }
-        cardFocusedState.value = when {
-            light -> Color(0xFFE2EEE5)
-            cosmic -> Color(0xFF222A44)
-            else -> Color(0xFF202A22)
-        }
-        labelState.value = when {
-            light -> Color(0xFF17251C)
-            cosmic -> Color(0xFFF3F5FF)
-            else -> Color(0xFFFFFFFF)
-        }
-        secondaryLabelState.value = when {
-            light -> Color(0xA64B463D)
-            cosmic -> Color(0xB3C9D2F2)
-            else -> Color(0x99EBEBF5)
-        }
-        tertiaryLabelState.value = when {
-            light -> Color(0x735B554A)
-            cosmic -> Color(0x66AEB9DC)
-            else -> Color(0x4DEBEBF5)
-        }
-        hairlineState.value = when {
-            light -> Color(0x24000000)
-            cosmic -> Color(0x1FF2F5FF)
-            else -> Color(0x1AFFFFFF)
-        }
-        glassState.value = when {
-            light -> Color(0xF2F4F2EC)
-            cosmic -> Color(0xD90A0E1A)
-            else -> Color(0xE6202022)
-        }
-        // The cosmic set keeps the reference's white primary button rather than the near-white plate
-        // the light sets use, so a focused control still reads as the brightest thing on screen.
-        focusState.value = if (cosmic) Color(0xFFFFFFFF) else Color(0xFFF5F5F7)
-        onFocusState.value = when {
-            light -> Color(0xFF1D1D1F)
-            cosmic -> Color(0xFF0A0E18)
-            else -> Color(0xFF1D1D1F)
-        }
+        skinState.value = if (light) 1 else 0
+        inkState.value = if (light) Color(0xFFF4F2EC) else Color(0xFF080B09)
+        panelState.value = if (light) Color(0xFFE8E6DF) else Color(0xFF101511)
+        cardState.value = if (light) Color(0xFFFFFFFF) else Color(0xFF191F1B)
+        cardFocusedState.value = if (light) Color(0xFFE2EEE5) else Color(0xFF202A22)
+        labelState.value = if (light) Color(0xFF17251C) else Color(0xFFFFFFFF)
+        secondaryLabelState.value = if (light) Color(0xA64B463D) else Color(0x99EBEBF5)
+        tertiaryLabelState.value = if (light) Color(0x735B554A) else Color(0x4DEBEBF5)
+        hairlineState.value = if (light) Color(0x24000000) else Color(0x1AFFFFFF)
+        glassState.value = if (light) Color(0xF2F4F2EC) else Color(0xE6202022)
         applyAccent(currentAccent)
     }
 
