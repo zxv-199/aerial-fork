@@ -766,7 +766,7 @@ fun WallpaperSheet(
                 SectionTitle(R.string.cc_about)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 20.dp)) {
                     Image(
-                        painterResource(R.drawable.ic_launcher_foreground), contentDescription = null,
+                        painterResource(R.drawable.ic_brand_tile), contentDescription = null,
                         modifier = Modifier.size(72.dp).clip(RoundedCornerShape(16.dp)),
                     )
                     Spacer(Modifier.width(18.dp))
