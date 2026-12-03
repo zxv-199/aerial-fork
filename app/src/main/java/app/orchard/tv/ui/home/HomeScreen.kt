@@ -683,12 +683,13 @@ fun HomeScreen(
         // second set of springs under a row that was still moving, and every crossing of it started
         // them again: the shake the owner saw shrinking in. Zero to one here is a reading of the
         // scroll, so the shrink has nothing of its own to settle after the gesture stops.
-        // From a fifth of the way in to two thirds down: the shrink waits for the row to be moving
-        // and is done before the grid settles, at one rate, flat at both ends.
+        // Spread the shelf's resize across most of the travel instead of compressing it into the
+        // middle. Smoothstep keeps both ends stationary; the wider window makes the bottom row's
+        // grow/shrink visibly gentler without adding a second animation that can lag behind focus.
         val shelfK by remember(collapsePx) {
             derivedStateOf {
-                val from = collapsePx * 0.20f
-                val to = collapsePx * 0.68f
+                val from = collapsePx * 0.12f
+                val to = collapsePx * 0.78f
                 val raw = ((scroll.value - from) / (to - from)).coerceIn(0f, 1f)
                 raw * raw * (3f - 2f * raw)
             }
@@ -700,7 +701,7 @@ fun HomeScreen(
         val target = with(density) { metrics.scrollFor(if (inGrid) focusedRow - (metrics.shelfRows - 1) else 0, rows).toPx() }
         val lift by animateFloatAsState(
             with(density) { if (focusedRow > 0 && !inGrid) metrics.shelfLift.toPx() else 0f },
-            if (reduced) snap() else spring(dampingRatio = 1f, stiffness = 280f), label = "shelf-lift",
+            if (reduced) snap() else spring(dampingRatio = 1f, stiffness = 180f), label = "shelf-lift",
         )
         val maxScroll = with(density) { metrics.scrollFor(rows - 1, rows).toPx() }.coerceAtLeast(0f)
         LaunchedEffect(maxScroll) { scroll.updateBounds(0f, maxScroll) }
@@ -709,10 +710,10 @@ fun HomeScreen(
         LaunchedEffect(target, dragged) {
             if (dragged) return@LaunchedEffect
             if (reduced) scroll.snapTo(target)
-            // A spring keeps its velocity when a quick second press retargets it mid-flight. At 170
-            // a row took about 300 ms to get 90% of the way and half a second to settle; at 280 that
-            // was still a beat behind the presses.
-            else scroll.animateTo(target, spring(dampingRatio = 1f, stiffness = 280f))
+            // A critically damped spring retains velocity when another press retargets it. The
+            // softer 180 rating gives the shelf about 300 ms to cover 90% and half a second to
+            // settle, with no overshoot; its resize reads the same travel through shelfK above.
+            else scroll.animateTo(target, spring(dampingRatio = 1f, stiffness = 180f))
         }
 
         // A finger that left the picture somewhere else: once it stops, focus goes to the row it

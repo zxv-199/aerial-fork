@@ -224,15 +224,14 @@ fun AppTile(
             focused || moving -> FOCUSED_SCALE
             else -> 1f
         },
-        // Press answers immediately; focus settles on a spring so rapid D-pad presses retarget
-        // smoothly. Critically damped, as Android TV's focus zoom (Leanback, Compose for TV) is: an
-        // overshoot reads as a wobble on a lit tile and makes the white frame shimmer.
-        animationSpec = if (pressed) tween(110, easing = Motion.EaseOut) else spring(dampingRatio = 1f, stiffness = 520f),
+        // Press answers immediately. Focus uses a longer, symmetrical curve so moving up or down
+        // grows and shrinks the artwork gently, without the old quick spring snapping it full-size.
+        animationSpec = if (pressed) tween(110, easing = Motion.EaseOut) else tween(300, easing = Motion.EaseInOut),
         label = "tile-scale",
     )
     val liftState = animateFloatAsState(
         targetValue = if (focused || moving) 1f else 0f,
-        animationSpec = spring(dampingRatio = 1f, stiffness = 380f),
+        animationSpec = spring(dampingRatio = 1f, stiffness = 260f),
         label = "tile-lift",
     )
     val lift by liftState
@@ -246,7 +245,7 @@ fun AppTile(
     // never shows two frames at once. It grows out from the tile's edge to its place.
     val ringInState = animateFloatAsState(
         targetValue = if (focused || moving) 1f else 0f,
-        animationSpec = if (focused || moving) spring(dampingRatio = 1f, stiffness = 700f) else spring(dampingRatio = 1f, stiffness = 2400f),
+        animationSpec = if (focused || moving) spring(dampingRatio = 1f, stiffness = 460f) else spring(dampingRatio = 1f, stiffness = 1800f),
         label = "tile-ring-in",
     )
     val ringIn by ringInState

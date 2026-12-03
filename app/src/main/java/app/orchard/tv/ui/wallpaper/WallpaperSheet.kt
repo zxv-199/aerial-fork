@@ -138,6 +138,7 @@ import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.weather.Weather
 import app.orchard.tv.weather.WeatherKind
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -734,20 +735,16 @@ fun WallpaperSheet(
                 }
 
                 }
-                if (section == SheetSection.Weather) {
-                Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.wp_weather)
-                Group(stringResource(if (Weather.chosen) R.string.wp_weather_chosen else R.string.wp_weather_guessed)) { note ->
-                    // The switch and the place together: the switch used to sit under Home Screen,
-                    // a page away from the city it belongs to.
-                    Choices(
-                        R.string.wp_weather_show, null, note,
-                        listOf(true to R.string.st_on, false to R.string.st_off),
-                        AerialSettings.showWeather, AerialSettings::chooseShowWeather, first = true,
-                    )
-                    SettingRow(R.string.wp_weather_city, null, note) { WeatherValue() }
-                }
-
+                if (section == SheetSection.Home) {
+                    GroupTitle(R.string.wp_weather)
+                    Group(stringResource(if (Weather.chosen) R.string.wp_weather_chosen else R.string.wp_weather_guessed)) { note ->
+                        Choices(
+                            R.string.wp_weather_show, null, note,
+                            listOf(true to R.string.st_on, false to R.string.st_off),
+                            AerialSettings.showWeather, AerialSettings::chooseShowWeather, first = true,
+                        )
+                        SettingRow(R.string.wp_weather_city, null, note) { WeatherValue() }
+                    }
                 }
 
                 if (section == SheetSection.Security) {
@@ -985,9 +982,19 @@ private fun WallpaperCard(
             Wallpapers.thumbnail(wp.id)?.let { smoothCut(it, cardW, cardH, corner).asImageBitmap() }
         }
     }
-    // A held OK is told apart from a press on the lift: the press that began 550 ms ago asks to
-    // remove, and its lift is used up here, so it cannot also pick the question's first answer.
+    // A held OK opens the question while the key is still down. Waiting for the lift made the hold
+    // feel dead, and on some remotes the release landed on whichever dialog button had just focused.
     var heldFrom by remember { mutableStateOf(0L) }
+    var longFired by remember { mutableStateOf(false) }
+    var hasFocus by remember { mutableStateOf(false) }
+    val holdScope = rememberCoroutineScope()
+    var holdJob by remember { mutableStateOf<Job?>(null) }
+    fun fireLongPress() {
+        if (!hasFocus || heldFrom == 0L || longFired) return
+        longFired = true
+        Sounds.select()
+        onLongPress?.invoke()
+    }
     val railLeft = LocalRailFocus.current
     Pressable(
         onClick = { Wallpapers.select(wp.id) },
@@ -1012,25 +1019,44 @@ private fun WallpaperCard(
             } else if (!e.isSelect()) false
             else when (e.type) {
                 KeyEventType.KeyDown -> {
-                    // Any first down starts the count, repeated ones do not: remotes differ in
-                    // whether a held key repeats, and one that does not still gets its question.
-                    if (heldFrom == 0L) heldFrom = SystemClock.uptimeMillis()
-                    false
+                    if (e.nativeKeyEvent.repeatCount == 0) {
+                        heldFrom = SystemClock.uptimeMillis()
+                        longFired = false
+                        holdJob?.cancel()
+                        // Remotes that do not auto-repeat still open the question on the hold itself.
+                        holdJob = holdScope.launch {
+                            delay(500)
+                            fireLongPress()
+                        }
+                    } else if (!longFired && heldFrom > 0 &&
+                        SystemClock.uptimeMillis() - heldFrom >= 450
+                    ) {
+                        holdJob?.cancel()
+                        fireLongPress()
+                    }
+                    // Once the hold fired, consume every repeat so it cannot select the wallpaper.
+                    longFired
                 }
                 KeyEventType.KeyUp -> {
-                    val held = heldFrom > 0 && SystemClock.uptimeMillis() - heldFrom >= 480
+                    holdJob?.cancel()
                     heldFrom = 0
-                    if (held) {
-                        Sounds.select()
-                        onLongPress()
-                    }
+                    val held = longFired
+                    longFired = false
+                    // The lift belonging to a completed hold is not a fresh OK on the dialog.
                     held
                 }
                 else -> false
             }
         },
     ) { state ->
-        LaunchedEffect(state.focused) { if (state.focused) onFocused() }
+        LaunchedEffect(state.focused) {
+            hasFocus = state.focused
+            if (!state.focused) {
+                holdJob?.cancel()
+                heldFrom = 0
+            }
+            if (state.focused) onFocused()
+        }
         Column(Modifier.width(168.dp)) {
             Box(
                 Modifier
@@ -1081,7 +1107,6 @@ private enum class SheetSection(val title: Int, val glyph: Glyph) {
     Appearance(R.string.st_appearance, Glyph.Switches),
     Home(R.string.st_home_layout, Glyph.Home),
     Screensaver(R.string.wp_screensaver, Glyph.Moon),
-    Weather(R.string.wp_weather, Glyph.CloudSun),
     Security(R.string.st_section_security, Glyph.Shield),
     About(R.string.cc_about, Glyph.Info),
     Phone(R.string.st_qr, Glyph.Cast),
@@ -1284,6 +1309,33 @@ private fun RailItem(
     light: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
+    // Arriving from the settings needs a visible hand-off, especially when this item was already
+    // the selected page. Keep its geometry perfectly still: only the wash, sheen and edge animate.
+    val arrival by animateFloatAsState(
+        targetValue = if (focused) 1f else 0f,
+        animationSpec = tween(320, easing = Motion.EaseOut),
+        label = "rail-arrival",
+    )
+    val background by animateColorAsState(
+        targetValue = when {
+            // Focus owns the deep filled pill. The current page keeps only a pale marker after
+            // focus returns to the settings, so crossing left/right is obvious without movement.
+            light && focused -> Palette.Accent
+            light && selected -> Palette.AccentDim
+            focused -> Palette.CardFocused.copy(alpha = 0.72f)
+            selected -> Palette.AccentDim.copy(alpha = 0.52f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(300, easing = Motion.EaseOut),
+        label = "rail-background",
+    )
+    val edge by animateColorAsState(
+        targetValue = if (focused) {
+            if (light && selected) Palette.Ink.copy(alpha = 0.72f) else Palette.Accent
+        } else Color.Transparent,
+        animationSpec = tween(260, easing = Motion.EaseOut),
+        label = "rail-edge",
+    )
     Box(
         Modifier
             .fillMaxWidth()
@@ -1294,17 +1346,12 @@ private fun RailItem(
             // row lost the race to the second one and the first setting was skipped.
             .focusProperties { if (rightFocus != null) right = rightFocus }
             .clip(RoundedCornerShape(if (light) 16.dp else 8.dp))
-            .background(
-                when {
-                    light && selected -> Palette.Accent
-                    light && focused -> Palette.Accent.copy(alpha = 0.16f)
-                    focused -> Palette.CardFocused.copy(alpha = 0.72f)
-                    selected -> Palette.AccentDim.copy(alpha = 0.52f)
-                    else -> Color.Transparent
-                },
-            )
-            .smoothBorder(if (focused && !selected) 2.dp else 0.dp, Palette.Accent, if (light) 16.dp else 8.dp)
+            .background(background)
+            .smoothBorder(if (focused) 2.dp else 0.dp, edge, if (light) 16.dp else 8.dp)
             .drawBehind {
+                if (light && selected && focused) {
+                    drawRect(Color.Black.copy(alpha = 0.10f * arrival))
+                }
                 if (selected && !light) {
                     val stripeHeight = 22.dp.toPx()
                     drawRect(
@@ -1326,7 +1373,8 @@ private fun RailItem(
         contentAlignment = Alignment.CenterStart,
     ) {
         val contentColor = when {
-            light && selected -> Palette.Ink
+            light && focused -> Palette.Ink
+            light && selected -> Palette.Accent
             selected || focused -> Palette.Accent
             else -> Palette.SecondaryLabel
         }
@@ -1340,7 +1388,7 @@ private fun RailItem(
                 modifier = Modifier.weight(1f),
             )
             // The current page carries a chevron at the end of its pill, as the reference does.
-            if (light && selected) GlyphIcon(Glyph.ChevronRight, Palette.Ink, 16.dp)
+            if (light && selected) GlyphIcon(Glyph.ChevronRight, if (focused) Palette.Ink else Palette.Accent, 16.dp)
         }
     }
 }
@@ -1611,7 +1659,10 @@ private fun Chip(
 @Composable
 private fun RemoveWallpaperDialog(wp: Wallpaper, onCancel: () -> Unit, onRemove: () -> Unit) {
     val cancelFocus = remember { FocusRequester() }
+    val removeFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
+        // Two frames: the card's hold has finished and the dialog's focusables are attached.
+        withFrameNanos { }
         withFrameNanos { }
         runCatching { cancelFocus.requestFocus() }
     }
@@ -1633,8 +1684,14 @@ private fun RemoveWallpaperDialog(wp: Wallpaper, onCancel: () -> Unit, onRemove:
             BasicText(stringResource(R.string.wp_remove_hint), style = Type.Caption.copy(color = Palette.TertiaryLabel), maxLines = 2)
             Spacer(Modifier.height(22.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DialogChip(stringResource(R.string.wp_cancel), danger = false, rowStart = true, focusRequester = cancelFocus, onClick = onCancel)
-                DialogChip(stringResource(R.string.wp_remove), danger = true, rowEnd = true, focusRequester = null, onClick = onRemove)
+                DialogChip(
+                    stringResource(R.string.wp_cancel), danger = false, rowStart = true,
+                    focusRequester = cancelFocus, rightFocus = removeFocus, onClick = onCancel,
+                )
+                DialogChip(
+                    stringResource(R.string.wp_remove), danger = true, rowEnd = true,
+                    focusRequester = removeFocus, leftFocus = cancelFocus, onClick = onRemove,
+                )
             }
         }
     }
@@ -1648,6 +1705,8 @@ private fun DialogChip(
     rowStart: Boolean = false,
     rowEnd: Boolean = false,
     focusRequester: FocusRequester? = null,
+    leftFocus: FocusRequester? = null,
+    rightFocus: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
     Pressable(
@@ -1657,6 +1716,12 @@ private fun DialogChip(
         modifier = Modifier.focusProperties {
             if (rowStart) left = FocusRequester.Cancel
             if (rowEnd) right = FocusRequester.Cancel
+            // The two answers are an explicit loop-free pair; Up/Down must not fall through to
+            // the still-focusable wallpaper sheet behind this modal question.
+            if (leftFocus != null) left = leftFocus
+            if (rightFocus != null) right = rightFocus
+            up = FocusRequester.Cancel
+            down = FocusRequester.Cancel
         },
     ) { state ->
         val focus by animateFloatAsState(if (state.focused) 1f else 0f, tween(140, easing = Motion.EaseOut), label = "dialog-focus")

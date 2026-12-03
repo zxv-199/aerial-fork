@@ -1129,12 +1129,9 @@ fun StatusPill(
         label = stringResource(R.string.cc_title),
     ) { state ->
         LaunchedEffect(state.focused) { onFocused(state.focused) }
-        // Over a wallpaper this line is always white on a whisper of black, whichever skin Home
-        // wears: the light skin's dark label would vanish on a bright picture.
-        val fg = Color.White.copy(alpha = if (state.focused) 1f else 0.96f)
-        // A thin dark edge under each glyph and label, so the bare status line still reads over
-        // a bright or busy wallpaper now that the plate behind it is gone.
-        val statusShadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, 1.4f), 4f)
+        // A soft white wash makes the status readable over any wallpaper. Dark glyphs keep their
+        // contrast on both skins; focus lifts the plate and ink a little rather than adding a ring.
+        val fg = Color(0xFF20242A).copy(alpha = if (state.focused) 1f else 0.88f)
         Row(
             Modifier
                 .graphicsLayer {
@@ -1144,9 +1141,8 @@ fun StatusPill(
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 }
                 .clip(RoundedCornerShape(18.dp))
-                // Borderless status line: only a whisper of shade under the glyphs keeps them
-                // readable over a bright wallpaper, no plate and no outline (owner's reference).
-                .background(Color.Black.copy(alpha = if (state.focused) 0.26f else 0.16f))
+                // Borderless, lightly frosted white plate; the wallpaper still shows faintly through.
+                .background(Color.White.copy(alpha = if (state.focused) 0.90f else 0.76f))
                 .height(36.dp)
                 .padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1157,7 +1153,7 @@ fun StatusPill(
                 GlyphIcon(glyphFor(w), fg, 16.dp)
                 BasicText(
                     stringResource(R.string.weather_temperature, w.celsius),
-                    style = Type.Callout.copy(color = fg, shadow = statusShadow), maxLines = 1,
+                    style = Type.Callout.copy(color = fg), maxLines = 1,
                 )
             }
             val glyph = when (network.kind) {
@@ -1171,11 +1167,11 @@ fun StatusPill(
             if (AerialSettings.statusDetailed) freeMemory?.let { percent ->
                 BasicText(
                     stringResource(R.string.status_memory, percent),
-                    style = Type.Callout.copy(color = fg, shadow = statusShadow), maxLines = 1,
+                    style = Type.Callout.copy(color = fg), maxLines = 1,
                 )
             }
             rememberBattery()?.let { BatteryBadge(it, fg) }
-            if (showTime) BasicText(timeText(now), style = Type.Headline.copy(color = fg, shadow = statusShadow))
+            if (showTime) BasicText(timeText(now), style = Type.Headline.copy(color = fg))
             GlyphIcon(Glyph.Switches, fg, 16.dp)
         }
     }

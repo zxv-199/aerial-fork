@@ -328,12 +328,11 @@ object AerialSettings {
     /** Kept only so older saved values can be recognised; not offered in [uiStyles] any more. */
     const val UI_TABS = 2
     val uiStyles = UI_CONSOLE..UI_SIDEBAR
-    var uiStyle by mutableIntStateOf(UI_CONSOLE); private set
+    var uiStyle by mutableIntStateOf(UI_SIDEBAR); private set
 
     /**
-     * The two whole looks, each a layout, a ground and an accent chosen together: the dark console
-     * and the warm-white natural sidebar. Picking one sets [uiStyle], [surfaceStyle] and
-     * [accentTheme] in one go; each can still be changed afterwards.
+     * The two whole looks, each a dark or warm ground and an accent chosen together. Both default
+     * to the brand sidebar; [uiStyle], [surfaceStyle] and [accentTheme] can still be changed after.
      */
     const val LOOK_CONSOLE = 0
     const val LOOK_NATURAL = 1
@@ -479,10 +478,10 @@ object AerialSettings {
         // console, rather than keeping its tabs with a ground that no longer exists. The tabs
         // layout goes the same way in 0.21: anyone left on it falls back to the console rail.
         val savedLook = prefs.getInt("look_style", LOOK_CONSOLE)
-        val savedUi = prefs.getInt("ui_style", UI_CONSOLE)
+        val savedUi = prefs.getInt("ui_style", UI_SIDEBAR)
         val keepLook = savedLook in lookStyles
         surfaceStyle = prefs.getInt("surface_style", SURFACE_DARK).takeIf { it in surfaceStyles } ?: SURFACE_DARK
-        uiStyle = savedUi.takeIf { it in uiStyles } ?: UI_CONSOLE
+        uiStyle = savedUi.takeIf { it in uiStyles } ?: UI_SIDEBAR
         lookStyle = if (keepLook) savedLook else LOOK_CONSOLE
         if (!keepLook || uiStyle != savedUi || surfaceStyle !in surfaceStyles) {
             prefs.edit {
@@ -698,7 +697,7 @@ object AerialSettings {
     }
 
     fun chooseUiStyle(style: Int) {
-        val chosen = style.takeIf { it in uiStyles } ?: UI_CONSOLE
+        val chosen = style.takeIf { it in uiStyles } ?: UI_SIDEBAR
         uiStyle = chosen
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("ui_style", chosen) }
     }
@@ -714,7 +713,7 @@ object AerialSettings {
                 chooseAccentTheme(ACCENT_GREEN)
             }
             else -> {
-                chooseUiStyle(UI_CONSOLE)
+                chooseUiStyle(UI_SIDEBAR)
                 chooseSurfaceStyle(SURFACE_DARK)
             }
         }
