@@ -238,7 +238,7 @@ fun WallpaperSheet(
             Modifier
                 .fillMaxSize()
                 .consumeTaps()
-                .background(Palette.Ink.copy(alpha = 0.76f))
+                .background(Palette.Ink.copy(alpha = AerialSettings.panelAlpha))
                 .padding(start = 36.dp, end = 36.dp, top = 28.dp, bottom = 24.dp),
         ) {
             val scroll = rememberScrollState()
@@ -258,18 +258,19 @@ fun WallpaperSheet(
             val railScroll = rememberScrollState()
             Column(
                 Modifier
-                    .width(220.dp)
+                    .width(204.dp)
                     .fillMaxHeight()
-                    .background(Palette.Panel.copy(alpha = 0.62f))
+                    .background(Palette.Panel.copy(alpha = AerialSettings.panelAlpha * 0.84f))
                     .verticalScroll(railScroll)
                     .latestBringIntoView(railScroll)
-                    .padding(horizontal = 14.dp, vertical = 20.dp),
+                    .padding(horizontal = 12.dp, vertical = 18.dp),
             ) {
                 BasicText(stringResource(R.string.wp_title), style = Type.LargeTitle, maxLines = 1)
                 Spacer(Modifier.height(8.dp))
                 SheetSection.entries.forEach { page ->
                     RailItem(
                         page.title,
+                        page.glyph,
                         selected = section == page,
                         onArrive = { section = page },
                         focusRequester = if (section == page) railFocus else null,
@@ -279,14 +280,14 @@ fun WallpaperSheet(
                 }
                 Spacer(Modifier.height(4.dp))
             }
-            Spacer(Modifier.width(30.dp))
+            Spacer(Modifier.width(24.dp))
             Column(
                 Modifier.weight(1f).fillMaxHeight()
                     .verticalScroll(scroll).latestBringIntoView(scroll),
             ) {
                 if (section == SheetSection.Wallpaper) {
                 Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.wp_wallpaper)
+                SectionTitle(R.string.wp_wallpaper, R.string.wp_wallpaper_hint)
                 WallpaperRows(takeFocus && focusTarget == WallpaperFocus.Default, onRemoveAsk = { removing = it })
                 // The TV's own folders, for a picture or a film kept on the set or a stick: chosen
                 // on the TV, where the remote already is (the phone page stays the other way in).
@@ -327,6 +328,119 @@ fun WallpaperSheet(
                             }
                         },
                         AerialSettings.photoMinutes, { AerialSettings.choosePhotoMinutes(it); Wallpapers.rotateIfDue() }, first = true,
+                    )
+                }
+
+                }
+                if (section == SheetSection.Appearance) {
+                Spacer(Modifier.height(22.dp))
+                SectionTitle(R.string.st_appearance, R.string.st_appearance_hint)
+                Group { note ->
+                    Choices(
+                        R.string.st_accent_theme, stringResource(R.string.st_accent_theme_hint), note,
+                        listOf(
+                            AerialSettings.ACCENT_GREEN to R.string.st_accent_green,
+                            AerialSettings.ACCENT_ICE to R.string.st_accent_ice,
+                            AerialSettings.ACCENT_GOLD to R.string.st_accent_gold,
+                            AerialSettings.ACCENT_VIOLET to R.string.st_accent_violet,
+                        ),
+                        AerialSettings.accentTheme, AerialSettings::chooseAccentTheme,
+                        first = true, focusRequester = pageFirst, compact = true, perLine = 4,
+                        swatches = mapOf(
+                            AerialSettings.ACCENT_GREEN to Color(0xFF48E58A),
+                            AerialSettings.ACCENT_ICE to Color(0xFF67CFFF),
+                            AerialSettings.ACCENT_GOLD to Color(0xFFFFC66E),
+                            AerialSettings.ACCENT_VIOLET to Color(0xFFC7A0FF),
+                        ),
+                    )
+                    Choices(
+                        R.string.st_panel_style, stringResource(R.string.st_panel_style_hint), note,
+                        listOf(
+                            AerialSettings.PANEL_CLEAR to R.string.st_panel_clear,
+                            AerialSettings.PANEL_BALANCED to R.string.st_panel_balanced,
+                            AerialSettings.PANEL_SOLID to R.string.st_panel_solid,
+                        ),
+                        AerialSettings.panelStyle, AerialSettings::choosePanelStyle,
+                    )
+                }
+                GroupTitle(R.string.st_status_and_clock)
+                Group { note ->
+                    Choices(
+                        R.string.st_status_bar, stringResource(R.string.st_status_bar_hint), note,
+                        listOf(false to R.string.st_status_bar_on, true to R.string.st_status_bar_hide),
+                        AerialSettings.pillOnFocusOnly, AerialSettings::choosePillOnFocusOnly, first = true,
+                    )
+                    Choices(
+                        R.string.st_status_detailed, stringResource(R.string.st_status_detailed_hint), note,
+                        listOf(false to R.string.st_off, true to R.string.st_on),
+                        AerialSettings.statusDetailed, AerialSettings::chooseStatusDetailed,
+                    )
+                    Choices(
+                        R.string.st_clock, stringResource(R.string.st_clock_hint), note,
+                        listOf(
+                            AerialSettings.CLOCK_LEFT to R.string.st_clock_left,
+                            AerialSettings.CLOCK_RIGHT to R.string.st_clock_right,
+                            AerialSettings.CLOCK_OFF to R.string.st_clock_off,
+                        ),
+                        AerialSettings.clockSide, AerialSettings::chooseClockSide,
+                    )
+                    Choices(
+                        R.string.st_clock_size, stringResource(R.string.st_clock_size_hint), note,
+                        listOf(false to R.string.st_clock_small, true to R.string.st_clock_large),
+                        AerialSettings.largeClock, AerialSettings::chooseLargeClock,
+                    )
+                    Choices(
+                        R.string.st_clock_hours, stringResource(R.string.st_clock_hours_hint), note,
+                        listOf(ClockHours.System to R.string.st_clock_hours_system, ClockHours.H24 to R.string.st_clock_hours_24, ClockHours.H12 to R.string.st_clock_hours_12),
+                        AerialSettings.clockHours, AerialSettings::chooseClockHours,
+                    )
+                }
+                GroupTitle(R.string.st_background)
+                Group { note ->
+                    Choices(
+                        R.string.st_backdrop, null, note,
+                        listOf(false to R.string.st_backdrop_frosted, true to R.string.st_backdrop_clear),
+                        AerialSettings.sharpBackdrop, AerialSettings::chooseSharpBackdrop, first = true,
+                        hintOf = {
+                            stringResource(
+                                if (it) R.string.st_backdrop_clear_hint else R.string.st_backdrop_frosted_hint,
+                            )
+                        },
+                    )
+                    Choices(
+                        R.string.st_frame, stringResource(R.string.st_frame_hint), note,
+                        listOf(
+                            AerialSettings.FRAME_30 to R.string.st_frame_30,
+                            AerialSettings.FRAME_60 to R.string.st_frame_60,
+                        ),
+                        AerialSettings.filmFrame, AerialSettings::chooseFilmFrame,
+                        compact = true, perLine = 2,
+                    )
+                }
+                GroupTitle(R.string.st_section_feel)
+                Group { note ->
+                    Choices(
+                        R.string.st_sounds, null, note,
+                        listOf(UiSounds.Tv to R.string.st_sounds_tv, UiSounds.Aerial to R.string.st_sounds_aerial, UiSounds.Off to R.string.st_off),
+                        AerialSettings.uiSounds, { AerialSettings.chooseUiSounds(it); Sounds.prepare() }, first = true,
+                        hintOf = {
+                            when (it) {
+                                UiSounds.Tv -> stringResource(R.string.st_sounds_tv_hint)
+                                UiSounds.Aerial -> stringResource(R.string.st_sounds_hint)
+                                UiSounds.Off -> null
+                            }
+                        },
+                    )
+                    Choices(
+                        R.string.st_effects, null, note,
+                        listOf(Effects.Auto to R.string.st_effects_auto, Effects.Full to R.string.st_effects_full, Effects.Lite to R.string.st_effects_lite),
+                        AerialSettings.effects, AerialSettings::chooseEffects,
+                        hintOf = {
+                            stringResource(
+                                if (it == Effects.Auto && AerialSettings.lowEnd) R.string.st_effects_auto_lite_hint
+                                else R.string.st_effects_hint,
+                            )
+                        },
                     )
                 }
 
@@ -427,49 +541,7 @@ fun WallpaperSheet(
                         AerialSettings.homeLocked, onHomeLock,
                     )
                 }
-                GroupTitle(R.string.st_status_bar)
-                Group { note ->
-                    Choices(
-                        R.string.st_status_bar, stringResource(R.string.st_status_bar_hint), note,
-                        listOf(false to R.string.st_status_bar_on, true to R.string.st_status_bar_hide),
-                        AerialSettings.pillOnFocusOnly, AerialSettings::choosePillOnFocusOnly, first = true,
-                    )
-                    // The wallpaper behind the apps, once the grid has scrolled in: frosted as on
-                    // tvOS, or left as it is on the screen.
-                    Choices(
-                        R.string.st_backdrop, null, note,
-                        listOf(false to R.string.st_backdrop_frosted, true to R.string.st_backdrop_clear),
-                        AerialSettings.sharpBackdrop, AerialSettings::chooseSharpBackdrop,
-                        hintOf = {
-                            stringResource(
-                                if (it) R.string.st_backdrop_clear_hint else R.string.st_backdrop_frosted_hint,
-                            )
-                        },
-                    )
-                }
-                GroupTitle(R.string.st_clock)
-                Group { note ->
-                    Choices(
-                        R.string.st_clock, stringResource(R.string.st_clock_hint), note,
-                        listOf(
-                            AerialSettings.CLOCK_LEFT to R.string.st_clock_left,
-                            AerialSettings.CLOCK_RIGHT to R.string.st_clock_right,
-                            AerialSettings.CLOCK_OFF to R.string.st_clock_off,
-                        ),
-                        AerialSettings.clockSide, AerialSettings::chooseClockSide, first = true,
-                    )
-                    Choices(
-                        R.string.st_clock_size, stringResource(R.string.st_clock_size_hint), note,
-                        listOf(false to R.string.st_clock_small, true to R.string.st_clock_large),
-                        AerialSettings.largeClock, AerialSettings::chooseLargeClock,
-                    )
-                    Choices(
-                        R.string.st_clock_hours, stringResource(R.string.st_clock_hours_hint), note,
-                        listOf(ClockHours.System to R.string.st_clock_hours_system, ClockHours.H24 to R.string.st_clock_hours_24, ClockHours.H12 to R.string.st_clock_hours_12),
-                        AerialSettings.clockHours, AerialSettings::chooseClockHours,
-                    )
-                }
-                GroupTitle(R.string.st_section_feel)
+                GroupTitle(R.string.st_home_interaction)
                 Group { note ->
                     Choices(
                         R.string.st_focus_style, null, note,
@@ -493,40 +565,6 @@ fun WallpaperSheet(
                         ),
                         AerialSettings.ringStyle, AerialSettings::chooseRingStyle,
                         compact = true, perLine = 5,
-                    )
-                    // How many frames a second the film is played at: the set's decoder starts black
-                    // over a 1080p60 film while Home draws (the owner, 2026-12-03).
-                    Choices(
-                        R.string.st_frame, stringResource(R.string.st_frame_hint), note,
-                        listOf(
-                            AerialSettings.FRAME_30 to R.string.st_frame_30,
-                            AerialSettings.FRAME_60 to R.string.st_frame_60,
-                        ),
-                        AerialSettings.filmFrame, AerialSettings::chooseFilmFrame,
-                        compact = true, perLine = 2,
-                    )
-                    Choices(
-                        R.string.st_sounds, null, note,
-                        listOf(UiSounds.Tv to R.string.st_sounds_tv, UiSounds.Aerial to R.string.st_sounds_aerial, UiSounds.Off to R.string.st_off),
-                        AerialSettings.uiSounds, { AerialSettings.chooseUiSounds(it); Sounds.prepare() },
-                        hintOf = {
-                            when (it) {
-                                UiSounds.Tv -> stringResource(R.string.st_sounds_tv_hint)
-                                UiSounds.Aerial -> stringResource(R.string.st_sounds_hint)
-                                UiSounds.Off -> null
-                            }
-                        },
-                    )
-                    Choices(
-                        R.string.st_effects, null, note,
-                        listOf(Effects.Auto to R.string.st_effects_auto, Effects.Full to R.string.st_effects_full, Effects.Lite to R.string.st_effects_lite),
-                        AerialSettings.effects, AerialSettings::chooseEffects,
-                        hintOf = {
-                            stringResource(
-                                if (it == Effects.Auto && AerialSettings.lowEnd) R.string.st_effects_auto_lite_hint
-                                else R.string.st_effects_hint,
-                            )
-                        },
                     )
                 }
 
@@ -960,14 +998,15 @@ private fun WallpaperCard(
 }
 
 /** The pages of this sheet, in the order the rail down the left lists them. */
-private enum class SheetSection(val title: Int) {
-    Wallpaper(R.string.wp_wallpaper),
-    Home(R.string.st_home_layout),
-    Screensaver(R.string.wp_screensaver),
-    Weather(R.string.wp_weather),
-    Security(R.string.st_section_security),
-    About(R.string.cc_about),
-    Phone(R.string.st_qr),
+private enum class SheetSection(val title: Int, val glyph: Glyph) {
+    Wallpaper(R.string.wp_wallpaper, Glyph.Photo),
+    Appearance(R.string.st_appearance, Glyph.Switches),
+    Home(R.string.st_home_layout, Glyph.Home),
+    Screensaver(R.string.wp_screensaver, Glyph.Moon),
+    Weather(R.string.wp_weather, Glyph.CloudSun),
+    Security(R.string.st_section_security, Glyph.Shield),
+    About(R.string.cc_about, Glyph.Info),
+    Phone(R.string.st_qr, Glyph.Cast),
 }
 
 /** The rail's item for the page on show: Left from a row's first chip lands on it, so the rail is
@@ -975,7 +1014,7 @@ private enum class SheetSection(val title: Int) {
 private val LocalRailFocus = compositionLocalOf<FocusRequester?> { null }
 
 /** Pages whose first setting is a chip row: Right from the rail goes to that row, not to whichever row happens to sit nearest the rail. */
-private val PAGE_FIRST_SECTIONS = setOf(SheetSection.Home, SheetSection.Screensaver)
+private val PAGE_FIRST_SECTIONS = setOf(SheetSection.Appearance, SheetSection.Home, SheetSection.Screensaver)
 
 /**
  * One page in the rail: the heading of a page, marked while it is the one shown. Arriving on it with
@@ -984,6 +1023,7 @@ private val PAGE_FIRST_SECTIONS = setOf(SheetSection.Home, SheetSection.Screensa
 @Composable
 private fun RailItem(
     title: Int,
+    glyph: Glyph,
     selected: Boolean,
     onArrive: () -> Unit,
     focusRequester: FocusRequester? = null,
@@ -993,7 +1033,7 @@ private fun RailItem(
     Box(
         Modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .height(42.dp)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             // Right goes to the page's own first control, not to whichever row happens to sit
             // nearest the rail's height: the rows start further right than the rail, so the top
@@ -1003,13 +1043,20 @@ private fun RailItem(
             .background(
                 when {
                     focused -> Palette.CardFocused.copy(alpha = 0.72f)
-                    selected -> Palette.Card.copy(alpha = 0.58f)
+                    selected -> Palette.AccentDim.copy(alpha = 0.52f)
                     else -> Color.Transparent
                 },
             )
             .smoothBorder(if (focused) 2.dp else 0.dp, Palette.Accent, 8.dp)
             .drawBehind {
-                if (selected) drawRect(Palette.Accent, size = Size(4.dp.toPx(), size.height))
+                if (selected) {
+                    val stripeHeight = 22.dp.toPx()
+                    drawRect(
+                        Palette.Accent,
+                        topLeft = androidx.compose.ui.geometry.Offset(0f, (size.height - stripeHeight) / 2f),
+                        size = Size(3.dp.toPx(), stripeHeight),
+                    )
+                }
             }
             .onFocusChanged {
                 focused = it.isFocused
@@ -1022,22 +1069,36 @@ private fun RailItem(
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        BasicText(
-            stringResource(title),
-            style = Type.Body.copy(fontSize = 15.sp, color = if (selected) Palette.Accent else Palette.SecondaryLabel),
-            maxLines = 1,
-        )
+        val contentColor = if (selected || focused) Palette.Accent else Palette.SecondaryLabel
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GlyphIcon(glyph, contentColor, 17.dp)
+            Spacer(Modifier.width(10.dp))
+            BasicText(
+                stringResource(title),
+                style = Type.Body.copy(fontSize = 14.sp, color = contentColor),
+                maxLines = 1,
+            )
+        }
     }
 }
 
 @Composable
-private fun SectionTitle(title: Int) {
+private fun SectionTitle(title: Int, subtitle: Int? = null) {
     BasicText(
         stringResource(title),
         // The page's own heading now: the rail says which page, and this says it again larger.
         style = Type.LargeTitle.copy(fontSize = 28.sp),
         modifier = Modifier.padding(start = 0.dp),
     )
+    if (subtitle != null) {
+        Spacer(Modifier.height(5.dp))
+        BasicText(
+            stringResource(subtitle),
+            style = Type.Callout.copy(color = Palette.TertiaryLabel),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
     Spacer(Modifier.height(12.dp))
 }
 
@@ -1087,7 +1148,7 @@ private fun Group(note: String? = null, rows: @Composable ColumnScope.(note: (St
                 .fillMaxWidth()
                 // A touch more lift than before and a softer corner: with cards now separated by
                 // their own headings, the card itself can read as one piece of glass.
-                .smoothBackground(Palette.Card.copy(alpha = 0.68f), 14.dp)
+                .smoothBackground(Palette.Card.copy(alpha = AerialSettings.panelAlpha * 0.92f), 14.dp)
                 .smoothBorder(1.dp, Palette.Hairline, 14.dp)
                 .onFocusChanged { inside = it.hasFocus },
         ) { rows { focusedNote = it } }
@@ -1153,6 +1214,8 @@ private fun <T> Choices(
     compact: Boolean = false,
     /** Chips per line; more than one line when the row offers many values. */
     perLine: Int = 0,
+    /** Optional color dot, used by the accent picker. */
+    swatches: Map<T, Color>? = null,
 ) {
     var focusedValue by remember { mutableStateOf<T?>(null) }
     val rowHint = if (hintOf != null) hintOf(focusedValue ?: current) else hint
@@ -1175,6 +1238,7 @@ private fun <T> Choices(
                             focusRequester = if (index == 0) focusRequester else null,
                             rowEnd = inLine == line.lastIndex,
                             compact = compact,
+                            swatch = swatches?.get(value),
                         ) { choose(value) }
                     }
                 }
@@ -1234,6 +1298,7 @@ private fun Chip(
     compact: Boolean = false,
     rowStart: Boolean = false,
     rowEnd: Boolean = false,
+    swatch: Color? = null,
     onClick: () -> Unit,
 ) {
     val rail = LocalRailFocus.current
@@ -1267,6 +1332,9 @@ private fun Chip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
         ) {
+            if (swatch != null) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(swatch))
+            }
             if (on) GlyphIcon(Glyph.Check, fg, 14.dp)
             BasicText(label, style = Type.Body.copy(color = fg))
         }

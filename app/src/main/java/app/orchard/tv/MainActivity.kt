@@ -38,6 +38,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -68,6 +69,7 @@ import app.orchard.tv.ui.home.LiveFilm
 import app.orchard.tv.ui.home.saverCarriesWallpaper
 import app.orchard.tv.ui.home.asFocusedTile
 import app.orchard.tv.ui.theme.LocalReducedMotion
+import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.home.TileFaces
 import app.orchard.tv.ui.theme.FontWarmup
 import app.orchard.tv.ui.theme.canvasDensity
@@ -334,6 +336,8 @@ class MainActivity : ComponentActivity() {
                 density = canvasDensity(resources.displayMetrics),
                 fontScale = LocalDensity.current.fontScale,
             )
+            val accentTheme = AerialSettings.accentTheme
+            SideEffect { Palette.applyAccent(accentTheme) }
             CompositionLocalProvider(LocalReducedMotion provides reducedMotion, LocalDensity provides canvas) {
                 HomeScreen(
                     vm = vm,

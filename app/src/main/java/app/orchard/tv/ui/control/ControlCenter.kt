@@ -178,7 +178,7 @@ fun ControlCenter(
         // against about 26 ms on the second opening (Xiaomi MiTV-MFTR0, release build). Drawn once
         // at 1% while Home is idle, without focus, the first opening is like the second.
         if (warm && !visible) {
-            Column(Modifier.graphicsLayer { alpha = 0.01f }.width(420.dp).clip(RoundedCornerShape(18.dp)).background(Palette.Ink.copy(alpha = 0.74f)).padding(18.dp)) {
+            Column(Modifier.graphicsLayer { alpha = 0.01f }.width(420.dp).clip(RoundedCornerShape(18.dp)).background(Palette.Ink.copy(alpha = AerialSettings.panelAlpha)).padding(18.dp)) {
                 MainPage(vm, now, takeFocus = false, poll = false, onOpen = onOpen)
             }
         }
@@ -193,7 +193,7 @@ fun ControlCenter(
                     .width(420.dp)
                     .consumeTaps()
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Palette.Ink.copy(alpha = 0.74f))
+                    .background(Palette.Ink.copy(alpha = AerialSettings.panelAlpha))
                     .smoothBorder(1.dp, Palette.Hairline, 18.dp),
             ) {
                 AnimatedContent(
@@ -415,7 +415,7 @@ private fun MainPage(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(Palette.Card.copy(alpha = 0.54f))
+                .background(Palette.Card.copy(alpha = AerialSettings.panelAlpha * 0.73f))
                 .padding(horizontal = 14.dp, vertical = 11.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -699,7 +699,7 @@ private fun TileButton(
                 .fillMaxWidth()
                 .height(78.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (state.focused) Palette.CardFocused.copy(alpha = 0.78f) else Palette.Card.copy(alpha = 0.54f))
+                .background(if (state.focused) Palette.CardFocused.copy(alpha = (AerialSettings.panelAlpha + 0.04f).coerceAtMost(0.96f)) else Palette.Card.copy(alpha = AerialSettings.panelAlpha * 0.73f))
                 .smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) Palette.Accent else Palette.Hairline, 12.dp)
                 .padding(horizontal = 5.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center,
@@ -742,7 +742,7 @@ private fun PanelAction(
                 .fillMaxWidth()
                 .height(46.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (state.focused) Palette.CardFocused.copy(alpha = 0.78f) else Palette.Card.copy(alpha = 0.54f))
+                .background(if (state.focused) Palette.CardFocused.copy(alpha = (AerialSettings.panelAlpha + 0.04f).coerceAtMost(0.96f)) else Palette.Card.copy(alpha = AerialSettings.panelAlpha * 0.73f))
                 .smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) Palette.Accent else Palette.Hairline, 12.dp)
                 .padding(horizontal = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -811,7 +811,7 @@ private fun SliderRow(
                     }
                 }
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (state.focused) Palette.CardFocused.copy(alpha = 0.78f) else Palette.Card.copy(alpha = 0.54f))
+                .background(if (state.focused) Palette.CardFocused.copy(alpha = (AerialSettings.panelAlpha + 0.04f).coerceAtMost(0.96f)) else Palette.Card.copy(alpha = AerialSettings.panelAlpha * 0.73f))
                 .smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) Palette.Accent else Palette.Hairline, 12.dp)
                 .height(48.dp).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,

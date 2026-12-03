@@ -88,7 +88,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -106,6 +108,7 @@ import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.ClockHours
 import app.orchard.tv.wallpaper.Images
 import app.orchard.tv.system.NetKind
+import app.orchard.tv.system.Memory
 import app.orchard.tv.system.NetworkStatus
 import app.orchard.tv.ui.components.Dissolve
 import app.orchard.tv.ui.components.Pressable
@@ -1048,6 +1051,18 @@ fun StatusPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    var freeMemory by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(AerialSettings.statusDetailed) {
+        if (!AerialSettings.statusDetailed) {
+            freeMemory = null
+            return@LaunchedEffect
+        }
+        while (true) {
+            freeMemory = withContext(Dispatchers.IO) { (Memory.used(context) * 100f).roundToInt() }
+            delay(10_000)
+        }
+    }
     Pressable(
         onClick = onClick,
         enabled = enabled,
@@ -1081,6 +1096,12 @@ fun StatusPill(
             val atMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
             Weather.shown(atMs)?.takeIf { AerialSettings.showWeather }?.let { w ->
                 GlyphIcon(glyphFor(w), fg, 16.dp)
+                if (AerialSettings.statusDetailed) Weather.place?.takeIf { it.isNotBlank() }?.let { place ->
+                    BasicText(
+                        place, Modifier.width(72.dp),
+                        style = Type.Callout.copy(color = fg), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 BasicText(
                     stringResource(R.string.weather_temperature, w.celsius),
                     style = Type.Callout.copy(color = fg), maxLines = 1,
@@ -1092,8 +1113,17 @@ fun StatusPill(
                 NetKind.Offline -> Glyph.Offline
             }
             GlyphIcon(glyph, fg, 16.dp, level = network.level)
+            if (AerialSettings.statusDetailed && network.kind != NetKind.Offline) {
+                BasicText(
+                    network.name.orEmpty(), Modifier.width(86.dp),
+                    style = Type.Callout.copy(color = fg), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (network.vpn) VpnBadge(fg)
             rememberBattery()?.let { BatteryBadge(it, fg) }
+            if (AerialSettings.statusDetailed) freeMemory?.let { percent ->
+                BasicText(stringResource(R.string.status_memory, percent), style = Type.Callout.copy(color = fg), maxLines = 1)
+            }
             if (showTime) BasicText(timeText(now), style = Type.Headline.copy(color = fg))
             GlyphIcon(Glyph.Switches, fg, 16.dp)
         }

@@ -265,6 +265,30 @@ object AerialSettings {
      */
     var pillOnFocusOnly by mutableStateOf(true); private set
 
+    /** Accent used by focused controls, selection marks and the memory meter. */
+    const val ACCENT_GREEN = 0
+    const val ACCENT_ICE = 1
+    const val ACCENT_GOLD = 2
+    const val ACCENT_VIOLET = 3
+    val accentThemes = ACCENT_GREEN..ACCENT_VIOLET
+    var accentTheme by mutableIntStateOf(ACCENT_GREEN); private set
+
+    /** Opacity of the large Control Center and Personalize surfaces, not their text. */
+    const val PANEL_CLEAR = 0
+    const val PANEL_BALANCED = 1
+    const val PANEL_SOLID = 2
+    val panelStyles = PANEL_CLEAR..PANEL_SOLID
+    var panelStyle by mutableIntStateOf(PANEL_BALANCED); private set
+    val panelAlpha: Float
+        get() = when (panelStyle) {
+            PANEL_CLEAR -> 0.60f
+            PANEL_SOLID -> 0.88f
+            else -> 0.74f
+        }
+
+    /** Compact status icons by default; Detailed brings back names, place and free memory. */
+    var statusDetailed by mutableStateOf(false); private set
+
     /**
      * The time over Aerial's aerial and photo screensavers (issue #240: TCL's firmware puts its own
      * clock over the system screensaver). The clock screensaver is the clock and keeps it.
@@ -374,6 +398,9 @@ object AerialSettings {
         wallpaperAlwaysMoves = prefs.getBoolean("wallpaper_always_moves", false)
         showWeather = prefs.getBoolean("show_weather", true)
         pillOnFocusOnly = prefs.getBoolean("pill_on_focus_only", true)
+        accentTheme = prefs.getInt("accent_theme", ACCENT_GREEN).takeIf { it in accentThemes } ?: ACCENT_GREEN
+        panelStyle = prefs.getInt("panel_style", PANEL_BALANCED).takeIf { it in panelStyles } ?: PANEL_BALANCED
+        statusDetailed = prefs.getBoolean("status_detailed", false)
         screensaverClock = prefs.getBoolean("screensaver_clock", true)
         screensaverCaption = prefs.getBoolean("screensaver_caption", true)
         // Before 1.28 this was on or off; on meant whichever sounds Aerial played.
@@ -557,6 +584,23 @@ object AerialSettings {
     fun choosePillOnFocusOnly(on: Boolean) {
         pillOnFocusOnly = on
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("pill_on_focus_only", on) }
+    }
+
+    fun chooseAccentTheme(theme: Int) {
+        val chosen = theme.takeIf { it in accentThemes } ?: ACCENT_GREEN
+        accentTheme = chosen
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("accent_theme", chosen) }
+    }
+
+    fun choosePanelStyle(style: Int) {
+        val chosen = style.takeIf { it in panelStyles } ?: PANEL_BALANCED
+        panelStyle = chosen
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("panel_style", chosen) }
+    }
+
+    fun chooseStatusDetailed(on: Boolean) {
+        statusDetailed = on
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("status_detailed", on) }
     }
 
     fun chooseScreensaverClock(on: Boolean) {

@@ -2,6 +2,7 @@ package app.orchard.tv.ui.theme
 
 import android.os.Build
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -42,8 +43,22 @@ object Palette {
     val Panel = Color(0xFF101511)
     val Card = Color(0xFF191F1B)
     val CardFocused = Color(0xFF202A22)
-    val Accent = Color(0xFF48E58A)
-    val AccentDim = Color(0xFF244D34)
+    private val accentState = mutableStateOf(Color(0xFF48E58A))
+    private val accentDimState = mutableStateOf(Color(0xFF244D34))
+    val Accent: Color get() = accentState.value
+    val AccentDim: Color get() = accentDimState.value
+
+    /** Applied from MainActivity; reading Accent remains ordinary Compose state everywhere. */
+    fun applyAccent(theme: Int) {
+        val (accent, dim) = when (theme) {
+            1 -> Color(0xFF67CFFF) to Color(0xFF24465A)
+            2 -> Color(0xFFFFC66E) to Color(0xFF5C4728)
+            3 -> Color(0xFFC7A0FF) to Color(0xFF483A5E)
+            else -> Color(0xFF48E58A) to Color(0xFF244D34)
+        }
+        accentState.value = accent
+        accentDimState.value = dim
+    }
 
     /** tvOS draws a focused control as a near-white plate with dark content. */
     val Focus = Color(0xFFF5F5F7)
