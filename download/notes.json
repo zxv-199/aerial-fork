@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "0.30",
+      "zh": [
+        "上下切换时图标放大缩小更平缓：时长加长到 420ms，缓动改为更柔和的对称曲线",
+        "图标上浮、焦点框、底栏抬升与滚动弹簧全部调软，换位不再有弹跳感",
+        "底栏从单行到网格的缩放铺满整个行程（6%–86%），不再集中在中段突变",
+        "功能与设置项不变，版本号 0.30（versionCode 207）"
+      ],
+      "en": [
+        "Tiles grow and shrink more gently when moving up and down: 420 ms and a softer symmetrical curve",
+        "Lift, focus frame, shelf rise and scroll springs are all softer, so slot changes no longer snap",
+        "The shelf's single-row to grid resize now spans the whole travel (6%–86%) instead of changing in the middle",
+        "No features or settings changed; version 0.30 (versionCode 207)"
+      ]
+    },
+    {
       "v": "0.29",
       "zh": [
         "桌面图标槽位计算改为无装箱的值类型，每帧不再产生临时对象，滚动时的瞬时卡顿尖峰更少",

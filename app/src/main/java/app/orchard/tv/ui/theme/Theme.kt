@@ -107,6 +107,9 @@ object Motion {
     /** On-screen movement between two resting places. */
     val EaseInOut = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)
 
+    /** Gentle symmetric glide: focus growing or shrinking a tile. Shallower than EaseInOut. */
+    val Glide = CubicBezierEasing(0.42f, 0f, 0.2f, 1f)
+
     /** iOS sheet curve, for panels sliding in. */
     val Drawer = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 }

@@ -226,12 +226,12 @@ fun AppTile(
         },
         // Press answers immediately. Focus uses a longer, symmetrical curve so moving up or down
         // grows and shrinks the artwork gently, without the old quick spring snapping it full-size.
-        animationSpec = if (pressed) tween(110, easing = Motion.EaseOut) else tween(300, easing = Motion.EaseInOut),
+        animationSpec = if (pressed) tween(110, easing = Motion.EaseOut) else tween(420, easing = Motion.Glide),
         label = "tile-scale",
     )
     val liftState = animateFloatAsState(
         targetValue = if (focused || moving) 1f else 0f,
-        animationSpec = spring(dampingRatio = 1f, stiffness = 260f),
+        animationSpec = spring(dampingRatio = 1f, stiffness = 180f),
         label = "tile-lift",
     )
     val lift by liftState
@@ -245,7 +245,7 @@ fun AppTile(
     // never shows two frames at once. It grows out from the tile's edge to its place.
     val ringInState = animateFloatAsState(
         targetValue = if (focused || moving) 1f else 0f,
-        animationSpec = if (focused || moving) spring(dampingRatio = 1f, stiffness = 460f) else spring(dampingRatio = 1f, stiffness = 1800f),
+        animationSpec = if (focused || moving) spring(dampingRatio = 1f, stiffness = 360f) else spring(dampingRatio = 1f, stiffness = 1800f),
         label = "tile-ring-in",
     )
     val ringIn by ringInState
