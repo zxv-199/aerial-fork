@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "v": "0.32",
+      "zh": [
+        "品牌侧栏顶部的 fastTv 标志与「个性化」标题固定显示，不再随菜单滚动被顶出屏幕",
+        "下方页面菜单独立上下滑动，焦点移到「关于 fastTv」「手机连接」等底部项目时自动带入视野；控制台侧栏保持不变",
+        "版本号 0.32（versionCode 209）"
+      ],
+      "en": [
+        "Keeps the fastTv mark and Personalization heading fixed at the top of the brand sidebar instead of scrolling them offscreen",
+        "The page menu scrolls independently, bringing bottom items such as About fastTv and Phone Connection into view; the console rail is unchanged",
+        "Version 0.32 (versionCode 209)"
+      ]
+    },
+    {
       "v": "0.31",
       "zh": [
         "状态栏主题色新增「七彩斑斓」：红、橙、黄、绿、青、蓝、紫七色渐变，左侧栏、选项色点、聚焦描边和状态控件同步呈现",

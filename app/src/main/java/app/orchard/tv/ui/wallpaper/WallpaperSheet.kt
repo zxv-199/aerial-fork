@@ -1145,13 +1145,11 @@ private fun SheetRail(
             .width(if (light) 238.dp else 204.dp)
             .fillMaxHeight()
             .background(Palette.Panel.copy(alpha = AerialSettings.panelAlpha * if (light) 0.96f else 0.84f))
-            .verticalScroll(railScroll)
-            .latestBringIntoView(railScroll)
             .padding(horizontal = if (light) 14.dp else 12.dp, vertical = if (light) 20.dp else 18.dp),
     ) {
         if (light) {
-            // The mark and the name first, then what the page is for: the reference's sidebar
-            // header, in place of the bare title the console rail shows.
+            // Keep the brand block outside the scrolling menu. Otherwise bringing the last rail
+            // item into view scrolls the whole column and pushes fastTv / Personalization offscreen.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BrandMark(24.dp)
                 Spacer(Modifier.width(9.dp))
@@ -1170,23 +1168,31 @@ private fun SheetRail(
                 maxLines = 1,
             )
             Spacer(Modifier.height(18.dp))
-        } else {
-            BasicText(stringResource(R.string.wp_title), style = Type.LargeTitle, maxLines = 1)
-            Spacer(Modifier.height(8.dp))
         }
-        SheetSection.entries.forEach { page ->
-            RailItem(
-                page.title,
-                page.glyph,
-                selected = section == page,
-                onArrive = { onPick(page) },
-                focusRequester = if (section == page) railFocus else null,
-                rightFocus = if (section == page && page in PAGE_FIRST_SECTIONS) pageFirst else null,
-                light = light,
-            )
-            Spacer(Modifier.height(if (light) 6.dp else 2.dp))
+        Column(
+            Modifier
+                .then(if (light) Modifier.weight(1f) else Modifier.fillMaxHeight())
+                .verticalScroll(railScroll)
+                .latestBringIntoView(railScroll),
+        ) {
+            if (!light) {
+                BasicText(stringResource(R.string.wp_title), style = Type.LargeTitle, maxLines = 1)
+                Spacer(Modifier.height(8.dp))
+            }
+            SheetSection.entries.forEach { page ->
+                RailItem(
+                    page.title,
+                    page.glyph,
+                    selected = section == page,
+                    onArrive = { onPick(page) },
+                    focusRequester = if (section == page) railFocus else null,
+                    rightFocus = if (section == page && page in PAGE_FIRST_SECTIONS) pageFirst else null,
+                    light = light,
+                )
+                Spacer(Modifier.height(if (light) 6.dp else 2.dp))
+            }
+            Spacer(Modifier.height(4.dp))
         }
-        Spacer(Modifier.height(4.dp))
     }
 }
 
