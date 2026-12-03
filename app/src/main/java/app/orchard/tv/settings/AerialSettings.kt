@@ -314,8 +314,31 @@ object AerialSettings {
     /** The colour family of Control Center, Personalize and the status surfaces. */
     const val SURFACE_DARK = 0
     const val SURFACE_LIGHT = 1
-    val surfaceStyles = SURFACE_DARK..SURFACE_LIGHT
+    /** Near-black navy with cool hairlines, the cosmic set's ground. */
+    const val SURFACE_COSMIC = 2
+    val surfaceStyles = SURFACE_DARK..SURFACE_COSMIC
     var surfaceStyle by mutableIntStateOf(SURFACE_DARK); private set
+
+    /**
+     * The page layout of the whole personalisation surface: the console rail it has always had, the
+     * light sidebar with a brand block, or tabs across the top. Colour stays with [surfaceStyle].
+     */
+    const val UI_CONSOLE = 0
+    const val UI_SIDEBAR = 1
+    const val UI_TABS = 2
+    val uiStyles = UI_CONSOLE..UI_TABS
+    var uiStyle by mutableIntStateOf(UI_CONSOLE); private set
+
+    /**
+     * The three whole looks, each a layout, a ground and an accent chosen together: the dark console,
+     * the warm-white natural sidebar, and the cosmic tabs. Picking one sets [uiStyle], [surfaceStyle]
+     * and [accentTheme] in one go; each can still be changed afterwards.
+     */
+    const val LOOK_CONSOLE = 0
+    const val LOOK_NATURAL = 1
+    const val LOOK_COSMIC = 2
+    val lookStyles = LOOK_CONSOLE..LOOK_COSMIC
+    var lookStyle by mutableIntStateOf(LOOK_CONSOLE); private set
 
     /** A lit outline over the first-row plate, independent of its material. */
     const val PLATE_BORDER_NONE = 0
@@ -453,6 +476,8 @@ object AerialSettings {
         accentTheme = prefs.getInt("accent_theme", ACCENT_GREEN).takeIf { it in accentThemes } ?: ACCENT_GREEN
         panelStyle = prefs.getInt("panel_style", PANEL_BALANCED).takeIf { it in panelStyles } ?: PANEL_BALANCED
         surfaceStyle = prefs.getInt("surface_style", SURFACE_DARK).takeIf { it in surfaceStyles } ?: SURFACE_DARK
+        uiStyle = prefs.getInt("ui_style", UI_CONSOLE).takeIf { it in uiStyles } ?: UI_CONSOLE
+        lookStyle = prefs.getInt("look_style", LOOK_CONSOLE).takeIf { it in lookStyles } ?: LOOK_CONSOLE
         plateBorder = prefs.getInt("plate_border", PLATE_BORDER_NONE).takeIf { it in plateBorders } ?: PLATE_BORDER_NONE
         iconStyle = prefs.getInt("icon_style", ICON_NATIVE).takeIf { it in iconStyles } ?: ICON_NATIVE
         statusDetailed = prefs.getBoolean("status_detailed", false)
@@ -657,6 +682,35 @@ object AerialSettings {
         val chosen = style.takeIf { it in surfaceStyles } ?: SURFACE_DARK
         surfaceStyle = chosen
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("surface_style", chosen) }
+    }
+
+    fun chooseUiStyle(style: Int) {
+        val chosen = style.takeIf { it in uiStyles } ?: UI_CONSOLE
+        uiStyle = chosen
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("ui_style", chosen) }
+    }
+
+    /** Applies one of the three whole looks: layout, ground and accent together, then saved. */
+    fun chooseLookStyle(look: Int) {
+        val chosen = look.takeIf { it in lookStyles } ?: LOOK_CONSOLE
+        lookStyle = chosen
+        when (chosen) {
+            LOOK_NATURAL -> {
+                chooseUiStyle(UI_SIDEBAR)
+                chooseSurfaceStyle(SURFACE_LIGHT)
+                chooseAccentTheme(ACCENT_GREEN)
+            }
+            LOOK_COSMIC -> {
+                chooseUiStyle(UI_TABS)
+                chooseSurfaceStyle(SURFACE_COSMIC)
+                chooseAccentTheme(ACCENT_GREEN)
+            }
+            else -> {
+                chooseUiStyle(UI_CONSOLE)
+                chooseSurfaceStyle(SURFACE_DARK)
+            }
+        }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("look_style", chosen) }
     }
 
     fun choosePlateBorder(style: Int) {

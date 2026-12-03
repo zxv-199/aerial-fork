@@ -21,6 +21,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -28,6 +29,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewResponder
 import androidx.compose.foundation.relocation.bringIntoViewResponder
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -255,34 +260,31 @@ fun WallpaperSheet(
             // The rail scrolls on its own: the sheet is only 360dp tall, and with the title over it
             // the last page (About) came out below the bottom edge — unreachable by any pointer,
             // and a phone could not drag it into view either.
+            val uiStyle = AerialSettings.uiStyle
             val railScroll = rememberScrollState()
-            Column(
-                Modifier
-                    .width(204.dp)
-                    .fillMaxHeight()
-                    .background(Palette.Panel.copy(alpha = AerialSettings.panelAlpha * 0.84f))
-                    .verticalScroll(railScroll)
-                    .latestBringIntoView(railScroll)
-                    .padding(horizontal = 12.dp, vertical = 18.dp),
-            ) {
-                BasicText(stringResource(R.string.wp_title), style = Type.LargeTitle, maxLines = 1)
-                Spacer(Modifier.height(8.dp))
-                SheetSection.entries.forEach { page ->
-                    RailItem(
-                        page.title,
-                        page.glyph,
-                        selected = section == page,
-                        onArrive = { section = page },
-                        focusRequester = if (section == page) railFocus else null,
-                        rightFocus = if (section == page && page in PAGE_FIRST_SECTIONS) pageFirst else null,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                }
-                Spacer(Modifier.height(4.dp))
+            if (uiStyle != AerialSettings.UI_TABS) {
+                SheetRail(
+                    style = uiStyle,
+                    section = section,
+                    onPick = { section = it },
+                    railScroll = railScroll,
+                    railFocus = railFocus,
+                    pageFirst = pageFirst,
+                )
+                Spacer(Modifier.width(if (uiStyle == AerialSettings.UI_SIDEBAR) 26.dp else 24.dp))
             }
-            Spacer(Modifier.width(24.dp))
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+            if (uiStyle == AerialSettings.UI_TABS) {
+                SheetTabs(
+                    section = section,
+                    onPick = { section = it },
+                    railFocus = railFocus,
+                    pageFirst = pageFirst,
+                )
+            }
             Column(
-                Modifier.weight(1f).fillMaxHeight()
+                Modifier.fillMaxWidth().fillMaxHeight()
+                    .padding(top = if (uiStyle == AerialSettings.UI_TABS) 136.dp else 0.dp)
                     .verticalScroll(scroll).latestBringIntoView(scroll),
             ) {
                 if (section == SheetSection.Wallpaper) {
@@ -336,6 +338,19 @@ fun WallpaperSheet(
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.st_appearance, R.string.st_appearance_hint)
                 Group { note ->
+                    // The three whole looks first: each picks the page layout, the ground and the
+                    // accent together, the way the three references differ as sets rather than as
+                    // single switches. The rows below still fine-tune any of them.
+                    Choices(
+                        R.string.st_look_style, stringResource(R.string.st_look_style_hint), note,
+                        listOf(
+                            AerialSettings.LOOK_CONSOLE to R.string.st_look_console,
+                            AerialSettings.LOOK_NATURAL to R.string.st_look_natural,
+                            AerialSettings.LOOK_COSMIC to R.string.st_look_cosmic,
+                        ),
+                        AerialSettings.lookStyle, AerialSettings::chooseLookStyle,
+                        first = true, focusRequester = pageFirst, compact = true, perLine = 3,
+                    )
                     Choices(
                         R.string.st_accent_theme, stringResource(R.string.st_accent_theme_hint), note,
                         listOf(
@@ -345,7 +360,7 @@ fun WallpaperSheet(
                             AerialSettings.ACCENT_VIOLET to R.string.st_accent_violet,
                         ),
                         AerialSettings.accentTheme, AerialSettings::chooseAccentTheme,
-                        first = true, focusRequester = pageFirst, compact = true, perLine = 4,
+                        compact = true, perLine = 4,
                         swatches = mapOf(
                             AerialSettings.ACCENT_GREEN to Color(0xFF48E58A),
                             AerialSettings.ACCENT_ICE to Color(0xFF67CFFF),
@@ -367,9 +382,22 @@ fun WallpaperSheet(
                         listOf(
                             AerialSettings.SURFACE_DARK to R.string.st_surface_dark,
                             AerialSettings.SURFACE_LIGHT to R.string.st_surface_light,
+                            AerialSettings.SURFACE_COSMIC to R.string.st_surface_cosmic,
                         ),
                         AerialSettings.surfaceStyle, AerialSettings::chooseSurfaceStyle,
-                        compact = true, perLine = 2,
+                        compact = true, perLine = 3,
+                    )
+                    // Three whole layouts of this page: the console rail, the light sidebar with a
+                    // brand block, and tabs across the top (the second and third references).
+                    Choices(
+                        R.string.st_ui_style, stringResource(R.string.st_ui_style_hint), note,
+                        listOf(
+                            AerialSettings.UI_CONSOLE to R.string.st_ui_console,
+                            AerialSettings.UI_SIDEBAR to R.string.st_ui_sidebar,
+                            AerialSettings.UI_TABS to R.string.st_ui_tabs,
+                        ),
+                        AerialSettings.uiStyle, AerialSettings::chooseUiStyle,
+                        compact = true, perLine = 3,
                     )
                 }
                 GroupTitle(R.string.st_status_and_clock)
@@ -810,6 +838,7 @@ fun WallpaperSheet(
                 // Room under the last row of any page, now that a page ends where it ends.
                 Spacer(Modifier.height(24.dp))
             }
+            }
         }
         }
     }
@@ -1083,6 +1112,181 @@ private val PAGE_FIRST_SECTIONS = setOf(SheetSection.Appearance, SheetSection.Ho
  * One page in the rail: the heading of a page, marked while it is the one shown. Arriving on it with
  * the remote turns the page, so a page is never a thing to be opened on top of the last one.
  */
+/**
+ * The pages of the sheet down the left. Two layouts share this column: the console rail it has
+ * always had (small glyph and name, accent stripe on the current page), and the light sidebar taken
+ * from the second reference — a brand block, the page's name large, and the current page as a filled
+ * pill with a chevron, as on a nature-light settings page.
+ */
+@Composable
+private fun SheetRail(
+    style: Int,
+    section: SheetSection,
+    onPick: (SheetSection) -> Unit,
+    railScroll: ScrollState,
+    railFocus: FocusRequester,
+    pageFirst: FocusRequester,
+) {
+    val light = style == AerialSettings.UI_SIDEBAR
+    Column(
+        Modifier
+            .width(if (light) 238.dp else 204.dp)
+            .fillMaxHeight()
+            .background(Palette.Panel.copy(alpha = AerialSettings.panelAlpha * if (light) 0.96f else 0.84f))
+            .verticalScroll(railScroll)
+            .latestBringIntoView(railScroll)
+            .padding(horizontal = if (light) 14.dp else 12.dp, vertical = if (light) 20.dp else 18.dp),
+    ) {
+        if (light) {
+            // The mark and the name first, then what the page is for: the reference's sidebar
+            // header, in place of the bare title the console rail shows.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BrandMark(24.dp)
+                Spacer(Modifier.width(9.dp))
+                BasicText(
+                    stringResource(R.string.app_name),
+                    style = Type.Title.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Palette.Label),
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.height(20.dp))
+            BasicText(stringResource(R.string.wp_title), style = Type.LargeTitle.copy(fontSize = 30.sp), maxLines = 1)
+            Spacer(Modifier.height(4.dp))
+            BasicText(
+                stringResource(R.string.st_ui_tagline),
+                style = Type.Caption.copy(color = Palette.SecondaryLabel),
+                maxLines = 1,
+            )
+            Spacer(Modifier.height(18.dp))
+        } else {
+            BasicText(stringResource(R.string.wp_title), style = Type.LargeTitle, maxLines = 1)
+            Spacer(Modifier.height(8.dp))
+        }
+        SheetSection.entries.forEach { page ->
+            RailItem(
+                page.title,
+                page.glyph,
+                selected = section == page,
+                onArrive = { onPick(page) },
+                focusRequester = if (section == page) railFocus else null,
+                rightFocus = if (section == page && page in PAGE_FIRST_SECTIONS) pageFirst else null,
+                light = light,
+            )
+            Spacer(Modifier.height(if (light) 6.dp else 2.dp))
+        }
+        Spacer(Modifier.height(4.dp))
+    }
+}
+
+/**
+ * The pages across the top instead of a rail, from the third reference: the name small at the left,
+ * the page's title large under it, then the pages as tabs with the current one underlined in the
+ * accent. The page's own settings start below, exactly as on the rail layouts.
+ */
+@Composable
+private fun SheetTabs(
+    section: SheetSection,
+    onPick: (SheetSection) -> Unit,
+    railFocus: FocusRequester,
+    pageFirst: FocusRequester,
+) {
+    Column(Modifier.fillMaxWidth().padding(start = 2.dp, end = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BrandMark(20.dp)
+            Spacer(Modifier.width(8.dp))
+            BasicText(
+                stringResource(R.string.app_name),
+                style = Type.Title.copy(fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = Palette.Label),
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        BasicText(stringResource(R.string.wp_title), style = Type.LargeTitle.copy(fontSize = 32.sp), maxLines = 1)
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.Top) {
+            SheetSection.entries.forEach { page ->
+                TabItem(
+                    title = page.title,
+                    selected = section == page,
+                    onArrive = { onPick(page) },
+                    focusRequester = if (section == page) railFocus else null,
+                )
+            }
+        }
+    }
+}
+
+/** One page of [SheetTabs]: its name, and an accent rule under the current page. */
+@Composable
+private fun TabItem(
+    title: Int,
+    selected: Boolean,
+    onArrive: () -> Unit,
+    focusRequester: FocusRequester? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .padding(end = 26.dp)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onArrive()
+            }
+            .focusable()
+            // A finger picks a page too, as on the rail.
+            .pointerInput(title) { detectTapGestures { onArrive() } }
+            .padding(top = 4.dp, bottom = 6.dp),
+    ) {
+        BasicText(
+            stringResource(title),
+            style = Type.Body.copy(
+                fontSize = 19.sp,
+                color = if (selected || focused) Palette.Label else Palette.SecondaryLabel,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            ),
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(8.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(
+                    when {
+                        selected -> Palette.Accent
+                        focused -> Palette.Accent.copy(alpha = 0.42f)
+                        else -> Color.Transparent
+                    },
+                ),
+        )
+    }
+}
+
+/** The fastTv mark of the references: a leaf outline in the accent, over a short stem. */
+@Composable
+private fun BrandMark(size: Dp) {
+    Canvas(Modifier.size(size)) {
+        val side = this.size.minDimension
+        val leaf = Palette.Accent
+        rotate(-32f) {
+            drawOval(
+                color = leaf,
+                topLeft = Offset(side * 0.16f, side * 0.10f),
+                size = Size(side * 0.68f, side * 0.50f),
+                style = Stroke(width = side * 0.085f),
+            )
+        }
+        drawLine(
+            color = leaf,
+            start = Offset(side * 0.26f, side * 0.98f),
+            end = Offset(side * 0.56f, side * 0.52f),
+            strokeWidth = side * 0.075f,
+        )
+    }
+}
+
 @Composable
 private fun RailItem(
     title: Int,
@@ -1091,28 +1295,31 @@ private fun RailItem(
     onArrive: () -> Unit,
     focusRequester: FocusRequester? = null,
     rightFocus: FocusRequester? = null,
+    light: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     Box(
         Modifier
             .fillMaxWidth()
-            .height(42.dp)
+            .height(if (light) 54.dp else 42.dp)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             // Right goes to the page's own first control, not to whichever row happens to sit
             // nearest the rail's height: the rows start further right than the rail, so the top
             // row lost the race to the second one and the first setting was skipped.
             .focusProperties { if (rightFocus != null) right = rightFocus }
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(if (light) 16.dp else 8.dp))
             .background(
                 when {
+                    light && selected -> Palette.Accent
+                    light && focused -> Palette.Accent.copy(alpha = 0.16f)
                     focused -> Palette.CardFocused.copy(alpha = 0.72f)
                     selected -> Palette.AccentDim.copy(alpha = 0.52f)
                     else -> Color.Transparent
                 },
             )
-            .smoothBorder(if (focused) 2.dp else 0.dp, Palette.Accent, 8.dp)
+            .smoothBorder(if (focused && !selected) 2.dp else 0.dp, Palette.Accent, if (light) 16.dp else 8.dp)
             .drawBehind {
-                if (selected) {
+                if (selected && !light) {
                     val stripeHeight = 22.dp.toPx()
                     drawRect(
                         Palette.Accent,
@@ -1129,18 +1336,25 @@ private fun RailItem(
             // A finger on the page (a phone driving the TV) picks a page as well: touch does not
             // walk the focus, so without this the rail could only be reached with a remote.
             .pointerInput(title) { detectTapGestures { onArrive() } }
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = if (light) 16.dp else 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        val contentColor = if (selected || focused) Palette.Accent else Palette.SecondaryLabel
+        val contentColor = when {
+            light && selected -> Palette.Ink
+            selected || focused -> Palette.Accent
+            else -> Palette.SecondaryLabel
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GlyphIcon(glyph, contentColor, 17.dp)
-            Spacer(Modifier.width(10.dp))
+            GlyphIcon(glyph, contentColor, if (light) 20.dp else 17.dp)
+            Spacer(Modifier.width(if (light) 12.dp else 10.dp))
             BasicText(
                 stringResource(title),
-                style = Type.Body.copy(fontSize = 14.sp, color = contentColor),
+                style = Type.Body.copy(fontSize = if (light) 16.sp else 14.sp, color = contentColor),
                 maxLines = 1,
+                modifier = Modifier.weight(1f),
             )
+            // The current page carries a chevron at the end of its pill, as the reference does.
+            if (light && selected) GlyphIcon(Glyph.ChevronRight, Palette.Ink, 16.dp)
         }
     }
 }
