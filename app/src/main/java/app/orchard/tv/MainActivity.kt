@@ -337,7 +337,11 @@ class MainActivity : ComponentActivity() {
                 fontScale = LocalDensity.current.fontScale,
             )
             val accentTheme = AerialSettings.accentTheme
-            SideEffect { Palette.applyAccent(accentTheme) }
+            val surfaceStyle = AerialSettings.surfaceStyle
+            SideEffect {
+                Palette.applyPanelSkin(surfaceStyle)
+                Palette.applyAccent(accentTheme)
+            }
             CompositionLocalProvider(LocalReducedMotion provides reducedMotion, LocalDensity provides canvas) {
                 HomeScreen(
                     vm = vm,

@@ -156,6 +156,15 @@ private val ShadowBlur = 14.dp
 private val ShadowDrop = 12.dp
 private val RingWidth = 3.dp
 
+private fun tileCorner(style: Int): Dp = when (style) {
+    AerialSettings.ICON_ROUNDED -> 25.dp
+    AerialSettings.ICON_GLASS -> 18.dp
+    AerialSettings.ICON_NEON -> 16.dp
+    AerialSettings.ICON_PORCELAIN -> 20.dp
+    AerialSettings.ICON_CARBON -> 14.dp
+    else -> Corner
+}
+
 /**
  * One app on the home screen, drawn the tvOS way: it lifts toward you when focused, a soft light
  * lies across its top edge, its name appears beneath it, and it leans and springs back when you
@@ -328,7 +337,7 @@ fun AppTile(
                     cameraDistance = 14f * density
                     // The plain rounded rect holds the continuous outline the tile draws itself,
                     // and the hardware clips to it for free.
-                    shape = RoundedCornerShape(Corner)
+                    shape = RoundedCornerShape(tileCorner(AerialSettings.iconStyle))
                     clip = true
                 }
                 .focusRequester(focusRequester)
@@ -452,6 +461,8 @@ fun AppTile(
         ) {
             Spacer(Modifier.fillMaxSize().drawWithCache {
                 val art = app.art
+                val iconStyle = AerialSettings.iconStyle
+                val iconCorner = tileCorner(iconStyle)
                 val w = size.width.roundToInt()
                 val h = size.height.roundToInt()
                 val full = IntSize(w, h)
@@ -470,9 +481,9 @@ fun AppTile(
                 fun face(fw: Int, fh: Int): ImageBitmap? = TileFaces.ready(art.back, fw, fh)
                     ?: if (TileFaces.background) null
                     else TileFaces.face(art.back, fw, fh, Corner.toPx() * fw / w, 0.5.dp.toPx() * fw / w)
-                val shape = BitmapShader(smoothMask(w, h, Corner.toPx()), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+                val shape = BitmapShader(smoothMask(w, h, iconCorner.toPx()), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
                     .apply { setLocalMatrix(Matrix().apply { setScale(size.width / w, size.height / h) }) }
-                val rim = tileRim(w, h, Corner.toPx(), 0.5.dp.toPx())
+                val rim = tileRim(w, h, iconCorner.toPx(), 0.5.dp.toPx())
                 onDrawBehind {
                     // Plate and logo are placed in the face's pixels; at focus the zoom undoes the scale.
                     val lifted = scale > (1f + FOCUSED_SCALE) / 2f
@@ -518,6 +529,47 @@ fun AppTile(
                     }
                     // A focused tile's rim catches a little more light.
                     if (lift > 0.01f) drawImage(rim, dstSize = full, alpha = 0.08f * lift)
+
+                    // App icon finishes: the artwork is untouched, only its silhouette and surface.
+                    if (iconStyle != AerialSettings.ICON_NATIVE) {
+                        val inset = 0.8.dp.toPx()
+                        val at = Offset(inset, inset)
+                        val area = Size(size.width - inset * 2f, size.height - inset * 2f)
+                        val radius = CornerRadius((iconCorner.toPx() - inset).coerceAtLeast(1f))
+                        fun border(brush: Brush, width: Float, alpha: Float) = drawRoundRect(
+                            brush = brush, topLeft = at, size = area, cornerRadius = radius,
+                            alpha = alpha, style = Stroke(width),
+                        )
+                        when (iconStyle) {
+                            AerialSettings.ICON_ROUNDED -> border(
+                                Brush.verticalGradient(listOf(Color.White, Color(0x66FFFFFF))), 0.8.dp.toPx(), 0.28f,
+                            )
+                            AerialSettings.ICON_GLASS -> {
+                                drawRoundRect(
+                                    brush = Brush.verticalGradient(
+                                        0f to Color.White.copy(alpha = 0.20f),
+                                        0.42f to Color.White.copy(alpha = 0.025f),
+                                        1f to Color(0xFF8CCFE8).copy(alpha = 0.08f),
+                                    ),
+                                    size = size, cornerRadius = CornerRadius(iconCorner.toPx()),
+                                )
+                                border(Brush.verticalGradient(listOf(Color.White, Color(0xFF9EDCF4))), 1.1.dp.toPx(), 0.66f)
+                            }
+                            AerialSettings.ICON_NEON -> {
+                                val neon = Brush.horizontalGradient(listOf(Color(0xFF66F6E4), Color(0xFF70AFFF), Color(0xFFD69BFF)))
+                                border(neon, 5.dp.toPx(), 0.10f)
+                                border(neon, 1.4.dp.toPx(), 0.86f)
+                            }
+                            AerialSettings.ICON_PORCELAIN -> {
+                                drawRoundRect(Color.White.copy(alpha = 0.22f), size = size, cornerRadius = CornerRadius(iconCorner.toPx()))
+                                border(Brush.verticalGradient(listOf(Color.White, Color(0xFFD8D5CC))), 1.4.dp.toPx(), 0.88f)
+                            }
+                            AerialSettings.ICON_CARBON -> {
+                                drawRoundRect(Color(0xFF071018).copy(alpha = 0.34f), size = size, cornerRadius = CornerRadius(iconCorner.toPx()))
+                                border(Brush.verticalGradient(listOf(Color(0xFF91A0AE), Color(0xFF36434E))), 1.1.dp.toPx(), 0.72f)
+                            }
+                        }
+                    }
                 }
             })
         }

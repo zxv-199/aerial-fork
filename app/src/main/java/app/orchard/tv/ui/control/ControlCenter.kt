@@ -432,7 +432,7 @@ private fun MainPage(
                 Spacer(Modifier.height(8.dp))
                 Canvas(Modifier.fillMaxWidth().height(5.dp)) {
                     val r = CornerRadius(size.height / 2)
-                    drawRoundRect(Color.White.copy(alpha = 0.12f), cornerRadius = r)
+                    drawRoundRect(Palette.Label.copy(alpha = 0.12f), cornerRadius = r)
                     drawRoundRect(Palette.Accent, size = Size(size.width * ((memTotal - memAvail).toFloat() / memTotal), size.height), cornerRadius = r)
                 }
             }
@@ -820,7 +820,7 @@ private fun SliderRow(
             GlyphIcon(glyph, fg, 18.dp, level = level)
             Canvas(Modifier.weight(1f).height(6.dp)) {
                 val r = CornerRadius(size.height / 2)
-                drawRoundRect(Color.White.copy(alpha = 0.12f), cornerRadius = r)
+                drawRoundRect(Palette.Label.copy(alpha = 0.12f), cornerRadius = r)
                 drawRoundRect(Palette.Accent, size = Size(size.width * fraction, size.height), cornerRadius = r)
             }
             BasicText(

@@ -630,6 +630,63 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
                 cornerRadius = CornerRadius(PlateCorner.toPx()),
             )
         }
+
+        // A separate light outline: it rides and fades with the plate and costs only vector draws.
+        val border = AerialSettings.plateBorder
+        if (border != AerialSettings.PLATE_BORDER_NONE && r.width > 12f && r.height > 12f) {
+            val corner = PlateCorner.toPx()
+            fun line(insetDp: Float, widthDp: Float, brush: Brush, strength: Float) {
+                val inset = insetDp.dp.toPx()
+                drawRoundRect(
+                    brush = brush,
+                    topLeft = Offset(r.left + inset, r.top + inset),
+                    size = Size(r.width - inset * 2f, r.height - inset * 2f),
+                    cornerRadius = CornerRadius((corner - inset).coerceAtLeast(1f)),
+                    alpha = alpha * strength,
+                    style = Stroke(widthDp.dp.toPx()),
+                )
+            }
+            when (border) {
+                AerialSettings.PLATE_BORDER_ICE -> {
+                    line(0.8f, 1.4f, Brush.horizontalGradient(listOf(Color(0xFFE8FBFF), Color(0xFF9FDBFF), Color(0xFFFFFFFF))), 0.78f)
+                    line(4.2f, 0.7f, Brush.horizontalGradient(listOf(Color.White, Color(0xFFBFEAFF), Color.White)), 0.30f)
+                }
+                AerialSettings.PLATE_BORDER_AURORA -> {
+                    val aurora = Brush.linearGradient(
+                        listOf(Color(0xFF63F3E5), Color(0xFF66AFFF), Color(0xFFC495FF), Color(0xFFFF9DCB)),
+                        start = Offset(r.left, r.top), end = Offset(r.right, r.bottom),
+                    )
+                    line(0f, 5f, aurora, 0.10f)
+                    line(1f, 1.8f, aurora, 0.88f)
+                }
+                AerialSettings.PLATE_BORDER_METAL -> {
+                    val metal = Brush.linearGradient(
+                        listOf(Color(0xFF7B8794), Color(0xFFF8FCFF), Color(0xFF87939E), Color(0xFFFFFFFF), Color(0xFF77838E)),
+                        start = Offset(r.left, r.top), end = Offset(r.right, r.bottom),
+                    )
+                    line(0f, 4f, metal, 0.10f)
+                    line(1f, 1.6f, metal, 0.78f)
+                }
+                AerialSettings.PLATE_BORDER_GOLD -> {
+                    val gold = Brush.horizontalGradient(listOf(Color(0xFFB98336), Color(0xFFFFE3A1), Color(0xFFD7A858), Color(0xFFFFF0C5)))
+                    line(0f, 5f, gold, 0.11f)
+                    line(1f, 1.6f, gold, 0.86f)
+                }
+                AerialSettings.PLATE_BORDER_ORBIT -> {
+                    line(1f, 0.9f, Brush.horizontalGradient(listOf(Color(0xFF8FE8FF), Color.White, Color(0xFFD4AEFF))), 0.42f)
+                    val points = listOf(
+                        Triple(r.center.x, r.top + 1.dp.toPx(), Color(0xFF8FE8FF)),
+                        Triple(r.right - 1.dp.toPx(), r.center.y, Color(0xFFD4AEFF)),
+                        Triple(r.center.x, r.bottom - 1.dp.toPx(), Color.White),
+                    )
+                    points.forEach { (x, y, colour) ->
+                        drawCircle(colour, 7.dp.toPx(), Offset(x, y), alpha = 0.10f * alpha)
+                        drawCircle(colour, 3.6.dp.toPx(), Offset(x, y), alpha = 0.24f * alpha)
+                        drawCircle(colour, 1.8.dp.toPx(), Offset(x, y), alpha = 0.94f * alpha)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1072,7 +1129,7 @@ fun StatusPill(
         label = stringResource(R.string.cc_title),
     ) { state ->
         LaunchedEffect(state.focused) { onFocused(state.focused) }
-        val fg = if (state.focused) Palette.Accent else Color.White.copy(alpha = 0.92f)
+        val fg = if (state.focused) Palette.Accent else Palette.Label.copy(alpha = 0.92f)
         Row(
             Modifier
                 .graphicsLayer {

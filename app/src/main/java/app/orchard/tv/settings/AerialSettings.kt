@@ -311,6 +311,32 @@ object AerialSettings {
             else -> 0.74f
         }
 
+    /** The colour family of Control Center, Personalize and the status surfaces. */
+    const val SURFACE_DARK = 0
+    const val SURFACE_LIGHT = 1
+    val surfaceStyles = SURFACE_DARK..SURFACE_LIGHT
+    var surfaceStyle by mutableIntStateOf(SURFACE_DARK); private set
+
+    /** A lit outline over the first-row plate, independent of its material. */
+    const val PLATE_BORDER_NONE = 0
+    const val PLATE_BORDER_ICE = 1
+    const val PLATE_BORDER_AURORA = 2
+    const val PLATE_BORDER_METAL = 3
+    const val PLATE_BORDER_GOLD = 4
+    const val PLATE_BORDER_ORBIT = 5
+    val plateBorders = PLATE_BORDER_NONE..PLATE_BORDER_ORBIT
+    var plateBorder by mutableIntStateOf(PLATE_BORDER_NONE); private set
+
+    /** The silhouette and finish of every app tile, without changing the app's own artwork. */
+    const val ICON_NATIVE = 0
+    const val ICON_ROUNDED = 1
+    const val ICON_GLASS = 2
+    const val ICON_NEON = 3
+    const val ICON_PORCELAIN = 4
+    const val ICON_CARBON = 5
+    val iconStyles = ICON_NATIVE..ICON_CARBON
+    var iconStyle by mutableIntStateOf(ICON_NATIVE); private set
+
     /** Compact status icons by default; Detailed brings back names, place and free memory. */
     var statusDetailed by mutableStateOf(false); private set
 
@@ -426,6 +452,9 @@ object AerialSettings {
         pillOnFocusOnly = prefs.getBoolean("pill_on_focus_only", true)
         accentTheme = prefs.getInt("accent_theme", ACCENT_GREEN).takeIf { it in accentThemes } ?: ACCENT_GREEN
         panelStyle = prefs.getInt("panel_style", PANEL_BALANCED).takeIf { it in panelStyles } ?: PANEL_BALANCED
+        surfaceStyle = prefs.getInt("surface_style", SURFACE_DARK).takeIf { it in surfaceStyles } ?: SURFACE_DARK
+        plateBorder = prefs.getInt("plate_border", PLATE_BORDER_NONE).takeIf { it in plateBorders } ?: PLATE_BORDER_NONE
+        iconStyle = prefs.getInt("icon_style", ICON_NATIVE).takeIf { it in iconStyles } ?: ICON_NATIVE
         statusDetailed = prefs.getBoolean("status_detailed", false)
         screensaverClock = prefs.getBoolean("screensaver_clock", true)
         screensaverCaption = prefs.getBoolean("screensaver_caption", true)
@@ -622,6 +651,24 @@ object AerialSettings {
         val chosen = style.takeIf { it in panelStyles } ?: PANEL_BALANCED
         panelStyle = chosen
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("panel_style", chosen) }
+    }
+
+    fun chooseSurfaceStyle(style: Int) {
+        val chosen = style.takeIf { it in surfaceStyles } ?: SURFACE_DARK
+        surfaceStyle = chosen
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("surface_style", chosen) }
+    }
+
+    fun choosePlateBorder(style: Int) {
+        val chosen = style.takeIf { it in plateBorders } ?: PLATE_BORDER_NONE
+        plateBorder = chosen
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("plate_border", chosen) }
+    }
+
+    fun chooseIconStyle(style: Int) {
+        val chosen = style.takeIf { it in iconStyles } ?: ICON_NATIVE
+        iconStyle = chosen
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("icon_style", chosen) }
     }
 
     fun chooseStatusDetailed(on: Boolean) {

@@ -362,6 +362,15 @@ fun WallpaperSheet(
                         ),
                         AerialSettings.panelStyle, AerialSettings::choosePanelStyle,
                     )
+                    Choices(
+                        R.string.st_surface_style, stringResource(R.string.st_surface_style_hint), note,
+                        listOf(
+                            AerialSettings.SURFACE_DARK to R.string.st_surface_dark,
+                            AerialSettings.SURFACE_LIGHT to R.string.st_surface_light,
+                        ),
+                        AerialSettings.surfaceStyle, AerialSettings::chooseSurfaceStyle,
+                        compact = true, perLine = 2,
+                    )
                 }
                 GroupTitle(R.string.st_status_and_clock)
                 Group { note ->
@@ -488,6 +497,20 @@ fun WallpaperSheet(
                             )
                         },
                     )
+                    // The lit outline is independent of the plate's material.
+                    if (AerialSettings.homePlate) Choices(
+                        R.string.st_plate_border, stringResource(R.string.st_plate_border_hint), note,
+                        listOf(
+                            AerialSettings.PLATE_BORDER_NONE to R.string.st_plate_border_none,
+                            AerialSettings.PLATE_BORDER_ICE to R.string.st_plate_border_ice,
+                            AerialSettings.PLATE_BORDER_AURORA to R.string.st_plate_border_aurora,
+                            AerialSettings.PLATE_BORDER_METAL to R.string.st_plate_border_metal,
+                            AerialSettings.PLATE_BORDER_GOLD to R.string.st_plate_border_gold,
+                            AerialSettings.PLATE_BORDER_ORBIT to R.string.st_plate_border_orbit,
+                        ),
+                        AerialSettings.plateBorder, AerialSettings::choosePlateBorder,
+                        compact = true, perLine = 3,
+                    )
                     // Its material, only while there is a plate to give one to.
                     if (AerialSettings.homePlate) Choices(
                         R.string.st_plate_effect, stringResource(R.string.st_plate_effect_hint), note,
@@ -520,6 +543,19 @@ fun WallpaperSheet(
                                 },
                             )
                         },
+                    )
+                    Choices(
+                        R.string.st_icon_style, stringResource(R.string.st_icon_style_hint), note,
+                        listOf(
+                            AerialSettings.ICON_NATIVE to R.string.st_icon_native,
+                            AerialSettings.ICON_ROUNDED to R.string.st_icon_rounded,
+                            AerialSettings.ICON_GLASS to R.string.st_icon_glass,
+                            AerialSettings.ICON_NEON to R.string.st_icon_neon,
+                            AerialSettings.ICON_PORCELAIN to R.string.st_icon_porcelain,
+                            AerialSettings.ICON_CARBON to R.string.st_icon_carbon,
+                        ),
+                        AerialSettings.iconStyle, AerialSettings::chooseIconStyle,
+                        compact = true, perLine = 3,
                     )
                     Choices(
                         R.string.st_names, stringResource(R.string.st_names_hint), note,

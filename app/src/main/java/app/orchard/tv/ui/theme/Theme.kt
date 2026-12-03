@@ -2,6 +2,7 @@ package app.orchard.tv.ui.theme
 
 import android.os.Build
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -26,43 +27,77 @@ fun canvasDensity(metrics: android.util.DisplayMetrics): Float =
 /** tvOS dark appearance. Values follow Apple's system colors for the dark, elevated context. */
 object Palette {
     val Background = Color(0xFF000000)
-    val Label = Color(0xFFFFFFFF)
-    val SecondaryLabel = Color(0x99EBEBF5)
-    val TertiaryLabel = Color(0x4DEBEBF5)
-    val Glass = Color(0xE6202022)
+    // fastTv's panel colours are state: the Appearance page can swap the whole surface family
+    // without restarting Home. The wallpaper and app artwork keep their own colours.
+    private val skinState = mutableIntStateOf(0)
+    val lightPanels: Boolean get() = skinState.value == 1
+
+    private val glassState = mutableStateOf(Color(0xE6202022))
+    val Glass: Color get() = glassState.value
     val Fill = Color(0x2E787880)
     val FillStrong = Color(0x52787880)
-    val Hairline = Color(0x1AFFFFFF)
+    private val hairlineState = mutableStateOf(Color(0x1AFFFFFF))
+    val Hairline: Color get() = hairlineState.value
     val Green = Color(0xFF30D158)
     val Orange = Color(0xFFFF9F0A)
     val Red = Color(0xFFFF453A)
     val Blue = Color(0xFF0A84FF)
 
-    // fastTv's dark console: opaque surfaces, quiet text and one unmistakable green focus.
-    val Ink = Color(0xFF080B09)
-    val Panel = Color(0xFF101511)
-    val Card = Color(0xFF191F1B)
-    val CardFocused = Color(0xFF202A22)
+    private val inkState = mutableStateOf(Color(0xFF080B09))
+    private val panelState = mutableStateOf(Color(0xFF101511))
+    private val cardState = mutableStateOf(Color(0xFF191F1B))
+    private val cardFocusedState = mutableStateOf(Color(0xFF202A22))
+    private val labelState = mutableStateOf(Color(0xFFFFFFFF))
+    private val secondaryLabelState = mutableStateOf(Color(0x99EBEBF5))
+    private val tertiaryLabelState = mutableStateOf(Color(0x4DEBEBF5))
+    val Ink: Color get() = inkState.value
+    val Panel: Color get() = panelState.value
+    val Card: Color get() = cardState.value
+    val CardFocused: Color get() = cardFocusedState.value
+    val Label: Color get() = labelState.value
+    val SecondaryLabel: Color get() = secondaryLabelState.value
+    val TertiaryLabel: Color get() = tertiaryLabelState.value
     private val accentState = mutableStateOf(Color(0xFF48E58A))
     private val accentDimState = mutableStateOf(Color(0xFF244D34))
     val Accent: Color get() = accentState.value
     val AccentDim: Color get() = accentDimState.value
+    private var currentAccent = 0
 
     /** Applied from MainActivity; reading Accent remains ordinary Compose state everywhere. */
     fun applyAccent(theme: Int) {
+        currentAccent = theme
+        val dark = skinState.value == 0
         val (accent, dim) = when (theme) {
-            1 -> Color(0xFF67CFFF) to Color(0xFF24465A)
-            2 -> Color(0xFFFFC66E) to Color(0xFF5C4728)
-            3 -> Color(0xFFC7A0FF) to Color(0xFF483A5E)
-            else -> Color(0xFF48E58A) to Color(0xFF244D34)
+            1 -> if (dark) Color(0xFF67CFFF) to Color(0xFF24465A) else Color(0xFF087EA4) to Color(0xFFDCEBF2)
+            2 -> if (dark) Color(0xFFFFC66E) to Color(0xFF5C4728) else Color(0xFF9A5B00) to Color(0xFFF3E8D6)
+            3 -> if (dark) Color(0xFFC7A0FF) to Color(0xFF483A5E) else Color(0xFF7450A6) to Color(0xFFEAE2F3)
+            else -> if (dark) Color(0xFF48E58A) to Color(0xFF244D34) else Color(0xFF16714A) to Color(0xFFDCE9DF)
         }
         accentState.value = accent
         accentDimState.value = dim
     }
 
+    /** 0 is the dark console; 1 is warm white glass with forest-green selection. */
+    fun applyPanelSkin(skin: Int) {
+        val light = skin == 1
+        skinState.value = if (light) 1 else 0
+        inkState.value = if (light) Color(0xFFF4F2EC) else Color(0xFF080B09)
+        panelState.value = if (light) Color(0xFFE8E6DF) else Color(0xFF101511)
+        cardState.value = if (light) Color(0xFFFFFFFF) else Color(0xFF191F1B)
+        cardFocusedState.value = if (light) Color(0xFFE2EEE5) else Color(0xFF202A22)
+        labelState.value = if (light) Color(0xFF17251C) else Color(0xFFFFFFFF)
+        secondaryLabelState.value = if (light) Color(0xA64B463D) else Color(0x99EBEBF5)
+        tertiaryLabelState.value = if (light) Color(0x735B554A) else Color(0x4DEBEBF5)
+        hairlineState.value = if (light) Color(0x24000000) else Color(0x1AFFFFFF)
+        glassState.value = if (light) Color(0xF2F4F2EC) else Color(0xE6202022)
+        applyAccent(currentAccent)
+    }
+
     /** tvOS draws a focused control as a near-white plate with dark content. */
-    val Focus = Color(0xFFF5F5F7)
-    val OnFocus = Color(0xFF1D1D1F)
+    private val focusState = mutableStateOf(Color(0xFFF5F5F7))
+    private val onFocusState = mutableStateOf(Color(0xFF1D1D1F))
+    val Focus: Color get() = focusState.value
+    val OnFocus: Color get() = onFocusState.value
 }
 
 object Motion {
@@ -101,16 +136,16 @@ val InterText = inter(14f)
 val InterDisplay = inter(32f)
 
 object Type {
-    val Clock = TextStyle(
+    val Clock: TextStyle get() = TextStyle(
         fontFamily = InterDisplay, fontWeight = FontWeight.W700,
         fontSize = 104.sp, letterSpacing = (-0.04).em, color = Palette.Label,
     )
     /** Over and under the large clock: the date, and the weather. */
-    val ClockDate = TextStyle(
+    val ClockDate : TextStyle get() = TextStyle(
         fontFamily = InterDisplay, fontWeight = FontWeight.W600,
         fontSize = 19.sp, letterSpacing = (-0.005).em, color = Palette.Label,
     )
-    val ClockDetail = TextStyle(
+    val ClockDetail : TextStyle get() = TextStyle(
         fontFamily = InterText, fontWeight = FontWeight.W600,
         fontSize = 16.sp, color = Palette.Label,
     )
@@ -119,31 +154,31 @@ object Type {
      * negative tracking made their digits run together at these sizes (#494), so they take the
      * text cut and open tracking. Size is set where used.
      */
-    val SmallClock = TextStyle(
+    val SmallClock : TextStyle get() = TextStyle(
         fontFamily = InterText, fontWeight = FontWeight.W600,
         letterSpacing = 0.05.em, color = Palette.Label,
     )
-    val LargeTitle = TextStyle(
+    val LargeTitle : TextStyle get() = TextStyle(
         fontFamily = InterDisplay, fontWeight = FontWeight.W600,
         fontSize = 26.sp, letterSpacing = (-0.015).em, color = Palette.Label,
     )
-    val Title = TextStyle(
+    val Title : TextStyle get() = TextStyle(
         fontFamily = InterDisplay, fontWeight = FontWeight.W600,
         fontSize = 19.sp, letterSpacing = (-0.01).em, color = Palette.Label,
     )
-    val Headline = TextStyle(
+    val Headline : TextStyle get() = TextStyle(
         fontFamily = InterText, fontWeight = FontWeight.W600,
         fontSize = 15.sp, letterSpacing = (-0.005).em, color = Palette.Label,
     )
-    val Body = TextStyle(
+    val Body : TextStyle get() = TextStyle(
         fontFamily = InterText, fontWeight = FontWeight.W500,
         fontSize = 14.sp, color = Palette.Label,
     )
-    val Callout = TextStyle(
+    val Callout : TextStyle get() = TextStyle(
         fontFamily = InterText, fontWeight = FontWeight.W500,
         fontSize = 13.sp, color = Palette.SecondaryLabel,
     )
-    val Caption = TextStyle(
+    val Caption : TextStyle get() = TextStyle(
         fontFamily = InterText, fontWeight = FontWeight.W500,
         fontSize = 11.sp, letterSpacing = 0.01.em, color = Palette.SecondaryLabel,
     )
