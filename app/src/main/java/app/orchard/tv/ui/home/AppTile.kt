@@ -13,6 +13,7 @@ import android.graphics.Shader
 import android.view.KeyEvent as NativeKeyEvent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloat
@@ -33,8 +34,6 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +66,7 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -118,6 +118,7 @@ import app.orchard.tv.ui.components.smoothRectPath
 import app.orchard.tv.system.DiagLog
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
+import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.ui.components.DiagLayers
 import app.orchard.tv.wallpaper.Wallpapers
@@ -187,6 +188,7 @@ fun AppTile(
     nameOnPlate: Boolean = false,
 ) {
     val reduced = LocalReducedMotion.current
+    val focusStyle = AerialSettings.focusStyle
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
@@ -226,7 +228,7 @@ fun AppTile(
     )
     val lift by liftState
     val ringState = animateFloatAsState(
-        targetValue = if (AerialSettings.focusStyle == FocusStyle.HighContrast) 1f else 0f,
+        targetValue = 1f,
         animationSpec = tween(200, easing = Motion.EaseOut),
         label = "tile-ring",
     )
@@ -243,30 +245,9 @@ fun AppTile(
     // themselves are read only in the layers and draws below. Read in composition, every frame of
     // the springs recomposed the whole tile and threw away its drawing cache.
     val showShadow by remember { derivedStateOf { liftState.value > 0.01f } }
-    // One frame for the whole screen (FocusRing.kt): while it is there, the tile draws none of its
-    // own, so a move from tile to tile slides one sheet of glass rather than blinking two.
-    val focusRing = LocalFocusRingState.current
-    val ringWanted = focusRing != null && AerialSettings.focusStyle == FocusStyle.HighContrast
-    val showFrame by remember(ringWanted) {
-        derivedStateOf { !ringWanted && ringState.value > 0.01f && ringInState.value > 0.01f }
-    }
-    // The frame stays lit while any tile is focused, and fades when the focus leaves the shelf.
-    DisposableEffect(focused, ringWanted) {
-        val on = focused && ringWanted
-        if (on) focusRing?.hold()
-        onDispose { if (on) focusRing?.release() }
-    }
-    val gapPx = with(LocalDensity.current) { FrameGap.toPx() }
-    // Where the frame belongs, read off this tile's own layout. Tiles are placed again on every
-    // frame of a scroll, a reveal or a shrink, so the one layer above is told each time rather than
-    // once per focus move — it springs after whatever it is told, so the frame keeps to the tile.
-    fun reportFrame(rect: Rect) {
-        if (focused && ringWanted) focusRing?.bounds = frameRectOf(rect, gapPx)
-    }
-    // Focus can land on a tile that does not move: the layout then never reports, so say it here.
-    LaunchedEffect(focused, ringWanted) {
-        val b = bounds
-        if (focused && ringWanted && b != null) reportFrame(b)
+    // Each style is a small light mark on this tile, not a frame shared by the row.
+    val showFrame by remember {
+        derivedStateOf { ringState.value > 0.01f && ringInState.value > 0.01f }
     }
 
     // tvOS "jiggle" while the app is being moved.
@@ -276,6 +257,13 @@ fun AppTile(
             // A sine, not a triangle: linear turned back hard at each end and read as a buzz.
             animationSpec = infiniteRepeatable(tween(130, easing = SineEasing), RepeatMode.Reverse),
             label = "jiggle-angle",
+        )
+    } else null
+    val scan = if (focused && focusStyle == FocusStyle.Sweep && !reduced) {
+        rememberInfiniteTransition(label = "focus-scan").animateFloat(
+            initialValue = 0f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1350, easing = LinearEasing), RepeatMode.Restart),
+            label = "focus-scan-position",
         )
     } else null
 
@@ -296,17 +284,7 @@ fun AppTile(
         }
     }
 
-    // One paint for the glass shader: a focused tile draws its face through it on every frame of
-    // the lift, and the paint is reused so the animation allocates nothing.
-    val glassPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
-
-    Box(
-        modifier
-            .size(width, height)
-            // The frame keeps to the tile through every placement — scroll, reveal, shrink — not
-            // only through the move that brought the focus here.
-            .onGloballyPositioned { reportFrame(it.boundsInWindow()) },
-    ) {
+    Box(modifier.size(width, height)) {
         if (showShadow && !AerialSettings.lite && DiagLayers.shows("shadow")) {
             // A lifted tile casts a soft shadow below it, as cards do on tvOS. The system's
             // elevation shadow is too faint to read on a TV; this one is baked, so it costs one
@@ -506,22 +484,7 @@ fun AppTile(
                     val lite = AerialSettings.lite
                     scale(size.width / pw, size.height / ph, pivot = Offset.Zero) {
                         val made = face(pw, ph)
-                        if (made != null) {
-                            // The focused tile is seen through a sheet of glass: the shader bends the
-                            // artwork at the bevel like a lens and slides its colour channels apart,
-                            // the way the liquid glass on iOS 26 does (see GlassRefract). Nothing is
-                            // bent without it: a plain draw keeps the tile look on Android 12 and on
-                            // a driver that refuses the shader.
-                            val glass = if (!lite && lift > 0.01f && AerialSettings.focusStyle == FocusStyle.HighContrast) {
-                                GlassRefract.shader(made, pw, ph, Corner.toPx() * pw / size.width)
-                            } else null
-                            if (glass != null) {
-                                drawIntoCanvas { canvas ->
-                                    glassPaint.shader = glass
-                                    canvas.nativeCanvas.drawRect(0f, 0f, pw.toFloat(), ph.toFloat(), glassPaint)
-                                }
-                            } else drawImage(made)
-                        }
+                        if (made != null) drawImage(made)
                         else {
                             // Cut to the outline here too, not only by the layer: Redmi X50 (MiTV-NSOP0,
                             // Novatek, Android 9) showed the focused tile square-cornered as Back
@@ -555,30 +518,6 @@ fun AppTile(
                     }
                     // A focused tile's rim catches a little more light.
                     if (lift > 0.01f) drawImage(rim, dstSize = full, alpha = 0.08f * lift)
-                    // Liquid glass: as focus lands, a sheen runs along the tile's own edge, just inside
-                    // the frame, so the highlight reads as light travelling on glass rather than a
-                    // painted line (the owner, 2026-12-02). Kept within the tile, so no row clips it.
-                    if (!reduced && lift > 0.01f && AerialSettings.focusStyle == FocusStyle.HighContrast) {
-                        val inset = 2.5.dp.toPx()
-                        drawRoundRect(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = 0.50f * lift),
-                                    Color.White.copy(alpha = 0.14f * lift),
-                                    Color.Transparent,
-                                ),
-                                center = Offset(
-                                    size.width * (-0.10f + 1.25f * ringIn),
-                                    size.height * (0.28f - 0.55f * ringIn),
-                                ),
-                                radius = size.width * 0.8f,
-                            ),
-                            topLeft = Offset(inset, inset),
-                            size = Size(size.width - inset * 2, size.height - inset * 2),
-                            cornerRadius = CornerRadius((Corner.toPx() - inset * 0.5f).coerceAtLeast(1f)),
-                            style = Stroke(4.dp.toPx()),
-                        )
-                    }
                 }
             })
         }
@@ -606,13 +545,79 @@ fun AppTile(
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     },
             ) {
-                // The frame grows out from the tile to its place: drawn at its full gap, pulled in
-                // by what the gap still lacks.
-                val frame = ringFrame(width.roundToPx(), height.roundToPx(), Corner.toPx(), RingGap.toPx(), RingWidth.toPx(), 1.dp.toPx(), AerialSettings.ringStyle)
-                val e = frame.ext - RingGap.toPx() * 0.6f * (1f - ringIn)
-                translate(-e, -e) {
-                    scale((width.toPx() + 2 * e) / frame.image.width, (height.toPx() + 2 * e) / frame.image.height, pivot = Offset.Zero) {
-                        drawImage(frame.image)
+                val ink = FocusInk.color()
+                val stops = FocusInk.stops()
+
+                fun lightBar(x: Float, y: Float, w: Float, h: Float, strength: Float = 1f) {
+                    val bloom = (if (FocusInk.glowing) 11.dp else 8.dp).toPx()
+                    drawRoundRect(
+                        ink.copy(alpha = 0.09f * strength), Offset(x - bloom, y - bloom / 2f),
+                        Size(w + bloom * 2f, h + bloom), CornerRadius((h + bloom) / 2f),
+                    )
+                    drawRoundRect(
+                        ink.copy(alpha = 0.22f * strength), Offset(x - 3.dp.toPx(), y - 2.dp.toPx()),
+                        Size(w + 6.dp.toPx(), h + 4.dp.toPx()), CornerRadius((h + 4.dp.toPx()) / 2f),
+                    )
+                    drawRoundRect(
+                        Brush.horizontalGradient(stops, startX = x, endX = x + w),
+                        Offset(x, y), Size(w, h), CornerRadius(h / 2f), alpha = strength,
+                    )
+                }
+
+                fun sideLight(x: Float, y: Float, h: Float) {
+                    val w = 3.dp.toPx()
+                    drawRoundRect(
+                        ink.copy(alpha = 0.10f), Offset(x - 5.dp.toPx(), y - 6.dp.toPx()),
+                        Size(w + 10.dp.toPx(), h + 12.dp.toPx()), CornerRadius(6.dp.toPx()),
+                    )
+                    drawRoundRect(
+                        ink.copy(alpha = 0.24f), Offset(x - 2.dp.toPx(), y - 2.dp.toPx()),
+                        Size(w + 4.dp.toPx(), h + 4.dp.toPx()), CornerRadius(3.dp.toPx()),
+                    )
+                    drawRoundRect(
+                        Brush.verticalGradient(stops, startY = y, endY = y + h),
+                        Offset(x, y), Size(w, h), CornerRadius(w / 2f),
+                    )
+                }
+
+                when (focusStyle) {
+                    FocusStyle.Underline -> {
+                        val w = size.width * 0.62f
+                        lightBar((size.width - w) / 2f, size.height + 6.dp.toPx(), w, 4.dp.toPx())
+                    }
+                    FocusStyle.Topline -> {
+                        val w = size.width * 0.62f
+                        lightBar((size.width - w) / 2f, -9.dp.toPx(), w, 3.dp.toPx())
+                    }
+                    FocusStyle.Double -> {
+                        val w = size.width * 0.56f
+                        val x = (size.width - w) / 2f
+                        lightBar(x, size.height + 5.dp.toPx(), w, 2.5.dp.toPx(), 0.88f)
+                        lightBar(x, -7.5.dp.toPx(), w, 2.5.dp.toPx(), 0.88f)
+                    }
+                    FocusStyle.Sweep -> {
+                        val w = size.width * 0.74f
+                        val x = (size.width - w) / 2f
+                        lightBar(x, size.height + 7.dp.toPx(), w, 2.dp.toPx(), 0.28f)
+                        val segment = w * 0.22f
+                        val at = x + (w - segment) * (scan?.value ?: 0.5f)
+                        lightBar(at, size.height + 5.dp.toPx(), segment, 4.dp.toPx())
+                    }
+                    FocusStyle.Side -> {
+                        val h = size.height * 0.46f
+                        val y = (size.height - h) / 2f
+                        sideLight(-8.dp.toPx(), y, h)
+                        sideLight(size.width + 5.dp.toPx(), y, h)
+                    }
+                    FocusStyle.Dots -> {
+                        val y = size.height - 12.dp.toPx()
+                        for (i in 0..2) {
+                            val colour = if (stops.size == 3) stops[i] else ink
+                            val x = size.width / 2f + (i - 1) * 18.dp.toPx()
+                            val radius = if (i == 1) 3.5.dp.toPx() else 2.5.dp.toPx()
+                            drawCircle(colour.copy(alpha = if (FocusInk.glowing) 0.16f else 0.10f), radius * 3f, Offset(x, y))
+                            drawCircle(colour.copy(alpha = if (i == 1) 1f else 0.64f), radius, Offset(x, y))
+                        }
                     }
                 }
             }
@@ -639,7 +644,7 @@ fun AppTile(
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                     // Sits just under the lifted tile, and rises into place as it appears.
                     translationY = height.toPx() * (scale - 1f) / 2f - (1f - lift) * 6.dp.toPx() +
-                        if (nameOnPlate) 0f else ring * ringIn * (RingGap + RingWidth).toPx() * scale
+                        if (nameOnPlate) 0f else ring * ringIn * 4.dp.toPx() * scale
                 },
         )
     }

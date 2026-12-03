@@ -84,6 +84,34 @@ internal fun ringColor(style: Int): Color = when (style) {
     AerialSettings.RING_BLACK -> Color(0xFF17181B)
     else -> Color(0xFFF2F9FF)
 }
+
+/**
+ * The inks the focus marks on the apps are drawn with, by [AerialSettings.focusAccent]. Kept apart
+ * from the accent the bars around them use: pastel is a lit three-colour wash, the rest one tint.
+ */
+internal object FocusInk {
+    private val pastel = listOf(Color(0xFFFFB4D8), Color(0xFFC8B6FF), Color(0xFFA9E8DC))
+
+    /** Pastel glows: its bloom is drawn wider and softer than a plain tint's. */
+    val glowing: Boolean get() = AerialSettings.focusAccent == AerialSettings.FOCUS_PASTEL
+
+    fun color(style: Int = AerialSettings.focusAccent): Color = when (style) {
+        AerialSettings.FOCUS_ICE -> Color(0xFFEAF6FF)
+        AerialSettings.FOCUS_NEON -> Color(0xFF4CFFA8)
+        AerialSettings.FOCUS_SUNSET -> Color(0xFFFF9E58)
+        AerialSettings.FOCUS_MINT -> Color(0xFF7BE8D0)
+        AerialSettings.FOCUS_VIOLET -> Color(0xFFB78CFF)
+        AerialSettings.FOCUS_ROSE -> Color(0xFFFFA3B6)
+        AerialSettings.FOCUS_CHAMPAGNE -> Color(0xFFFFD8A2)
+        else -> Color(0xFFEFC6FF)
+    }
+
+    /** The bright core of a bar: a three-colour wash for pastel, a plain tint for the rest. */
+    fun stops(style: Int = AerialSettings.focusAccent): List<Color> =
+        if (style == AerialSettings.FOCUS_PASTEL) pastel
+        else listOf(Color.Transparent, color(style), color(style), Color.Transparent)
+}
+
 /** The frame of a focused tile in window pixels: [FOCUSED_SCALE] of the tile, plus the gap. */
 internal fun frameRectOf(
     bounds: Rect,
@@ -215,7 +243,7 @@ fun FocusRingLayer(state: FocusRingState, modifier: Modifier = Modifier) {
     }
 
     val shadow = remember { Color.Black }
-    val rim = ringColor(AerialSettings.ringStyle)
+    val rim = FocusInk.color()
     Canvas(
         modifier.onGloballyPositioned { origin = it.boundsInWindow().topLeft },
     ) {

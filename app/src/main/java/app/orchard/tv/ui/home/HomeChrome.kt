@@ -1082,7 +1082,7 @@ fun StatusPill(
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 }
                 .clip(RoundedCornerShape(18.dp))
-                .background(Palette.Ink.copy(alpha = if (state.focused) 0.42f else 0.16f))
+                .background(Palette.Ink.copy(alpha = if (state.focused) (AerialSettings.panelAlpha + 0.04f).coerceAtMost(0.96f) else AerialSettings.panelAlpha))
                 .smoothBorder(
                     if (state.focused) 1.5.dp else 1.dp,
                     if (state.focused) Palette.Accent.copy(alpha = 0.9f) else Color.Transparent,

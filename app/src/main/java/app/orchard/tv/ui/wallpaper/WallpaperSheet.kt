@@ -545,26 +545,53 @@ fun WallpaperSheet(
                 Group { note ->
                     Choices(
                         R.string.st_focus_style, null, note,
-                        listOf(FocusStyle.HighContrast to R.string.st_focus_high, FocusStyle.Standard to R.string.st_focus_standard),
-                        AerialSettings.focusStyle, AerialSettings::chooseFocusStyle, first = true,
-                        hintOf = { stringResource(if (it == FocusStyle.HighContrast) R.string.st_focus_high_hint else R.string.st_focus_standard_hint) },
-                    )
-                    // The glass frame's colour: the same nine panes the plate under the row offers.
-                    Choices(
-                        R.string.st_ring, stringResource(R.string.st_ring_hint), note,
                         listOf(
-                            AerialSettings.RING_ICE to R.string.st_ring_ice,
-                            AerialSettings.RING_WHITE to R.string.st_ring_white,
-                            AerialSettings.RING_WARM to R.string.st_ring_warm,
-                            AerialSettings.RING_GOLD to R.string.st_ring_gold,
-                            AerialSettings.RING_MIST to R.string.st_ring_mist,
-                            AerialSettings.RING_SMOKE to R.string.st_ring_smoke,
-                            AerialSettings.RING_GRAPHITE to R.string.st_ring_graphite,
-                            AerialSettings.RING_NAVY to R.string.st_ring_navy,
-                            AerialSettings.RING_BLACK to R.string.st_ring_black,
+                            FocusStyle.Underline to R.string.st_focus_underline,
+                            FocusStyle.Topline to R.string.st_focus_topline,
+                            FocusStyle.Double to R.string.st_focus_double,
+                            FocusStyle.Sweep to R.string.st_focus_sweep,
+                            FocusStyle.Side to R.string.st_focus_side,
+                            FocusStyle.Dots to R.string.st_focus_dots,
                         ),
-                        AerialSettings.ringStyle, AerialSettings::chooseRingStyle,
-                        compact = true, perLine = 5,
+                        AerialSettings.focusStyle, AerialSettings::chooseFocusStyle, first = true,
+                        compact = true, perLine = 3,
+                        hintOf = {
+                            stringResource(
+                                when (it) {
+                                    FocusStyle.Underline -> R.string.st_focus_underline_hint
+                                    FocusStyle.Topline -> R.string.st_focus_topline_hint
+                                    FocusStyle.Double -> R.string.st_focus_double_hint
+                                    FocusStyle.Sweep -> R.string.st_focus_sweep_hint
+                                    FocusStyle.Side -> R.string.st_focus_side_hint
+                                    FocusStyle.Dots -> R.string.st_focus_dots_hint
+                                },
+                            )
+                        },
+                    )
+                    Choices(
+                        R.string.st_focus_accent, stringResource(R.string.st_focus_accent_hint), note,
+                        listOf(
+                            AerialSettings.FOCUS_PASTEL to R.string.st_focus_accent_pastel,
+                            AerialSettings.FOCUS_ICE to R.string.st_focus_accent_ice,
+                            AerialSettings.FOCUS_NEON to R.string.st_focus_accent_neon,
+                            AerialSettings.FOCUS_SUNSET to R.string.st_focus_accent_sunset,
+                            AerialSettings.FOCUS_MINT to R.string.st_focus_accent_mint,
+                            AerialSettings.FOCUS_VIOLET to R.string.st_focus_accent_violet,
+                            AerialSettings.FOCUS_ROSE to R.string.st_focus_accent_rose,
+                            AerialSettings.FOCUS_CHAMPAGNE to R.string.st_focus_accent_champagne,
+                        ),
+                        AerialSettings.focusAccent, AerialSettings::chooseFocusAccent,
+                        compact = true, perLine = 4,
+                        swatches = mapOf(
+                            AerialSettings.FOCUS_PASTEL to Color(0xFFEFC6FF),
+                            AerialSettings.FOCUS_ICE to Color(0xFFEAF6FF),
+                            AerialSettings.FOCUS_NEON to Color(0xFF4CFFA8),
+                            AerialSettings.FOCUS_SUNSET to Color(0xFFFF9E58),
+                            AerialSettings.FOCUS_MINT to Color(0xFF7BE8D0),
+                            AerialSettings.FOCUS_VIOLET to Color(0xFFB78CFF),
+                            AerialSettings.FOCUS_ROSE to Color(0xFFFFA3B6),
+                            AerialSettings.FOCUS_CHAMPAGNE to Color(0xFFFFD8A2),
+                        ),
                     )
                 }
 

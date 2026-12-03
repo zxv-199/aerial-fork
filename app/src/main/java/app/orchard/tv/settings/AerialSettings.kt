@@ -17,15 +17,16 @@ import java.security.MessageDigest
 /**
  * How the focused app shows itself, named after tvOS's Accessibility > Increase Contrast > Focus Style.
  *
- * tvOS's standard focus relies on the Siri Remote's touch surface: the icon tilts with the thumb, and
- * that motion is what the eye follows. With the D-pad remotes these TVs ship with, the icon only
- * grows, and owners lost track of it. High Contrast adds a white frame and is the default here.
+ * D-pad remotes need a clear mark that survives every wallpaper. The owner chose light marks only
+ * (2026-12-03): bars, rails, side cursors and three small signal dots, in their own focus colour.
  */
 enum class FocusStyle(val key: String) {
-    Standard("standard"), HighContrast("high_contrast");
+    Underline("underline"), Topline("topline"), Double("double"), Sweep("sweep"), Side("side"), Dots("dots");
 
     companion object {
-        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: HighContrast
+        // The white-frame styles of 0.14/0.15 are gone (the owner, 2026-12-03: bars only); a TV that
+        // still has one stored falls back to the first bar.
+        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Underline
     }
 }
 
@@ -75,10 +76,10 @@ object AerialSettings {
     private var started = false
     private lateinit var app: Context
 
-    private var chosenFocusStyle by mutableStateOf(FocusStyle.HighContrast)
+    private var chosenFocusStyle by mutableStateOf(FocusStyle.Underline)
 
-    /** The style chosen; always the white frame in Elders mode (Restricted), where it is easiest to see (#969). */
-    val focusStyle: FocusStyle get() = if (Restricted.active && Restricted.kind == RestrictedKind.Elders) FocusStyle.HighContrast else chosenFocusStyle
+    /** The style chosen; always the brightest bar in Elders mode (Restricted), where it is easiest to see (#969). */
+    val focusStyle: FocusStyle get() = if (Restricted.active && Restricted.kind == RestrictedKind.Elders) FocusStyle.Underline else chosenFocusStyle
 
 
     /**
@@ -189,6 +190,30 @@ object AerialSettings {
      * they are; only the pane's colour moves.
      */
     var ringStyle by mutableIntStateOf(RING_ICE); private set
+
+    /**
+     * The colour of the focus marks on the apps themselves (the owner, 2026-12-03: "a focus colour of
+     * its own, pastel and glowing and the like"). Kept apart from [accentTheme], which is the colour
+     * of the bars around them: the status pill, the control centre, selection marks.
+     */
+    var focusAccent by mutableIntStateOf(FOCUS_PASTEL); private set
+
+    const val FOCUS_PASTEL = 0
+    const val FOCUS_ICE = 1
+    const val FOCUS_NEON = 2
+    const val FOCUS_SUNSET = 3
+    const val FOCUS_MINT = 4
+    const val FOCUS_VIOLET = 5
+    const val FOCUS_ROSE = 6
+    const val FOCUS_CHAMPAGNE = 7
+
+    val focusAccents = FOCUS_PASTEL..FOCUS_CHAMPAGNE
+
+    fun chooseFocusAccent(style: Int) {
+        val chosen = style.takeIf { it in focusAccents } ?: FOCUS_PASTEL
+        focusAccent = chosen
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("focus_accent", chosen) }
+    }
 
     /** The frame's colour: cool white, or one of the panes, see [ringStyle]. */
     const val RING_ICE = 0
@@ -364,6 +389,7 @@ object AerialSettings {
         app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         chosenFocusStyle = FocusStyle.of(prefs.getString("focus_style", null))
+        focusAccent = prefs.getInt("focus_accent", FOCUS_PASTEL).takeIf { it in focusAccents } ?: FOCUS_PASTEL
         pinnedSources = prefs.getStringSet("pinned_sources", null)?.toSet() ?: emptySet()
         hiddenSources = prefs.getStringSet("hidden_sources", null)?.toSet() ?: emptySet()
         cecSwitch = prefs.getBoolean("cec_switch", false)
