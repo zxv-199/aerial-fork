@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -299,17 +300,19 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
     /** The rows on the shelf, over the plate: the top row, and in two-row mode the second too. */
     val shelfRows = if (oneRow) 1 else 2
 
-    fun slot(index: Int, onTop: Boolean): Pair<Dp, Dp> {
+    /** Dp and not a Pair: called for every tile on every frame of a scroll, and a Pair boxes three
+     * objects each call, where a DpOffset is a value class and allocates nothing. */
+    fun slot(index: Int, onTop: Boolean): DpOffset {
         val row = index / columns
         val y = when {
             row == 1 && onTop && shelfRows > 1 -> topRowY + shelfSecond
             else -> topRowY + pitchY * row + if (row > 0 && onTop) firstGap else 0.dp
         }
-        return Pair(margin + pitchX * (index % columns), y)
+        return DpOffset(margin + pitchX * (index % columns), y)
     }
 
     /** The shrunk top row's slot: centred on the plate, its tiles level with the row's middle. */
-    fun shelfSlot(index: Int): Pair<Dp, Dp> = Pair(
+    fun shelfSlot(index: Int): DpOffset = DpOffset(
         shelfStartX + (shelfTileW + shelfGap) * (index % columns),
         topRowY + (tileH - shelfTileH) / 2,
     )
@@ -1016,14 +1019,14 @@ fun HomeScreen(
                             val grid = metrics.slot(index, onTop = false)
                             with(density) {
                                 IntOffset(
-                                    lerp(shelfXY.first, grid.first, k).roundToPx(),
-                                    lerp(shelfXY.second, grid.second, k).roundToPx(),
+                                    lerp(shelfXY.x, grid.x, k).roundToPx(),
+                                    lerp(shelfXY.y, grid.y, k).roundToPx(),
                                 )
                             }
                         } else {
                             // Every other tile walks between rows with the focus: a spring there
                             // still reads better than a step.
-                            val from = with(density) { IntOffset(shelfXY.first.roundToPx(), shelfXY.second.roundToPx()) }
+                            val from = with(density) { IntOffset(shelfXY.x.roundToPx(), shelfXY.y.roundToPx()) }
                             animateIntOffsetAsState(from, spring(dampingRatio = 1f, stiffness = 240f), label = "slot").value
                         }
                         val saverFade = { ((toSaver.value - 0.05f * (index % columns)) / 0.6f).coerceIn(0f, 1f) }

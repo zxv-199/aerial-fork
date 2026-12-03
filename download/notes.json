@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "v": "0.29",
+      "zh": [
+        "桌面图标槽位计算改为无装箱的值类型，每帧不再产生临时对象，滚动时的瞬时卡顿尖峰更少",
+        "功能与设置项完全不变，画面与交互无任何差别",
+        "版本号 0.29（versionCode 206）"
+      ],
+      "en": [
+        "Tile slot geometry now uses an allocation-free value type, so scrolling no longer creates temporary objects every frame and stall spikes are rarer",
+        "No features or settings changed; the look and interaction are identical",
+        "Version 0.29 (versionCode 206)"
+      ]
+    },
+    {
       "v": "0.28",
       "zh": [
         "桌面时钟、日期与天气文字固定为白色并加深阴影，深色壁纸上不再出现黑字黑底",
