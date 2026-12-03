@@ -76,7 +76,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -357,14 +359,16 @@ fun WallpaperSheet(
                             AerialSettings.ACCENT_ICE to R.string.st_accent_ice,
                             AerialSettings.ACCENT_GOLD to R.string.st_accent_gold,
                             AerialSettings.ACCENT_VIOLET to R.string.st_accent_violet,
+                            AerialSettings.ACCENT_RAINBOW to R.string.st_accent_rainbow,
                         ),
                         AerialSettings.accentTheme, AerialSettings::chooseAccentTheme,
-                        compact = true, perLine = 4,
+                        compact = true, perLine = 5,
                         swatches = mapOf(
-                            AerialSettings.ACCENT_GREEN to Color(0xFF48E58A),
-                            AerialSettings.ACCENT_ICE to Color(0xFF67CFFF),
-                            AerialSettings.ACCENT_GOLD to Color(0xFFFFC66E),
-                            AerialSettings.ACCENT_VIOLET to Color(0xFFC7A0FF),
+                            AerialSettings.ACCENT_GREEN to SolidColor(Color(0xFF48E58A)),
+                            AerialSettings.ACCENT_ICE to SolidColor(Color(0xFF67CFFF)),
+                            AerialSettings.ACCENT_GOLD to SolidColor(Color(0xFFFFC66E)),
+                            AerialSettings.ACCENT_VIOLET to SolidColor(Color(0xFFC7A0FF)),
+                            AerialSettings.ACCENT_RAINBOW to Brush.horizontalGradient(Palette.Rainbow),
                         ),
                     )
                     Choices(
@@ -609,11 +613,10 @@ fun WallpaperSheet(
                         R.string.st_focus_style, null, note,
                         listOf(
                             FocusStyle.Underline to R.string.st_focus_underline,
-                            FocusStyle.Topline to R.string.st_focus_topline,
-                            FocusStyle.Double to R.string.st_focus_double,
                             FocusStyle.Sweep to R.string.st_focus_sweep,
-                            FocusStyle.Side to R.string.st_focus_side,
-                            FocusStyle.Dots to R.string.st_focus_dots,
+                            FocusStyle.Corners to R.string.st_focus_corners,
+                            FocusStyle.Halo to R.string.st_focus_halo,
+                            FocusStyle.Orbit to R.string.st_focus_orbit,
                         ),
                         AerialSettings.focusStyle, AerialSettings::chooseFocusStyle, first = true,
                         compact = true, perLine = 3,
@@ -621,11 +624,10 @@ fun WallpaperSheet(
                             stringResource(
                                 when (it) {
                                     FocusStyle.Underline -> R.string.st_focus_underline_hint
-                                    FocusStyle.Topline -> R.string.st_focus_topline_hint
-                                    FocusStyle.Double -> R.string.st_focus_double_hint
                                     FocusStyle.Sweep -> R.string.st_focus_sweep_hint
-                                    FocusStyle.Side -> R.string.st_focus_side_hint
-                                    FocusStyle.Dots -> R.string.st_focus_dots_hint
+                                    FocusStyle.Corners -> R.string.st_focus_corners_hint
+                                    FocusStyle.Halo -> R.string.st_focus_halo_hint
+                                    FocusStyle.Orbit -> R.string.st_focus_orbit_hint
                                 },
                             )
                         },
@@ -645,14 +647,14 @@ fun WallpaperSheet(
                         AerialSettings.focusAccent, AerialSettings::chooseFocusAccent,
                         compact = true, perLine = 4,
                         swatches = mapOf(
-                            AerialSettings.FOCUS_PASTEL to Color(0xFFEFC6FF),
-                            AerialSettings.FOCUS_ICE to Color(0xFFEAF6FF),
-                            AerialSettings.FOCUS_NEON to Color(0xFF4CFFA8),
-                            AerialSettings.FOCUS_SUNSET to Color(0xFFFF9E58),
-                            AerialSettings.FOCUS_MINT to Color(0xFF7BE8D0),
-                            AerialSettings.FOCUS_VIOLET to Color(0xFFB78CFF),
-                            AerialSettings.FOCUS_ROSE to Color(0xFFFFA3B6),
-                            AerialSettings.FOCUS_CHAMPAGNE to Color(0xFFFFD8A2),
+                            AerialSettings.FOCUS_PASTEL to Brush.horizontalGradient(listOf(Color(0xFFFFB4D8), Color(0xFFC8B6FF), Color(0xFFA9E8DC))),
+                            AerialSettings.FOCUS_ICE to SolidColor(Color(0xFFEAF6FF)),
+                            AerialSettings.FOCUS_NEON to SolidColor(Color(0xFF4CFFA8)),
+                            AerialSettings.FOCUS_SUNSET to SolidColor(Color(0xFFFF9E58)),
+                            AerialSettings.FOCUS_MINT to SolidColor(Color(0xFF7BE8D0)),
+                            AerialSettings.FOCUS_VIOLET to SolidColor(Color(0xFFB78CFF)),
+                            AerialSettings.FOCUS_ROSE to SolidColor(Color(0xFFFFA3B6)),
+                            AerialSettings.FOCUS_CHAMPAGNE to SolidColor(Color(0xFFFFD8A2)),
                         ),
                     )
                 }
@@ -1328,9 +1330,14 @@ private fun RailItem(
         animationSpec = tween(300, easing = Motion.EaseOut),
         label = "rail-background",
     )
+    val rainbowRail = Palette.accentIsRainbow && selected
     val edge by animateColorAsState(
         targetValue = if (focused) {
-            if (light && selected) Palette.Ink.copy(alpha = 0.72f) else Palette.Accent
+            when {
+                rainbowRail && light -> Color(0x9917251C)
+                light && selected -> Palette.Ink.copy(alpha = 0.72f)
+                else -> Palette.Accent
+            }
         } else Color.Transparent,
         animationSpec = tween(260, easing = Motion.EaseOut),
         label = "rail-edge",
@@ -1345,19 +1352,31 @@ private fun RailItem(
             // row lost the race to the second one and the first setting was skipped.
             .focusProperties { if (rightFocus != null) right = rightFocus }
             .clip(RoundedCornerShape(if (light) 16.dp else 8.dp))
-            .background(background)
+            .then(
+                if (rainbowRail) {
+                    // The selected page keeps a seven-colour wash even after focus moves right;
+                    // while focused it is as vivid as the single-colour themes' filled pill.
+                    val alpha = if (light && focused) 0.96f else if (light) 0.42f else 0.36f
+                    Modifier.background(Brush.horizontalGradient(Palette.Rainbow.map { it.copy(alpha = alpha) }))
+                } else {
+                    Modifier.background(background)
+                },
+            )
             .smoothBorder(if (focused) 2.dp else 0.dp, edge, if (light) 16.dp else 8.dp)
             .drawBehind {
-                if (light && selected && focused) {
+                if (light && selected && focused && !rainbowRail) {
                     drawRect(Color.Black.copy(alpha = 0.10f * arrival))
                 }
                 if (selected && !light) {
                     val stripeHeight = 22.dp.toPx()
-                    drawRect(
-                        Palette.Accent,
-                        topLeft = androidx.compose.ui.geometry.Offset(0f, (size.height - stripeHeight) / 2f),
-                        size = Size(3.dp.toPx(), stripeHeight),
-                    )
+                    val stripeTop = (size.height - stripeHeight) / 2f
+                    val stripeSize = Size(3.dp.toPx(), stripeHeight)
+                    val stripeAt = androidx.compose.ui.geometry.Offset(0f, stripeTop)
+                    if (rainbowRail) {
+                        drawRect(Brush.verticalGradient(Palette.Rainbow), stripeAt, stripeSize)
+                    } else {
+                        drawRect(Palette.Accent, stripeAt, stripeSize)
+                    }
                 }
             }
             .onFocusChanged {
@@ -1372,6 +1391,8 @@ private fun RailItem(
         contentAlignment = Alignment.CenterStart,
     ) {
         val contentColor = when {
+            rainbowRail && light -> Color(0xFF17251C)
+            rainbowRail -> Palette.Label
             light && focused -> Palette.Ink
             light && selected -> Palette.Accent
             selected || focused -> Palette.Accent
@@ -1387,7 +1408,7 @@ private fun RailItem(
                 modifier = Modifier.weight(1f),
             )
             // The current page carries a chevron at the end of its pill, as the reference does.
-            if (light && selected) GlyphIcon(Glyph.ChevronRight, if (focused) Palette.Ink else Palette.Accent, 16.dp)
+            if (light && selected) GlyphIcon(Glyph.ChevronRight, contentColor, 16.dp)
         }
     }
 }
@@ -1524,8 +1545,8 @@ private fun <T> Choices(
     compact: Boolean = false,
     /** Chips per line; more than one line when the row offers many values. */
     perLine: Int = 0,
-    /** Optional color dot, used by the accent picker. */
-    swatches: Map<T, Color>? = null,
+    /** Optional solid or gradient dot, used by the two colour pickers. */
+    swatches: Map<T, Brush>? = null,
 ) {
     var focusedValue by remember { mutableStateOf<T?>(null) }
     val rowHint = if (hintOf != null) hintOf(focusedValue ?: current) else hint
@@ -1608,7 +1629,7 @@ private fun Chip(
     compact: Boolean = false,
     rowStart: Boolean = false,
     rowEnd: Boolean = false,
-    swatch: Color? = null,
+    swatch: Brush? = null,
     onClick: () -> Unit,
 ) {
     val rail = LocalRailFocus.current
@@ -1636,7 +1657,13 @@ private fun Chip(
             Modifier
                 .clip(RoundedCornerShape(10.dp))
                 .background(bg)
-                .smoothBorder(if (state.focused || on) 2.dp else 1.dp, if (state.focused || on) Palette.Accent else Palette.Hairline, 10.dp)
+                .then(
+                    if (Palette.accentIsRainbow && (state.focused || on)) {
+                        Modifier.smoothBorder(2.dp, Palette.Rainbow, 10.dp)
+                    } else {
+                        Modifier.smoothBorder(if (state.focused || on) 2.dp else 1.dp, if (state.focused || on) Palette.Accent else Palette.Hairline, 10.dp)
+                    },
+                )
                 .height(42.dp)
                 .padding(horizontal = if (compact) 15.dp else 20.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1646,7 +1673,14 @@ private fun Chip(
                 Box(Modifier.size(10.dp).clip(CircleShape).background(swatch))
             }
             if (on) GlyphIcon(Glyph.Check, fg, 14.dp)
-            BasicText(label, style = Type.Body.copy(color = fg))
+            BasicText(
+                label,
+                style = if (Palette.accentIsRainbow && (state.focused || on) && !Palette.lightPanels) {
+                    Type.Body.copy(brush = Palette.AccentBrush)
+                } else {
+                    Type.Body.copy(color = fg)
+                },
+            )
         }
     }
 }

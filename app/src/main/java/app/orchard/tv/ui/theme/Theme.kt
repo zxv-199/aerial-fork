@@ -5,7 +5,9 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -62,15 +64,26 @@ object Palette {
     val Accent: Color get() = accentState.value
     val AccentDim: Color get() = accentDimState.value
     private var currentAccent = 0
+    private val rainbowState = mutableStateOf(false)
+
+    /** Seven clearly separated hues, shared by the swatch, borders and progress lights. */
+    val Rainbow = listOf(
+        Color(0xFFFF5F6D), Color(0xFFFF9F43), Color(0xFFFFD93D), Color(0xFF4FE38A),
+        Color(0xFF45DDF5), Color(0xFF5B8CFF), Color(0xFFC77DFF),
+    )
+    val accentIsRainbow: Boolean get() = rainbowState.value
+    val AccentBrush: Brush get() = if (accentIsRainbow) Brush.horizontalGradient(Rainbow) else SolidColor(Accent)
 
     /** Applied from MainActivity; reading Accent remains ordinary Compose state everywhere. */
     fun applyAccent(theme: Int) {
         currentAccent = theme
+        rainbowState.value = theme == 4
         val dark = skinState.value == 0
         val (accent, dim) = when (theme) {
             1 -> if (dark) Color(0xFF67CFFF) to Color(0xFF24465A) else Color(0xFF087EA4) to Color(0xFFDCEBF2)
             2 -> if (dark) Color(0xFFFFC66E) to Color(0xFF5C4728) else Color(0xFF9A5B00) to Color(0xFFF3E8D6)
             3 -> if (dark) Color(0xFFC7A0FF) to Color(0xFF483A5E) else Color(0xFF7450A6) to Color(0xFFEAE2F3)
+            4 -> if (dark) Color(0xFFE8C8FF) to Color(0xFF493754) else Color(0xFF76508C) to Color(0xFFEDE4F2)
             else -> if (dark) Color(0xFF48E58A) to Color(0xFF244D34) else Color(0xFF16714A) to Color(0xFFDCE9DF)
         }
         accentState.value = accent

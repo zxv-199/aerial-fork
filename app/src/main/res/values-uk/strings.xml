@@ -163,6 +163,17 @@
     <string name="st_focus_standard">Стандартний</string>
     <string name="st_focus_high_hint">Біла рамка навколо вибраного застосунку, добре помітна з іншого кінця кімнати.</string>
     <string name="st_focus_standard_hint">Як на Apple TV з коробки: вибраний застосунок лише трохи підіймається.</string>
+    <string name="st_accent_rainbow">Веселка</string>
+    <string name="st_focus_underline">Нижня смуга</string>
+    <string name="st_focus_underline_hint">М’яка світлова смуга під вибраним застосунком.</string>
+    <string name="st_focus_sweep">Сканувальна смуга</string>
+    <string name="st_focus_sweep_hint">Яскравий сегмент рухається зліва направо нижньою смугою.</string>
+    <string name="st_focus_corners">Світлові кути</string>
+    <string name="st_focus_corners_hint">Чотири світлові кутники позначають вибраний застосунок.</string>
+    <string name="st_focus_halo">Неонове сяйво</string>
+    <string name="st_focus_halo_hint">М’яке сяйво й градієнтна рамка навколо застосунку.</string>
+    <string name="st_focus_orbit">Орбітальні дуги</string>
+    <string name="st_focus_orbit_hint">Дві світлові дуги із зірковими точками обрамляють застосунок.</string>
     <string name="st_effects">Ефекти</string>
     <string name="st_effects_auto">Авто</string>
     <string name="st_effects_full">Повні</string>

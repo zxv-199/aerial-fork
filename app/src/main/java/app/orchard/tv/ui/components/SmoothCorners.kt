@@ -2,6 +2,7 @@ package app.orchard.tv.ui.components
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.BitmapShader
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -17,6 +18,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.createBitmap
@@ -119,6 +121,33 @@ fun Modifier.smoothBorder(width: Dp, color: Color, radius: Dp): Modifier = drawW
     onDrawWithContent {
         drawContent()
         if (ring != null) drawImage(ring, dstSize = IntSize(w, h), colorFilter = tint)
+    }
+}
+
+/**
+ * A seven-colour border, baked once per size like the solid one above. Keeping the gradient in the
+ * bitmap avoids a GPU path or an offscreen compositing layer on every focused control.
+ */
+fun Modifier.smoothBorder(width: Dp, colors: List<Color>, radius: Dp): Modifier = drawWithCache {
+    val w = size.width.roundToInt()
+    val h = size.height.roundToInt()
+    val ring = if (w > 0 && h > 0 && colors.isNotEmpty()) {
+        createBitmap(w, h).also { bitmap ->
+            val canvas = Canvas(bitmap)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, 0f, w.toFloat(), 0f, colors.map { it.toArgb() }.toIntArray(), null, Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+            paint.shader = null
+            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+            canvas.drawBitmap(smoothRing(w, h, radius.toPx(), width.toPx()), 0f, 0f, paint)
+        }.frozen().asImageBitmap()
+    } else null
+    onDrawWithContent {
+        drawContent()
+        if (ring != null) drawImage(ring, dstSize = IntSize(w, h))
     }
 }
 

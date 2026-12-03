@@ -163,6 +163,17 @@
     <string name="st_focus_standard">Стандартты</string>
     <string name="st_focus_high_hint">Таңдалған қолданбаның айналасындағы ақ жақтау, бөлменің арғы шетінен де жақсы көрінеді.</string>
     <string name="st_focus_standard_hint">Apple TV-дің бастапқы күйіндей: таңдалған қолданба тек көтеріледі.</string>
+    <string name="st_accent_rainbow">Кемпірқосақ</string>
+    <string name="st_focus_underline">Төменгі жарық жолағы</string>
+    <string name="st_focus_underline_hint">Таңдалған қолданбаның астындағы жұмсақ жарық жолағы.</string>
+    <string name="st_focus_sweep">Сканерленетін жолақ</string>
+    <string name="st_focus_sweep_hint">Жарық бөлігі төменгі жолақта солдан оңға қарай жүреді.</string>
+    <string name="st_focus_corners">Жарық бұрыштар</string>
+    <string name="st_focus_corners_hint">Төрт жарық бұрыш таңдалған қолданбаны белгілейді.</string>
+    <string name="st_focus_halo">Неон ореолы</string>
+    <string name="st_focus_halo_hint">Қолданбаның айналасында жұмсақ жарық пен градиент жақтау.</string>
+    <string name="st_focus_orbit">Орбита доғалары</string>
+    <string name="st_focus_orbit_hint">Екі жарық доғасы мен жұлдыз нүктелері қолданбаны қоршайды.</string>
     <string name="st_effects">Эффекттер</string>
     <string name="st_effects_auto">Авто</string>
     <string name="st_effects_full">Толық</string>

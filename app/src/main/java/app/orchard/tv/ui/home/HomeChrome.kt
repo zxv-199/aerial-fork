@@ -1148,6 +1148,11 @@ fun StatusPill(
                 .clip(RoundedCornerShape(18.dp))
                 // Borderless, lightly frosted white plate; the wallpaper still shows faintly through.
                 .background(Color.White.copy(alpha = if (state.focused) 0.90f else 0.76f))
+                .then(
+                    if (Palette.accentIsRainbow && state.focused) {
+                        Modifier.smoothBorder(1.5.dp, Palette.Rainbow, 18.dp)
+                    } else Modifier,
+                )
                 .height(36.dp)
                 .padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically,

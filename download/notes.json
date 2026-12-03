@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "v": "0.31",
+      "zh": [
+        "状态栏主题色新增「七彩斑斓」：红、橙、黄、绿、青、蓝、紫七色渐变，左侧栏、选项色点、聚焦描边和状态控件同步呈现",
+        "浅色品牌侧栏当前页使用七色渐变底，焦点移走后保留淡彩标记；深色控制台侧栏同步加入七色底与竖条",
+        "焦点样式保留「底部光条」「扫描光条」，新增「星角光标」「霓虹光环」「星轨双弧」；旧样式偏好自动回退到底部光条",
+        "七彩连续圆角描边按尺寸预烘焙，避免给电视 GPU 增加逐帧路径绘制负担",
+        "版本号 0.31（versionCode 208）"
+      ],
+      "en": [
+        "Adds Rainbow to the status-bar accent themes: a seven-color red, orange, yellow, green, cyan, blue and violet gradient shared by the rail, swatches, focus outlines and status controls",
+        "The current page in the light brand rail uses a vivid rainbow fill and retains a soft rainbow marker after focus leaves; the dark console rail gains a matching wash and stripe",
+        "Keeps Underline and Sweep focus styles and adds Corner Stars, Neon Halo and Orbit Arcs; removed legacy styles fall back to Underline",
+        "Rainbow smooth-corner outlines are pre-baked by size to avoid per-frame path rendering on TV GPUs",
+        "Version 0.31 (versionCode 208)"
+      ]
+    },
+    {
       "v": "0.30",
       "zh": [
         "上下切换时图标放大缩小更平缓：时长加长到 420ms，缓动改为更柔和的对称曲线",

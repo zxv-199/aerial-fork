@@ -74,6 +74,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -433,7 +434,12 @@ private fun MainPage(
                 Canvas(Modifier.fillMaxWidth().height(5.dp)) {
                     val r = CornerRadius(size.height / 2)
                     drawRoundRect(Palette.Label.copy(alpha = 0.12f), cornerRadius = r)
-                    drawRoundRect(Palette.Accent, size = Size(size.width * ((memTotal - memAvail).toFloat() / memTotal), size.height), cornerRadius = r)
+                    val used = Size(size.width * ((memTotal - memAvail).toFloat() / memTotal), size.height)
+                    if (Palette.accentIsRainbow) {
+                        drawRoundRect(Brush.horizontalGradient(Palette.Rainbow, startX = 0f, endX = used.width.coerceAtLeast(1f)), size = used, cornerRadius = r)
+                    } else {
+                        drawRoundRect(Palette.Accent, size = used, cornerRadius = r)
+                    }
                 }
             }
         }
@@ -700,7 +706,13 @@ private fun TileButton(
                 .height(78.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(if (state.focused) Palette.CardFocused.copy(alpha = (AerialSettings.panelAlpha + 0.04f).coerceAtMost(0.96f)) else Palette.Card.copy(alpha = AerialSettings.panelAlpha * 0.73f))
-                .smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) Palette.Accent else Palette.Hairline, 12.dp)
+                .then(
+                    if (Palette.accentIsRainbow && state.focused) {
+                        Modifier.smoothBorder(2.dp, Palette.Rainbow, 12.dp)
+                    } else {
+                        Modifier.smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) Palette.Accent else Palette.Hairline, 12.dp)
+                    },
+                )
                 .padding(horizontal = 5.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -743,7 +755,13 @@ private fun PanelAction(
                 .height(46.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(if (state.focused) Palette.CardFocused.copy(alpha = (AerialSettings.panelAlpha + 0.04f).coerceAtMost(0.96f)) else Palette.Card.copy(alpha = AerialSettings.panelAlpha * 0.73f))
-                .smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) Palette.Accent else Palette.Hairline, 12.dp)
+                .then(
+                    if (Palette.accentIsRainbow && state.focused) {
+                        Modifier.smoothBorder(2.dp, Palette.Rainbow, 12.dp)
+                    } else {
+                        Modifier.smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) Palette.Accent else Palette.Hairline, 12.dp)
+                    },
+                )
                 .padding(horizontal = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -812,7 +830,13 @@ private fun SliderRow(
                 }
                 .clip(RoundedCornerShape(12.dp))
                 .background(if (state.focused) Palette.CardFocused.copy(alpha = (AerialSettings.panelAlpha + 0.04f).coerceAtMost(0.96f)) else Palette.Card.copy(alpha = AerialSettings.panelAlpha * 0.73f))
-                .smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) Palette.Accent else Palette.Hairline, 12.dp)
+                .then(
+                    if (Palette.accentIsRainbow && state.focused) {
+                        Modifier.smoothBorder(2.dp, Palette.Rainbow, 12.dp)
+                    } else {
+                        Modifier.smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) Palette.Accent else Palette.Hairline, 12.dp)
+                    },
+                )
                 .height(48.dp).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -821,7 +845,12 @@ private fun SliderRow(
             Canvas(Modifier.weight(1f).height(6.dp)) {
                 val r = CornerRadius(size.height / 2)
                 drawRoundRect(Palette.Label.copy(alpha = 0.12f), cornerRadius = r)
-                drawRoundRect(Palette.Accent, size = Size(size.width * fraction, size.height), cornerRadius = r)
+                val levelSize = Size(size.width * fraction, size.height)
+                if (Palette.accentIsRainbow) {
+                    drawRoundRect(Brush.horizontalGradient(Palette.Rainbow, startX = 0f, endX = levelSize.width.coerceAtLeast(1f)), size = levelSize, cornerRadius = r)
+                } else {
+                    drawRoundRect(Palette.Accent, size = levelSize, cornerRadius = r)
+                }
             }
             BasicText(
                 value,

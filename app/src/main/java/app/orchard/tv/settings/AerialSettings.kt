@@ -15,17 +15,14 @@ import app.orchard.tv.wallpaper.AerialQuality
 import java.security.MessageDigest
 
 /**
- * How the focused app shows itself, named after tvOS's Accessibility > Increase Contrast > Focus Style.
- *
- * D-pad remotes need a clear mark that survives every wallpaper. The owner chose light marks only
- * (2026-12-03): bars, rails, side cursors and three small signal dots, in their own focus colour.
+ * How the focused app shows itself. D-pad remotes need a clear mark that survives every wallpaper.
+ * The two original bars stay; the 0.31 additions are corner lights, a neon halo and two orbit arcs.
  */
 enum class FocusStyle(val key: String) {
-    Underline("underline"), Topline("topline"), Double("double"), Sweep("sweep"), Side("side"), Dots("dots");
+    Underline("underline"), Sweep("sweep"), Corners("corners"), Halo("halo"), Orbit("orbit");
 
     companion object {
-        // The white-frame styles of 0.14/0.15 are gone (the owner, 2026-12-03: bars only); a TV that
-        // still has one stored falls back to the first bar.
+        // Removed styles and the old white frames fall back to the simplest, brightest light bar.
         fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Underline
     }
 }
@@ -295,7 +292,8 @@ object AerialSettings {
     const val ACCENT_ICE = 1
     const val ACCENT_GOLD = 2
     const val ACCENT_VIOLET = 3
-    val accentThemes = ACCENT_GREEN..ACCENT_VIOLET
+    const val ACCENT_RAINBOW = 4
+    val accentThemes = ACCENT_GREEN..ACCENT_RAINBOW
     var accentTheme by mutableIntStateOf(ACCENT_GREEN); private set
 
     /** Opacity of the large Control Center and Personalize surfaces, not their text. */

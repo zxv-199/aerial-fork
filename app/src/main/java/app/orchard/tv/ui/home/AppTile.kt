@@ -128,6 +128,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.roundToInt
 
 // D-pad remotes give no tilt to follow, so the lift itself has to read from across the room.
@@ -615,36 +616,10 @@ fun AppTile(
                     )
                 }
 
-                fun sideLight(x: Float, y: Float, h: Float) {
-                    val w = 3.dp.toPx()
-                    drawRoundRect(
-                        ink.copy(alpha = 0.10f), Offset(x - 5.dp.toPx(), y - 6.dp.toPx()),
-                        Size(w + 10.dp.toPx(), h + 12.dp.toPx()), CornerRadius(6.dp.toPx()),
-                    )
-                    drawRoundRect(
-                        ink.copy(alpha = 0.24f), Offset(x - 2.dp.toPx(), y - 2.dp.toPx()),
-                        Size(w + 4.dp.toPx(), h + 4.dp.toPx()), CornerRadius(3.dp.toPx()),
-                    )
-                    drawRoundRect(
-                        Brush.verticalGradient(stops, startY = y, endY = y + h),
-                        Offset(x, y), Size(w, h), CornerRadius(w / 2f),
-                    )
-                }
-
                 when (focusStyle) {
                     FocusStyle.Underline -> {
                         val w = size.width * 0.62f
                         lightBar((size.width - w) / 2f, size.height + 6.dp.toPx(), w, 4.dp.toPx())
-                    }
-                    FocusStyle.Topline -> {
-                        val w = size.width * 0.62f
-                        lightBar((size.width - w) / 2f, -9.dp.toPx(), w, 3.dp.toPx())
-                    }
-                    FocusStyle.Double -> {
-                        val w = size.width * 0.56f
-                        val x = (size.width - w) / 2f
-                        lightBar(x, size.height + 5.dp.toPx(), w, 2.5.dp.toPx(), 0.88f)
-                        lightBar(x, -7.5.dp.toPx(), w, 2.5.dp.toPx(), 0.88f)
                     }
                     FocusStyle.Sweep -> {
                         val w = size.width * 0.74f
@@ -654,21 +629,75 @@ fun AppTile(
                         val at = x + (w - segment) * (scan?.value ?: 0.5f)
                         lightBar(at, size.height + 5.dp.toPx(), segment, 4.dp.toPx())
                     }
-                    FocusStyle.Side -> {
-                        val h = size.height * 0.46f
-                        val y = (size.height - h) / 2f
-                        sideLight(-8.dp.toPx(), y, h)
-                        sideLight(size.width + 5.dp.toPx(), y, h)
-                    }
-                    FocusStyle.Dots -> {
-                        val y = size.height - 12.dp.toPx()
-                        for (i in 0..2) {
-                            val colour = if (stops.size == 3) stops[i] else ink
-                            val x = size.width / 2f + (i - 1) * 18.dp.toPx()
-                            val radius = if (i == 1) 3.5.dp.toPx() else 2.5.dp.toPx()
-                            drawCircle(colour.copy(alpha = if (FocusInk.glowing) 0.16f else 0.10f), radius * 3f, Offset(x, y))
-                            drawCircle(colour.copy(alpha = if (i == 1) 1f else 0.64f), radius, Offset(x, y))
+                    FocusStyle.Corners -> {
+                        // Four open brackets keep the artwork clear and remain readable from a sofa.
+                        val arm = 19.dp.toPx()
+                        val gap = 6.dp.toPx()
+                        val points = listOf(
+                            floatArrayOf(-gap, -gap, 1f, 1f),
+                            floatArrayOf(size.width + gap, -gap, -1f, 1f),
+                            floatArrayOf(-gap, size.height + gap, 1f, -1f),
+                            floatArrayOf(size.width + gap, size.height + gap, -1f, -1f),
+                        )
+                        points.forEachIndexed { index, p ->
+                            val colour = if (stops.size == 3) stops[index % 3] else ink
+                            val start = Offset(p[0], p[1])
+                            val horizontal = Offset(p[0] + p[2] * arm, p[1])
+                            val vertical = Offset(p[0], p[1] + p[3] * arm)
+                            listOf(horizontal, vertical).forEach { end ->
+                                drawLine(colour.copy(alpha = 0.12f), start, end, 8.dp.toPx(), StrokeCap.Round)
+                                drawLine(colour.copy(alpha = 0.30f), start, end, 4.5.dp.toPx(), StrokeCap.Round)
+                                drawLine(colour, start, end, 2.dp.toPx(), StrokeCap.Round)
+                            }
+                            drawCircle(Color.White.copy(alpha = 0.72f), 1.2.dp.toPx(), start)
                         }
+                    }
+                    FocusStyle.Halo -> {
+                        // A colour-washed rounded rim, with a broad quiet bloom behind its bright core.
+                        val bloom = 9.dp.toPx()
+                        val gap = 5.dp.toPx()
+                        val area = Size(size.width + gap * 2f, size.height + gap * 2f)
+                        val at = Offset(-gap, -gap)
+                        val radius = CornerRadius(21.dp.toPx())
+                        drawRoundRect(
+                            ink.copy(alpha = if (FocusInk.glowing) 0.14f else 0.09f),
+                            Offset(-bloom, -bloom), Size(size.width + bloom * 2f, size.height + bloom * 2f),
+                            CornerRadius(25.dp.toPx()), style = Stroke(9.dp.toPx()),
+                        )
+                        drawRoundRect(
+                            Brush.linearGradient(stops, start = Offset.Zero, end = Offset(size.width, size.height)),
+                            at, area, radius, style = Stroke(2.4.dp.toPx()),
+                        )
+                        drawRoundRect(
+                            Color.White.copy(alpha = 0.30f), at, area, radius, style = Stroke(0.65.dp.toPx()),
+                        )
+                    }
+                    FocusStyle.Orbit -> {
+                        // Opposing open arcs read as two orbiting trails; their end points are stars.
+                        val gap = 7.dp.toPx()
+                        val at = Offset(-gap, -gap)
+                        val area = Size(size.width + gap * 2f, size.height + gap * 2f)
+                        val centre = Offset(area.width / 2f - gap, area.height / 2f - gap)
+                        fun orbit(start: Float, sweep: Float) {
+                            drawArc(
+                                ink.copy(alpha = 0.10f), start, sweep, false, at, area,
+                                style = Stroke(9.dp.toPx(), cap = StrokeCap.Round),
+                            )
+                            drawArc(
+                                Brush.linearGradient(stops, start = Offset.Zero, end = Offset(size.width, size.height)),
+                                start, sweep, false, at, area, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round),
+                            )
+                            val angle = (start + sweep) * PI / 180.0
+                            val tip = Offset(
+                                centre.x + (area.width / 2f) * cos(angle).toFloat(),
+                                centre.y + (area.height / 2f) * sin(angle).toFloat(),
+                            )
+                            drawCircle(ink.copy(alpha = 0.18f), 7.dp.toPx(), tip)
+                            drawCircle(ink, 2.7.dp.toPx(), tip)
+                            drawCircle(Color.White.copy(alpha = 0.86f), 1.dp.toPx(), tip)
+                        }
+                        orbit(205f, 80f)
+                        orbit(25f, 80f)
                     }
                 }
             }
