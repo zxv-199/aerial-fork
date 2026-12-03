@@ -1,0 +1,71 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Reusing configuration cache.
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preStandardReleaseBuild UP-TO-DATE
+> Task :app:generateStandardReleaseBuildConfig UP-TO-DATE
+> Task :app:createStandardReleaseCompatibleScreenManifests UP-TO-DATE
+> Task :app:generateStandardReleaseResValues UP-TO-DATE
+> Task :app:collectStandardReleaseDependencies UP-TO-DATE
+> Task :app:mergeStandardReleaseStartupProfile UP-TO-DATE
+> Task :app:writeStandardReleaseSigningConfigVersions UP-TO-DATE
+> Task :app:mergeStandardReleaseJniLibFolders UP-TO-DATE
+> Task :app:writeStandardReleaseAppMetadata UP-TO-DATE
+> Task :app:javaPreCompileStandardRelease UP-TO-DATE
+> Task :app:mergeStandardReleaseShaders UP-TO-DATE
+> Task :app:extractProguardFiles UP-TO-DATE
+> Task :app:validateSigningStandardRelease UP-TO-DATE
+> Task :app:extractStandardReleaseVersionControlInfo UP-TO-DATE
+> Task :app:sdkStandardReleaseDependencyData UP-TO-DATE
+> Task :app:extractDeepLinksStandardRelease UP-TO-DATE
+> Task :app:compileStandardReleaseShaders NO-SOURCE
+> Task :app:generateStandardReleaseAssets UP-TO-DATE
+> Task :app:buildKotlinToolingMetadata UP-TO-DATE
+> Task :app:checkStandardReleaseAarMetadata UP-TO-DATE
+> Task :app:mergeStandardReleaseArtProfile UP-TO-DATE
+> Task :app:checkStandardReleaseDuplicateClasses UP-TO-DATE
+> Task :app:mergeStandardReleaseNativeLibs UP-TO-DATE
+> Task :app:processStandardReleaseMainManifest UP-TO-DATE
+> Task :app:processStandardReleaseManifest UP-TO-DATE
+> Task :app:stripStandardReleaseDebugSymbols UP-TO-DATE
+> Task :app:processStandardReleaseManifestForPackage UP-TO-DATE
+> Task :app:expandStandardReleaseL8ArtProfileWildcards UP-TO-DATE
+> Task :app:extractStandardReleaseNativeSymbolTables UP-TO-DATE
+> Task :app:mergeStandardReleaseNativeDebugMetadata NO-SOURCE
+> Task :app:mapStandardReleaseSourceSetPaths
+> Task :app:generateStandardReleaseResources
+> Task :app:packageStandardReleaseResources
+> Task :app:parseStandardReleaseLocalResources
+> Task :app:mergeStandardReleaseResources
+> Task :app:processStandardReleaseResources
+
+> Task :app:compileStandardReleaseKotlin
+w: file:///D:/work/aerial/app/src/main/java/app/orchard/tv/ui/wallpaper/WallpaperSheet.kt:17:8 'interface BringIntoViewResponder : Any' is deprecated. Use BringIntoViewModifierNode instead.
+w: file:///D:/work/aerial/app/src/main/java/app/orchard/tv/ui/wallpaper/WallpaperSheet.kt:661:18 'interface BringIntoViewResponder : Any' is deprecated. Use BringIntoViewModifierNode instead.
+w: file:///D:/work/aerial/app/src/main/java/app/orchard/tv/ui/wallpaper/WallpaperSheet.kt:668:83 'fun Modifier.bringIntoViewResponder(responder: BringIntoViewResponder): Modifier' is deprecated. Use BringIntoViewModifierNode instead.
+
+> Task :app:processStandardReleaseJavaRes UP-TO-DATE
+> Task :app:mergeStandardReleaseJavaResource UP-TO-DATE
+> Task :app:compileStandardReleaseJavaWithJavac UP-TO-DATE
+> Task :app:mergeStandardReleaseGeneratedProguardFiles UP-TO-DATE
+> Task :app:generateStandardReleaseLintVitalReportModel
+> Task :app:expandStandardReleaseArtProfileWildcards
+> Task :app:lintVitalAnalyzeStandardRelease
+> Task :app:minifyStandardReleaseWithR8
+> Task :app:convertShrunkResourcesToBinaryStandardRelease
+> Task :app:optimizeStandardReleaseResources
+> Task :app:l8DexDesugarLibStandardRelease
+> Task :app:compileStandardReleaseArtProfile
+> Task :app:standardReleaseDexMetadataAssets
+> Task :app:mergeStandardReleaseAssets
+> Task :app:compressStandardReleaseAssets
+> Task :app:lintVitalReportStandardRelease
+> Task :app:lintVitalStandardRelease
+> Task :app:packageStandardRelease
+> Task :app:assembleStandardRelease
+> Task :app:createStandardReleaseApkListingFileRedirect UP-TO-DATE
+
+BUILD SUCCESSFUL in 1m 54s
+52 actionable tasks: 21 executed, 31 up-to-date
+Configuration cache entry reused.
