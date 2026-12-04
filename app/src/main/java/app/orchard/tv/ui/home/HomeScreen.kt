@@ -773,17 +773,27 @@ fun HomeScreen(
         val homeLayer = rememberGraphicsLayer()
         var homeShot by remember { mutableStateOf<ImageBitmap?>(null) }
         val crystalSceneState = remember { CrystalSceneState() }
-        val openGlCrystal = AerialSettings.focusStyle == FocusStyle.Crystal && focusedKey != null &&
+        val openGlCrystal = vm.resumed && !vm.screenOff && !vm.screensaverVisible &&
+            AerialSettings.focusStyle == FocusStyle.Crystal && focusedKey != null &&
             overlay == Overlay.None && !AerialSettings.lite && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-        LaunchedEffect(openGlCrystal, focusedKey) {
+        LaunchedEffect(openGlCrystal, focusedKey, apps, Wallpapers.backdrop) {
             crystalSceneState.frame = null
             if (!openGlCrystal) return@LaunchedEffect
             // Capture Home without its native TextureView, then let the shader refract those pixels.
-            // Android 11 uses this GLES path; no Android 12 RenderEffect is involved.
+            // A full-screen readback at 1080p produces about 8 MB per frame. Capture the focus
+            // transition and actual scrolling, not an unchanged screen forever at 25 fps.
+            var transitionFrames = 8
+            var lastScrollOffset = -1f
             while (true) {
-                withFrameNanos { }
-                crystalSceneState.frame = runCatching { homeLayer.toImageBitmap() }.getOrNull()
-                delay(40)
+                val offset = scroll.value
+                val scrolled = offset != lastScrollOffset
+                if (transitionFrames > 0 || scrolled) {
+                    withFrameNanos { }
+                    crystalSceneState.frame = runCatching { homeLayer.toImageBitmap() }.getOrNull()
+                    if (transitionFrames > 0) transitionFrames--
+                    lastScrollOffset = offset
+                }
+                delay(if (transitionFrames > 0 || scroll.isRunning || dragged) 48 else 120)
             }
         }
         LaunchedEffect(ccOpen) {

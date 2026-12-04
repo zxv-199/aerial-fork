@@ -71,12 +71,13 @@ object IconLibrary {
     /** Pictures that failed to download (by file name), and when: not tried on every reload. */
     private val failedAt = HashMap<String, Long>()
 
+    @Synchronized
     fun init(context: Context) {
         if (::dir.isInitialized) return
         dir = File(context.filesDir, "library").apply { mkdirs() }
         prefs = context.applicationContext.getSharedPreferences("icon_library", Context.MODE_PRIVATE)
         val text = File(dir, "index.json").takeIf { it.exists() }?.readText()
-        read(text)?.let { (i, c) -> index = i; credits = c; names = names(text) }
+        read(text)?.let { (i, c, n) -> index = i; credits = c; names = n }
     }
 
     private fun here(c: Choice): File? = File(dir, c.fileName).takeIf { it.exists() }
@@ -208,12 +209,12 @@ object IconLibrary {
                     .onFailure { Log.w(TAG, "could not read the icon index", it) }
                     .getOrNull()
                     ?.let { text ->
-                        read(text)?.let { (fresh, c) ->
+                        read(text)?.let { (fresh, c, n) ->
                             File(dir, "index.json").writeText(text)
                             changed = fresh.mapValues { e -> e.value.map { it.path } } != index.mapValues { e -> e.value.map { it.path } }
                             index = fresh
                             credits = c
-                            names = names(text)
+                            names = n
                             prefs.edit { putLong("checked_at", now); putInt("checked_by", app.orchard.tv.BuildConfig.VERSION_CODE) }
                             Log.i(TAG, "icon index: ${fresh.size} apps, ${fresh.values.sumOf { it.size }} pictures")
                         }
@@ -238,13 +239,9 @@ object IconLibrary {
         }
     }
 
-    /** The apps' names in the index ({"<package>": {"zh": …, "en": …, "also": …}}), empty when it has none. */
-    internal fun names(text: String?): JSONObject =
-        runCatching { JSONObject(text ?: return JSONObject()).optJSONObject("names") }.getOrNull() ?: JSONObject()
-
-    /** The index's pictures and credits; null when [text] is not an index. */
+    /** The index's pictures, credits and app names, parsed once; null when [text] is not an index. */
     @androidx.annotation.VisibleForTesting
-    internal fun read(text: String?): Pair<Map<String, List<Choice>>, JSONObject>? = runCatching {
+    internal fun read(text: String?): Triple<Map<String, List<Choice>>, JSONObject, JSONObject>? = runCatching {
         val root = JSONObject(text ?: return null)
         val sets = root.optJSONObject("choices")
         val icons = root.getJSONObject("icons")
@@ -267,7 +264,11 @@ object IconLibrary {
                 }
             }
         }
-        map to (root.optJSONObject("credits") ?: JSONObject())
+        Triple(
+            map,
+            root.optJSONObject("credits") ?: JSONObject(),
+            root.optJSONObject("names") ?: JSONObject(),
+        )
     }.getOrNull()
 
     /** A path on the site under p/, with a plain file name. */

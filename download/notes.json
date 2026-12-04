@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "0.48",
+      "zh": [
+        "优化冷启动首帧：天气与更新检查延后到首两帧之后初始化，保留已有首帧壁纸和磁盘图标缓存",
+        "图标库索引移到后台读取，并在一次 JSON 解析中同时得到图标、来源和名称，减少主线程等待与重复临时对象",
+        "水晶焦点由持续 25fps 全屏截图改为焦点过渡、滚动及画面变化时按需捕获，退到后台、熄屏或屏保时停止，减少 GPU 回读与位图分配",
+        "保持现有界面、图标和功能不变；版本号 0.48（versionCode 225）"
+      ],
+      "en": [
+        "Improves cold-start first-frame delivery by deferring weather and update initialization until after the first two frames while retaining the existing startup wallpaper and disk tile cache",
+        "Moves icon-index loading off the main thread and parses artwork, credits and names in one JSON pass, reducing startup waits and duplicate temporary objects",
+        "Replaces continuous 25 fps full-screen crystal captures with on-demand frames for focus transitions, scrolling and scene changes, stopped while backgrounded, screen-off or covered by the screensaver",
+        "Preserves the existing interface, icons and features; version 0.48 (versionCode 225)"
+      ]
+    },
+    {
       "v": "0.47",
       "zh": [
         "根据实机反馈撤掉 0.46 新增的深色底部侧壁与常驻投影，静止时不再出现厚重黑边和阴影",

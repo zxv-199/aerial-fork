@@ -285,6 +285,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             val probing = async(Dispatchers.Default) { SystemProbe.sources(ctx) }
             // A cold start reads only the first rows' tiles whole; the rest follow just after.
             val first: ((Set<String>) -> Set<String>)? = if (loaded) null else { installed -> store.leading(LEADING_TILES, installed) }
+            // The icon index may contain thousands of entries. It is not needed for the wallpaper
+            // or the first Home frame, so keep its disk read and JSON parsing off the activity thread.
+            withContext(Dispatchers.IO) { IconLibrary.init(ctx) }
             all = AppCatalog.load(ctx, first)
             // Where it went: waiting for a thread, the package queries, the tiles, then waiting for
             // the main thread (busy with Home's first frames on a cold start).

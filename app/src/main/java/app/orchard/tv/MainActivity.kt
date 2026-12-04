@@ -54,7 +54,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.lifecycleScope
 import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.apps.CustomIcons
-import app.orchard.tv.apps.IconLibrary
 import app.orchard.tv.apps.AppNames
 import app.orchard.tv.apps.SourceLooks
 import app.orchard.tv.apps.StandIn
@@ -291,11 +290,9 @@ class MainActivity : ComponentActivity() {
         Wallpapers.init(this)
         // A receiver may have started the wallpapers with the app's size; Home's window is the one.
         Wallpapers.fitScreen(this)
-        Weather.init(this)
-        Updates.init(this)
         lifecycleScope.launch(Dispatchers.IO) { SelfCompile.init(this@MainActivity) }
         CustomIcons.init(this)
-        IconLibrary.init(this)
+
         SourceLooks.init(this)
         AppNames.init(this)
         AerialSettings.init(this)
@@ -358,6 +355,17 @@ class MainActivity : ComponentActivity() {
             setContentView(UhdCanvas.host(this, ComposeView(this).apply { setContent(home) }, uhd))
         } else {
             setContent(content = home)
+        }
+        // Neither cached weather nor release notes are needed for the first Home frame. Initialise
+        // them after two vsyncs instead of extending the cold-start window's blank interval.
+        window.decorView.postOnAnimation {
+            window.decorView.postOnAnimation {
+                if (isDestroyed) return@postOnAnimation
+                Weather.init(this)
+                Updates.init(this)
+                Weather.refreshIfStale()
+                Updates.checkIfStale()
+            }
         }
         // A canvas and a film made at a start are not composited by this set: the film plays, its
         // frames go in, and the plane shows black until both are built again — measured 2026-12-03,
