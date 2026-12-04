@@ -71,11 +71,11 @@
 
 ### 2. 安装
 
-下载 [aerial-standard.apk](https://github.com/zxv-199/aerial-fork/releases/latest/download/aerial-standard.apk)，或从 [Releases](https://github.com/zxv-199/aerial-fork/releases) 选版本。
+下载 [fastTv-standard.apk](https://github.com/zxv-199/aerial-fork/releases/latest/download/fastTv-standard.apk)，或从 [Releases](https://github.com/zxv-199/aerial-fork/releases) 选版本。
 
 ```bash
 adb connect 192.168.1.20:5555
-adb install -r aerial-standard.apk
+adb install -r fastTv-standard.apk
 adb shell pm grant app.orchard.tv android.permission.WRITE_SECURE_SETTINGS
 adb shell cmd notification allow_listener app.orchard.tv/app.orchard.tv.guard.RevivalListener
 adb shell appops set app.orchard.tv SYSTEM_ALERT_WINDOW allow
