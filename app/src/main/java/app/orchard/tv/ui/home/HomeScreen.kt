@@ -84,6 +84,7 @@ import app.orchard.tv.Overlay
 import app.orchard.tv.WallpaperFocus
 import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.FocusStyle
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.guard.KidsWatch
 import app.orchard.tv.apps.AppEntry
@@ -665,7 +666,7 @@ fun HomeScreen(
         // grid's frosted picture flashed up on the way to an app in the second row).
         val inGrid = focusedRow >= if (oneRow) 1 else 2
         // With every name shown, the top row's go on its glass plate, which grows to hold them.
-        val plateNames = AerialSettings.showAllNames && AerialSettings.homePlate
+        val plateNames = AerialSettings.showAppNames && AerialSettings.showAllNames && AerialSettings.homePlate
         val peek = AerialSettings.peekNextRow
         val hasPlate = AerialSettings.homePlate
         val largeClock = AerialSettings.largeClock
@@ -771,6 +772,20 @@ fun HomeScreen(
         // issue #466: the reporter rebuilt the same steps in a small app and got the same 16 frames).
         val homeLayer = rememberGraphicsLayer()
         var homeShot by remember { mutableStateOf<ImageBitmap?>(null) }
+        val crystalSceneState = remember { CrystalSceneState() }
+        val openGlCrystal = AerialSettings.focusStyle == FocusStyle.Crystal && focusedKey != null &&
+            overlay == Overlay.None && !AerialSettings.lite && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+        LaunchedEffect(openGlCrystal, focusedKey) {
+            crystalSceneState.frame = null
+            if (!openGlCrystal) return@LaunchedEffect
+            // Capture Home without its native TextureView, then let the shader refract those pixels.
+            // Android 11 uses this GLES path; no Android 12 RenderEffect is involved.
+            while (true) {
+                withFrameNanos { }
+                crystalSceneState.frame = runCatching { homeLayer.toImageBitmap() }.getOrNull()
+                delay(40)
+            }
+        }
         LaunchedEffect(ccOpen) {
             homeShot = null
             if (!ccOpen || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return@LaunchedEffect
@@ -864,7 +879,7 @@ fun HomeScreen(
                 }
                 // Recorded while Control Center is open, for the picture that stands in for Home.
                 .drawWithContent {
-                    if (ccOpen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    if ((ccOpen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) || openGlCrystal) {
                         homeLayer.record { this@drawWithContent.drawContent() }
                         drawLayer(homeLayer)
                     } else drawContent()
@@ -968,7 +983,7 @@ fun HomeScreen(
                     .fillMaxSize()
                     .offset { IntOffset(0, -scroll.value.roundToInt()) },
             ) {
-                CompositionLocalProvider(LocalFocusRingState provides focusRing) {
+                CompositionLocalProvider(LocalFocusRingState provides focusRing, LocalCrystalSceneState provides crystalSceneState) {
                 // Parked with the sheet: nothing above the tiles while no state is provided.
                 focusRing?.let { FocusRingLayer(it, Modifier.fillMaxSize()) }
                 val clockRight = AerialSettings.clockRight
@@ -1094,7 +1109,7 @@ fun HomeScreen(
                             } else null,
                             // On the glass plate only with every name shown (an earlier build showed
                             // the focused one alone there, but it sat oddly on the glass).
-                            showName = plate == null || index >= columns * metrics.shelfRows || plateNames,
+                            showName = AerialSettings.showAppNames && (plate == null || index >= columns * metrics.shelfRows || plateNames),
                             nameOnPlate = plate != null && index < columns * metrics.shelfRows,
                         )
                     }

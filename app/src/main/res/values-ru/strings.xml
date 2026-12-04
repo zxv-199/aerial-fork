@@ -168,12 +168,6 @@
     <string name="st_focus_underline_hint">Мягкая светящаяся полоса под выбранным приложением.</string>
     <string name="st_focus_sweep">Сканирующая полоса</string>
     <string name="st_focus_sweep_hint">Яркий сегмент движется слева направо по нижней полосе.</string>
-    <string name="st_focus_corners">Световые углы</string>
-    <string name="st_focus_corners_hint">Четыре светящихся уголка отмечают выбранное приложение.</string>
-    <string name="st_focus_halo">Неоновый ореол</string>
-    <string name="st_focus_halo_hint">Мягкое свечение и градиентная рамка вокруг приложения.</string>
-    <string name="st_focus_orbit">Дуги орбиты</string>
-    <string name="st_focus_orbit_hint">Две светящиеся дуги со звёздными точками обрамляют приложение.</string>
     <string name="st_effects">Эффекты</string>
     <string name="st_effects_auto">Авто</string>
     <string name="st_effects_full">Полные</string>

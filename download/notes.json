@@ -1,6 +1,156 @@
 {
   "releases": [
     {
+      "v": "0.47",
+      "zh": [
+        "根据实机反馈撤掉 0.46 新增的深色底部侧壁与常驻投影，静止时不再出现厚重黑边和阴影",
+        "仅在聚焦时保留 32% 强度的轻柔和投影，避免完全失去空间层次",
+        "六色底色整体提亮，底部黑色压暗由 52% 降至 18%，边缘暗线由 48% 降至 22%",
+        "继续保留无光方案，不恢复镜面高光、白色倒角或彩色折射；版本号 0.47（versionCode 224）"
+      ],
+      "en": [
+        "Removes the dark lower wall and persistent shadow introduced in 0.46, so resting tiles no longer have a heavy black edge or drop shadow",
+        "Keeps only a gentle focused shadow at 32% strength for subtle spatial separation",
+        "Brightens the six-color palette, reduces bottom black shading from 52% to 18%, and softens the dark edge from 48% to 22%",
+        "Retains the no-light treatment without restoring mirror highlights, white bevels or spectral refraction; version 0.47 (versionCode 224)"
+      ]
+    },
+    {
+      "v": "0.46",
+      "zh": [
+        "水晶立体改为无光悬浮：彻底移除镜面径向高光、顶部玻璃光泽、最高 92% 白色的外倒角、内层白圈与青紫折射",
+        "六色体系改为更浓郁的中间调与深色底部，独立 Logo 不再覆盖任何发光材质；水晶样式直接高清绘制原图，不再使用带白色细边的通用底板",
+        "新增独立深色底部侧壁，静止时向下 5dp、聚焦时增至 10dp，配合真实柔和投影形成厚度与悬浮感，而非依靠发光",
+        "保留 0.45 的 App 名称三种模式和白字阴影；版本号 0.46（versionCode 223）"
+      ],
+      "en": [
+        "Turns Crystal 3D into a no-light floating material, removing radial mirror highlights, top glass gloss, the up-to-92%-white outer bevel, inner white ring and cyan-violet refraction",
+        "Uses richer midtones and deep lower colors across the six-color family, leaves independent logos free of luminous overlays, and draws crystal artwork directly without the generic white-rimmed face",
+        "Adds a separate dark lower wall, extending 5dp downward at rest and 10dp on focus, with a real soft shadow for depth and lift instead of glow",
+        "Retains the three App Names modes and white shadowed labels from 0.45; version 0.46 (versionCode 223)"
+      ]
+    },
+    {
+      "v": "0.45",
+      "zh": [
+        "调整水晶立体的绘制顺序：底部厚度、玻璃反光与顶部光泽移到 App Logo 下方，最上层仅保留窄边倒角，避免图案被材质层蒙白和柔化",
+        "加深六色底色的中间调与暗部，独立 Logo 保持原始清晰度；无独立前景的 Banner 减少叠色，保留更多原图对比度",
+        "App 名称新增「不显示」，与「只显示选中的」「全部显示」组成三种模式，并保存选择",
+        "App 名称改为高对比白字并保留深色阴影，避免浅色主题下使用黑字导致壁纸上难以辨认；版本号 0.45（versionCode 222）"
+      ],
+      "en": [
+        "Changes Crystal 3D drawing order: lower-wall depth, glass reflections and top gloss now sit below the app logo, with only narrow bevel lighting above it, preventing the material from whitening and softening the artwork",
+        "Deepens midtones and shadows across the six-color palette, preserves independent logos at their original clarity, and reduces grading over banner-only artwork for stronger contrast",
+        "Adds Don't Show to App Names alongside Selected App and All Apps, with the choice persisted",
+        "Uses high-contrast white app names with a dark shadow instead of theme-dependent black text over wallpaper; version 0.45 (versionCode 222)"
+      ]
+    },
+    {
+      "v": "0.44",
+      "zh": [
+        "降低水晶立体的大面积叠白：减弱顶部与径向高光、缩短玻璃反光范围，并取消水晶图标额外的聚焦泛光",
+        "加深中间色与底部厚度，保留窄而清晰的倒角反射，提升 Logo 对比度与高清立体感",
+        "App 图标样式移除「碳黑」「冰晶玻璃」，仅保留原生、圆润、霓虹描边、瓷白和水晶立体",
+        "底板边框移除「液态金属」「极光渐变」「星轨光点」「香槟金边」，仅保留无描边与冰晶透白；版本号 0.44（versionCode 221）"
+      ],
+      "en": [
+        "Reduces broad white overlays in Crystal 3D, softens and shortens reflections, and removes the additional focused sheen from crystal icons",
+        "Deepens midtones and the lower wall while retaining narrow crisp bevel reflections for stronger logo contrast and clean dimensional detail",
+        "Removes Carbon and Ice Glass from App icon style, leaving Native, Rounded, Neon, Porcelain and Crystal 3D",
+        "Removes Liquid Metal, Aurora Gradient, Orbit Lights and Champagne Gold from plate borders, leaving None and Ice White; version 0.44 (versionCode 221)"
+      ]
+    },
+    {
+      "v": "0.43",
+      "zh": [
+        "「水晶立体」新增统一的低饱和浅色体系：浅杏、雾蓝、薄荷、淡紫、香槟和鼠尾草，并按原图标色相自动归入协调色系",
+        "保留各 App 原始前景 Logo，不再改成单色符号；无独立前景的 Banner 保留 40% 原图细节，仅叠加柔和调色",
+        "保留 0.42 的底部厚度、内外倒角、局部镜面高光、右下折射、常驻投影和 16dp OpenGL 水晶焦点",
+        "版本号 0.43（versionCode 220）"
+      ],
+      "en": [
+        "Adds a unified low-saturation palette to Crystal 3D: apricot, mist blue, mint, lavender, champagne and sage, selected from each icon's original hue",
+        "Keeps every app's original foreground logo rather than replacing it with a monochrome symbol; banner-only artwork retains 40% of its original detail under the pastel grade",
+        "Retains the 0.42 lower-wall depth, inner and outer bevels, localized mirror highlights, lower-right refraction, persistent shadow and 16dp OpenGL crystal focus",
+        "Version 0.43 (versionCode 220)"
+      ]
+    },
+    {
+      "v": "0.42",
+      "zh": [
+        "根据实机截图大幅增强「水晶立体」的实体感：底部深色厚度、4.4dp 外倒角、内层双圈倒角与常驻柔和投影",
+        "为每张图标加入顶部局部镜面反射、上部玻璃光泽和右下青紫折射，同时保留原 App 图案与配色",
+        "水晶焦点加厚至 16dp，增强顶部高光、内外轮廓和右下折射，继续采用聚焦尺寸超采样与 OpenGL 真实背景折射",
+        "效果优先，不改变 0.41 恢复的高清图标与横向大圆角；版本号 0.42（versionCode 219）"
+      ],
+      "en": [
+        "Strengthens Crystal 3D from the on-device screenshot with a deep lower wall, a 4.4dp outer bevel, a second inner bevel and a persistent soft shadow",
+        "Adds localized upper-left mirror reflections, upper glass gloss and lower-right cyan-violet refraction to every icon while preserving original app art and colours",
+        "Thickens the crystal focus to 16dp and strengthens its top glints, inner and outer contours and lower-right refraction using focused-resolution supersampling and real OpenGL backdrop sampling",
+        "Prioritizes visual depth while retaining the sharp artwork and wide large-radius icons restored in 0.41; version 0.42 (versionCode 219)"
+      ]
+    },
+    {
+      "v": "0.41",
+      "zh": [
+        "「水晶立体」恢复各 App 原始图标、配色和前景标志，不再统一成难以识别的同色系符号，并恢复横向大圆角比例",
+        "图标素材改为 1.5 倍超采样生成，标志识别采样提升至 512px，水晶立体样式使用高质量滤波，减少磨砂与模糊感",
+        "移除覆盖图标的大面积白色高光，只在窄边缘保留清晰倒角，保留原 App 的细节与辨识度",
+        "OpenGL 水晶焦点加厚至透明晶体边，按聚焦尺寸超采样渲染，锐化内外双圈和局部高光，降低均匀白化与色散；版本号 0.41（versionCode 218）"
+      ],
+      "en": [
+        "Crystal 3D restores each app's original artwork, colours and foreground mark instead of hard-to-recognize tonal symbols, and returns to a wide large-radius silhouette",
+        "Renders icon artwork at 1.5x supersampling, raises logo-analysis sampling to 512px and uses high-quality filtering for Crystal 3D to reduce the frosted, blurry appearance",
+        "Removes the broad white highlight over app artwork, leaving crisp bevel light only near narrow edges to preserve detail and recognition",
+        "Thickens the OpenGL crystal focus into a clear optical wall, renders at focused resolution, sharpens inner and outer contours and reduces uniform whitening and dispersion; version 0.41 (versionCode 218)"
+      ]
+    },
+    {
+      "v": "0.40",
+      "zh": [
+        "水晶玻璃焦点改用 OpenGL ES 离屏纹理与自定义着色器，在安卓 11 上直接采样主屏画面，实现真实透镜折射与 RGB 边缘色散",
+        "新增独立 TextureView GL 渲染层，水晶焦点与图标同步缩放、倾侧和移动，不再用普通渐变描边代替光学材质",
+        "App 图标样式新增「水晶立体」：统一为低饱和浅色方形底座，带柔和厚度、内外倒角、顶部高光和同色系浮雕标志",
+        "水晶立体样式保留各 App 的可识别标志或简洁字形，弱化原 Banner 花色，使整体风格接近所选参考图；版本号 0.40（versionCode 217）"
+      ],
+      "en": [
+        "Crystal Glass focus now uses an OpenGL ES offscreen texture and custom shader, sampling the Home image for real lens refraction and RGB edge dispersion on Android 11",
+        "Adds a separate TextureView GL layer that follows tile scale, tilt and movement instead of imitating an optical material with gradient strokes",
+        "Adds Crystal 3D to App icon style: unified low-saturation square bases with soft depth, inner and outer bevels, top highlights and tonal embossed marks",
+        "Crystal 3D keeps recognizable app marks or simple fallback lettering while replacing busy banner art with the selected reference's unified look; version 0.40 (versionCode 217)"
+      ]
+    },
+    {
+      "v": "0.39",
+      "zh": [
+        "移除星角光标、霓虹光环、星轨双弧、双侧光翼和四角括弧，并删除对应绘制代码",
+        "水晶玻璃重新设计为近白色透明晶体厚边，加强内外双圈、顶部高光和右下局部青紫折射",
+        "去掉水晶玻璃整圈彩色霓虹感与移动亮点，缩小与所选参考图的差距",
+        "保留底部光条、扫描光条、粒子星环和水晶玻璃，共 4 项一排；版本号 0.39（versionCode 216）"
+      ],
+      "en": [
+        "Removes Corner Lights, Neon Halo, Orbit Arcs, Twin Light Wings and Corner Brackets together with their drawing code",
+        "Redesigns Crystal Glass as a near-white transparent crystal wall with inner and outer contours, a top highlight and restrained lower-right cyan-violet refraction",
+        "Removes the all-around coloured neon treatment and travelling glint to bring Crystal Glass closer to the selected reference",
+        "Keeps Bottom Light Bar, Scanning Bar, Particle Ring and Crystal Glass on one row; version 0.39 (versionCode 216)"
+      ]
+    },
+    {
+      "v": "0.38",
+      "zh": [
+        "焦点样式新增「水晶玻璃」「四角括弧」「双侧光翼」「粒子星环」四种真实绘制效果",
+        "水晶玻璃使用多层晶体边、内外高光、青紫折射和流动亮点，不是普通描边或图片覆盖",
+        "四角括弧使用四个独立圆角 L 路径；双侧光翼逐段渐隐并轻轻呼吸；粒子沿真实圆角轨道流动并带短光尾",
+        "9 个焦点样式按 5＋4 两排显示，焦点颜色继续保持两排；版本号 0.38（versionCode 215）"
+      ],
+      "en": [
+        "Adds four genuinely rendered app focus styles: Crystal Glass, Corner Brackets, Twin Light Wings and Particle Ring",
+        "Crystal Glass combines layered crystal walls, inner and outer highlights, cyan-violet refraction and a moving glint rather than a flat outline or image overlay",
+        "Corner Brackets uses four independent rounded L paths; Twin Light Wings fades segment by segment and breathes gently; particles follow the real rounded track with short tails",
+        "Nine focus styles use two rows of five and four while Focus colour stays on two rows; version 0.38 (versionCode 215)"
+      ]
+    },
+    {
       "v": "0.37",
       "zh": [
         "修复浅色品牌侧栏连续上下切换时两个菜单项同时闪烁的问题",

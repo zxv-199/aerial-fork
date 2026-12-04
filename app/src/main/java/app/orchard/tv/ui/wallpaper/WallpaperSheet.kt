@@ -537,10 +537,6 @@ fun WallpaperSheet(
                         listOf(
                             AerialSettings.PLATE_BORDER_NONE to R.string.st_plate_border_none,
                             AerialSettings.PLATE_BORDER_ICE to R.string.st_plate_border_ice,
-                            AerialSettings.PLATE_BORDER_AURORA to R.string.st_plate_border_aurora,
-                            AerialSettings.PLATE_BORDER_METAL to R.string.st_plate_border_metal,
-                            AerialSettings.PLATE_BORDER_GOLD to R.string.st_plate_border_gold,
-                            AerialSettings.PLATE_BORDER_ORBIT to R.string.st_plate_border_orbit,
                         ),
                         AerialSettings.plateBorder, AerialSettings::choosePlateBorder,
                         compact = true,
@@ -582,18 +578,21 @@ fun WallpaperSheet(
                         listOf(
                             AerialSettings.ICON_NATIVE to R.string.st_icon_native,
                             AerialSettings.ICON_ROUNDED to R.string.st_icon_rounded,
-                            AerialSettings.ICON_GLASS to R.string.st_icon_glass,
                             AerialSettings.ICON_NEON to R.string.st_icon_neon,
                             AerialSettings.ICON_PORCELAIN to R.string.st_icon_porcelain,
-                            AerialSettings.ICON_CARBON to R.string.st_icon_carbon,
+                            AerialSettings.ICON_CRYSTAL to R.string.st_icon_crystal,
                         ),
                         AerialSettings.iconStyle, AerialSettings::chooseIconStyle,
                         compact = true,
                     )
                     Choices(
                         R.string.st_names, stringResource(R.string.st_names_hint), note,
-                        listOf(false to R.string.st_names_focused, true to R.string.st_names_all),
-                        AerialSettings.showAllNames, AerialSettings::chooseShowAllNames,
+                        listOf(
+                            AerialSettings.APP_NAMES_NONE to R.string.st_names_none,
+                            AerialSettings.APP_NAMES_FOCUSED to R.string.st_names_focused,
+                            AerialSettings.APP_NAMES_ALL to R.string.st_names_all,
+                        ),
+                        AerialSettings.appNameMode, AerialSettings::chooseAppNameMode,
                     )
                     // Apps taken off Home are kept with the rest of how Home looks.
                     SettingRow(R.string.st_hidden_apps, stringResource(R.string.st_hidden_apps_hint), note) {
@@ -617,9 +616,8 @@ fun WallpaperSheet(
                         listOf(
                             FocusStyle.Underline to R.string.st_focus_underline,
                             FocusStyle.Sweep to R.string.st_focus_sweep,
-                            FocusStyle.Corners to R.string.st_focus_corners,
-                            FocusStyle.Halo to R.string.st_focus_halo,
-                            FocusStyle.Orbit to R.string.st_focus_orbit,
+                            FocusStyle.Crystal to R.string.st_focus_crystal,
+                            FocusStyle.Particles to R.string.st_focus_particles,
                         ),
                         AerialSettings.focusStyle, AerialSettings::chooseFocusStyle, first = true,
                         compact = true,
@@ -628,9 +626,8 @@ fun WallpaperSheet(
                                 when (it) {
                                     FocusStyle.Underline -> R.string.st_focus_underline_hint
                                     FocusStyle.Sweep -> R.string.st_focus_sweep_hint
-                                    FocusStyle.Corners -> R.string.st_focus_corners_hint
-                                    FocusStyle.Halo -> R.string.st_focus_halo_hint
-                                    FocusStyle.Orbit -> R.string.st_focus_orbit_hint
+                                    FocusStyle.Crystal -> R.string.st_focus_crystal_hint
+                                    FocusStyle.Particles -> R.string.st_focus_particles_hint
                                 },
                             )
                         },

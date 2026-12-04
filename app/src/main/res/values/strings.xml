@@ -211,6 +211,7 @@
     <string name="st_icon_neon">霓虹描边</string>
     <string name="st_icon_porcelain">瓷白</string>
     <string name="st_icon_carbon">碳黑</string>
+    <string name="st_icon_crystal">水晶立体</string>
     <string name="st_status_and_clock">Status &amp; clock</string>
     <string name="st_status_detailed">Detailed status</string>
     <string name="st_status_detailed_hint">Shows VPN and used memory in the status line.</string>
@@ -252,9 +253,10 @@
     <string name="st_ring_smoke">Smoke</string>
     <string name="st_ring_graphite">Graphite</string>
     <string name="st_ring_black">Black</string>    <string name="st_names">App Names</string>
+    <string name="st_names_none">Don\'t Show</string>
     <string name="st_names_focused">Selected App</string>
     <string name="st_names_all">All Apps</string>
-    <string name="st_names_hint">Names under every app, or only under the selected one, as on Apple TV. With every name shown, the top row\'s names sit on its glass plate too.</string>
+    <string name="st_names_hint">Hide app names, show only the selected one, or show every name. Names use white text with a dark shadow to stay readable over bright wallpaper.</string>
     <string name="ss_kind">Style</string>
     <string name="wp_weather_city">Location</string>
     <string name="st_home_standard">Two Rows</string>
@@ -322,14 +324,12 @@
     <string name="st_focus_standard_hint">As on Apple TV out of the box: the selected app only lifts.</string>
     <string name="st_focus_underline">Bottom Light Bar</string>
     <string name="st_focus_sweep">Scanning Bar</string>
-    <string name="st_focus_corners">Corner Lights</string>
-    <string name="st_focus_halo">Neon Halo</string>
-    <string name="st_focus_orbit">Orbit Arcs</string>
+    <string name="st_focus_crystal">Crystal Glass</string>
+    <string name="st_focus_particles">Particle Ring</string>
     <string name="st_focus_underline_hint">A soft light bar beneath the selected app.</string>
     <string name="st_focus_sweep_hint">A bright segment repeatedly scans from left to right along the bottom rail.</string>
-    <string name="st_focus_corners_hint">Four luminous corner brackets mark the selected app without covering its artwork.</string>
-    <string name="st_focus_halo_hint">A soft bloom and a gradient rounded outline wrap the selected app in light.</string>
-    <string name="st_focus_orbit_hint">Two luminous arcs with star-like points frame opposite corners of the app.</string>
+    <string name="st_focus_crystal_hint">A near-white transparent crystal wall, inner and outer contours and restrained cyan-violet refraction create clear polished glass.</string>
+    <string name="st_focus_particles_hint">Tiny lights flow around a rounded track, with bright particles and short tails forming a particle ring.</string>
     <string name="st_focus_accent">Focus Colour</string>
     <string name="st_focus_accent_hint">Colours the app light marks independently of the status bar accent.</string>
     <string name="st_focus_accent_pastel">Pastel Glow</string>

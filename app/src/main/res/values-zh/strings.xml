@@ -210,6 +210,7 @@
     <string name="st_icon_neon">霓虹描边</string>
     <string name="st_icon_porcelain">瓷白</string>
     <string name="st_icon_carbon">碳黑</string>
+    <string name="st_icon_crystal">水晶立体</string>
     <string name="st_status_and_clock">状态栏与时钟</string>
     <string name="st_status_detailed">完整状态信息</string>
     <string name="st_status_detailed_hint">在右上状态栏显示 VPN 与内存占用。</string>
@@ -251,9 +252,10 @@
     <string name="st_ring_smoke">烟灰</string>
     <string name="st_ring_graphite">石墨</string>
     <string name="st_ring_black">纯黑</string>    <string name="st_names">App 名称</string>
+    <string name="st_names_none">不显示</string>
     <string name="st_names_focused">只显示选中的</string>
     <string name="st_names_all">全部显示</string>
-    <string name="st_names_hint">每个 App 下面都显示名称，或者像 Apple TV 一样只显示选中的。全部显示时，第一排的名称也显示在玻璃底板里。</string>
+    <string name="st_names_hint">可不显示名称、只显示选中的 App，或显示全部名称。名称使用白字和深色阴影，在明亮壁纸上也能看清。</string>
     <string name="ss_kind">类型</string>
     <string name="wp_weather_city">位置</string>
     <string name="st_home_standard">双排</string>
@@ -317,14 +319,12 @@
     <string name="st_hidden_count">%d 个</string>
     <string name="st_focus_underline">底部光条</string>
     <string name="st_focus_sweep">扫描光条</string>
-    <string name="st_focus_corners">星角光标</string>
-    <string name="st_focus_halo">霓虹光环</string>
-    <string name="st_focus_orbit">星轨双弧</string>
+    <string name="st_focus_crystal">水晶玻璃</string>
+    <string name="st_focus_particles">粒子星环</string>
     <string name="st_focus_underline_hint">在选中 App 下方显示一条柔和光条，简洁醒目。</string>
     <string name="st_focus_sweep_hint">亮点沿底部光轨从左向右循环扫过。</string>
-    <string name="st_focus_corners_hint">四个发光角标轻巧框住 App，不遮挡图标画面。</string>
-    <string name="st_focus_halo_hint">柔和外发光搭配渐变圆角边框，让选中的 App 更有层次。</string>
-    <string name="st_focus_orbit_hint">两道流光弧线与星点绕在对角外侧，轻盈又有科技感。</string>
+    <string name="st_focus_crystal_hint">近白色透明晶体厚边、内外双圈和局部青紫折射，呈现清透的水晶玻璃。</string>
+    <string name="st_focus_particles_hint">细小光点沿圆角轨道缓缓流动，明亮粒子带短光尾，形成粒子星环。</string>
     <string name="st_focus_accent">焦点颜色</string>
     <string name="st_focus_accent_hint">只作用于主屏幕 App 的焦点光效，与状态栏主题色互不影响。</string>
     <string name="st_focus_accent_pastel">粉彩发光</string>

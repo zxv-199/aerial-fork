@@ -102,7 +102,8 @@ object TileArtFactory {
      */
     fun fitColumns(): Boolean {
         val dp = if (AerialSettings.homeColumns == 4) 222 else 176
-        val w = (dp * density).roundToInt().coerceIn(352, 888)
+        // Effect-first artwork: render above the final tile resolution and downsample once.
+        val w = (dp * density * 1.5f).roundToInt().coerceIn(528, 1332)
         if (w == W) return false
         W = w
         H = W * 9 / 16
@@ -119,7 +120,7 @@ object TileArtFactory {
     private const val LOGO = 0.5f
 
     /** The resolution an icon is sampled at to find its logo. */
-    private const val SAMPLE = 256
+    private const val SAMPLE = 512
 
     /** How far from a pixel [cutOut] looks for the plate and the logo: an edge's antialiasing is a pixel or two wide. */
     private const val EDGE_RADIUS = 2

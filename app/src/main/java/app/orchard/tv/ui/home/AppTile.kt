@@ -66,11 +66,11 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.createBitmap
 import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.apps.TileArt
@@ -163,7 +164,24 @@ private fun tileCorner(style: Int): Dp = when (style) {
     AerialSettings.ICON_NEON -> 16.dp
     AerialSettings.ICON_PORCELAIN -> 20.dp
     AerialSettings.ICON_CARBON -> 14.dp
+    AerialSettings.ICON_CRYSTAL -> 25.dp
     else -> Corner
+}
+
+/** A restrained six-colour family: apricot, mist blue, mint, lavender, champagne and sage. */
+private fun crystalPalette(tint: Color, key: String): Triple<Color, Color, Color> {
+    val hues = floatArrayOf(28f, 205f, 154f, 266f, 40f, 126f)
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(tint.toArgb(), hsv)
+    val hue = if (hsv[1] < 0.12f) hues[(key.hashCode() and Int.MAX_VALUE) % hues.size]
+    else hues.minByOrNull { candidate ->
+        val distance = kotlin.math.abs(candidate - hsv[0])
+        minOf(distance, 360f - distance)
+    } ?: hues[0]
+    fun tone(saturation: Float, value: Float) = Color(
+        android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, value)),
+    )
+    return Triple(tone(0.46f, 0.90f), tone(0.50f, 0.80f), tone(0.54f, 0.70f))
 }
 
 /**
@@ -199,6 +217,9 @@ fun AppTile(
 ) {
     val reduced = LocalReducedMotion.current
     val focusStyle = AerialSettings.focusStyle
+    val composeDensity = LocalDensity.current
+    val crystalScene = LocalCrystalSceneState.current
+    val visualWidth = width
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
@@ -268,10 +289,13 @@ fun AppTile(
             label = "jiggle-angle",
         )
     } else null
-    val scan = if (focused && focusStyle == FocusStyle.Sweep && !reduced) {
+    val scan = if (focused && focusStyle in setOf(FocusStyle.Sweep, FocusStyle.Particles) && !reduced) {
         rememberInfiniteTransition(label = "focus-scan").animateFloat(
             initialValue = 0f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(1350, easing = LinearEasing), RepeatMode.Restart),
+            animationSpec = infiniteRepeatable(
+                tween(if (focusStyle == FocusStyle.Sweep) 1350 else 5200, easing = LinearEasing),
+                RepeatMode.Restart,
+            ),
             label = "focus-scan-position",
         )
     } else null
@@ -293,14 +317,14 @@ fun AppTile(
         }
     }
 
-    Box(modifier.size(width, height)) {
+    Box(modifier.size(width, height), contentAlignment = Alignment.Center) {
         if (showShadow && !AerialSettings.lite && DiagLayers.shows("shadow")) {
             // A lifted tile casts a soft shadow below it, as cards do on tvOS. The system's
             // elevation shadow is too faint to read on a TV; this one is baked, so it costs one
             // image draw while a tile is lifted.
             Canvas(
                 Modifier
-                    .size(width, height)
+                    .size(visualWidth, height)
                     .graphicsLayer {
                         zoom(scale)
                         rotationY = leanY.value
@@ -309,17 +333,17 @@ fun AppTile(
                         translationX = push.value.x
                         translationY = push.value.y + ShadowDrop.toPx() * lift
                         cameraDistance = 14f * density
-                        alpha = lift * opacity()
+                        alpha = (if (AerialSettings.iconStyle == AerialSettings.ICON_CRYSTAL) 0.32f else 1f) * lift * opacity()
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     },
             ) {
-                val shadow = tileShadow(size.width.roundToInt(), size.height.roundToInt(), Corner.toPx(), ShadowBlur.toPx())
+                val shadow = tileShadow(size.width.roundToInt(), size.height.roundToInt(), tileCorner(AerialSettings.iconStyle).toPx(), ShadowBlur.toPx())
                 translate(-shadow.ext, -shadow.ext) { drawImage(shadow.image) }
             }
         }
         Box(
             Modifier
-                .size(width, height)
+                .size(visualWidth, height)
                 .onGloballyPositioned { bounds = it.boundsInWindow() }
                 .graphicsLayer {
                     alpha = opacity()
@@ -462,6 +486,7 @@ fun AppTile(
             Spacer(Modifier.fillMaxSize().drawWithCache {
                 val art = app.art
                 val iconStyle = AerialSettings.iconStyle
+                val pastel = if (iconStyle == AerialSettings.ICON_CRYSTAL) crystalPalette(art.tint, app.key) else null
                 val iconCorner = tileCorner(iconStyle)
                 val w = size.width.roundToInt()
                 val h = size.height.roundToInt()
@@ -494,31 +519,56 @@ fun AppTile(
                     // Lite: no sheen (a shader per frame) and no parallax on the focused tile.
                     val lite = AerialSettings.lite
                     scale(size.width / pw, size.height / ph, pivot = Offset.Zero) {
-                        val made = face(pw, ph)
+                        // Crystal 3D is a finish over the original artwork, never a replacement for it.
+                        // Keeping the app's own colours and logo is what makes it recognizable.
+                        val made = if (iconStyle == AerialSettings.ICON_CRYSTAL) null else face(pw, ph)
                         if (made != null) drawImage(made)
                         else {
-                            // Cut to the outline here too, not only by the layer: Redmi X50 (MiTV-NSOP0,
-                            // Novatek, Android 9) showed the focused tile square-cornered as Back
-                            // started the screensaver (issue #654). Only until the face is made.
-                            if (!rawLogged[0] && (focused || lift > 0.01f)) { rawLogged[0] = true; DiagLog.i("tile ${app.label} drawn before its face, ${pw}x$ph") }
-                            clipPath(smoothRectPath(Rect(0f, 0f, pw.toFloat(), ph.toFloat()), Corner.toPx() * pw / size.width)) {
-                                drawImage(art.back, dstSize = IntSize(pw, ph), filterQuality = FilterQuality.Medium)
+                            if (!rawLogged[0] && iconStyle != AerialSettings.ICON_CRYSTAL && (focused || lift > 0.01f)) { rawLogged[0] = true; DiagLog.i("tile ${app.label} drawn before its face, ${pw}x$ph") }
+                            clipPath(smoothRectPath(Rect(0f, 0f, pw.toFloat(), ph.toFloat()), (if (iconStyle == AerialSettings.ICON_CRYSTAL) iconCorner else Corner).toPx() * pw / size.width)) {
+                                drawImage(art.back, dstSize = IntSize(pw, ph), filterQuality = if (iconStyle == AerialSettings.ICON_CRYSTAL) FilterQuality.High else FilterQuality.Medium)
                             }
+                        }
+                        if (pastel != null) {
+                            drawRoundRect(
+                                Brush.verticalGradient(
+                                    0f to pastel.first,
+                                    0.52f to pastel.second,
+                                    1f to pastel.third,
+                                ),
+                                size = Size(pw.toFloat(), ph.toFloat()),
+                                cornerRadius = CornerRadius(iconCorner.toPx() * pw / w),
+                                // Separate logos stay fully original; banner-only art keeps more of its image.
+                                alpha = if (art.fore == null) 0.30f else 0.94f,
+                            )
+                        }
+                        if (iconStyle == AerialSettings.ICON_CRYSTAL) {
+                            // No-light material: depth comes from occlusion below the logo, never a white veil.
+                            val layerSize = Size(pw.toFloat(), ph.toFloat())
+                            val layerCorner = CornerRadius(iconCorner.toPx() * pw / w)
+                            drawRoundRect(
+                                Brush.verticalGradient(
+                                    0f to Color.Transparent,
+                                    0.58f to Color.Transparent,
+                                    0.84f to Color.Black.copy(alpha = 0.04f),
+                                    1f to Color.Black.copy(alpha = 0.18f),
+                                ),
+                                size = layerSize, cornerRadius = layerCorner,
+                            )
                         }
                         art.fore?.let { fore ->
                             val at = art.foreAt
-                            // Parallax: the logo travels further than the plate when the tile leans.
                             val px = if (lite) 0f else leanY.value / 7f * pw * 0.035f
                             val py = if (lite) 0f else -leanX.value / 7f * ph * 0.035f
                             drawImage(
                                 fore,
                                 dstOffset = IntOffset((at.left * pw + px).roundToInt(), (at.top * ph + py).roundToInt()),
                                 dstSize = IntSize((at.width * pw).roundToInt(), (at.height * ph).roundToInt()),
-                                filterQuality = FilterQuality.Medium,
+                                filterQuality = if (iconStyle == AerialSettings.ICON_CRYSTAL) FilterQuality.High else FilterQuality.Medium,
                             )
                         }
                     }
-                    if (lift > 0.01f && !lite) {
+                    if (lift > 0.01f && !lite && iconStyle != AerialSettings.ICON_CRYSTAL) {
                         // Light from above: a soft sheen across the top, brighter where the tile leans toward it.
                         val glintX = size.width * (0.3f + leanY.value / 7f * 0.25f)
                         val glint = RadialGradient(
@@ -528,7 +578,7 @@ fun AppTile(
                         drawRect(ShaderBrush(ComposeShader(glint, shape, PorterDuff.Mode.DST_IN)), blendMode = BlendMode.Screen)
                     }
                     // A focused tile's rim catches a little more light.
-                    if (lift > 0.01f) drawImage(rim, dstSize = full, alpha = 0.08f * lift)
+                    if (lift > 0.01f && iconStyle != AerialSettings.ICON_CRYSTAL) drawImage(rim, dstSize = full, alpha = 0.08f * lift)
 
                     // App icon finishes: the artwork is untouched, only its silhouette and surface.
                     if (iconStyle != AerialSettings.ICON_NATIVE) {
@@ -568,10 +618,61 @@ fun AppTile(
                                 drawRoundRect(Color(0xFF071018).copy(alpha = 0.34f), size = size, cornerRadius = CornerRadius(iconCorner.toPx()))
                                 border(Brush.verticalGradient(listOf(Color(0xFF91A0AE), Color(0xFF36434E))), 1.1.dp.toPx(), 0.72f)
                             }
+                            AerialSettings.ICON_CRYSTAL -> {
+                                // A quiet colored edge defines the silhouette without white glare.
+                                val edge = Brush.verticalGradient(
+                                    0f to (pastel?.second ?: Color(0xFF5C6B78)).copy(alpha = 0.38f),
+                                    0.55f to Color.Black.copy(alpha = 0.08f),
+                                    1f to Color.Black.copy(alpha = 0.22f),
+                                )
+                                border(edge, 1.4.dp.toPx(), 0.88f)
+                            }
                         }
                     }
                 }
             })
+        }
+
+        val glScene = crystalScene?.frame
+        val openGlCrystal = showFrame && focusStyle == FocusStyle.Crystal && glScene != null &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !AerialSettings.lite
+        val glassBounds = bounds
+        if (openGlCrystal && glassBounds != null && glScene != null) {
+            val outerPad = 26.dp
+            val gap = 2.5.dp
+            val sourcePad = with(composeDensity) { outerPad.toPx() } * scale
+            AndroidView(
+                factory = { CrystalGlassTextureView(it) },
+                update = { view ->
+                    with(composeDensity) {
+                        view.setGlass(
+                            frame = glScene,
+                            sourceLeft = (glassBounds.left - sourcePad) / glScene.width,
+                            sourceTop = (glassBounds.top - sourcePad) / glScene.height,
+                            sourceWidth = (glassBounds.width + sourcePad * 2f) / glScene.width,
+                            sourceHeight = (glassBounds.height + sourcePad * 2f) / glScene.height,
+                            shapeWidth = (visualWidth.toPx() + gap.toPx() * 2f) * FOCUSED_SCALE,
+                            shapeHeight = (height.toPx() + gap.toPx() * 2f) * FOCUSED_SCALE,
+                            radius = (tileCorner(AerialSettings.iconStyle) + gap).toPx() * FOCUSED_SCALE,
+                            band = 16.dp.toPx() * FOCUSED_SCALE,
+                        )
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .requiredSize((visualWidth + outerPad * 2f) * FOCUSED_SCALE, (height + outerPad * 2f) * FOCUSED_SCALE)
+                    .graphicsLayer {
+                        zoom(scale / FOCUSED_SCALE)
+                        rotationY = leanY.value
+                        rotationX = leanX.value
+                        rotationZ = wobble?.value ?: 0f
+                        translationX = push.value.x
+                        translationY = push.value.y
+                        cameraDistance = 14f * density
+                        alpha = ring * ringIn * opacity()
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                    },
+            )
         }
 
         if (showFrame) {
@@ -582,7 +683,7 @@ fun AppTile(
             // out coloured on a bright photo and plain on a dark one.
             Canvas(
                 Modifier
-                    .size(width, height)
+                    .size(visualWidth, height)
                     .graphicsLayer {
                         zoom(scale)
                         rotationY = leanY.value
@@ -629,76 +730,8 @@ fun AppTile(
                         val at = x + (w - segment) * (scan?.value ?: 0.5f)
                         lightBar(at, size.height + 5.dp.toPx(), segment, 4.dp.toPx())
                     }
-                    FocusStyle.Corners -> {
-                        // Four open brackets keep the artwork clear and remain readable from a sofa.
-                        val arm = 19.dp.toPx()
-                        val gap = 6.dp.toPx()
-                        val points = listOf(
-                            floatArrayOf(-gap, -gap, 1f, 1f),
-                            floatArrayOf(size.width + gap, -gap, -1f, 1f),
-                            floatArrayOf(-gap, size.height + gap, 1f, -1f),
-                            floatArrayOf(size.width + gap, size.height + gap, -1f, -1f),
-                        )
-                        points.forEachIndexed { index, p ->
-                            val colour = if (stops.size == 3) stops[index % 3] else ink
-                            val start = Offset(p[0], p[1])
-                            val horizontal = Offset(p[0] + p[2] * arm, p[1])
-                            val vertical = Offset(p[0], p[1] + p[3] * arm)
-                            listOf(horizontal, vertical).forEach { end ->
-                                drawLine(colour.copy(alpha = 0.12f), start, end, 8.dp.toPx(), StrokeCap.Round)
-                                drawLine(colour.copy(alpha = 0.30f), start, end, 4.5.dp.toPx(), StrokeCap.Round)
-                                drawLine(colour, start, end, 2.dp.toPx(), StrokeCap.Round)
-                            }
-                            drawCircle(Color.White.copy(alpha = 0.72f), 1.2.dp.toPx(), start)
-                        }
-                    }
-                    FocusStyle.Halo -> {
-                        // A colour-washed rounded rim, with a broad quiet bloom behind its bright core.
-                        val bloom = 9.dp.toPx()
-                        val gap = 5.dp.toPx()
-                        val area = Size(size.width + gap * 2f, size.height + gap * 2f)
-                        val at = Offset(-gap, -gap)
-                        val radius = CornerRadius(21.dp.toPx())
-                        drawRoundRect(
-                            ink.copy(alpha = if (FocusInk.glowing) 0.14f else 0.09f),
-                            Offset(-bloom, -bloom), Size(size.width + bloom * 2f, size.height + bloom * 2f),
-                            CornerRadius(25.dp.toPx()), style = Stroke(9.dp.toPx()),
-                        )
-                        drawRoundRect(
-                            Brush.linearGradient(stops, start = Offset.Zero, end = Offset(size.width, size.height)),
-                            at, area, radius, style = Stroke(2.4.dp.toPx()),
-                        )
-                        drawRoundRect(
-                            Color.White.copy(alpha = 0.30f), at, area, radius, style = Stroke(0.65.dp.toPx()),
-                        )
-                    }
-                    FocusStyle.Orbit -> {
-                        // Opposing open arcs read as two orbiting trails; their end points are stars.
-                        val gap = 7.dp.toPx()
-                        val at = Offset(-gap, -gap)
-                        val area = Size(size.width + gap * 2f, size.height + gap * 2f)
-                        val centre = Offset(area.width / 2f - gap, area.height / 2f - gap)
-                        fun orbit(start: Float, sweep: Float) {
-                            drawArc(
-                                ink.copy(alpha = 0.10f), start, sweep, false, at, area,
-                                style = Stroke(9.dp.toPx(), cap = StrokeCap.Round),
-                            )
-                            drawArc(
-                                Brush.linearGradient(stops, start = Offset.Zero, end = Offset(size.width, size.height)),
-                                start, sweep, false, at, area, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round),
-                            )
-                            val angle = (start + sweep) * PI / 180.0
-                            val tip = Offset(
-                                centre.x + (area.width / 2f) * cos(angle).toFloat(),
-                                centre.y + (area.height / 2f) * sin(angle).toFloat(),
-                            )
-                            drawCircle(ink.copy(alpha = 0.18f), 7.dp.toPx(), tip)
-                            drawCircle(ink, 2.7.dp.toPx(), tip)
-                            drawCircle(Color.White.copy(alpha = 0.86f), 1.dp.toPx(), tip)
-                        }
-                        orbit(205f, 80f)
-                        orbit(25f, 80f)
-                    }
+                    FocusStyle.Crystal -> if (!openGlCrystal) crystalFocus(ink, tileCorner(AerialSettings.iconStyle).toPx())
+                    FocusStyle.Particles -> particleFocus(ink, stops, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
                 }
             }
         }
@@ -706,6 +739,7 @@ fun AppTile(
         if (showName && DiagLayers.shows("names")) BasicText(
             text = app.label,
             style = Type.Headline.copy(
+                color = Color.White,
                 textAlign = TextAlign.Center,
                 // Names sit on the wallpaper; a soft shadow keeps them readable over bright photos.
                 shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 8f),
@@ -747,6 +781,118 @@ private fun focusedPx(px: Float): Int {
 }
 
 /** The tile's zoom for [scale], per axis, so that at [FOCUSED_SCALE] each side is exactly [focusedPx]. */
+/** A short section of a closed focus rim, used for real specular edges rather than a flat outline. */
+private fun rimSection(rim: Path, from: Float, to: Float): Path {
+    val measure = android.graphics.PathMeasure(rim.asAndroidPath(), false)
+    val section = Path()
+    measure.getSegment(measure.length * from, measure.length * to, section.asAndroidPath(), true)
+    return section
+}
+
+private fun rimPoint(measure: android.graphics.PathMeasure, fraction: Float): Offset {
+    val at = ((fraction % 1f) + 1f) % 1f
+    val point = FloatArray(2)
+    measure.getPosTan(measure.length * at, point, null)
+    return Offset(point[0], point[1])
+}
+
+/**
+ * A clear, solid crystal rim rather than a coloured neon outline. The broad pale wall gives the
+ * glass thickness; two independent contours and local bevels provide the transparent-plastic /
+ * polished-crystal look of the selected reference. It is static: no travelling coloured glint.
+ */
+private fun DrawScope.crystalFocus(ink: Color, corner: Float) {
+    val gap = 4.5.dp.toPx()
+    val outer = smoothRectPath(Rect(-gap, -gap, size.width + gap, size.height + gap), corner + gap)
+    val innerGap = 0.2.dp.toPx()
+    val inner = smoothRectPath(
+        Rect(-innerGap, -innerGap, size.width + innerGap, size.height + innerGap),
+        corner + innerGap,
+    )
+    // A dim cool edge under the clear wall separates it from both pale and dark wallpaper.
+    drawPath(outer, Color(0xFF536876).copy(alpha = 0.09f), style = Stroke(9.dp.toPx()))
+    drawPath(outer, Color.White.copy(alpha = 0.13f), style = Stroke(8.dp.toPx()))
+    // Broad, mostly white crystal wall. Colour appears only as restrained refracted light.
+    drawPath(
+        outer,
+        Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.90f),
+                Color(0xFFF5FDFF).copy(alpha = 0.48f),
+                Color(0xFFD8F3FA).copy(alpha = 0.30f),
+                Color.White.copy(alpha = 0.76f),
+                ink.copy(alpha = 0.24f),
+            ),
+            start = Offset(-gap, -gap), end = Offset(size.width + gap, size.height + gap),
+        ),
+        style = Stroke(6.4.dp.toPx()),
+    )
+    // The polished outside contour stays crisp, never a wide luminous halo.
+    drawPath(
+        outer,
+        Brush.linearGradient(
+            listOf(Color.White.copy(alpha = 0.98f), Color.White.copy(alpha = 0.42f), Color(0xFFC9F2FF).copy(alpha = 0.66f), Color.White.copy(alpha = 0.88f)),
+            start = Offset.Zero, end = Offset(size.width, size.height),
+        ),
+        style = Stroke(1.15.dp.toPx()),
+    )
+    // The inside contour is the far wall of the glass and is what makes it read as a thick lens.
+    drawPath(
+        inner,
+        Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.96f), Color.White.copy(alpha = 0.26f), Color(0xFFE7F7FF).copy(alpha = 0.84f)),
+            startY = 0f, endY = size.height,
+        ),
+        style = Stroke(1.45.dp.toPx()),
+    )
+    drawPath(rimSection(outer, 0.015f, 0.40f), Color.White.copy(alpha = 0.96f), style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+    drawPath(rimSection(inner, 0.03f, 0.34f), Color.White, style = Stroke(0.85.dp.toPx(), cap = StrokeCap.Round))
+    // Small lower-right cyan/violet bevels reproduce refraction without tinting the whole frame.
+    drawPath(
+        rimSection(outer, 0.47f, 0.72f),
+        Brush.linearGradient(
+            listOf(Color(0xFFBEEFFF).copy(alpha = 0.30f), Color(0xFF9FE4F5).copy(alpha = 0.64f), ink.copy(alpha = 0.36f)),
+            start = Offset(size.width, 0f), end = Offset(size.width * 0.45f, size.height),
+        ),
+        style = Stroke(1.75.dp.toPx(), cap = StrokeCap.Round),
+    )
+    drawPath(rimSection(outer, 0.72f, 0.94f), Color(0xFFD6C7F2).copy(alpha = 0.50f), style = Stroke(1.55.dp.toPx(), cap = StrokeCap.Round))
+    drawPath(rimSection(inner, 0.49f, 0.91f), Color(0xFF416273).copy(alpha = 0.12f), style = Stroke(0.65.dp.toPx(), cap = StrokeCap.Round))
+    drawPath(rimSection(inner, 0.73f, 0.94f), Color.White.copy(alpha = 0.72f), style = Stroke(0.85.dp.toPx(), cap = StrokeCap.Round))
+}
+
+/** Individual particles and their short tails travel on the tile's actual continuous rounded path. */
+private fun DrawScope.particleFocus(ink: Color, stops: List<Color>, corner: Float, phase: Float) {
+    val gap = 7.dp.toPx()
+    val rim = smoothRectPath(Rect(-gap, -gap, size.width + gap, size.height + gap), corner + gap)
+    val measure = android.graphics.PathMeasure(rim.asAndroidPath(), false)
+    val count = 44
+    for (i in 0 until count) {
+        val progress = i.toFloat() / count + phase
+        val point = rimPoint(measure, progress)
+        val pulse = (0.5f + 0.5f * sin((i * 0.71f - phase * 2f) * PI).toFloat())
+        val bright = 0.30f + 0.70f * pulse
+        val colour = if (stops.size == 3) stops[i % 3] else ink
+        if (i % 2 == 0) {
+            val tail = rimPoint(measure, progress - 0.008f - 0.004f * pulse)
+            drawLine(
+                colour.copy(alpha = 0.20f * bright), tail, point,
+                strokeWidth = (0.8f + pulse) * 1.dp.toPx(), cap = StrokeCap.Round,
+            )
+        }
+        val radius = (0.75f + 1.25f * pulse) * 1.dp.toPx()
+        drawCircle(colour.copy(alpha = 0.10f * bright), radius * 4.2f, point)
+        drawCircle(colour.copy(alpha = 0.50f + 0.45f * pulse), radius, point)
+        if (i % 7 == 0 || pulse > 0.94f) {
+            drawCircle(Color.White.copy(alpha = 0.90f), radius * 0.43f, point)
+            if (i % 7 == 0) {
+                drawLine(Color.White.copy(alpha = 0.38f), point - Offset(radius * 1.8f, 0f), point + Offset(radius * 1.8f, 0f), 0.55.dp.toPx(), StrokeCap.Round)
+                drawLine(Color.White.copy(alpha = 0.38f), point - Offset(0f, radius * 1.8f), point + Offset(0f, radius * 1.8f), 0.55.dp.toPx(), StrokeCap.Round)
+            }
+        }
+    }
+}
+
 private fun GraphicsLayerScope.zoom(scale: Float) {
     val t = (scale - 1f) / (FOCUSED_SCALE - 1f)
     scaleX = 1f + t * (focusedPx(size.width) / size.width - 1f)

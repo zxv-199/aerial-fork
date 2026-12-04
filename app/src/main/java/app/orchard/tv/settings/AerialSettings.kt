@@ -16,10 +16,10 @@ import java.security.MessageDigest
 
 /**
  * How the focused app shows itself. D-pad remotes need a clear mark that survives every wallpaper.
- * The two original bars stay; the 0.31 additions are corner lights, a neon halo and two orbit arcs.
+ * Crystal and Particles are real procedural drawings, not image overlays.
  */
 enum class FocusStyle(val key: String) {
-    Underline("underline"), Sweep("sweep"), Corners("corners"), Halo("halo"), Orbit("orbit");
+    Underline("underline"), Sweep("sweep"), Crystal("crystal"), Particles("particles");
 
     companion object {
         // Removed styles and the old white frames fall back to the simplest, brightest light bar.
@@ -346,7 +346,7 @@ object AerialSettings {
     const val PLATE_BORDER_METAL = 3
     const val PLATE_BORDER_GOLD = 4
     const val PLATE_BORDER_ORBIT = 5
-    val plateBorders = PLATE_BORDER_NONE..PLATE_BORDER_ORBIT
+    val plateBorders = listOf(PLATE_BORDER_NONE, PLATE_BORDER_ICE)
     var plateBorder by mutableIntStateOf(PLATE_BORDER_NONE); private set
 
     /** The silhouette and finish of every app tile, without changing the app's own artwork. */
@@ -356,7 +356,8 @@ object AerialSettings {
     const val ICON_NEON = 3
     const val ICON_PORCELAIN = 4
     const val ICON_CARBON = 5
-    val iconStyles = ICON_NATIVE..ICON_CARBON
+    const val ICON_CRYSTAL = 6
+    val iconStyles = listOf(ICON_NATIVE, ICON_ROUNDED, ICON_NEON, ICON_PORCELAIN, ICON_CRYSTAL)
     var iconStyle by mutableIntStateOf(ICON_NATIVE); private set
 
     /** Compact status icons by default; Detailed brings back names, place and free memory. */
@@ -371,11 +372,23 @@ object AerialSettings {
     /** The place name (or the daily picture's title) bottom left over the aerial and photo screensavers. */
     var screensaverCaption by mutableStateOf(true); private set
 
-    /** Every app's name under its tile, not only the focused one's (issue #28), the top row's on the glass plate too. */
+    const val APP_NAMES_NONE = 0
+    const val APP_NAMES_FOCUSED = 1
+    const val APP_NAMES_ALL = 2
+
+    /** Every app's name under its tile, only the focused one's, or none at all. */
     private var chosenAllNames by mutableStateOf(false)
+    private var chosenShowNames by mutableStateOf(true)
 
     /** As chosen; always every name in Elders mode (Restricted). */
-    val showAllNames: Boolean get() = chosenAllNames || (Restricted.active && Restricted.kind == RestrictedKind.Elders)
+    private val elderNames get() = Restricted.active && Restricted.kind == RestrictedKind.Elders
+    val showAllNames: Boolean get() = chosenAllNames || elderNames
+    val showAppNames: Boolean get() = chosenShowNames || elderNames
+    val appNameMode: Int get() = when {
+        !showAppNames -> APP_NAMES_NONE
+        showAllNames -> APP_NAMES_ALL
+        else -> APP_NAMES_FOCUSED
+    }
 
     /** Back on Home's top row starts the screensaver, as on tvOS. */
     const val BACK_STARTS_SCREENSAVER = 0
@@ -469,6 +482,7 @@ object AerialSettings {
         filmFrame = prefs.getInt("film_frame", FRAME_30).takeIf { it in filmFrames } ?: FRAME_30
         sharpBackdrop = prefs.getBoolean("sharp_backdrop", false)
         chosenAllNames = prefs.getBoolean("show_all_names", false)
+        chosenShowNames = prefs.getBoolean("show_app_names", true)
         wallpaperAlwaysMoves = prefs.getBoolean("wallpaper_always_moves", false)
         showWeather = prefs.getBoolean("show_weather", true)
         pillOnFocusOnly = prefs.getBoolean("pill_on_focus_only", true)
@@ -660,7 +674,21 @@ object AerialSettings {
 
     fun chooseShowAllNames(on: Boolean) {
         chosenAllNames = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("show_all_names", on) }
+        chosenShowNames = true
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putBoolean("show_all_names", on)
+            putBoolean("show_app_names", true)
+        }
+    }
+
+    fun chooseAppNameMode(mode: Int) {
+        if (mode !in APP_NAMES_NONE..APP_NAMES_ALL) return
+        chosenShowNames = mode != APP_NAMES_NONE
+        chosenAllNames = mode == APP_NAMES_ALL
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putBoolean("show_app_names", chosenShowNames)
+            putBoolean("show_all_names", chosenAllNames)
+        }
     }
 
     fun chooseWallpaperAlwaysMoves(on: Boolean) {
