@@ -313,12 +313,18 @@ class MainActivity : ComponentActivity() {
         // dark for a moment (the owner, 2026-12-04). It is the picture's own small copy
         // (Wallpapers.windowBackdrop, 320×180), so each frame's fill reads a small texture
         // stretched, not a full-screen bitmap.
+        //
+        // Not for a moving wallpaper: a film's frames live in a surface of their own under the
+        // window (FilmSlot), and a window background paints over the hole that lets it show, so the
+        // film flickered through the copy (the owner, 2026-12-04). With the background off, the film
+        // shows as it did before 0.51, and its last frame stands in inside Compose meanwhile.
         val under = Wallpapers.windowBackdrop ?: Wallpapers.backdrop?.let { Images.windowCopy(it.asAndroidBitmap()).asImageBitmap() }
-        showWindowBackdrop(under)
+        showWindowBackdrop(under, Wallpapers.moves())
         // The picture changed while Home shows (another wallpaper, a film's frame kept): the window
         // follows it, so what it shows under Home is never another picture.
         lifecycleScope.launch {
-            snapshotFlow { Wallpapers.windowBackdrop }.collect { showWindowBackdrop(it) }
+            snapshotFlow { Wallpapers.windowBackdrop to Wallpapers.moves() }
+                .collect { (bmp, moving) -> showWindowBackdrop(bmp, moving) }
         }
         if (DiagLog.modeSwitch(this)) preferSmoothestRefreshRate() else DiagLog.i("refresh rate left as it is (mode_switch off)")
         if (DiagLog.softLayer(this) && uhd == 1f) window.decorView.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
@@ -376,7 +382,10 @@ class MainActivity : ComponentActivity() {
         // black until it is built again. A picture is drawn by Compose and has no plane, so the
         // rebuild only cost a repaint — and a moment of slate — two seconds into a start
         // (the owner's recording, 2026-12-04: a second black right after the first frame).
-        if (Wallpapers.moves()) idleHandler.postDelayed({ CanvasReturn.returned() }, 2_500)
+        // The repaint asks for no new buffer: that is the one thing at a start a film needs least,
+        // and a buffer allocated anew went black for a frame — the flash the owner saw once at every
+        // start of the aerial wallpaper (CanvasReturn.repaintOnly).
+        if (Wallpapers.moves()) idleHandler.postDelayed({ CanvasReturn.repaint() }, 2_500)
 
         ContextCompat.registerReceiver(
             this, screenOnReceiver,
@@ -435,11 +444,12 @@ class MainActivity : ComponentActivity() {
      * there for the life of the window (see [startReal]). BitmapDrawable's own gravity fills it, and
      * filtering keeps the stretch soft rather than blocky.
      */
-    private fun showWindowBackdrop(bmp: ImageBitmap?) {
+    private fun showWindowBackdrop(bmp: ImageBitmap?, moving: Boolean = false) {
         if (isDestroyed) return
-        if (bmp == null) {
-            // "Follow App" has no picture of its own to stand in with: the window shows what it
-            // showed before such a background existed.
+        if (moving || bmp == null) {
+            // A moving wallpaper keeps the window bare: its film sits in a surface of its own below
+            // the window, and any background painted here would cover the hole that lets it show.
+            // "Follow App" has no picture of its own to stand in with, either.
             window.setBackgroundDrawable(null)
             return
         }

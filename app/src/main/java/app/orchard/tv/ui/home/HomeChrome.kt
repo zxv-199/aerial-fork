@@ -391,10 +391,12 @@ private fun Pictures(
             // yet), a soft slate stands in: the screen reads as air, not as a set that failed to
             // come on (the owner, 2026-12-03: "why is it black again?").
             if (bmp == null) {
-                // The window already shows the wallpaper's own small copy under Home
+                // The window shows the wallpaper's own small copy under Home
                 // (Wallpapers.windowBackdrop): left empty, that shows through, soft at first and
-                // sharp once the picture is in — never slate, never black.
-                if (film < 0.01f && Wallpapers.windowBackdrop == null) drawRect(
+                // sharp once the picture is in — never slate, never black. A moving wallpaper keeps
+                // it off (a film's surface needs the hole), so the slate stands in there.
+                val windowShowsIt = !Wallpapers.moves() && Wallpapers.windowBackdrop != null
+                if (film < 0.01f && !windowShowsIt) drawRect(
                     Brush.verticalGradient(
                         listOf(Color(0xFF2C3036), Color(0xFF20242A), Color(0xFF171A1F)),
                     ),

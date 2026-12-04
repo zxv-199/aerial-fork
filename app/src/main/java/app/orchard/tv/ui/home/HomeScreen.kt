@@ -552,6 +552,17 @@ fun HomeScreen(
         while (p != null && p !is UhdCanvas.Host) p = p.parent
         (p as? UhdCanvas.Host)?.repaint()
     }
+    // A start where the canvas and the film may not have been composited yet: drawn again into the
+    // buffer it has, nothing rebuilt, no buffer asked for anew — a new buffer blacked the film for a
+    // frame at every start of a moving wallpaper (the owner, 2026-12-04: "aerial flashes black once").
+    val repaintOnly = CanvasReturn.repaintOnly
+    LaunchedEffect(repaintOnly) {
+        if (repaintOnly == 0) return@LaunchedEffect
+        DiagLog.i("home: start, canvas drawn again into its own buffer")
+        var p = ui.parent
+        while (p != null && p !is UhdCanvas.Host) p = p.parent
+        (p as? UhdCanvas.Host)?.repaint(fresh = false)
+    }
     LaunchedEffect(Unit) {
         // A start settles the set's source property — a box comes up reporting the input it last
         // showed, then Home. That is not a return from an input and must not build the wallpaper

@@ -44,8 +44,22 @@ object CanvasReturn {
     val epoch: Int get() = state.intValue
     private val state = androidx.compose.runtime.mutableIntStateOf(0)
 
+    /**
+     * A start where the canvas and the film may not have been composited by the set yet: the
+     * wallpaper is drawn again over the buffer it has. No new buffer is asked for — a buffer
+     * allocated anew is what clears an input's last frame, and allocating one at a start blacked
+     * the film for a frame (the owner, 2026-12-04: "aerial flashes black once").
+     */
+    val repaintOnly: Int get() = redraw.intValue
+    private val redraw = androidx.compose.runtime.mutableIntStateOf(0)
+
     fun returned() {
         state.intValue++
+    }
+
+    /** A start's repaint, without a new buffer: nothing of an input to clear (see [repaintOnly]). */
+    fun repaint() {
+        redraw.intValue++
     }
 }
 

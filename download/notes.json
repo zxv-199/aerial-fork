@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "v": "0.52",
+      "zh": [
+        "动态壁纸（航拍影片、视频壁纸）恢复窗口无背景：影片的帧在窗口下方的独立 surface 里，窗口背景会盖住让它显形的空洞，切换或返回时画面先被静态小图挡一下再透出来，看着抖一下",
+        "静态壁纸仍保留窗口的小图背景，启动、返回、改分辨率时底下始终是同一张图；动态壁纸改回 0.50 的行为，启动空档由桌面内已有的静态帧兜底",
+        "桌面在壁纸还没到位时，只在窗口确实有小图底时才留空让它透出；动态壁纸仍画原来的柔和底色兜底，不会露黑",
+        "启动 2.5 秒的重绘不再申请新缓冲区，改为在已有缓冲上重画：重新分配缓冲区的那一刻，动态壁纸会黑一帧",
+        "版本号 0.52（versionCode 229）"
+      ],
+      "en": [
+        "A moving wallpaper (aerial films, videos) gets its bare window back: a film's frames live in a surface below the window, and a window background covers the hole that lets it show, so switching or returning flickered through the stand-in picture",
+        "A still picture keeps the window's small copy, so a start, a return or a resize always has the same picture underneath; a moving wallpaper goes back to 0.50's behaviour, its own kept frame standing in inside Home meanwhile",
+        "While the picture is still on its way Home is left empty only where the window really shows a copy; a moving wallpaper keeps the soft slate, never black",
+        "The repaint 2.5 s into a start no longer asks for a new buffer but draws into the one it has: allocating one blacked a moving wallpaper for a frame",
+        "Version 0.52 (versionCode 229)"
+      ]
+    },    {
       "v": "0.51",
       "zh": [
         "窗口背景改成壁纸的小尺寸副本并一直保留，不再在首帧后清空：启动、从 App 返回、尺寸变化、换壁纸时底下始终是同一张图，不会再露黑或露深灰",

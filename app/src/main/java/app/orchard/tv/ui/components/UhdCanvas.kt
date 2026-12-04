@@ -185,12 +185,15 @@ object UhdCanvas {
          * The whole canvas again, surface and all: the set leaves an input's last frame standing
          * under Home on its way back, and only a buffer allocated anew is cleared of it (the owner,
          * 2026-12-03: back from HDMI 4 the wallpaper stayed black).
+         *
+         * [fresh] false redraws into the buffer the canvas already has: for a start, where there is
+         * no input's frame to clear, and where asking for a new buffer blacked the film for a frame.
          */
-        fun repaint() {
+        fun repaint(fresh: Boolean = true) {
             post {
                 val w = width
                 val h = height
-                if (w > 0 && h > 0) surface.holder.setFixedSize((w * scale).roundToInt(), (h * scale).roundToInt())
+                if (fresh && w > 0 && h > 0) surface.holder.setFixedSize((w * scale).roundToInt(), (h * scale).roundToInt())
                 stage.redraw()
             }
         }
