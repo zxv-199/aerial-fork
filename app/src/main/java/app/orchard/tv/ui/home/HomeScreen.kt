@@ -553,6 +553,11 @@ fun HomeScreen(
         (p as? UhdCanvas.Host)?.repaint()
     }
     LaunchedEffect(Unit) {
+        // A start settles the set's source property — a box comes up reporting the input it last
+        // showed, then Home. That is not a return from an input and must not build the wallpaper
+        // and the canvas anew a second into the start (it showed as a second black, the owner's
+        // recording, 2026-12-04). Only watch once Home has been up a few seconds.
+        delay(3_000)
         var last = SourceNow.current()
         while (true) {
             delay(500)

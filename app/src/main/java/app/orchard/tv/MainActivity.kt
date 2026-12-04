@@ -309,17 +309,32 @@ class MainActivity : ComponentActivity() {
         // one, keep what the window already shows (the kept backdrop of a locked start).
         val baked = Wallpapers.backdrop
         if (baked != null) window.setBackgroundDrawable(BitmapDrawable(resources, baked.asAndroidBitmap()))
-        // Clear whatever the window showed until the first frame (the baked backdrop, or the kept
-        // one of a locked start): from then on Home paints every pixel itself.
-        window.decorView.viewTreeObserver.addOnDrawListener(object : ViewTreeObserver.OnDrawListener {
+        // Clear whatever the window showed once Home has a picture of its own to paint, not at its
+        // first draw: the first frame of a start comes before the backdrop reaches Pictures, and
+        // clearing the window then showed the slate under it, which read as the screen going black
+        // for a moment (the owner, 2026-12-04). Two draws and a backdrop, or about a second at the
+        // latest (Follow App has no backdrop of its own to wait for).
+        var windowBackgroundCleared = false
+        val clearWindowBackground = {
+            if (!windowBackgroundCleared) {
+                windowBackgroundCleared = true
+                window.setBackgroundDrawable(null)
+            }
+        }
+        var drawn = 0
+        val firstDraw = object : ViewTreeObserver.OnDrawListener {
             override fun onDraw() {
+                drawn++
+                if (drawn < 2 || Wallpapers.backdrop == null) return
                 // Not from inside the draw itself.
                 idleHandler.post {
-                    window.setBackgroundDrawable(null)
                     window.decorView.viewTreeObserver.removeOnDrawListener(this)
+                    clearWindowBackground()
                 }
             }
-        })
+        }
+        window.decorView.viewTreeObserver.addOnDrawListener(firstDraw)
+        idleHandler.postDelayed(Runnable { clearWindowBackground() }, 1_200)
         if (DiagLog.modeSwitch(this)) preferSmoothestRefreshRate() else DiagLog.i("refresh rate left as it is (mode_switch off)")
         if (DiagLog.softLayer(this) && uhd == 1f) window.decorView.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         FrameStats.attach(window)
@@ -372,7 +387,11 @@ class MainActivity : ComponentActivity() {
         // 01:05: started fresh, black; back from an input, rebuilt, the film showed. Once, a couple
         // of seconds in (Home's tiles still load for seconds after a start), both are built again.
         // On both branches: the 1080p UI plane (uhd 1.0) has no 4K canvas and needs this just the same.
-        idleHandler.postDelayed({ CanvasReturn.returned() }, 2_500)
+        // Only a film needs this: its frames land in a plane of their own, which a set can leave
+        // black until it is built again. A picture is drawn by Compose and has no plane, so the
+        // rebuild only cost a repaint — and a moment of slate — two seconds into a start
+        // (the owner's recording, 2026-12-04: a second black right after the first frame).
+        if (Wallpapers.moves()) idleHandler.postDelayed({ CanvasReturn.returned() }, 2_500)
 
         ContextCompat.registerReceiver(
             this, screenOnReceiver,

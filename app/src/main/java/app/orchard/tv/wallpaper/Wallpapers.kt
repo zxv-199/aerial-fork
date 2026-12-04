@@ -446,7 +446,6 @@ object Wallpapers {
         val id = selectedId
         backdropJob = scope.launch {
             if (id == AUTO) {
-                cachedFullJob?.cancel()
                 backdrop = null
                 frosted = null
                 return@launch
@@ -454,14 +453,10 @@ object Wallpapers {
             rotatedOn = photoSlot()
             val wp = resolve(id) ?: resolve(DEFAULT_FALLBACK)
             val key = wp?.let(::bakedKey)
-            if (key != null && key == bakedKey && backdrop != null) {
-                // The small preview is already on screen. Restore the full cached picture without
-                // holding the activity's first frame, rather than decoding it again on the main thread.
-                loadFullBaked(key)
-                return@launch
-            }
-            cachedFullJob?.cancel()
-            cachedFullKey = null
+            // The picture read back at init() is the whole one, so there is nothing to upgrade:
+            // swapping it again for a second decode only made the first frame change under the
+            // owner's eyes (2026-12-04).
+            if (key != null && key == bakedKey && backdrop != null) return@launch
             val (bmp, frost) = withContext(Dispatchers.Default) {
                 val picture = wp?.let { picture(it, screenW, screenH) }
                 // Frosted from the picture before the home shading: the glass sits low on the
@@ -486,8 +481,6 @@ object Wallpapers {
      * (issues #277, #294). Reading the baked pair back takes tens of milliseconds.
      */
     private var bakedKey: String? = null
-    private var cachedFullKey: String? = null
-    private var cachedFullJob: Job? = null
 
     /** Changes with the picture behind [wp], the screen size, and Aerial's version (the baking may change). */
     private fun bakedKey(wp: Wallpaper): String {
@@ -506,42 +499,23 @@ object Wallpapers {
      * Puts the last baked backdrop up at once, on the main thread, so Home's first frame has it. Even
      * one that is out of date (a new day's photo): it is the picture Home last showed, and the fresh
      * one crossfades in once baked. Not in "Follow App", which has no backdrop.
+     *
+     * The whole picture, not a small stand-in: a scaled-down copy on the first frames and the full
+     * one swapped in a moment later was the same picture drawn twice, and read as a flash (the
+     * owner, 2026-12-04). Decoding it here costs tens of milliseconds, against a second for one
+     * baked cold.
      */
     private fun loadBaked() {
         if (selectedId == AUTO) return
         runCatching {
             val key = File(bakedDir, "key").takeIf { it.exists() }?.readText() ?: return
-            // A small sharp preview costs a fraction of a full-screen decode. It is only the first
-            // frame's stand-in; rebuildBackdrop restores home.jpg at full size in the background.
-            val preview = BitmapFactory.decodeFile(File(bakedDir, "preview.jpg").path)
-            val home = preview ?: BitmapFactory.decodeFile(File(bakedDir, "home.jpg").path) ?: return
+            val home = BitmapFactory.decodeFile(File(bakedDir, "home.jpg").path) ?: return
             val frost = BitmapFactory.decodeFile(File(bakedDir, "frost.png").path) ?: return
-            if (preview != null) {
-                val expected = screenW.toFloat() / screenH
-                val actual = home.width.toFloat() / home.height
-                if (abs(actual - expected) > 0.02f) return
-            } else if (home.width != screenW || home.height != screenH) return
+            if (home.width != screenW || home.height != screenH) return
             backdrop = home.asImageBitmap()
             frosted = frost.asImageBitmap()
             bakedKey = key
-            cachedFullKey = if (preview == null) key else null
         }.onFailure { Log.w(TAG, "could not read the baked backdrop", it) }
-    }
-
-    /** Upgrades the startup preview to the cached full picture. Called on the main thread. */
-    private fun loadFullBaked(key: String) {
-        if (cachedFullKey == key || cachedFullJob?.isActive == true) return
-        cachedFullJob = scope.launch {
-            val home = withContext(Dispatchers.IO) {
-                runCatching { BitmapFactory.decodeFile(File(bakedDir, "home.jpg").path) }
-                    .onFailure { Log.w(TAG, "could not read the full baked backdrop", it) }
-                    .getOrNull()
-            } ?: return@launch
-            // A new wallpaper may have been selected while the file was being read.
-            if (bakedKey != key || home.width != screenW || home.height != screenH) return@launch
-            backdrop = home.asImageBitmap()
-            cachedFullKey = key
-        }
     }
 
     private suspend fun saveBaked(key: String, home: Bitmap, frost: Bitmap) {
@@ -552,10 +526,8 @@ object Wallpapers {
                 File(bakedDir, "key").delete()
                 File(bakedDir, "home.jpg").outputStream().use { home.compress(Bitmap.CompressFormat.JPEG, 95, it) }
                 File(bakedDir, "frost.png").outputStream().use { frost.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                val previewH = (480L * home.height / home.width).toInt().coerceAtLeast(1)
-                val preview = Bitmap.createScaledBitmap(home, 480, previewH, true)
-                File(bakedDir, "preview.jpg").outputStream().use { preview.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-                if (preview !== home) preview.recycle()
+                // An install from 0.49 may still hold the stand-in it baked; nothing reads it now.
+                File(bakedDir, "preview.jpg").delete()
                 File(bakedDir, "key").writeText(key)
             }.onFailure { Log.w(TAG, "could not keep the baked backdrop", it) }
             keepForLockedBoot()
@@ -574,9 +546,7 @@ object Wallpapers {
     private fun keepForLockedBoot() {
         val copy = lockedBootBackdrop(app) ?: return
         runCatching {
-            val full = File(bakedDir, "home.jpg")
-            val preview = File(bakedDir, "preview.jpg")
-            val source = if (preview.exists()) preview else full
+            val source = File(bakedDir, "home.jpg")
             if (selectedId == AUTO || !source.exists()) { copy.delete(); return }
             if (copy.exists() && copy.lastModified() >= source.lastModified()) return
             val part = File(copy.parentFile, copy.name + ".part")

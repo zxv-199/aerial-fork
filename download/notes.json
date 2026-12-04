@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "v": "0.50",
+      "zh": [
+        "启动壁纸改回直接读取缓存里的整张全图并立即显示，不再先放小图再换大图，去掉了二次切换和随之而来的闪一下",
+        "首帧保护：窗口背景不再在第一帧就清空，等壁纸真正交给桌面后再清，同时把无图时的兜底底色由近黑提为柔和深灰",
+        "壁纸第一次出现时直接显示，不再跑 450 毫秒淡入；壁纸尚未到位的短暂空档不再被放大成整屏发黑",
+        "启动 2.5 秒后的画布重建只在动态壁纸（航拍影片、视频壁纸）时执行，静态壁纸不再中途重建并重绘画布；源切换监控延后 3 秒开始，开机时的输入源抖动不再触发重建",
+        "版本号 0.50（versionCode 227）"
+      ],
+      "en": [
+        "Reads the whole cached wallpaper back and shows it immediately at a start again, instead of a small stand-in upgraded a moment later: no second swap, and no flash with it",
+        "First-frame guard: the window background is no longer cleared at the first draw but once the wallpaper has actually reached Home, and the stand-in colour when there is no picture is a soft slate instead of near-black",
+        "The wallpaper's first appearance no longer runs a 450 ms fade-in, so the brief gap before it arrives no longer reads as a full-screen black",
+        "The canvas rebuild 2.5 s into a start now happens only for a moving wallpaper (aerial films, videos); a still picture is no longer rebuilt and repainted mid-start, and the source watch begins after 3 s so a box settling its input at power-on no longer triggers it",
+        "Version 0.50 (versionCode 227)"
+      ]
+    },
+    {
       "v": "0.49",
       "zh": [
         "冷启动壁纸改为先读取小尺寸清晰预览，全高清缓存图在后台恢复并替换，避免主线程同步解码整张壁纸",

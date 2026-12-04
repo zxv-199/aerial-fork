@@ -371,6 +371,9 @@ private fun Pictures(
         easing = Motion.EaseOut,
         modifier = Modifier.fillMaxSize(),
         label = "ambient",
+        // The first picture is the one the window already shows: it goes up whole, not faded in
+        // over the slate, which read as the screen going black for a moment (the owner, 2026-12-04).
+        fadeFromNothing = false,
     ) { bmp ->
         // In "Follow App" mode there is no frosted copy: the app's light is small and soft
         // already, so it makes the glass itself, changing with it.
@@ -390,7 +393,7 @@ private fun Pictures(
             if (bmp == null) {
                 if (film < 0.01f) drawRect(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF23262B), Color(0xFF14161A), Color(0xFF0C0E11)),
+                        listOf(Color(0xFF2C3036), Color(0xFF20242A), Color(0xFF171A1F)),
                     ),
                 )
                 return@Canvas

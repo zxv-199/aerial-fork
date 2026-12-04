@@ -1,6 +1,7 @@
 package app.orchard.tv.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
@@ -23,14 +24,22 @@ fun <T> Dissolve(
     easing: Easing,
     modifier: Modifier = Modifier,
     label: String = "dissolve",
+    fadeFromNothing: Boolean = true,
     content: @Composable (T) -> Unit,
 ) {
     AnimatedContent(
         targetState = targetState,
         modifier = modifier,
         transitionSpec = {
-            (fadeIn(tween(durationMs, easing = easing)) togetherWith ExitTransition.KeepUntilTransitionsFinished)
-                .using(null)
+            // Fading in from nothing is not a cross-dissolve: there is no old picture to cover
+            // the frame, so the glass under it shows through for the whole fade. Where the first
+            // picture is what the window already has, it goes up whole and at once instead.
+            if (!fadeFromNothing && initialState == null && targetState != null) {
+                EnterTransition.None togetherWith ExitTransition.None
+            } else {
+                (fadeIn(tween(durationMs, easing = easing)) togetherWith ExitTransition.KeepUntilTransitionsFinished)
+                    .using(null)
+            }
         },
         label = label,
     ) { content(it) }
