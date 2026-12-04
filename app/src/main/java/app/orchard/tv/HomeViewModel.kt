@@ -295,15 +295,16 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             val now = SystemClock.uptimeMillis()
             DiagLog.i("${all.size} apps in ${now - started} ms (wait ${from - started}, queries ${queried - from}, " +
                 "tiles ${done - queried}, main ${now - done})")
-            sources = probing.await()
+            // Apps do not depend on TV inputs. Show them as soon as their catalogue and leading
+            // artwork are ready; a slow HDMI/CEC probe used to leave even cached apps invisible.
+            val wasLoaded = loaded
             arrange()
             prepareFaces()
-            val wasLoaded = loaded
             if (!wasLoaded) {
-                DiagLog.i("Home loaded: ${apps.size} tiles, ${sources.size} inputs, ${SystemClock.uptimeMillis() - started} ms")
+                DiagLog.i("Home apps loaded: ${apps.size} tiles in ${SystemClock.uptimeMillis() - started} ms")
+                loaded = true
                 catchUpAfterBoot()
             }
-            loaded = true
             // Counted from this load's own list: a second Home (the guard starting MainActivity
             // again just after a cold start, Xiaomi MiTV-MFTR0) loads at the same time, and a count
             // kept in AppCatalog was cleared by the other one's second pass, leaving this Home's
@@ -317,6 +318,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 DiagLog.i("$waiting more tiles in ${SystemClock.uptimeMillis() - rest} ms")
             }
             refreshIconLibrary()
+            // Pinned inputs join the already visible grid when their independent probe finishes.
+            // Neither the leading tiles nor the remaining app artwork waits for this step.
+            sources = probing.await()
+            arrange()
+            prepareFaces()
+            DiagLog.i("${sources.size} inputs ready in ${SystemClock.uptimeMillis() - started} ms")
         }
     }
 

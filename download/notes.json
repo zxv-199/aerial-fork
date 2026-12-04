@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "0.49",
+      "zh": [
+        "冷启动壁纸改为先读取小尺寸清晰预览，全高清缓存图在后台恢复并替换，避免主线程同步解码整张壁纸",
+        "壁纸预览会在更新缓存时自动生成，锁屏启动也优先使用轻量预览，不降低最终壁纸画质",
+        "App 列表、首排图标和后续图标不再等待 HDMI／输入源探测，输入源就绪后再单独补入主屏",
+        "保持现有壁纸、图标样式和功能不变；版本号 0.49（versionCode 226）"
+      ],
+      "en": [
+        "Shows a small sharp wallpaper preview immediately on cold start, then restores the full-resolution cached picture in the background instead of decoding it synchronously on the main thread",
+        "Generates the preview whenever the wallpaper cache is updated and uses it for locked-boot startup too, without reducing final wallpaper quality",
+        "Shows the app catalogue, leading artwork and remaining icons without waiting for HDMI or input-source probing; inputs join the home screen independently when ready",
+        "Preserves the existing wallpaper, icon styling and features; version 0.49 (versionCode 226)"
+      ]
+    },
+    {
       "v": "0.48",
       "zh": [
         "优化冷启动首帧：天气与更新检查延后到首两帧之后初始化，保留已有首帧壁纸和磁盘图标缓存",
