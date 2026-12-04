@@ -181,6 +181,15 @@ object Wallpapers {
     var frosted by mutableStateOf<ImageBitmap?>(null); private set
 
     /**
+     * The same picture small, for the window's own background: the frames of a start before Compose
+     * has the sharp one show the wallpaper soft rather than black, and it stays under Home afterwards
+     * (MainActivity, as Luncher keeps its wallpaper as the window background). Null in "Follow App",
+     * which has no picture. Small on purpose: the window draws it stretched, so each frame reads a
+     * small texture rather than a full-screen bitmap.
+     */
+    var windowBackdrop by mutableStateOf<ImageBitmap?>(null); private set
+
+    /**
      * Whether the moving wallpaper's frames cannot be had for its glass on this TV: PixelCopy reads
      * the film too slowly to use and its file is not read (TCL MT5879), or the file's frames stuck
      * since the TV started (LiveWallpaper). Then the top row's plate is the smoke alone over the
@@ -448,6 +457,7 @@ object Wallpapers {
             if (id == AUTO) {
                 backdrop = null
                 frosted = null
+                windowBackdrop = null
                 return@launch
             }
             rotatedOn = photoSlot()
@@ -457,18 +467,21 @@ object Wallpapers {
             // swapping it again for a second decode only made the first frame change under the
             // owner's eyes (2026-12-04).
             if (key != null && key == bakedKey && backdrop != null) return@launch
-            val (bmp, frost) = withContext(Dispatchers.Default) {
+            val baked = withContext(Dispatchers.Default) {
                 val picture = wp?.let { picture(it, screenW, screenH) }
                 // Frosted from the picture before the home shading: the glass sits low on the
                 // screen, where the shading is darkest, and would read as a grey slab.
                 val frost = picture?.let(Images::frost)
                 // A film's picture is its frame as it was, as the film is not shaded (HomeBackground).
-                if (wp?.kind == WallpaperKind.Live || wp?.kind == WallpaperKind.Video) picture to frost
-                else picture?.let(Images::shadeForHome) to frost
+                val home = if (wp?.kind == WallpaperKind.Live || wp?.kind == WallpaperKind.Video) picture
+                else picture?.let(Images::shadeForHome)
+                // The window's copy comes from the shaded picture: it stands in for it.
+                Triple(home, frost, home?.let(Images::windowCopy))
             }
-            backdrop = bmp?.asImageBitmap()
-            frosted = frost?.asImageBitmap()
-            if (key != null && bmp != null && frost != null) saveBaked(key, bmp, frost)
+            backdrop = baked.first?.asImageBitmap()
+            frosted = baked.second?.asImageBitmap()
+            windowBackdrop = baked.third?.asImageBitmap()
+            if (key != null && baked.first != null && baked.second != null) saveBaked(key, baked.first!!, baked.second!!)
         }
     }
 
@@ -510,8 +523,15 @@ object Wallpapers {
         runCatching {
             val key = File(bakedDir, "key").takeIf { it.exists() }?.readText() ?: return
             val home = BitmapFactory.decodeFile(File(bakedDir, "home.jpg").path) ?: return
-            val frost = BitmapFactory.decodeFile(File(bakedDir, "frost.png").path) ?: return
+            // The glass, kept small (320×180): a read of a few milliseconds either way.
+            val frost = File(bakedDir, "frost.jpg").takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+                ?: BitmapFactory.decodeFile(File(bakedDir, "frost.png").path) ?: return
             if (home.width != screenW || home.height != screenH) return
+            // The window's own copy: kept beside them, made here once for an install that has none
+            // yet (an update, or the first bake of a size), so the window never starts on black.
+            val window = File(bakedDir, "window.jpg").takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+                ?: Images.windowCopy(home)
+            windowBackdrop = window.asImageBitmap()
             backdrop = home.asImageBitmap()
             frosted = frost.asImageBitmap()
             bakedKey = key
@@ -525,8 +545,13 @@ object Wallpapers {
                 // The key last, so a write cut short is never taken for a good one.
                 File(bakedDir, "key").delete()
                 File(bakedDir, "home.jpg").outputStream().use { home.compress(Bitmap.CompressFormat.JPEG, 95, it) }
-                File(bakedDir, "frost.png").outputStream().use { frost.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                // An install from 0.49 may still hold the stand-in it baked; nothing reads it now.
+                // The glass is only ever seen blurred: JPEG keeps it as good to the eye as PNG did,
+                // at a sixth of the bytes and a read that costs a few milliseconds less.
+                File(bakedDir, "frost.jpg").outputStream().use { frost.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+                // The window's copy: 320×180, a few KB, read first at the next start.
+                File(bakedDir, "window.jpg").outputStream().use { Images.windowCopy(home).compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                // Installs from before this kept the glass as a PNG, and 0.49 a stand-in: nothing reads them now.
+                File(bakedDir, "frost.png").delete()
                 File(bakedDir, "preview.jpg").delete()
                 File(bakedDir, "key").writeText(key)
             }.onFailure { Log.w(TAG, "could not keep the baked backdrop", it) }

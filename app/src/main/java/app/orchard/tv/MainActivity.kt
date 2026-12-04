@@ -25,6 +25,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Choreographer
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -41,7 +42,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -78,6 +81,7 @@ import app.orchard.tv.settings.Restricted
 import app.orchard.tv.guard.KidsWatch
 import app.orchard.tv.apps.SOURCE_KEY_PREFIX
 import app.orchard.tv.wallpaper.PhoneServer
+import app.orchard.tv.wallpaper.Images
 import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.system.BootOpen
 import app.orchard.tv.system.CanvasReturn
@@ -303,38 +307,19 @@ class MainActivity : ComponentActivity() {
         Sounds.init(this)
         val reducedMotion = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
-        // The home screen paints every pixel itself; a window background would be one more
-        // full-screen fill per frame for the TV's GPU. Only until Home's first frame, the backdrop
-        // baked at the last start, so the window never shows black while Compose sets up. Without
-        // one, keep what the window already shows (the kept backdrop of a locked start).
-        val baked = Wallpapers.backdrop
-        if (baked != null) window.setBackgroundDrawable(BitmapDrawable(resources, baked.asAndroidBitmap()))
-        // Clear whatever the window showed once Home has a picture of its own to paint, not at its
-        // first draw: the first frame of a start comes before the backdrop reaches Pictures, and
-        // clearing the window then showed the slate under it, which read as the screen going black
-        // for a moment (the owner, 2026-12-04). Two draws and a backdrop, or about a second at the
-        // latest (Follow App has no backdrop of its own to wait for).
-        var windowBackgroundCleared = false
-        val clearWindowBackground = {
-            if (!windowBackgroundCleared) {
-                windowBackgroundCleared = true
-                window.setBackgroundDrawable(null)
-            }
+        // The window keeps its wallpaper as its own background, the way Luncher does, rather than
+        // clearing it once Home paints. Cleared, every first frame of a start, return from an app,
+        // resize or wallpaper change showed the slate under Home, which read as the screen going
+        // dark for a moment (the owner, 2026-12-04). It is the picture's own small copy
+        // (Wallpapers.windowBackdrop, 320×180), so each frame's fill reads a small texture
+        // stretched, not a full-screen bitmap.
+        val under = Wallpapers.windowBackdrop ?: Wallpapers.backdrop?.let { Images.windowCopy(it.asAndroidBitmap()).asImageBitmap() }
+        showWindowBackdrop(under)
+        // The picture changed while Home shows (another wallpaper, a film's frame kept): the window
+        // follows it, so what it shows under Home is never another picture.
+        lifecycleScope.launch {
+            snapshotFlow { Wallpapers.windowBackdrop }.collect { showWindowBackdrop(it) }
         }
-        var drawn = 0
-        val firstDraw = object : ViewTreeObserver.OnDrawListener {
-            override fun onDraw() {
-                drawn++
-                if (drawn < 2 || Wallpapers.backdrop == null) return
-                // Not from inside the draw itself.
-                idleHandler.post {
-                    window.decorView.viewTreeObserver.removeOnDrawListener(this)
-                    clearWindowBackground()
-                }
-            }
-        }
-        window.decorView.viewTreeObserver.addOnDrawListener(firstDraw)
-        idleHandler.postDelayed(Runnable { clearWindowBackground() }, 1_200)
         if (DiagLog.modeSwitch(this)) preferSmoothestRefreshRate() else DiagLog.i("refresh rate left as it is (mode_switch off)")
         if (DiagLog.softLayer(this) && uhd == 1f) window.decorView.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         FrameStats.attach(window)
@@ -443,6 +428,27 @@ class MainActivity : ComponentActivity() {
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) startWork()
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) resumeWork()
         }
+    }
+
+    /**
+     * The window's own backdrop: the wallpaper's small copy, stretched over the window and kept
+     * there for the life of the window (see [startReal]). BitmapDrawable's own gravity fills it, and
+     * filtering keeps the stretch soft rather than blocky.
+     */
+    private fun showWindowBackdrop(bmp: ImageBitmap?) {
+        if (isDestroyed) return
+        if (bmp == null) {
+            // "Follow App" has no picture of its own to stand in with: the window shows what it
+            // showed before such a background existed.
+            window.setBackgroundDrawable(null)
+            return
+        }
+        window.setBackgroundDrawable(
+            BitmapDrawable(resources, bmp.asAndroidBitmap()).apply {
+                gravity = Gravity.FILL
+                setFilterBitmap(true)
+            },
+        )
     }
 
     private fun hideSystemBars() {

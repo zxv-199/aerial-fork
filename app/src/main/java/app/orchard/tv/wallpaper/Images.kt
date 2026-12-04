@@ -156,6 +156,20 @@ object Images {
     val homeShade: Bitmap by lazy { shadeForHome(Bitmap.createBitmap(128, 72, Bitmap.Config.ARGB_8888)) }
 
     /**
+     * A home backdrop at the size of the window's own background: 320 px wide (180 on a screen stood
+     * on end), the picture's own shape. The window draws it stretched under everything, so the first
+     * frames of a start show the wallpaper soft rather than black or slate, and it stays there
+     * afterwards (MainActivity, the way Luncher keeps its wallpaper as the window background). Small,
+     * so each frame's fill reads a small texture rather than a full-screen bitmap.
+     */
+    fun windowCopy(b: Bitmap): Bitmap {
+        val upright = b.height > b.width
+        val w = if (upright) 180 else 320
+        val h = if (upright) 320 else 180
+        return Bitmap.createScaledBitmap(b, w, h, true)
+    }
+
+    /**
      * A home backdrop frosted: shrunk and blurred three times over. Small
      * on purpose; it is only ever seen blurred, and it is drawn stretched in a single pass.
      */

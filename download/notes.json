@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "v": "0.51",
+      "zh": [
+        "窗口背景改成壁纸的小尺寸副本并一直保留，不再在首帧后清空：启动、从 App 返回、尺寸变化、换壁纸时底下始终是同一张图，不会再露黑或露深灰",
+        "这张底图只有 320×180，每帧只读一张小纹理放大，而不是整屏位图，代价远低于原来的全屏窗口背景",
+        "壁纸还没交给桌面时，桌面不再填深灰渐变，而是让窗口底图透出来：先看到柔和的壁纸，再变清晰，中间不经过黑或灰",
+        "壁纸缓存里的毛玻璃图改存 JPEG（肉眼看不出差别），并新增一张窗口底图缓存，冷启动少解一张全屏 PNG",
+        "版本号 0.51（versionCode 228）"
+      ],
+      "en": [
+        "The window background is now the wallpaper's small copy and stays there for the life of the window: a start, a return from an app, a resize or a wallpaper change never shows black or slate underneath again",
+        "That copy is only 320×180, so each frame reads a small stretched texture rather than a full-screen bitmap, far cheaper than the whole-screen window background it replaces",
+        "Until the sharp picture reaches Home the screen no longer fills with a slate gradient: the window's copy shows through, soft first and then sharp, with no black or grey step between",
+        "The cached frosted copy is kept as JPEG (visually identical) and a window-sized copy is kept beside it, so a cold start no longer decodes a full-screen PNG",
+        "Version 0.51 (versionCode 228)"
+      ]
+    },    {
       "v": "0.50",
       "zh": [
         "启动壁纸改回直接读取缓存里的整张全图并立即显示，不再先放小图再换大图，去掉了二次切换和随之而来的闪一下",
