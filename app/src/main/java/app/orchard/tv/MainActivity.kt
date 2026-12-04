@@ -1568,17 +1568,17 @@ class MainActivity : ComponentActivity() {
         /** The pre-mute came 2.4–2.8 s after the reopen on MiTV4-ANSM0 (issue #1337). */
         private const val REOPEN_VOLUME_NUDGE_MS = 4_000L
 
-        /** `adb shell am start -a app.orchard.tv.PREVIEW_SCREENSAVER -n app.orchard.tv/.MainActivity` */
-        const val ACTION_PREVIEW_SCREENSAVER = "app.orchard.tv.PREVIEW_SCREENSAVER"
+        /** `adb shell am start -a app.fasttv.launcher.PREVIEW_SCREENSAVER -n app.fasttv.launcher/.MainActivity` */
+        const val ACTION_PREVIEW_SCREENSAVER = "app.fasttv.launcher.PREVIEW_SCREENSAVER"
 
         /** Set by Home Guard when it brings Aerial back after standby or a boot. */
-        const val EXTRA_WOKE = "app.orchard.tv.WOKE"
+        const val EXTRA_WOKE = "app.fasttv.launcher.WOKE"
 
         /**
          * Set by Home Guard when the stock launcher covered what the TV starts on just after it
          * opened: its boot screen, or its home activity that comes before it (issue #963).
          */
-        const val EXTRA_REOPEN_BOOT = "app.orchard.tv.REOPEN_BOOT"
+        const val EXTRA_REOPEN_BOOT = "app.fasttv.launcher.REOPEN_BOOT"
 
         /** How long after the key that woke a screensaver other keys are still taken as waking it. */
         const val WAKE_QUIET_MS = 400L

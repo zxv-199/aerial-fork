@@ -12,17 +12,20 @@ plugins {
 
 android {
     namespace = "app.orchard.tv"
+    // An app of its own: up to 0.52 the id was the upstream Aerial's, so the two could not be
+    // installed side by side and the newer one only ever replaced the other (the owner, 2026-12-04).
+    // The namespace above stays as it is: only the app's identity changes, no code moves.
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.orchard.tv"
+        applicationId = "app.fasttv.launcher"
         // Android 5.0. Compose 1.10 and later need 6.0, so the Compose BOM below stays on 1.9.
         minSdk = 21
         targetSdk = 34
         // Open-source line: 0.1, 0.11, 0.12, 0.13, ... (dotted numbers are compared part by part);
         // versionCode keeps counting up (never lower it, the installer refuses a downgrade).
-        versionCode = 229
-        versionName = "0.52"
+        versionCode = 230
+        versionName = "0.53"
         // `./gradlew -Pdiag ...`: a build for one reporter's TV whose logcat shows no app lines;
         // see system/DiagLog.kt.
         val diag = project.hasProperty("diag")

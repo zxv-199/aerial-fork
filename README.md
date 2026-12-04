@@ -76,10 +76,10 @@
 ```bash
 adb connect 192.168.1.20:5555
 adb install -r fastTv-standard.apk
-adb shell pm grant app.orchard.tv android.permission.WRITE_SECURE_SETTINGS
+adb shell pm grant app.fasttv.launcher android.permission.WRITE_SECURE_SETTINGS
 adb shell cmd notification allow_listener app.orchard.tv/app.orchard.tv.guard.RevivalListener
-adb shell appops set app.orchard.tv SYSTEM_ALERT_WINDOW allow
-adb shell am start -n app.orchard.tv/.MainActivity
+adb shell appops set app.fasttv.launcher SYSTEM_ALERT_WINDOW allow
+adb shell am start -n app.fasttv.launcher/.MainActivity
 adb shell cmd package compile -m speed -f app.orchard.tv
 ```
 

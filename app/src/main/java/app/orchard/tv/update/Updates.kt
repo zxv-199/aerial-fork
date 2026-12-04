@@ -242,7 +242,7 @@ object Updates {
     }
 
     /** The official package. Copies renamed for one firmware (OPPO, see docs/devices) cannot update from the release. */
-    private const val PACKAGE = "app.orchard.tv"
+    private const val PACKAGE = "app.fasttv.launcher"
 
     /** Whether this copy can update itself from the release at all. */
     fun canInstall(context: Context): Boolean = context.packageName == PACKAGE
@@ -410,8 +410,8 @@ object Updates {
         java.util.zip.ZipFile(apk).use { zip -> zip.getEntry(name)?.let { e -> zip.getInputStream(e).use { it.readBytes() } } }
     }.getOrNull()
 
-    private const val EXTRA_WITH_DM = "app.orchard.tv.update.WITH_DM"
-    private const val EXTRA_SELF = "app.orchard.tv.update.SELF"
+    private const val EXTRA_WITH_DM = "app.fasttv.launcher.update.WITH_DM"
+    private const val EXTRA_SELF = "app.fasttv.launcher.update.SELF"
     private const val SELF_ASKED = 1
     private const val SELF_AUTO = 2
 
@@ -617,7 +617,7 @@ object Updates {
 
     /**
      * For testing the whole update on a TV before a release (ConfigReceiver's update_test): the APK
-     * pushed to Android/data/app.orchard.tv/files/update-test.apk stands in for the download.
+     * pushed to Android/data/app.fasttv.launcher/files/update-test.apk stands in for the download.
      */
     @Volatile var testApk: File? = null
 

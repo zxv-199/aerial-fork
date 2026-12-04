@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "v": "0.53",
+      "zh": [
+        "包名改成 app.fasttv.launcher，和上游 Aerial 彻底分开：两个可以同时装在一台电视上，不再互相覆盖",
+        "更新面板、桌面守护名、关于页和各处界面文案统一成 fastTv，不再出现 Aerial 字样",
+        "这一版要先把旧的 0.52 卸掉再装：桌面、图标、壁纸、PIN 与各项授权都要重新设置一次",
+        "动态壁纸不再被窗口背景盖住、启动重绘不换缓冲区的两条修复保持不变",
+        "版本号 0.53（versionCode 230）"
+      ],
+      "en": [
+        "The package is now app.fasttv.launcher, apart from the upstream Aerial: both can be installed on one TV and neither replaces the other",
+        "The update panel, the guard name, the About page and every other on-screen name are fastTv now, with no Aerial left",
+        "This one needs the old 0.52 uninstalled first: the Home layout, icons, wallpaper, PIN and every permission are set up once more",
+        "The two fixes stay: a moving wallpaper is not covered by a window backdrop, and a start repaints into the buffer it has",
+        "Version 0.53 (versionCode 230)"
+      ]
+    },
+    {
       "v": "0.52",
       "zh": [
         "动态壁纸（航拍影片、视频壁纸）恢复窗口无背景：影片的帧在窗口下方的独立 surface 里，窗口背景会盖住让它显形的空洞，切换或返回时画面先被静态小图挡一下再透出来，看着抖一下",
@@ -16,7 +33,8 @@
         "The repaint 2.5 s into a start no longer asks for a new buffer but draws into the one it has: allocating one blacked a moving wallpaper for a frame",
         "Version 0.52 (versionCode 229)"
       ]
-    },    {
+    },
+    {
       "v": "0.51",
       "zh": [
         "窗口背景改成壁纸的小尺寸副本并一直保留，不再在首帧后清空：启动、从 App 返回、尺寸变化、换壁纸时底下始终是同一张图，不会再露黑或露深灰",
@@ -32,7 +50,8 @@
         "The cached frosted copy is kept as JPEG (visually identical) and a window-sized copy is kept beside it, so a cold start no longer decodes a full-screen PNG",
         "Version 0.51 (versionCode 228)"
       ]
-    },    {
+    },
+    {
       "v": "0.50",
       "zh": [
         "启动壁纸改回直接读取缓存里的整张全图并立即显示，不再先放小图再换大图，去掉了二次切换和随之而来的闪一下",

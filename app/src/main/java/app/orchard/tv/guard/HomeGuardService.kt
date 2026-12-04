@@ -1443,7 +1443,7 @@ class HomeGuardService : AccessibilityService() {
     }
 
     /**
-     * `adb shell dumpsys activity service app.orchard.tv/.guard.HomeGuardService`: the guard's state
+     * `adb shell dumpsys activity service app.fasttv.launcher/.guard.HomeGuardService`: the guard's state
      * and Aerial's log, as RevivalListener's dump. The notification listener is only a running
      * service where the firmware binds it, and some never do: XGIMI H3 (Android 8) and RS Pro 2
      * (Android 9) answered "No services match" for it (issues #1383, #1391). The guard, bound by

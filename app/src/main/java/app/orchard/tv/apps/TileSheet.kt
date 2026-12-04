@@ -16,8 +16,8 @@ import java.io.File
  * Every tile on one picture, for comparing how apps are drawn before and after a change to
  * [TileArtFactory]. Started from a computer (see ConfigReceiver):
  *
- *   adb shell am broadcast -a app.orchard.tv.CONFIG -n app.orchard.tv/.guard.ConfigReceiver --es export_tiles before
- *   adb pull /sdcard/Android/data/app.orchard.tv/files/tiles/before.png
+ *   adb shell am broadcast -a app.fasttv.launcher.CONFIG -n app.fasttv.launcher/.guard.ConfigReceiver --es export_tiles before
+ *   adb pull /sdcard/Android/data/app.fasttv.launcher/files/tiles/before.png
  *
  * Installed apps come first, as Home draws them. APKs pushed to files/tiles/apks/ (from another
  * TV, say) follow, drawn as if installed; they only need their manifest and resources.
