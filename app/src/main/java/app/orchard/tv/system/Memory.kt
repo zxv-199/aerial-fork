@@ -2,8 +2,6 @@ package app.orchard.tv.system
 
 import android.app.ActivityManager
 import android.content.Context
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
 import java.util.Locale
 
 /**
@@ -27,50 +25,33 @@ object Memory {
     } ?: 0f
 
     /**
-     * Kills the background of the apps the owner installed, and only those. System apps, apps
-     * updated into the system image, launchers, keyboards, media and VPN services are left alone:
-     * killing them breaks the TV (a Hisense loses its tuner and its inputs; some sets restart).
-     * Aerial itself is excluded as well. No root needed; nothing on screen is touched.
+     * The owner's "strong clean": every installed package is included, system apps as well, and
+     * only this launcher and the Android core process are protected. killBackgroundProcesses works with the app's normal
+     * permission; the force-stop attempt is stronger on firmware that grants it and is ignored
+     * elsewhere. No package is uninstalled and no data is erased.
      */
     fun release(context: Context) {
         val am = runCatching {
             context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         }.getOrNull() ?: return
-        val pm = context.packageManager
-        val packages = runCatching { pm.getInstalledApplications(0) }.getOrNull() ?: return
-        var killed = 0
+        val packages = runCatching { context.packageManager.getInstalledApplications(0) }
+            .getOrNull()
+            ?.filter { it.packageName != context.packageName && it.packageName != "android" }
+            ?: return
+
         packages.forEach { app ->
-            if (!isUserApp(app, context)) return@forEach
             runCatching { am.killBackgroundProcesses(app.packageName) }
-            killed++
         }
-        // On a rooted or engineering build "am force-stop" really stops them (killBackgroundProcesses
-        // only drops their cached state); try it as a bonus, silently ignored elsewhere. Still the
-        // same user-app list, so the firmware is never stopped.
-        if (killed > 0) {
-            packages.forEach { app ->
-                if (!isUserApp(app, context)) return@forEach
-                runCatching {
-                    val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", "am force-stop ${app.packageName}"))
-                    // Android 11 answers at once; on an older or slower set do not block the
-                    // caller, just let the shell finish on its own.
-                    if (android.os.Build.VERSION.SDK_INT >= 26) {
-                        if (!p.waitFor(300, java.util.concurrent.TimeUnit.MILLISECONDS)) p.destroy()
-                    }
-                }
+        // A normal third-party app usually cannot force-stop another UID. On an engineering or
+        // privileged build the same command really stops the process and its services. Never wait
+        // indefinitely on a firmware prompt; the regular background kill above has already run.
+        if (packages.isNotEmpty()) runCatching {
+            val commands = packages.joinToString(";") { "am force-stop ${it.packageName}" }
+            val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", commands))
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                if (!p.waitFor(4, java.util.concurrent.TimeUnit.SECONDS)) p.destroy()
             }
         }
-    }
-
-    /**
-     * True for an app the owner put on the TV (sideloaded or from a store). Anything that shipped
-     * in the system image, including an app later updated there, is false: FLAG_SYSTEM covers the
-     * image, FLAG_UPDATED_SYSTEM_APP an update installed over it.
-     */
-    private fun isUserApp(app: ApplicationInfo, context: Context): Boolean {
-        if (app.packageName == context.packageName) return false
-        val system = app.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-        return !system && app.enabled
     }
 
     /** "820 MB" or "2.4 GB": the size a person reads at a glance. */

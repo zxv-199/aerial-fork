@@ -424,23 +424,12 @@ private fun MainPage(
                     cleanLabel, style = Type.Callout.copy(color = Palette.Label, fontSize = 13.sp),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
-                if (memTotal > 0) BasicText(
-                    "${((memTotal - memAvail) * 100 / memTotal).toInt()}%",
-                    style = Type.Caption.copy(color = Palette.SecondaryLabel),
-                )
-            }
-            // 总内存与可用内存，用 G 直接读：不再只有「可用 xx%」这个百分比。
-            if (memTotal > 0) {
-                Spacer(Modifier.height(4.dp))
-                Row(Modifier.fillMaxWidth()) {
+                if (memTotal > 0) {
+                    Spacer(Modifier.width(10.dp))
                     BasicText(
-                        stringResource(R.string.cc_mem_total, Memory.gb(memTotal)),
+                        stringResource(R.string.cc_mem_sizes, Memory.gb(memAvail), Memory.gb(memTotal)),
                         style = Type.Caption.copy(color = Palette.SecondaryLabel),
-                    )
-                    Spacer(Modifier.weight(1f))
-                    BasicText(
-                        stringResource(R.string.cc_mem_avail, Memory.gb(memAvail)),
-                        style = Type.Caption.copy(color = Palette.SecondaryLabel),
+                        maxLines = 1,
                     )
                 }
             }

@@ -6,7 +6,7 @@
     <string name="greeting_afternoon">Добрый день</string>
     <string name="greeting_evening">Добрый вечер</string>
     <string name="cc_title">Центр управления</string>
-    <string name="cc_mem_total">Всего %1$s</string><string name="cc_mem_avail">Доступно %1$s</string>
+    <string name="cc_mem_sizes">Свободно %1$s · Всего %2$s</string>
     <string name="cc_inputs">Источники</string>
     <string name="cc_network">Сеть</string>
     <string name="cc_settings">Настройки</string>

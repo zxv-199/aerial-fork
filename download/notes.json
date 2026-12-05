@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "v": "0.56",
+      "zh": [
+        "个性化选项恢复旧版紧凑排列与自然宽度，不再整行等宽铺开、不再左右分散",
+        "选项文字完整显示，不再用省略号截断；底板样式保留 5+4 换行与材质色点，避免末项被挤压",
+        "清理范围按机主要求扩大到第三方应用和系统后台，仅保护 fastTv 自身及 Android 核心进程，并尝试更强力的停止",
+        "内存总容量和剩余可用容量合并为一行：可用 1.2 G · 共 3.4 G",
+        "版本号 0.56（versionCode 233）"
+      ],
+      "en": [
+        "Personalize chips return to the compact, natural-width layout instead of spreading equally across the whole row",
+        "Chip labels are shown in full without ellipsizing; Plate Style keeps its 5+4 wrapping and material color dots",
+        "At the owner's request Clean includes user apps and system background processes, protecting only fastTv and the Android core, and attempts a stronger stop",
+        "Total and available memory share one line: 1.2 G available · 3.4 G total",
+        "Version 0.56 (versionCode 233)"
+      ]
+    },
+    {
       "v": "0.55",
       "zh": [
         "个性化设置里所有选项按钮改成行内等宽：同一排按钮一样宽、文字居中，不再按文字长短决定宽度",

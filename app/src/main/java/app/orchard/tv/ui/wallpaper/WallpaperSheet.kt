@@ -1548,12 +1548,8 @@ private fun SettingRow(
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(
-            stringResource(label), style = Type.Body, maxLines = 1,
-            // 标签占三成，其余留给按钮区：按钮多时右侧空间足够。
-            modifier = Modifier.weight(0.30f),
-        )
-        Box(Modifier.weight(0.70f), contentAlignment = Alignment.CenterEnd) { control() }
+        BasicText(stringResource(label), style = Type.Body, modifier = Modifier.weight(1f), maxLines = 1)
+        control()
     }
 }
 
@@ -1581,10 +1577,7 @@ private fun <T> Choices(
 ) {
     var focusedValue by remember { mutableStateOf<T?>(null) }
     val rowHint = if (hintOf != null) hintOf(focusedValue ?: current) else hint
-    // 没指定 perLine 时按个数定：一行最多 5 个，多了就拆成两行。行内按钮永远等宽，
-    // 文字再长也不会把后面的挤窄；两行时整行高度自动加倍。
-    val per = if (perLine > 0) perLine else if (options.size > 5) 5 else options.size.coerceAtLeast(1)
-    val lines = options.chunked(per)
+    val lines = if (perLine > 0) options.chunked(perLine) else listOf(options)
     SettingRow(
         label, rowHint, note, first,
         height = if (lines.size > 1) 44.dp * lines.size + 8.dp * (lines.size - 1) + 18.dp else 58.dp,
@@ -1592,9 +1585,7 @@ private fun <T> Choices(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             var seen = 0
             lines.forEach { line ->
-                // 一行铺满控制区，这一行的每个按钮一样宽。不是按文字宽度走：字多的按钮
-                // 不再被挤成瘦条，也不会把最后的选项挤成「纯\n黑」那样。
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     line.forEachIndexed { inLine, (value, text) ->
                         val index = seen + inLine
                         Chip(
@@ -1606,7 +1597,6 @@ private fun <T> Choices(
                             rowEnd = inLine == line.lastIndex,
                             compact = compact,
                             swatch = swatches?.get(value),
-                            modifier = Modifier.weight(1f),
                         ) { choose(value) }
                     }
                 }
@@ -1703,23 +1693,15 @@ private fun Chip(
                     },
                 )
                 .height(42.dp)
-                .padding(horizontal = if (compact) 10.dp else 14.dp),
+                .padding(horizontal = if (compact) 15.dp else 20.dp),
             verticalAlignment = Alignment.CenterVertically,
-            // 内容整体居中：等宽后短标签不再挤在左边。
-            horizontalArrangement = Arrangement.Center,
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
         ) {
-            if (swatch != null) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(swatch))
-                Spacer(Modifier.width(6.dp))
-            }
-            if (on) {
-                GlyphIcon(Glyph.Check, fg, 14.dp)
-                Spacer(Modifier.width(5.dp))
-            }
+            if (swatch != null) Box(Modifier.size(10.dp).clip(CircleShape).background(swatch))
+            if (on) GlyphIcon(Glyph.Check, fg, 14.dp)
             BasicText(
                 label,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 softWrap = false,
                 style = if (Palette.accentIsRainbow && (state.focused || on) && !Palette.lightPanels) {
                     Type.Body.copy(brush = Palette.AccentBrush)
