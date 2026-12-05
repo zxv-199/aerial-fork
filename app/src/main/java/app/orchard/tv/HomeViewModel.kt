@@ -346,19 +346,21 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * The tiles' faces, in the background: made on each tile's first draw, the whole grid's held up
-     * the main thread at once (see TileFaces). Then the top row's faces at the focused size, which a
-     * tile otherwise makes the first time it is focused, on the main thread.
+     * the main thread at once (see TileFaces). Then make their focused faces too, not just the top
+     * row's. A fast trip down the grid otherwise makes every newly focused row's full-resolution
+     * face synchronously on its input frame. Focused faces were already retained after the first
+     * visit and are still released by trimMemory(); this only does the same work before it is urgent.
      */
     private fun prepareFaces() {
         val shown = apps + folderApps.values.flatten()
-        val row = apps.take(AerialSettings.homeColumns)
         facesJob?.cancel()
         facesJob = viewModelScope.launch {
             val started = SystemClock.uptimeMillis()
             prepareFaces(shown)
             DiagLog.i("tile faces in ${SystemClock.uptimeMillis() - started} ms")
             delay(1_000)
-            prepareFaces(row, focused = true)
+            prepareFaces(shown, focused = true)
+            DiagLog.i("focused tile faces ready in ${SystemClock.uptimeMillis() - started} ms")
         }
     }
 

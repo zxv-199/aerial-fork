@@ -1,6 +1,29 @@
 {
   "releases": [
     {
+      "v": "0.61",
+      "zh": [
+        "只优化绘制、缓存、状态调度与动画读取：十四套底板样式、二十款底板效果、全部焦点样式、图标材质、阴影和弹簧动画完整保留，没有启用 Lite 或降低任何效果",
+        "快速左右与连续反向：同一 VIDAA_TV 上主线程中位耗时由 6.0 ms 降至 5.0–5.3 ms，整帧中位耗时由 22.5 ms 降至 21.5–21.7 ms，p99 由 48 ms 降至 42–44 ms",
+        "快速上下与到底后反向：主线程中位耗时由 6.5 ms 降至 5.7–6.1 ms，整帧中位耗时由 22.3 ms 降至 21.6–21.8 ms，90 分位由 27.6 ms 降至 25.0–26.2 ms",
+        "所有主屏排的高清焦点图都在后台提前生成，不再只预热第一排；快速进入后续排时避免在按键这一帧同步制作大图，低内存时仍会按原策略释放",
+        "普通焦点样式不再因滚动位置变化而逐帧重组图标；每个图标原有的可中断槽位弹簧完整保留，但动画进度改为只在布局放置阶段读取",
+        "系统音效开关改为缓存并监听变化，不再每次移动焦点都同步查询；焦点颜色列表和动态焦点样式集合改为复用，减少快速连按时的临时对象",
+        "个性化界面整帧中位耗时由 27.6 ms 降至 20.8–21.0 ms，主线程中位耗时由 7.0 ms 降至 5.4 ms；性能脚本新增快速上下专项场景",
+        "以上数据来自 VIDAA_TV / Android 11 的同机同脚本对照，供幅度参考，不承诺所有电视都有相同数值；版本号 0.61（versionCode 238）"
+      ],
+      "en": [
+        "Optimizes drawing, caching, state scheduling and animation reads only: all fourteen plate silhouettes, twenty materials, focus styles, icon finishes, shadows and springs remain intact, with no Lite mode or visual reduction",
+        "Fast Left/Right and reversals on the same VIDAA_TV: median main-thread time 6.0 to 5.0–5.3 ms, median total frame time 22.5 to 21.5–21.7 ms, and p99 48 to 42–44 ms",
+        "Fast Down/Up and reversals: median main-thread time 6.5 to 5.7–6.1 ms, median total frame time 22.3 to 21.6–21.8 ms, and 90th percentile 27.6 to 25.0–26.2 ms",
+        "Prebuilds full-resolution focused faces for every Home row in the background instead of only the first row, avoiding synchronous bitmap work on the input frame; the existing low-memory trim remains",
+        "Ordinary focus styles no longer recompose tiles for every bounds change while scrolling; each tile keeps its own interruptible slot spring, now read during placement rather than composition",
+        "Caches the system sound-effects switch with change observation instead of querying it on every focus move, and reuses focus colour lists and animated-style sets to reduce temporary objects",
+        "Personalize median total frame time improves from 27.6 to 20.8–21.0 ms and median main-thread time from 7.0 to 5.4 ms; the performance script gains a dedicated fast vertical scenario",
+        "Measurements are same-device, same-script references on VIDAA_TV / Android 11, not guaranteed numbers for every TV; version 0.61 (versionCode 238)"
+      ]
+    },
+    {
       "v": "0.60",
       "zh": [
         "每排 App 恢复 3、4、5、6、7 五个选项，并与第一排底板拆分为两个独立设置框",

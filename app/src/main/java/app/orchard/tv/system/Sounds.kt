@@ -1,10 +1,13 @@
 package app.orchard.tv.system
 
 import android.content.Context
+import android.database.ContentObserver
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.SoundPool
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.KeyEvent
@@ -36,11 +39,35 @@ object Sounds {
     private var lastDpadAt = 0L
     private var lastMove = AudioManager.FX_FOCUS_NAVIGATION_DOWN
     private var tickedFor = -1L
+    @Volatile private var soundEffectsOn = true
+    private var watchingSoundEffects = false
 
     fun init(context: Context) {
         if (audio == null) audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         if (app == null) app = context.applicationContext
+        watchSoundEffects()
         prepare()
+    }
+
+    /** Read the system switch once, then follow its changes instead of querying Settings on every key. */
+    private fun watchSoundEffects() {
+        if (watchingSoundEffects) return
+        val context = app ?: return
+        fun update() {
+            soundEffectsOn = runCatching {
+                Settings.System.getInt(context.contentResolver, Settings.System.SOUND_EFFECTS_ENABLED, 1) != 0
+            }.getOrDefault(true)
+        }
+        update()
+        watchingSoundEffects = runCatching {
+            context.contentResolver.registerContentObserver(
+                Settings.System.getUriFor(Settings.System.SOUND_EFFECTS_ENABLED),
+                false,
+                object : ContentObserver(Handler(Looper.getMainLooper())) {
+                    override fun onChange(selfChange: Boolean) = update()
+                },
+            )
+        }.isSuccess
     }
 
     /** Loads Aerial's own set ahead of the first press when it is the one chosen; loading takes a moment. */
@@ -110,10 +137,7 @@ object Sounds {
      * standard ones played nothing (issue #262). -1 is the volume the one-argument form uses.
      */
     private fun playTvEffect(effect: Int) {
-        val context = app ?: return
-        val on = runCatching { Settings.System.getInt(context.contentResolver, Settings.System.SOUND_EFFECTS_ENABLED, 1) != 0 }
-            .getOrDefault(true)
-        if (on) audio?.playSoundEffect(effect, -1f)
+        if (soundEffectsOn) audio?.playSoundEffect(effect, -1f)
     }
 
     private fun play(effect: Int, kind: Kind) {

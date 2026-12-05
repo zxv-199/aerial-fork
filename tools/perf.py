@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Frame times of Aerial on a TV, per operation: presses remote keys over ADB, then reads
-`dumpsys gfxinfo app.orchard.tv framestats`.
+`dumpsys gfxinfo app.fasttv.launcher framestats`.
 
   python3 tools/perf.py <adb serial> [scenario ...]        e.g. 192.168.1.73:5555 row cc
 
-Scenarios: row, row_hold, grid, cc, wallpaper, menu, idle, saver, cold (all when none given).
+Scenarios: row, row_hold, grid, grid_hold, cc, wallpaper, menu, idle, saver, cold (all when none given).
 Per scenario it prints the system's own summary (frames, janky, p50/p90/p99, in whole ms, all
 frames since the reset) and, from the last 120 frames' timestamps: med / q90 / max (vsync to frame
 done), ui (vsync to the main thread handing over), rt (render thread) and gpu (GPU after swap;
 Android 9+). A frame budget at 60 Hz is 16.7 ms; on a weak TV GPU the gpu column decides.
 
-Before measuring: a release build, compiled (`cmd package compile -m speed -f app.orchard.tv`
+Before measuring: a release build, compiled (`cmd package compile -m speed -f app.fasttv.launcher`
 after Aerial has started once), and Home in front. `wallpaper` reaches Personalize as Control
 Center lays out on Xiaomi MiTV-MFTR0 (three rows down from Inputs: volume, brightness,
 Personalize); check with a screenshot on other TVs. It only moves focus over the wallpaper cards,
@@ -19,7 +19,7 @@ box feels; compare runs on the same TV only.
 """
 import re, statistics, subprocess, sys, time
 
-PKG = "app.orchard.tv"
+PKG = "app.fasttv.launcher"
 S = sys.argv[1]
 ONLY = sys.argv[2:]
 
@@ -95,6 +95,8 @@ SCENARIOS = {
     "row_hold": lambda: keys(["burst:22x6", "burst:21x6"], gap=0.5),
     # Into the grid and back up (the page scrolls; a film stops and starts).
     "grid": lambda: keys([D, D, D, U, U, U], gap=0.6),
+    # Fast repeated Down to the bottom, then Up to the top, including animation retargeting.
+    "grid_hold": lambda: keys(["burst:20x6", "burst:19x6"], gap=0.5),
     # Control Center from the status pill: along its top buttons and down; never left or right on
     # the sliders, which would change the volume.
     "cc": lambda: keys([U, C, ("sleep", 1.5), R, R, L, L, D, D, D, U, U, U, B, ("sleep", 1)], gap=0.4),

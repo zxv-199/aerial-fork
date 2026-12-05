@@ -184,6 +184,15 @@ private fun crystalPalette(tint: Color, key: String): Triple<Color, Color, Color
     return Triple(tone(0.46f, 0.90f), tone(0.50f, 0.80f), tone(0.54f, 0.70f))
 }
 
+private class TileBounds {
+    var value: Rect? = null
+}
+
+private val ScanFocusStyles = setOf(
+    FocusStyle.Sweep, FocusStyle.Particles, FocusStyle.Aurora, FocusStyle.Pulse, FocusStyle.Corners,
+    FocusStyle.Comet, FocusStyle.Ripple, FocusStyle.Prism, FocusStyle.Wave,
+)
+
 /**
  * One app on the home screen, drawn the tvOS way: it lifts toward you when focused, a soft light
  * lies across its top edge, its name appears beneath it, and it leans and springs back when you
@@ -227,7 +236,10 @@ fun AppTile(
     // Once per tile: a focused one drawn from its artwork before its face was made (issue #654).
     val rawLogged = remember { booleanArrayOf(false) }
     var pressed by remember { mutableStateOf(false) }
-    var bounds by remember { mutableStateOf<Rect?>(null) }
+    // Click and long-press callbacks need the latest bounds, but they do not need Compose state.
+    // Only the OpenGL crystal material subscribes to bounds changes during scrolling.
+    val bounds = remember { TileBounds() }
+    var crystalBounds by remember { mutableStateOf<Rect?>(null) }
     var longPressJob by remember { mutableStateOf<Job?>(null) }
     var longFired by remember { mutableStateOf(false) }
     var menuPressed by remember { mutableStateOf(false) }
@@ -289,10 +301,7 @@ fun AppTile(
             label = "jiggle-angle",
         )
     } else null
-    val scan = if (focused && focusStyle in setOf(
-            FocusStyle.Sweep, FocusStyle.Particles, FocusStyle.Aurora, FocusStyle.Pulse, FocusStyle.Corners,
-            FocusStyle.Comet, FocusStyle.Ripple, FocusStyle.Prism, FocusStyle.Wave,
-        ) && !reduced) {
+    val scan = if (focused && focusStyle in ScanFocusStyles && !reduced) {
         rememberInfiniteTransition(label = "focus-scan").animateFloat(
             initialValue = 0f, targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -360,7 +369,11 @@ fun AppTile(
         Box(
             Modifier
                 .size(visualWidth, height)
-                .onGloballyPositioned { bounds = it.boundsInWindow() }
+                .onGloballyPositioned {
+                    val at = it.boundsInWindow()
+                    bounds.value = at
+                    if (focusStyle == FocusStyle.Crystal) crystalBounds = at
+                }
                 .graphicsLayer {
                     alpha = opacity()
                     // Fading into the screensaver, without an offscreen buffer per tile: every tile
@@ -421,7 +434,7 @@ fun AppTile(
                         else if (e.type == KeyEventType.KeyUp && menuPressed) {
                             menuPressed = false
                             Sounds.select()
-                            onLongPress(bounds)
+                            onLongPress(bounds.value)
                         }
                         return@onKeyEvent true
                     }
@@ -433,7 +446,7 @@ fun AppTile(
                             longFired = true
                             pressed = false
                             Sounds.select()
-                            onLongPress(bounds)
+                            onLongPress(bounds.value)
                         } else if (e.nativeKeyEvent.repeatCount == 0) {
                             pressed = true
                             longFired = false
@@ -444,7 +457,7 @@ fun AppTile(
                                     longFired = true
                                     pressed = false
                                     Sounds.select()
-                                    onLongPress(bounds)
+                                    onLongPress(bounds.value)
                                 }
                             }
                         }
@@ -452,7 +465,7 @@ fun AppTile(
                         longPressJob?.cancel()
                         if (pressed && !longFired) {
                             Sounds.select()
-                            onClick(bounds)
+                            onClick(bounds.value)
                         }
                         pressed = false
                     }
@@ -473,13 +486,13 @@ fun AppTile(
                         onTap = {
                             runCatching { focusRequester.requestFocus() }
                             Sounds.select()
-                            click(bounds)
+                            click(bounds.value)
                         },
                         onLongPress = {
                             pressed = false
                             runCatching { focusRequester.requestFocus() }
                             Sounds.select()
-                            longPress(bounds)
+                            longPress(bounds.value)
                         },
                     )
                 }
@@ -494,8 +507,8 @@ fun AppTile(
                 .semantics {
                     contentDescription = app.label
                     role = Role.Button
-                    onClick { Sounds.select(); click(bounds); true }
-                    onLongClick { Sounds.select(); longPress(bounds); true }
+                    onClick { Sounds.select(); click(bounds.value); true }
+                    onLongClick { Sounds.select(); longPress(bounds.value); true }
                 }
                 .focusable(enabled),
         ) {
@@ -652,7 +665,10 @@ fun AppTile(
         val glScene = crystalScene?.frame
         val openGlCrystal = showFrame && focusStyle == FocusStyle.Crystal && glScene != null &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !AerialSettings.lite
-        val glassBounds = bounds
+        // Ordinary focus marks never consume window bounds. Do not subscribe them to this state:
+        // every scrolling tile would otherwise recompose whenever its bounds changed. The OpenGL
+        // crystal material still reads the live bounds below and updates exactly as before.
+        val glassBounds = if (openGlCrystal) crystalBounds else null
         if (openGlCrystal && glassBounds != null && glScene != null) {
             val outerPad = 26.dp
             val gap = 2.5.dp
@@ -1207,7 +1223,10 @@ object TileFaces {
             // A few at a time, so the tiles appear in order (and Home's first frames keep a core).
             for (batch in todo.chunked(BATCH)) {
                 batch.map { art -> async { runCatching { face(art.back, fw, fh, radius, rim) } } }.awaitAll()
-                withContext(Dispatchers.Main) { version++ }
+                // Rest faces replace raw artwork already on screen, so those tiles must redraw.
+                // Focused faces are simply ready for a future draw; bumping the global version for
+                // every prewarm batch needlessly redraws the whole grid while the user is moving.
+                if (!focused) withContext(Dispatchers.Main) { version++ }
             }
         } finally {
             if (!focused) background = false

@@ -1085,19 +1085,25 @@ fun HomeScreen(
                         val tileW = if (onShelfRow) lerp(metrics.shelfTileW, metrics.tileW, k) else metrics.tileW
                         val tileH = if (onShelfRow) lerp(metrics.shelfTileH, metrics.tileH, k) else metrics.tileH
                         val shelfXY = if (onShelfRow) metrics.shelfSlot(index) else metrics.slot(index, onTop = !inGrid)
-                        val slotPx = if (onShelfRow) {
+                        // Keep each tile's own interruptible spring and its exact trajectory, but read
+                        // its animated value from the offset modifier. Reading it in composition used
+                        // to recompose every tile on every slot-animation frame; now only placement
+                        // changes. The shelf's resize still composes because its width/height change.
+                        val placeTile: () -> IntOffset = if (onShelfRow) {
                             val grid = metrics.slot(index, onTop = false)
-                            with(density) {
+                            val at = with(density) {
                                 IntOffset(
                                     lerp(shelfXY.x, grid.x, k).roundToPx(),
                                     lerp(shelfXY.y, grid.y, k).roundToPx(),
                                 )
-                            }
+                            };
+                            { at }
                         } else {
                             // Every other tile walks between rows with the focus: a spring there
                             // still reads better than a step.
                             val from = with(density) { IntOffset(shelfXY.x.roundToPx(), shelfXY.y.roundToPx()) }
-                            animateIntOffsetAsState(from, spring(dampingRatio = 1f, stiffness = 190f), label = "slot").value
+                            val at = animateIntOffsetAsState(from, spring(dampingRatio = 1f, stiffness = 190f), label = "slot");
+                            { at.value }
                         }
                         val saverFade = { ((toSaver.value - 0.05f * (index % columns)) / 0.6f).coerceIn(0f, 1f) }
                         AppTile(
@@ -1144,7 +1150,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .diagLayer("tiles")
                                 // Lifted on the shelf with the plate; the clock above stays put.
-                                .offset { slotPx - IntOffset(0, lift.roundToInt()) }
+                                .offset { placeTile() - IntOffset(0, lift.roundToInt()) }
                                 // Into the screensaver, the apps go left to right, sinking a little.
                                 // Opacity lives in the tile's own layers: another layer around it dropped
                                 // the focus zoom and rounded clip on Android 9 (issue #725).

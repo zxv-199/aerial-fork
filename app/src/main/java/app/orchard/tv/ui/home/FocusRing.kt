@@ -97,14 +97,19 @@ internal object FocusInk {
         Color(0xFFFF5D70), Color(0xFFFF9E58), Color(0xFFFFF178), Color(0xFF4CFFA8),
         Color(0xFF42CFFF), Color(0xFF8B5CFF), Color(0xFFFF4FD8),
     )
+    private val glowingAccents = setOf(
+        AerialSettings.FOCUS_PASTEL, AerialSettings.FOCUS_NEON, AerialSettings.FOCUS_CYAN,
+        AerialSettings.FOCUS_MAGENTA, AerialSettings.FOCUS_LIME, AerialSettings.FOCUS_LASER,
+        AerialSettings.FOCUS_AURORA, AerialSettings.FOCUS_CANDY, AerialSettings.FOCUS_RAINBOW,
+    )
+    // Solid accents are immutable too. Keep their tiny lists instead of allocating them again in
+    // every focus draw; quick navigation can ask for these several times in one frame.
+    private val solidPalettes = HashMap<Int, List<Color>>()
+    private val solidStops = HashMap<Int, List<Color>>()
 
     /** Neon and prismatic inks get a wider bloom than the quiet solid tints. */
     val glowing: Boolean
-        get() = AerialSettings.focusAccent in setOf(
-            AerialSettings.FOCUS_PASTEL, AerialSettings.FOCUS_NEON, AerialSettings.FOCUS_CYAN,
-            AerialSettings.FOCUS_MAGENTA, AerialSettings.FOCUS_LIME, AerialSettings.FOCUS_LASER,
-            AerialSettings.FOCUS_AURORA, AerialSettings.FOCUS_CANDY, AerialSettings.FOCUS_RAINBOW,
-        )
+        get() = AerialSettings.focusAccent in glowingAccents
 
     fun color(style: Int = AerialSettings.focusAccent): Color = when (style) {
         AerialSettings.FOCUS_ICE -> Color(0xFFEAF6FF)
@@ -132,14 +137,19 @@ internal object FocusInk {
         AerialSettings.FOCUS_AURORA -> aurora
         AerialSettings.FOCUS_CANDY -> candy
         AerialSettings.FOCUS_RAINBOW -> rainbow
-        else -> listOf(color(style))
+        else -> solidPalettes.getOrPut(style) { listOf(color(style)) }
     }
 
     /** The bright core of a bar: a colour wash for prismatic inks, a faded tint for the rest. */
-    fun stops(style: Int = AerialSettings.focusAccent): List<Color> {
-        val colours = palette(style)
-        return if (colours.size > 1) colours
-        else listOf(Color.Transparent, colours[0], colours[0], Color.Transparent)
+    fun stops(style: Int = AerialSettings.focusAccent): List<Color> = when (style) {
+        AerialSettings.FOCUS_PASTEL -> pastel
+        AerialSettings.FOCUS_AURORA -> aurora
+        AerialSettings.FOCUS_CANDY -> candy
+        AerialSettings.FOCUS_RAINBOW -> rainbow
+        else -> solidStops.getOrPut(style) {
+            val ink = color(style)
+            listOf(Color.Transparent, ink, ink, Color.Transparent)
+        }
     }
 }
 
