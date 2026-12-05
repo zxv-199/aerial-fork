@@ -505,6 +505,10 @@ fun WallpaperSheet(
                         AerialSettings.HOME_COLUMNS.map { it to it.toString() },
                         AerialSettings.homeColumns, AerialSettings::chooseHomeColumns,
                     )
+                }
+                // The row count and the shelf are independent settings: keep them in separate
+                // framed groups so changing one never reads as part of configuring the other.
+                Group { note ->
                     // Two rows where there was one three-way: where the plate sits (and whether it
                     // shows at all), then what it is made of — the two no longer imply each other.
                     Choices(
@@ -553,6 +557,8 @@ fun WallpaperSheet(
                             AerialSettings.PLATE_BORDER_PRISM to R.string.st_plate_border_prism,
                             AerialSettings.PLATE_BORDER_AURA to R.string.st_plate_border_aura,
                             AerialSettings.PLATE_BORDER_NEXUS to R.string.st_plate_border_nexus,
+                            AerialSettings.PLATE_BORDER_TIDE to R.string.st_plate_border_tide,
+                            AerialSettings.PLATE_BORDER_FIREFLY to R.string.st_plate_border_firefly,
                         ),
                         AerialSettings.plateBorder, AerialSettings::choosePlateBorder,
                         compact = true, perLine = 4,
@@ -570,6 +576,8 @@ fun WallpaperSheet(
                                     AerialSettings.PLATE_BORDER_PRISM -> R.string.st_plate_border_prism_hint
                                     AerialSettings.PLATE_BORDER_AURA -> R.string.st_plate_border_aura_hint
                                     AerialSettings.PLATE_BORDER_NEXUS -> R.string.st_plate_border_nexus_hint
+                                    AerialSettings.PLATE_BORDER_TIDE -> R.string.st_plate_border_tide_hint
+                                    AerialSettings.PLATE_BORDER_FIREFLY -> R.string.st_plate_border_firefly_hint
                                     else -> R.string.st_plate_border_hint
                                 },
                             )
@@ -593,6 +601,12 @@ fun WallpaperSheet(
                             AerialSettings.PLATE_STYLE_OCEAN to R.string.st_plate_effect_ocean,
                             AerialSettings.PLATE_STYLE_PEACH to R.string.st_plate_effect_peach,
                             AerialSettings.PLATE_STYLE_NEON to R.string.st_plate_effect_neon,
+                            AerialSettings.PLATE_STYLE_VIOLET to R.string.st_plate_effect_violet,
+                            AerialSettings.PLATE_STYLE_ROSE_NEON to R.string.st_plate_effect_rose_neon,
+                            AerialSettings.PLATE_STYLE_BUTTERFLY to R.string.st_plate_effect_butterfly,
+                            AerialSettings.PLATE_STYLE_WISTERIA to R.string.st_plate_effect_wisteria,
+                            AerialSettings.PLATE_STYLE_MIDNIGHT to R.string.st_plate_effect_midnight,
+                            AerialSettings.PLATE_STYLE_AURORA_FIRE to R.string.st_plate_effect_aurora_fire,
                         ),
                         AerialSettings.plateStyle, AerialSettings::choosePlateStyle,
                         compact = true, perLine = 4,
@@ -611,6 +625,12 @@ fun WallpaperSheet(
                             AerialSettings.PLATE_STYLE_OCEAN to Brush.horizontalGradient(listOf(Color(0xFF204FA8), Color(0xFF158FCB), Color(0xFF56E0E4))),
                             AerialSettings.PLATE_STYLE_PEACH to Brush.horizontalGradient(listOf(Color(0xFFFFAC8E), Color(0xFFFF8FB5), Color(0xFFC4A1FF))),
                             AerialSettings.PLATE_STYLE_NEON to Brush.horizontalGradient(listOf(Color(0xFF3520C8), Color(0xFF7735EF), Color(0xFFFF3BC8))),
+                            AerialSettings.PLATE_STYLE_VIOLET to Brush.horizontalGradient(listOf(Color(0xFF7832C7), Color(0xFF914DFF), Color(0xFF5CCFF2), Color(0xFF3B218C))),
+                            AerialSettings.PLATE_STYLE_ROSE_NEON to Brush.horizontalGradient(listOf(Color(0xFFD71C86), Color(0xFFFF4EB8), Color(0xFFFF92D7), Color(0xFF7E2BBF))),
+                            AerialSettings.PLATE_STYLE_BUTTERFLY to Brush.horizontalGradient(listOf(Color(0xFF34D9EB), Color(0xFF6482FF), Color(0xFFB96BFF), Color(0xFFFF75C9))),
+                            AerialSettings.PLATE_STYLE_WISTERIA to Brush.horizontalGradient(listOf(Color(0xFFE7E8FF), Color(0xFFC9B7FF), Color(0xFF9B8BE8), Color(0xFFC8E5FF))),
+                            AerialSettings.PLATE_STYLE_MIDNIGHT to Brush.horizontalGradient(listOf(Color(0xFF0A1642), Color(0xFF163D91), Color(0xFF4B35B8), Color(0xFF281657))),
+                            AerialSettings.PLATE_STYLE_AURORA_FIRE to Brush.horizontalGradient(listOf(Color(0xFFFF7D71), Color(0xFFFFAA8E), Color(0xFFF16CC7), Color(0xFF6A67E8))),
                         ),
                         hintOf = {
                             stringResource(
@@ -628,6 +648,12 @@ fun WallpaperSheet(
                                     AerialSettings.PLATE_STYLE_OCEAN -> R.string.st_plate_effect_ocean_hint
                                     AerialSettings.PLATE_STYLE_PEACH -> R.string.st_plate_effect_peach_hint
                                     AerialSettings.PLATE_STYLE_NEON -> R.string.st_plate_effect_neon_hint
+                                    AerialSettings.PLATE_STYLE_VIOLET -> R.string.st_plate_effect_violet_hint
+                                    AerialSettings.PLATE_STYLE_ROSE_NEON -> R.string.st_plate_effect_rose_neon_hint
+                                    AerialSettings.PLATE_STYLE_BUTTERFLY -> R.string.st_plate_effect_butterfly_hint
+                                    AerialSettings.PLATE_STYLE_WISTERIA -> R.string.st_plate_effect_wisteria_hint
+                                    AerialSettings.PLATE_STYLE_MIDNIGHT -> R.string.st_plate_effect_midnight_hint
+                                    AerialSettings.PLATE_STYLE_AURORA_FIRE -> R.string.st_plate_effect_aurora_fire_hint
                                     else -> R.string.st_plate_effect_frost_hint
                                 },
                             )

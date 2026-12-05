@@ -170,12 +170,14 @@ private val GridMargin = 56.dp
 private val RowAboveTop = 72.dp
 
 /**
- * The gap between tiles for [columns] a row (AerialSettings.homeColumns): about a fifth of a tile,
- * as tvOS keeps it when it fits six, so four or six look like five scaled rather than packed.
+ * The gap between tiles for [columns] a row (AerialSettings.homeColumns): narrower gaps as more
+ * apps fit across the screen, with three and seven receiving their own balanced spacing.
  */
 internal fun gridGap(columns: Int): Dp = when (columns) {
+    3 -> 46.dp
     4 -> 34.dp
     6 -> 24.dp
+    7 -> 20.dp
     else -> 28.dp
 }
 
@@ -196,7 +198,7 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
      * docks, a gently enlarged cinema shelf, and an alternating stage. They are one-row designs;
      * two rows keep the grid's width so both rows sit on the same full cabin.
      */
-    val narrowPlate = mode != AerialSettings.PLATE_GLASS && mode != AerialSettings.PLATE_NONE && oneRow && columns >= 4
+    val narrowPlate = mode != AerialSettings.PLATE_GLASS && mode != AerialSettings.PLATE_NONE && oneRow && columns >= 3
 
     /**
      * Each arrangement fits its apps to the shelf, whatever their number: fewer apps can stand
@@ -204,7 +206,15 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
      * resting grid size while keeping safe screen margins.
      */
     private val rowFull = screenW - GridMargin * 2
-    val shelfRowW = if (!narrowPlate) rowFull else when (mode) {
+    val shelfRowW = if (!narrowPlate) rowFull else if (columns == 3) when (mode) {
+        // Removing two whole columns would crush a three-app shelf to one column's width. Keep
+        // the same visual proportions as the five-app arrangements instead.
+        AerialSettings.PLATE_NARROW -> rowFull * 0.58f
+        AerialSettings.PLATE_WIDE, AerialSettings.PLATE_LEFT, AerialSettings.PLATE_RIGHT,
+        AerialSettings.PLATE_CASCADE -> rowFull * 0.79f
+        AerialSettings.PLATE_CINEMA -> rowFull * 1.045f
+        else -> rowFull
+    } else when (mode) {
         AerialSettings.PLATE_NARROW -> rowFull - pitchX * 2f
         AerialSettings.PLATE_WIDE, AerialSettings.PLATE_LEFT, AerialSettings.PLATE_RIGHT,
         AerialSettings.PLATE_CASCADE -> rowFull - pitchX
@@ -828,10 +838,11 @@ fun HomeScreen(
             }
         }
         LaunchedEffect(ccOpen, wallpaperOpen) {
-            // Keep the very same Home pixels while Control Center hands over to Personalize.
-            // The old immediate null swapped a frozen frame for live Home under two animating
-            // panels; on a film wallpaper that read as a one-frame background flash.
-            if (!ccOpen && !wallpaperOpen) homeShot = null
+            // The snapshot is a Control Center optimisation only. Personalize must show live Home:
+            // keeping its old pixels after the hand-off made colours, plate shapes and materials
+            // look as if they applied only after closing the sheet. Clearing it here keeps the
+            // Control Center fast while every Personalize choice recomposes the real Home at once.
+            if (!ccOpen) homeShot = null
             if (!ccOpen || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return@LaunchedEffect
             delay(HOME_SHOT_AFTER_MS)
             while (true) {

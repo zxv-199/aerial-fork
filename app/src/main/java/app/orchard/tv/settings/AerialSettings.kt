@@ -197,12 +197,19 @@ object AerialSettings {
     const val PLATE_STYLE_OCEAN = 18
     const val PLATE_STYLE_PEACH = 19
     const val PLATE_STYLE_NEON = 20
+    const val PLATE_STYLE_VIOLET = 21
+    const val PLATE_STYLE_ROSE_NEON = 22
+    const val PLATE_STYLE_BUTTERFLY = 23
+    const val PLATE_STYLE_WISTERIA = 24
+    const val PLATE_STYLE_MIDNIGHT = 25
+    const val PLATE_STYLE_AURORA_FIRE = 26
 
     val plateStyles = listOf(
         PLATE_STYLE_FROST, PLATE_STYLE_SMOKE, PLATE_STYLE_AURORA, PLATE_STYLE_CANDY,
         PLATE_STYLE_SUNSET, PLATE_STYLE_GLACIER, PLATE_STYLE_GALAXY, PLATE_STYLE_RAINBOW,
         PLATE_STYLE_EMERALD, PLATE_STYLE_ROSE, PLATE_STYLE_OBSIDIAN, PLATE_STYLE_OCEAN,
-        PLATE_STYLE_PEACH, PLATE_STYLE_NEON,
+        PLATE_STYLE_PEACH, PLATE_STYLE_NEON, PLATE_STYLE_VIOLET, PLATE_STYLE_ROSE_NEON,
+        PLATE_STYLE_BUTTERFLY, PLATE_STYLE_WISTERIA, PLATE_STYLE_MIDNIGHT, PLATE_STYLE_AURORA_FIRE,
     )
 
     /**
@@ -384,7 +391,7 @@ object AerialSettings {
     const val PLATE_BORDER_METAL = 3
     const val PLATE_BORDER_GOLD = 4
     const val PLATE_BORDER_ORBIT = 5
-    // Twelve plate styles: the original rounded rectangle plus eleven new sculpted silhouettes.
+    // Fourteen plate styles: the original twelve plus Petal Tide and Firefly Grove.
     const val PLATE_BORDER_CANOPY = 23
     const val PLATE_BORDER_PHOTON = 24
     const val PLATE_BORDER_CROWN = 25
@@ -396,10 +403,13 @@ object AerialSettings {
     const val PLATE_BORDER_PRISM = 31
     const val PLATE_BORDER_AURA = 32
     const val PLATE_BORDER_NEXUS = 33
+    const val PLATE_BORDER_TIDE = 38
+    const val PLATE_BORDER_FIREFLY = 39
     val plateBorders = listOf(
         PLATE_BORDER_NONE, PLATE_BORDER_CANOPY, PLATE_BORDER_PHOTON, PLATE_BORDER_CROWN,
         PLATE_BORDER_MIRAGE, PLATE_BORDER_RIPPLE, PLATE_BORDER_ORIGAMI, PLATE_BORDER_HALO,
         PLATE_BORDER_LOTUS, PLATE_BORDER_PRISM, PLATE_BORDER_AURA, PLATE_BORDER_NEXUS,
+        PLATE_BORDER_TIDE, PLATE_BORDER_FIREFLY,
     )
     var plateBorder by mutableIntStateOf(PLATE_BORDER_NONE); private set
 
@@ -495,7 +505,7 @@ object AerialSettings {
     val lite: Boolean get() = effects == Effects.Lite || (effects == Effects.Auto && lowEnd)
     private const val DEFAULT_SCREENSAVER_MINUTES = 5
 
-    val HOME_COLUMNS = 4..6
+    val HOME_COLUMNS = 3..7
     private const val DEFAULT_HOME_COLUMNS = 5
 
     fun init(context: Context) {
@@ -558,7 +568,7 @@ object AerialSettings {
             }
         }
         plateBorder = prefs.getInt("plate_border", PLATE_BORDER_NONE)
-            .takeIf { it in plateBorders } ?: PLATE_BORDER_CANOPY
+            .takeIf { it in plateBorders } ?: PLATE_BORDER_NONE
         iconStyle = prefs.getInt("icon_style", ICON_NATIVE).takeIf { it in iconStyles } ?: ICON_NATIVE
         statusDetailed = prefs.getBoolean("status_detailed_v2", true)
         screensaverClock = prefs.getBoolean("screensaver_clock", true)

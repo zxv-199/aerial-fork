@@ -771,9 +771,9 @@ private fun roundedPlate(r: Rect, radius: Float) = Path().apply {
 }
 
 /**
- * Eleven sculpted alternatives to the classic rounded plate: canopies, wings, crowns, clouds,
- * ripples, folds, orbital halos, petals, prisms, ribbons and starship armour. Every design has a
- * complete cabin over the original app rectangle; decoration extends outwards from that cabin.
+ * Thirteen sculpted alternatives to the classic rounded plate: architectural frames, organic petals,
+ * tides and firefly leaves. Every design has a complete cabin over the original app rectangle;
+ * decoration extends outwards from that cabin.
  */
 private fun sculptedPlate(style: Int, r: Rect): List<SculptedLayer>? {
     val w = r.width
@@ -1012,6 +1012,51 @@ private fun sculptedPlate(style: Int, r: Rect): List<SculptedLayer>? {
                 SculptedLayer(roundedPlate(Rect(r.left + w * 0.36f, r.top - h * 0.105f, r.right - w * 0.36f, r.top - h * 0.035f), h * 0.025f), opacity = 0.64f, sheen = false),
             )
         }
+        AerialSettings.PLATE_BORDER_TIDE -> {
+            val upper = path {
+                moveTo(r.left - h * 0.055f, r.top + h * 0.22f)
+                cubicTo(r.left + w * 0.07f, r.top - h * 0.14f, r.left + w * 0.25f, r.top - h * 0.04f, r.left + w * 0.36f, r.top - h * 0.10f)
+                cubicTo(r.center.x - w * 0.06f, r.top - h * 0.19f, r.center.x + w * 0.12f, r.top - h * 0.03f, r.right - w * 0.16f, r.top - h * 0.09f)
+                cubicTo(r.right + h * 0.09f, r.top - h * 0.13f, r.right + h * 0.09f, r.top + h * 0.17f, r.right + h * 0.045f, r.top + h * 0.25f)
+                cubicTo(r.right - w * 0.25f, r.top + h * 0.03f, r.left + w * 0.25f, r.top + h * 0.14f, r.left - h * 0.055f, r.top + h * 0.22f)
+                close()
+            }
+            val lower = path {
+                moveTo(r.left - h * 0.04f, r.bottom - h * 0.18f)
+                cubicTo(r.left + w * 0.18f, r.bottom + h * 0.13f, r.left + w * 0.35f, r.bottom + h * 0.01f, r.center.x, r.bottom + h * 0.12f)
+                cubicTo(r.right - w * 0.28f, r.bottom + h * 0.23f, r.right - w * 0.12f, r.bottom + h * 0.02f, r.right + h * 0.055f, r.bottom + h * 0.13f)
+                lineTo(r.right + h * 0.035f, r.bottom + h * 0.22f)
+                cubicTo(r.right - w * 0.30f, r.bottom + h * 0.09f, r.left + w * 0.25f, r.bottom + h * 0.25f, r.left - h * 0.04f, r.bottom + h * 0.10f)
+                close()
+            }
+            listOf(
+                SculptedLayer(upper, opacity = 0.55f), SculptedLayer(lower, opacity = 0.50f),
+                SculptedLayer(roundedPlate(r.inflate(h * 0.02f), h * 0.24f), opacity = 0.92f),
+            )
+        }
+        AerialSettings.PLATE_BORDER_FIREFLY -> {
+            val cx = r.center.x
+            val leftLeaves = path {
+                moveTo(cx - w * 0.04f, r.bottom + h * 0.04f)
+                cubicTo(r.left + w * 0.20f, r.bottom + h * 0.17f, r.left - h * 0.09f, r.bottom - h * 0.02f, r.left - h * 0.055f, r.center.y)
+                cubicTo(r.left - h * 0.12f, r.top + h * 0.23f, r.left + w * 0.08f, r.top - h * 0.11f, r.left + w * 0.22f, r.top - h * 0.055f)
+                cubicTo(r.left + w * 0.31f, r.top + h * 0.12f, r.left + w * 0.17f, r.center.y, cx - w * 0.04f, r.bottom + h * 0.04f)
+                close()
+            }
+            val rightLeaves = path {
+                moveTo(cx + w * 0.04f, r.bottom + h * 0.04f)
+                cubicTo(r.right - w * 0.20f, r.bottom + h * 0.17f, r.right + h * 0.09f, r.bottom - h * 0.02f, r.right + h * 0.055f, r.center.y)
+                cubicTo(r.right + h * 0.12f, r.top + h * 0.23f, r.right - w * 0.08f, r.top - h * 0.11f, r.right - w * 0.22f, r.top - h * 0.055f)
+                cubicTo(r.right - w * 0.31f, r.top + h * 0.12f, r.right - w * 0.17f, r.center.y, cx + w * 0.04f, r.bottom + h * 0.04f)
+                close()
+            }
+            listOf(
+                SculptedLayer(leftLeaves, opacity = 0.52f), SculptedLayer(rightLeaves, opacity = 0.52f),
+                SculptedLayer(roundedPlate(r.inflate(h * 0.02f), h * 0.25f), opacity = 0.92f),
+                SculptedLayer(roundedPlate(Rect(cx - w * 0.10f, r.top - h * 0.08f, cx + w * 0.10f, r.top + h * 0.005f), h * 0.04f), opacity = 0.54f),
+                SculptedLayer(roundedPlate(Rect(r.left + w * 0.34f, r.bottom + h * 0.035f, r.right - w * 0.34f, r.bottom + h * 0.13f), h * 0.04f), opacity = 0.42f),
+            )
+        }
         else -> null
     }
 }
@@ -1099,6 +1144,29 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.sculptedPlateAccent
                 drawCircle(Color.White.copy(alpha = 0.82f * alpha), 1.3.dp.toPx(), Offset(x, r.bottom + h * 0.055f))
             }
         }
+        AerialSettings.PLATE_BORDER_TIDE -> {
+            val tideLight = Brush.horizontalGradient(listOf(Color(0xFF6DE6FF), Color(0xFF79B8FF), Color.White, Color(0xFFE2A4FF)))
+            drawPath(layers[0].path, tideLight, alpha = 0.62f * alpha, style = Stroke(line * 1.35f))
+            drawPath(layers[1].path, tideLight, alpha = 0.54f * alpha, style = Stroke(line * 1.2f))
+            for (fraction in listOf(0.18f, 0.50f, 0.82f)) {
+                drawCircle(Color.White.copy(alpha = 0.64f * alpha), 1.25.dp.toPx(), Offset(r.left + w * fraction, r.bottom + h * 0.115f))
+            }
+        }
+        AerialSettings.PLATE_BORDER_FIREFLY -> {
+            val leafLight = Brush.horizontalGradient(listOf(Color(0xFF8FFFCB), Color(0xFFB9F5FF), Color.White, Color(0xFFD0B0FF)))
+            drawPath(layers[0].path, leafLight, alpha = 0.52f * alpha, style = Stroke(line * 1.2f))
+            drawPath(layers[1].path, leafLight, alpha = 0.52f * alpha, style = Stroke(line * 1.2f))
+            val lights = listOf(
+                Offset(r.left - h * 0.025f, r.top + h * 0.13f), Offset(r.left + w * 0.14f, r.top - h * 0.07f),
+                Offset(r.right + h * 0.025f, r.top + h * 0.13f), Offset(r.right - w * 0.14f, r.top - h * 0.07f),
+                Offset(r.left + w * 0.10f, r.bottom + h * 0.10f), Offset(r.right - w * 0.10f, r.bottom + h * 0.10f),
+            )
+            lights.forEachIndexed { index, point ->
+                val glow = if (index % 2 == 0) Color(0xFFB9FFE1) else Color(0xFFD7C2FF)
+                drawCircle(glow.copy(alpha = 0.14f * alpha), 5.dp.toPx(), point)
+                drawCircle(Color.White.copy(alpha = 0.88f * alpha), 1.35.dp.toPx(), point)
+            }
+        }
     }
 }
 
@@ -1119,7 +1187,10 @@ internal fun plateTintOf(style: Int): Int? = when (style) {
     AerialSettings.PLATE_STYLE_GALAXY, AerialSettings.PLATE_STYLE_RAINBOW,
     AerialSettings.PLATE_STYLE_EMERALD, AerialSettings.PLATE_STYLE_ROSE,
     AerialSettings.PLATE_STYLE_OBSIDIAN, AerialSettings.PLATE_STYLE_OCEAN,
-    AerialSettings.PLATE_STYLE_PEACH, AerialSettings.PLATE_STYLE_NEON -> 0
+    AerialSettings.PLATE_STYLE_PEACH, AerialSettings.PLATE_STYLE_NEON,
+    AerialSettings.PLATE_STYLE_VIOLET, AerialSettings.PLATE_STYLE_ROSE_NEON,
+    AerialSettings.PLATE_STYLE_BUTTERFLY, AerialSettings.PLATE_STYLE_WISTERIA,
+    AerialSettings.PLATE_STYLE_MIDNIGHT, AerialSettings.PLATE_STYLE_AURORA_FIRE -> 0
     else -> null
 }
 
@@ -1140,6 +1211,12 @@ internal fun plateGradientOf(style: Int): List<Color>? = when (style) {
     AerialSettings.PLATE_STYLE_OCEAN -> listOf(Color(0x99204FA8), Color(0x99158FCB), Color(0x9956E0E4))
     AerialSettings.PLATE_STYLE_PEACH -> listOf(Color(0x88FFAC8E), Color(0x88FF8FB5), Color(0x88C4A1FF))
     AerialSettings.PLATE_STYLE_NEON -> listOf(Color(0xA03520C8), Color(0xA07735EF), Color(0xA0FF3BC8))
+    AerialSettings.PLATE_STYLE_VIOLET -> listOf(Color(0xB07832C7), Color(0xB0914DFF), Color(0xA05CCFF2), Color(0xB03B218C))
+    AerialSettings.PLATE_STYLE_ROSE_NEON -> listOf(Color(0xB0D71C86), Color(0xB0FF4EB8), Color(0xA0FF92D7), Color(0xB07E2BBF))
+    AerialSettings.PLATE_STYLE_BUTTERFLY -> listOf(Color(0xA834D9EB), Color(0xA86482FF), Color(0xA8B96BFF), Color(0xA8FF75C9))
+    AerialSettings.PLATE_STYLE_WISTERIA -> listOf(Color(0xB4E7E8FF), Color(0xB4C9B7FF), Color(0xA09B8BE8), Color(0xA4C8E5FF))
+    AerialSettings.PLATE_STYLE_MIDNIGHT -> listOf(Color(0xC40A1642), Color(0xBC163D91), Color(0xB04B35B8), Color(0xBC281657))
+    AerialSettings.PLATE_STYLE_AURORA_FIRE -> listOf(Color(0xB4FF7D71), Color(0xB4FFAA8E), Color(0xA8F16CC7), Color(0xA86A67E8))
     else -> null
 }
 

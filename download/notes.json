@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "v": "0.60",
+      "zh": [
+        "每排 App 恢复 3、4、5、6、7 五个选项，并与第一排底板拆分为两个独立设置框",
+        "主屏幕颜色、底板样式和底板效果在个性化中点击后立即更新；控制中心的截图省性能机制保留，不再冻结个性化预览",
+        "新增花海潮汐、萤火浮光两套底板样式；底板样式总数为十四套，经典圆角、流光花瓣及其余原有造型全部保留",
+        "新增紫电青空、霓虹蔷薇、幻彩蝶翼、冰晶紫藤、星夜蓝调、霞光霓影六款底板效果；底板效果总数达到二十款",
+        "所有底板样式与全部底板效果仍可自由组合，新造型都有完整中央底舱，装饰只向外扩展，不让 App 突出底板",
+        "版本号 0.60（versionCode 237）"
+      ],
+      "en": [
+        "Apps per Row restores 3, 4, 5, 6 and 7 choices and now sits in its own framed group, separate from First Row Plate",
+        "Home colours, Plate Styles and Plate Effects update immediately when selected in Personalize; Control Center keeps its snapshot optimisation without freezing the personalization preview",
+        "Two new Plate Styles: Petal Tide and Firefly Grove — fourteen silhouettes in total, retaining Classic Round, Luminous Lotus and every other 0.59 design",
+        "Six new Plate Effects: Violet Sky, Rose Neon, Iridescent Wings, Crystal Wisteria, Midnight Pulse and Sunset Mirage — twenty materials in total",
+        "Every silhouette remains freely combinable with every material; each new design keeps a complete central cabin and extends decoration outwards without uncovering the apps",
+        "Version 0.60 (versionCode 237)"
+      ]
+    },
+    {
       "v": "0.59",
       "zh": [
         "极光流彩焦点修复首尾跳变：光带现在沿完整闭合轮廓循环，跨过起点时也不会消失或提前重新开始",
