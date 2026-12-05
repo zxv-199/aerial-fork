@@ -725,15 +725,15 @@ fun HomeScreen(
         // second set of springs under a row that was still moving, and every crossing of it started
         // them again: the shake the owner saw shrinking in. Zero to one here is a reading of the
         // scroll, so the shrink has nothing of its own to settle after the gesture stops.
-        // Spread the shelf's resize across most of the travel instead of compressing it into the
-        // middle. Smoothstep keeps both ends stationary; the wider window makes the bottom row's
-        // grow/shrink visibly gentler without adding a second animation that can lag behind focus.
+        // Spread the shelf's resize over almost the whole journey. Smootherstep has zero speed and
+        // zero acceleration at both ends, so the first and last pixels of a grow/shrink do not form
+        // a visible corner. It still reads the same scroll value: no delayed second animation.
         val shelfK by remember(collapsePx) {
             derivedStateOf {
-                val from = collapsePx * 0.06f
-                val to = collapsePx * 0.86f
+                val from = collapsePx * 0.03f
+                val to = collapsePx * 0.97f
                 val raw = ((scroll.value - from) / (to - from)).coerceIn(0f, 1f)
-                raw * raw * (3f - 2f * raw)
+                raw * raw * raw * (raw * (raw * 6f - 15f) + 10f)
             }
         }
 
@@ -752,9 +752,8 @@ fun HomeScreen(
         LaunchedEffect(target, dragged) {
             if (dragged) return@LaunchedEffect
             if (reduced) scroll.snapTo(target)
-            // A critically damped spring retains velocity when another press retargets it. The
-            // softer 180 rating gives the shelf about 300 ms to cover 90% and half a second to
-            // settle, with no overshoot; its resize reads the same travel through shelfK above.
+            // Keep 0.61's responsive, critically damped travel and velocity-preserving retargeting.
+            // Only the resize mapping is softened: slower scrolling would draw more frames, not glide better.
             else scroll.animateTo(target, spring(dampingRatio = 1f, stiffness = 150f))
         }
 

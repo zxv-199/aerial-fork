@@ -1180,14 +1180,26 @@ private fun WallpaperCard(
                 Modifier
                     .size(168.dp, 94.dp)
                     .smoothBackground(if (thumb == null) Palette.Card.copy(alpha = 0.62f) else Color.Transparent, CardCorner)
-                    .smoothBorder(
-                        if (state.focused || selected) 3.dp else 1.dp,
-                        when {
-                            state.focused -> Palette.Accent
-                            selected -> Palette.Accent.copy(alpha = 0.65f)
-                            else -> Palette.Hairline
+                    .then(
+                        if (state.focused && Palette.accentIsRainbow) {
+                            Modifier.smoothBorder(5.dp, Palette.Rainbow, CardCorner)
+                        } else {
+                            Modifier.smoothBorder(
+                                when {
+                                    state.focused -> 5.dp
+                                    selected -> 3.dp
+                                    else -> 1.dp
+                                },
+                                when {
+                                    // A broad near-white focus ring cannot be confused with the chosen
+                                    // wallpaper's thinner accent ring. Light panels use their dark accent.
+                                    state.focused -> if (Palette.lightPanels) Palette.Accent else Palette.Focus
+                                    selected -> Palette.Accent.copy(alpha = 0.65f)
+                                    else -> Palette.Hairline
+                                },
+                                CardCorner,
+                            )
                         },
-                        CardCorner,
                     ),
             ) {
                 thumb?.let {
@@ -1213,7 +1225,10 @@ private fun WallpaperCard(
             Spacer(Modifier.height(6.dp))
             BasicText(
                 wp.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = Type.Caption.copy(color = if (state.focused) Palette.Label else Palette.SecondaryLabel),
+                style = Type.Caption.copy(
+                    color = if (state.focused) Palette.Accent else Palette.SecondaryLabel,
+                    fontWeight = if (state.focused) FontWeight.SemiBold else FontWeight.Normal,
+                ),
             )
         }
     }
@@ -1643,6 +1658,21 @@ private fun SettingRow(
         Modifier
             .fillMaxWidth()
             .height(height)
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (focused) Palette.AccentDim.copy(alpha = if (Palette.lightPanels) 0.58f else 0.42f)
+                else Color.Transparent,
+            )
+            .drawBehind {
+                if (focused) {
+                    val stripeHeight = size.height * 0.56f
+                    drawRect(
+                        Palette.Accent,
+                        topLeft = Offset(0f, (size.height - stripeHeight) / 2f),
+                        size = Size(4.dp.toPx(), stripeHeight),
+                    )
+                }
+            }
             .padding(start = 18.dp, end = 10.dp)
             .onFocusChanged {
                 // At once as well, so the row above's note does not show for a frame under this row.
@@ -1651,7 +1681,15 @@ private fun SettingRow(
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(stringResource(label), style = Type.Body, modifier = Modifier.weight(1f), maxLines = 1)
+        BasicText(
+            stringResource(label),
+            style = Type.Body.copy(
+                color = if (focused) Palette.Accent else Palette.Label,
+                fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal,
+            ),
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+        )
         control()
     }
 }
@@ -1773,26 +1811,41 @@ private fun Chip(
         },
     ) { state ->
         if (onFocused != null) LaunchedEffect(state.focused) { if (state.focused) onFocused() }
-        val focus by animateFloatAsState(if (state.focused) 1f else 0f, tween(140, easing = Motion.EaseOut), label = "chip-focus")
+        // Focus is a bright filled pill with contrasting content; the saved choice remains the
+        // quieter dim-accent pill with its check. The two states no longer share the same outline.
         val fg = when {
-            state.focused -> Palette.Accent
+            state.focused && Palette.accentIsRainbow -> Color(0xFF17251C)
+            state.focused -> Palette.Ink
             on -> Palette.Accent
             else -> Palette.Label
         }
         val bg = when {
-            state.focused -> Palette.CardFocused.copy(alpha = 0.76f)
+            state.focused -> Palette.Accent
             on -> Palette.AccentDim.copy(alpha = 0.72f)
             else -> Palette.Card.copy(alpha = 0.52f)
         }
+        val focusBorder = if (Palette.lightPanels) Palette.Ink else Palette.Label
         Row(
             Modifier
                 .clip(RoundedCornerShape(10.dp))
-                .background(bg)
+                .background(if (state.focused) Palette.AccentBrush else SolidColor(bg))
                 .then(
                     if (Palette.accentIsRainbow && (state.focused || on)) {
-                        Modifier.smoothBorder(2.dp, Palette.Rainbow, 10.dp)
+                        Modifier.smoothBorder(if (state.focused) 3.dp else 2.dp, Palette.Rainbow, 10.dp)
                     } else {
-                        Modifier.smoothBorder(if (state.focused || on) 2.dp else 1.dp, if (state.focused || on) Palette.Accent else Palette.Hairline, 10.dp)
+                        Modifier.smoothBorder(
+                            when {
+                                state.focused -> 3.dp
+                                on -> 2.dp
+                                else -> 1.dp
+                            },
+                            when {
+                                state.focused -> focusBorder
+                                on -> Palette.Accent
+                                else -> Palette.Hairline
+                            },
+                            10.dp,
+                        )
                     },
                 )
                 .height(42.dp)
@@ -1806,10 +1859,10 @@ private fun Chip(
                 label,
                 maxLines = 1,
                 softWrap = false,
-                style = if (Palette.accentIsRainbow && (state.focused || on) && !Palette.lightPanels) {
+                style = if (Palette.accentIsRainbow && on && !state.focused && !Palette.lightPanels) {
                     Type.Body.copy(brush = Palette.AccentBrush)
                 } else {
-                    Type.Body.copy(color = fg)
+                    Type.Body.copy(color = fg, fontWeight = if (state.focused) FontWeight.SemiBold else FontWeight.Normal)
                 },
             )
         }

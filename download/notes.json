@@ -1,6 +1,27 @@
 {
   "releases": [
     {
+      "v": "0.62",
+      "zh": [
+        "主屏上下移动、连续反向时的图标缩放由 420 ms 调整为 520 ms，保留完整 1.15 倍放大幅度；放大与缩回都使用相同的柔和曲线，不减少任何动画或视觉效果",
+        "整排随滚动缩放改用更平滑的五阶缓动，起点和终点的速度、加速度都为零；位移动画保持 0.61 的响应参数，避免为了平缓而变得拖沓",
+        "个性化右侧当前焦点更醒目：选项按钮使用实色高亮、对比色文字与 3 dp 描边，所在设置行增加底色、左侧标记和标题加粗，远距离也能看清当前位置",
+        "壁纸卡片焦点改为明显的 5 dp 粗框并高亮标题；已选择但未聚焦的卡片仍保留原来的细框与勾选，当前焦点和已选状态不再混淆",
+        "个性化左侧当前页样式完全不变；十四套底板样式、二十款底板效果及全部图标材质和焦点样式均保留",
+        "最终 VIDAA_TV 热缓存快速上下实测：主线程中位 5.6 ms、整帧中位 21.5 ms、90 分位 26.0 ms；数据为同机同脚本参考，不承诺所有电视都有相同数值",
+        "版本号 0.62（versionCode 239）"
+      ],
+      "en": [
+        "Home tile scaling during vertical moves and reversals now takes 520 ms instead of 420 ms while retaining the full 1.15× lift; growing and shrinking share one gentle curve with no visual reduction",
+        "The shelf's scroll-linked resize uses quintic smootherstep with zero velocity and acceleration at both ends; 0.61's responsive movement springs remain unchanged so the softer zoom does not feel sluggish",
+        "Personalize's right-hand focus is clearer: bright filled chips, contrasting text and 3 dp outlines, plus a row wash, left marker and semibold label to show the current position from across the room",
+        "Focused wallpaper cards gain a distinct 5 dp ring and highlighted caption; chosen but unfocused cards keep their thinner accent ring and check, separating focus from the saved choice",
+        "The left-hand current-page treatment is unchanged; all fourteen plate silhouettes, twenty materials, icon finishes and focus styles remain",
+        "Final warm-cache vertical test on VIDAA_TV: 5.6 ms median main-thread time, 21.5 ms median total frame time and 26.0 ms at the 90th percentile; same-device references, not guaranteed numbers for every TV",
+        "Version 0.62 (versionCode 239)"
+      ]
+    },
+    {
       "v": "0.61",
       "zh": [
         "只优化绘制、缓存、状态调度与动画读取：十四套底板样式、二十款底板效果、全部焦点样式、图标材质、阴影和弹簧动画完整保留，没有启用 Lite 或降低任何效果",

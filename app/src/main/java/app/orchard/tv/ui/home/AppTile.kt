@@ -258,9 +258,10 @@ fun AppTile(
             focused || moving -> FOCUSED_SCALE
             else -> 1f
         },
-        // Press answers immediately. Focus uses a longer, symmetrical curve so moving up or down
-        // grows and shrinks the artwork gently, without the old quick spring snapping it full-size.
-        animationSpec = if (pressed) tween(110, easing = Motion.EaseOut) else tween(420, easing = Motion.Glide),
+        // Press answers immediately. Focus keeps the full 15% lift, but travels through it more
+        // slowly: both arrival and departure use the same gentle curve, including Up/Down reversals.
+        // The value is consumed by the drawing layers below, not used to rebuild ordinary tiles.
+        animationSpec = if (pressed) tween(110, easing = Motion.EaseOut) else tween(520, easing = Motion.Glide),
         label = "tile-scale",
     )
     val liftState = animateFloatAsState(
