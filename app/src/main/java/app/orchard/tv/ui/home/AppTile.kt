@@ -289,12 +289,23 @@ fun AppTile(
             label = "jiggle-angle",
         )
     } else null
-    val scan = if (focused && focusStyle in setOf(FocusStyle.Sweep, FocusStyle.Particles) && !reduced) {
+    val scan = if (focused && focusStyle in setOf(
+            FocusStyle.Sweep, FocusStyle.Particles, FocusStyle.Aurora, FocusStyle.Pulse, FocusStyle.Corners,
+        ) && !reduced) {
         rememberInfiniteTransition(label = "focus-scan").animateFloat(
             initialValue = 0f, targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                tween(if (focusStyle == FocusStyle.Sweep) 1350 else 5200, easing = LinearEasing),
-                RepeatMode.Restart,
+                tween(
+                    when (focusStyle) {
+                        FocusStyle.Sweep -> 1350
+                        FocusStyle.Aurora -> 4200
+                        FocusStyle.Pulse -> 1800
+                        FocusStyle.Corners -> 1400
+                        else -> 5200
+                    },
+                    easing = if (focusStyle == FocusStyle.Pulse || focusStyle == FocusStyle.Corners) SineEasing else LinearEasing,
+                ),
+                if (focusStyle == FocusStyle.Pulse || focusStyle == FocusStyle.Corners) RepeatMode.Reverse else RepeatMode.Restart,
             ),
             label = "focus-scan-position",
         )
@@ -700,6 +711,7 @@ fun AppTile(
             ) {
                 val ink = FocusInk.color()
                 val stops = FocusInk.stops()
+                val spectrum = FocusInk.palette()
 
                 fun lightBar(x: Float, y: Float, w: Float, h: Float, strength: Float = 1f) {
                     val bloom = (if (FocusInk.glowing) 11.dp else 8.dp).toPx()
@@ -731,7 +743,11 @@ fun AppTile(
                         lightBar(at, size.height + 5.dp.toPx(), segment, 4.dp.toPx())
                     }
                     FocusStyle.Crystal -> if (!openGlCrystal) crystalFocus(ink, tileCorner(AerialSettings.iconStyle).toPx())
-                    FocusStyle.Particles -> particleFocus(ink, stops, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Particles -> particleFocus(spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Neon -> neonFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx())
+                    FocusStyle.Aurora -> auroraFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Pulse -> pulseFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0.5f)
+                    FocusStyle.Corners -> cornersFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0.5f)
                 }
             }
         }
@@ -862,7 +878,7 @@ private fun DrawScope.crystalFocus(ink: Color, corner: Float) {
 }
 
 /** Individual particles and their short tails travel on the tile's actual continuous rounded path. */
-private fun DrawScope.particleFocus(ink: Color, stops: List<Color>, corner: Float, phase: Float) {
+private fun DrawScope.particleFocus(stops: List<Color>, corner: Float, phase: Float) {
     val gap = 7.dp.toPx()
     val rim = smoothRectPath(Rect(-gap, -gap, size.width + gap, size.height + gap), corner + gap)
     val measure = android.graphics.PathMeasure(rim.asAndroidPath(), false)
@@ -872,7 +888,7 @@ private fun DrawScope.particleFocus(ink: Color, stops: List<Color>, corner: Floa
         val point = rimPoint(measure, progress)
         val pulse = (0.5f + 0.5f * sin((i * 0.71f - phase * 2f) * PI).toFloat())
         val bright = 0.30f + 0.70f * pulse
-        val colour = if (stops.size == 3) stops[i % 3] else ink
+        val colour = stops[i % stops.size]
         if (i % 2 == 0) {
             val tail = rimPoint(measure, progress - 0.008f - 0.004f * pulse)
             drawLine(
@@ -890,6 +906,107 @@ private fun DrawScope.particleFocus(ink: Color, stops: List<Color>, corner: Floa
                 drawLine(Color.White.copy(alpha = 0.38f), point - Offset(0f, radius * 1.8f), point + Offset(0f, radius * 1.8f), 0.55.dp.toPx(), StrokeCap.Round)
             }
         }
+    }
+}
+
+/** A crisp white-hot core inside several translucent neon walls; no blur or offscreen buffer. */
+private fun DrawScope.neonFocus(ink: Color, spectrum: List<Color>, corner: Float) {
+    val gap = 6.dp.toPx()
+    val rim = smoothRectPath(Rect(-gap, -gap, size.width + gap, size.height + gap), corner + gap)
+    val colours = if (spectrum.size == 1) listOf(spectrum[0], spectrum[0]) else spectrum
+    val brush = Brush.linearGradient(colours, start = Offset.Zero, end = Offset(size.width, size.height))
+    drawPath(rim, ink.copy(alpha = 0.055f), style = Stroke(20.dp.toPx()))
+    drawPath(rim, ink.copy(alpha = 0.11f), style = Stroke(12.dp.toPx()))
+    drawPath(rim, ink.copy(alpha = 0.20f), style = Stroke(7.dp.toPx()))
+    drawPath(rim, brush, style = Stroke(4.2.dp.toPx()))
+    drawPath(rim, Color.White.copy(alpha = 0.82f), style = Stroke(1.05.dp.toPx()))
+    drawPath(rimSection(rim, 0.02f, 0.24f), Color.White.copy(alpha = 0.95f), style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round))
+    drawPath(rimSection(rim, 0.54f, 0.72f), ink.copy(alpha = 0.95f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+}
+
+/** A prismatic rim with one bright, round-ended aurora glint travelling around the actual outline. */
+private fun DrawScope.auroraFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val gap = 7.dp.toPx()
+    val rim = smoothRectPath(Rect(-gap, -gap, size.width + gap, size.height + gap), corner + gap)
+    val colours = if (spectrum.size == 1) listOf(spectrum[0], ink) else spectrum
+    val brush = Brush.linearGradient(colours, start = Offset.Zero, end = Offset(size.width, size.height))
+    drawPath(rim, ink.copy(alpha = 0.08f), style = Stroke(16.dp.toPx()))
+    drawPath(rim, brush, alpha = 0.28f, style = Stroke(8.dp.toPx()))
+    drawPath(rim, brush, alpha = 0.92f, style = Stroke(3.2.dp.toPx()))
+    val start = phase.coerceIn(0f, 1f) * 0.78f
+    val glint = rimSection(rim, start, start + 0.22f)
+    drawPath(glint, ink.copy(alpha = 0.16f), style = Stroke(15.dp.toPx(), cap = StrokeCap.Round))
+    drawPath(glint, brush, style = Stroke(6.dp.toPx(), cap = StrokeCap.Round))
+    drawPath(glint, Color.White.copy(alpha = 0.94f), style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round))
+    val point = rimPoint(android.graphics.PathMeasure(rim.asAndroidPath(), false), start + 0.11f)
+    drawCircle(Color.White.copy(alpha = 0.12f), 7.dp.toPx(), point)
+    drawCircle(Color.White.copy(alpha = 0.92f), 1.5.dp.toPx(), point)
+}
+
+/** Two coordinated rings breathe in place; reduced motion leaves a bright, stationary middle state. */
+private fun DrawScope.pulseFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val pulse = phase.coerceIn(0f, 1f)
+    val colours = if (spectrum.size == 1) listOf(spectrum[0], spectrum[0]) else spectrum
+    val brush = Brush.linearGradient(colours, start = Offset.Zero, end = Offset(size.width, size.height))
+    val gap = (5f + 2.5f * pulse).dp.toPx()
+    val outer = smoothRectPath(Rect(-gap, -gap, size.width + gap, size.height + gap), corner + gap)
+    val innerGap = 1.dp.toPx()
+    val inner = smoothRectPath(Rect(-innerGap, -innerGap, size.width + innerGap, size.height + innerGap), corner + innerGap)
+    drawPath(outer, ink.copy(alpha = 0.04f + 0.07f * pulse), style = Stroke((13f + 7f * pulse).dp.toPx()))
+    drawPath(outer, brush, alpha = 0.55f + 0.40f * pulse, style = Stroke((2.8f + 1.2f * pulse).dp.toPx()))
+    drawPath(outer, Color.White.copy(alpha = 0.45f + 0.42f * pulse), style = Stroke(0.9.dp.toPx()))
+    drawPath(inner, ink.copy(alpha = 0.12f + 0.16f * pulse), style = Stroke(4.dp.toPx()))
+    drawPath(inner, Color.White.copy(alpha = 0.35f + 0.48f * pulse), style = Stroke(1.1.dp.toPx()))
+}
+
+/** Four rounded energy brackets with luminous end points, following the tile's corner geometry. */
+private fun DrawScope.cornersFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val pulse = phase.coerceIn(0f, 1f)
+    val gap = 7.dp.toPx()
+    val left = -gap
+    val top = -gap
+    val right = size.width + gap
+    val bottom = size.height + gap
+    val radius = corner + gap
+    val arm = (minOf(size.width, size.height) * 0.24f).coerceIn(18.dp.toPx(), 34.dp.toPx())
+    val paths = listOf(
+        Path().apply {
+            moveTo(left + arm, top); lineTo(left + radius, top)
+            arcTo(Rect(left, top, left + radius * 2, top + radius * 2), 270f, -90f, false)
+            lineTo(left, top + arm)
+        },
+        Path().apply {
+            moveTo(right - arm, top); lineTo(right - radius, top)
+            arcTo(Rect(right - radius * 2, top, right, top + radius * 2), 270f, 90f, false)
+            lineTo(right, top + arm)
+        },
+        Path().apply {
+            moveTo(right, bottom - arm); lineTo(right, bottom - radius)
+            arcTo(Rect(right - radius * 2, bottom - radius * 2, right, bottom), 0f, 90f, false)
+            lineTo(right - arm, bottom)
+        },
+        Path().apply {
+            moveTo(left + arm, bottom); lineTo(left + radius, bottom)
+            arcTo(Rect(left, bottom - radius * 2, left + radius * 2, bottom), 90f, 90f, false)
+            lineTo(left, bottom - arm)
+        },
+    )
+    val colours = if (spectrum.size == 1) listOf(spectrum[0], spectrum[0]) else spectrum
+    val brush = Brush.linearGradient(colours, start = Offset.Zero, end = Offset(size.width, size.height))
+    for (path in paths) {
+        drawPath(path, ink.copy(alpha = 0.07f + 0.06f * pulse), style = Stroke(12.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, ink.copy(alpha = 0.20f + 0.15f * pulse), style = Stroke(6.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, brush, style = Stroke(2.7.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, Color.White.copy(alpha = 0.72f), style = Stroke(0.8.dp.toPx(), cap = StrokeCap.Round))
+    }
+    val tips = listOf(
+        Offset(left + arm, top), Offset(left, top + arm), Offset(right - arm, top), Offset(right, top + arm),
+        Offset(right, bottom - arm), Offset(right - arm, bottom), Offset(left + arm, bottom), Offset(left, bottom - arm),
+    )
+    for ((index, point) in tips.withIndex()) {
+        val colour = spectrum[index % spectrum.size]
+        drawCircle(colour.copy(alpha = 0.10f + 0.12f * pulse), (4.5f + 2f * pulse).dp.toPx(), point)
+        drawCircle(Color.White.copy(alpha = 0.70f + 0.28f * pulse), 1.35.dp.toPx(), point)
     }
 }
 

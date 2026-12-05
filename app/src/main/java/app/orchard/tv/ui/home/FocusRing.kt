@@ -91,9 +91,20 @@ internal fun ringColor(style: Int): Color = when (style) {
  */
 internal object FocusInk {
     private val pastel = listOf(Color(0xFFFFB4D8), Color(0xFFC8B6FF), Color(0xFFA9E8DC))
+    private val aurora = listOf(Color(0xFF52FFD4), Color(0xFF42CFFF), Color(0xFF7A7FFF), Color(0xFFD56CFF))
+    private val candy = listOf(Color(0xFFFF70B7), Color(0xFFFFBA6B), Color(0xFFFFF178), Color(0xFF70FFD1))
+    private val rainbow = listOf(
+        Color(0xFFFF5D70), Color(0xFFFF9E58), Color(0xFFFFF178), Color(0xFF4CFFA8),
+        Color(0xFF42CFFF), Color(0xFF8B5CFF), Color(0xFFFF4FD8),
+    )
 
-    /** Pastel glows: its bloom is drawn wider and softer than a plain tint's. */
-    val glowing: Boolean get() = AerialSettings.focusAccent == AerialSettings.FOCUS_PASTEL
+    /** Neon and prismatic inks get a wider bloom than the quiet solid tints. */
+    val glowing: Boolean
+        get() = AerialSettings.focusAccent in setOf(
+            AerialSettings.FOCUS_PASTEL, AerialSettings.FOCUS_NEON, AerialSettings.FOCUS_CYAN,
+            AerialSettings.FOCUS_MAGENTA, AerialSettings.FOCUS_LIME, AerialSettings.FOCUS_LASER,
+            AerialSettings.FOCUS_AURORA, AerialSettings.FOCUS_CANDY, AerialSettings.FOCUS_RAINBOW,
+        )
 
     fun color(style: Int = AerialSettings.focusAccent): Color = when (style) {
         AerialSettings.FOCUS_ICE -> Color(0xFFEAF6FF)
@@ -103,13 +114,33 @@ internal object FocusInk {
         AerialSettings.FOCUS_VIOLET -> Color(0xFFB78CFF)
         AerialSettings.FOCUS_ROSE -> Color(0xFFFFA3B6)
         AerialSettings.FOCUS_CHAMPAGNE -> Color(0xFFFFD8A2)
+        AerialSettings.FOCUS_CYAN -> Color(0xFF28E7FF)
+        AerialSettings.FOCUS_MAGENTA -> Color(0xFFFF4FD8)
+        AerialSettings.FOCUS_LIME -> Color(0xFFC6FF4A)
+        AerialSettings.FOCUS_BLUE -> Color(0xFF5C9DFF)
+        AerialSettings.FOCUS_LASER -> Color(0xFF8B5CFF)
+        AerialSettings.FOCUS_LAVA -> Color(0xFFFF5D47)
+        AerialSettings.FOCUS_AURORA -> Color(0xFF65DFFF)
+        AerialSettings.FOCUS_CANDY -> Color(0xFFFF9E9E)
+        AerialSettings.FOCUS_RAINBOW -> Color(0xFF8BDFFF)
         else -> Color(0xFFEFC6FF)
     }
 
-    /** The bright core of a bar: a three-colour wash for pastel, a plain tint for the rest. */
-    fun stops(style: Int = AerialSettings.focusAccent): List<Color> =
-        if (style == AerialSettings.FOCUS_PASTEL) pastel
-        else listOf(Color.Transparent, color(style), color(style), Color.Transparent)
+    /** Solid colours without transparent end stops, for rims, particles and corner lights. */
+    fun palette(style: Int = AerialSettings.focusAccent): List<Color> = when (style) {
+        AerialSettings.FOCUS_PASTEL -> pastel
+        AerialSettings.FOCUS_AURORA -> aurora
+        AerialSettings.FOCUS_CANDY -> candy
+        AerialSettings.FOCUS_RAINBOW -> rainbow
+        else -> listOf(color(style))
+    }
+
+    /** The bright core of a bar: a colour wash for prismatic inks, a faded tint for the rest. */
+    fun stops(style: Int = AerialSettings.focusAccent): List<Color> {
+        val colours = palette(style)
+        return if (colours.size > 1) colours
+        else listOf(Color.Transparent, colours[0], colours[0], Color.Transparent)
+    }
 }
 
 /** The frame of a focused tile in window pixels: [FOCUSED_SCALE] of the tile, plus the gap. */

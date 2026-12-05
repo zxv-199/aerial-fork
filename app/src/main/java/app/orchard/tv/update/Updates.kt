@@ -58,8 +58,14 @@ object Updates {
      */
     private const val REPO = "zxv-199/aerial-fork"
     private const val VERSION_URL = "https://api.github.com/repos/$REPO/releases/latest"
-    private const val VERSION_FILE_URL = "https://cdn.jsdelivr.net/gh/$REPO@main/download/version.txt"
-    private const val NOTES_URL = "https://cdn.jsdelivr.net/gh/$REPO@main/download/notes.json"
+    private val VERSION_FILE_URLS = listOf(
+        "https://fastly.jsdelivr.net/gh/$REPO@main/download/version.txt",
+        "https://cdn.jsdelivr.net/gh/$REPO@main/download/version.txt",
+    )
+    private val NOTES_URLS = listOf(
+        "https://fastly.jsdelivr.net/gh/$REPO@main/download/notes.json",
+        "https://cdn.jsdelivr.net/gh/$REPO@main/download/notes.json",
+    )
 
     /**
      * A source that delivers less than [STALL_BYTES] in [STALL_MS] is given up for the next one
@@ -156,8 +162,13 @@ object Updates {
         if (readingNotes) return
         readingNotes = true
         scope.launch {
-            val json = runCatching { withContext(Dispatchers.IO) { read(NOTES_URL) } }
-                .onFailure { Log.i(TAG, "release notes: ${it.javaClass.simpleName}") }.getOrNull()
+            var json: String? = null
+            for (url in NOTES_URLS) {
+                json = runCatching { withContext(Dispatchers.IO) { read(url) } }
+                    .onFailure { Log.i(TAG, "release notes from $url: ${it.javaClass.simpleName}") }
+                    .getOrNull()
+                if (json != null) break
+            }
             readingNotes = false
             val parsed = json?.let { runCatching { ReleaseNotesParser.parse(it, current, latest, zh) }.getOrNull() }
             // Only notes that already have this release: the site's file may be a deploy behind.
@@ -196,7 +207,7 @@ object Updates {
      */
     private fun readVersion(): String {
         var failure: Exception? = null
-        for (url in listOf(VERSION_URL, VERSION_FILE_URL)) {
+        for (url in VERSION_FILE_URLS + VERSION_URL) {
             try {
                 val body = read(url).trim()
                 val tag = if (body.startsWith("{")) {
@@ -629,13 +640,17 @@ object Updates {
             if (Build.VERSION.SDK_INT < 24) file.setReadable(true, false)
             return verify(context, file)
         }
-        val name = "aerial-${BuildConfig.FLAVOR}.apk"
-        // The release this build was told about: its tag pins both sources, so neither can hand
-        // out some other build. GitHub first, the CDN mirror (reachable in China) second.
+        val legacyName = "aerial-${BuildConfig.FLAVOR}.apk"
+        val releaseName = "fastTv-${BuildConfig.FLAVOR}.apk"
+        // The release tag pins every source to one build. Fastly's jsDelivr route is the most
+        // reliable on the owner's Chinese TV network; the standard CDN and GitHub are fallbacks.
+        // The old asset name remains as a final alias so older update clients can use the release too.
         val tag = "v${available ?: current}"
         val sources = listOf(
-            "https://github.com/$REPO/releases/download/$tag/$name",
-            "https://cdn.jsdelivr.net/gh/$REPO@$tag/download/$name",
+            "https://fastly.jsdelivr.net/gh/$REPO@$tag/download/$legacyName",
+            "https://cdn.jsdelivr.net/gh/$REPO@$tag/download/$legacyName",
+            "https://github.com/$REPO/releases/download/$tag/$releaseName",
+            "https://github.com/$REPO/releases/download/$tag/$legacyName",
         )
         for (url in sources) {
             val ok = runCatching { download(url, file) }

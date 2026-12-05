@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "v": "0.57",
+      "zh": [
+        "新增霓虹辉光、极光流彩、呼吸星环、能量四角四种焦点样式，包含真实发光、流动与呼吸动画",
+        "焦点颜色新增电光青、霓虹粉、荧光黄绿、冰川蓝、电光紫、熔岩橙，以及极光幻彩、糖果炫彩、七彩流光",
+        "清理后没有释放任何后台或垃圾时明确提示「设备很干净」，不再立即跳回可用百分比",
+        "应用内更新优先使用国内更稳定的 Fastly CDN，并修复 Release 资产名不匹配、旧 CDN 包名错误的问题；保留 GitHub 多层兜底",
+        "控制中心进入个性化时共用同一背景截图与遮罩，不再撤掉旧遮罩后又淡入新遮罩，消除背景闪帧",
+        "版本号 0.57（versionCode 234）"
+      ],
+      "en": [
+        "Four new focus styles: Neon Halo, Aurora Flow, Breathing Halo and Energy Corners, with real glow, travelling light and breathing animation",
+        "New focus colours include Electric Cyan, Neon Pink, Lime Light, Glacier Blue, Laser Violet, Lava Orange and three prismatic gradients",
+        "When Clean releases neither background memory nor junk, it now clearly says Device is clean instead of immediately returning to the availability percentage",
+        "In-app updates prefer the China-friendly Fastly CDN, fix the release asset-name mismatch and stale CDN package, and retain several GitHub fallbacks",
+        "Control Center and Personalize now share the same Home snapshot and backdrop veil during their hand-off, removing the one-frame background flash",
+        "Version 0.57 (versionCode 234)"
+      ]
+    },
+    {
       "v": "0.56",
       "zh": [
         "个性化选项恢复旧版紧凑排列与自然宽度，不再整行等宽铺开、不再左右分散",

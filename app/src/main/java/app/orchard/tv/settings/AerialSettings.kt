@@ -19,7 +19,8 @@ import java.security.MessageDigest
  * Crystal and Particles are real procedural drawings, not image overlays.
  */
 enum class FocusStyle(val key: String) {
-    Underline("underline"), Sweep("sweep"), Crystal("crystal"), Particles("particles");
+    Underline("underline"), Sweep("sweep"), Crystal("crystal"), Particles("particles"),
+    Neon("neon"), Aurora("aurora"), Pulse("pulse"), Corners("corners");
 
     companion object {
         // Removed styles and the old white frames fall back to the simplest, brightest light bar.
@@ -203,8 +204,17 @@ object AerialSettings {
     const val FOCUS_VIOLET = 5
     const val FOCUS_ROSE = 6
     const val FOCUS_CHAMPAGNE = 7
+    const val FOCUS_CYAN = 8
+    const val FOCUS_MAGENTA = 9
+    const val FOCUS_LIME = 10
+    const val FOCUS_BLUE = 11
+    const val FOCUS_LASER = 12
+    const val FOCUS_LAVA = 13
+    const val FOCUS_AURORA = 14
+    const val FOCUS_CANDY = 15
+    const val FOCUS_RAINBOW = 16
 
-    val focusAccents = FOCUS_PASTEL..FOCUS_CHAMPAGNE
+    val focusAccents = FOCUS_PASTEL..FOCUS_RAINBOW
 
     fun chooseFocusAccent(style: Int) {
         val chosen = style.takeIf { it in focusAccents } ?: FOCUS_PASTEL

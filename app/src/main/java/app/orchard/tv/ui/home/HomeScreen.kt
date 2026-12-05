@@ -769,6 +769,7 @@ fun HomeScreen(
         val openFolder = (overlay as? Overlay.Folder)?.id ?: (overlay as? Overlay.AppMenu)?.inFolder
         val folderOpen = overlay is Overlay.HiddenApps || openFolder != null
         val ccOpen = overlay is Overlay.ControlCenter
+        val wallpaperOpen = overlay is Overlay.Wallpaper
         var sheetWarm by remember { mutableStateOf(false) }
         // Folders open on Home frosted, as on tvOS; Control Center keeps Home sharp, dimmed.
         val backdropFrost by animateFloatAsState(
@@ -776,7 +777,9 @@ fun HomeScreen(
             tween(320, easing = Motion.EaseOut), label = "backdrop-frost",
         )
         val backdropVeil by animateFloatAsState(
-            if (ccOpen) 1f else 0f,
+            // One continuous veil for Control Center and Personalize. Keeping the target unchanged
+            // during their hand-off avoids the old veil-out / new veil-in flash.
+            if (ccOpen || wallpaperOpen) 1f else 0f,
             tween(320, easing = Motion.EaseOut), label = "backdrop-veil",
         )
         // With Control Center open, Home is still: once the panel is in, a picture of it stands in
@@ -812,8 +815,11 @@ fun HomeScreen(
                 delay(if (transitionFrames > 0 || scroll.isRunning || dragged) 48 else 120)
             }
         }
-        LaunchedEffect(ccOpen) {
-            homeShot = null
+        LaunchedEffect(ccOpen, wallpaperOpen) {
+            // Keep the very same Home pixels while Control Center hands over to Personalize.
+            // The old immediate null swapped a frozen frame for live Home under two animating
+            // panels; on a film wallpaper that read as a one-frame background flash.
+            if (!ccOpen && !wallpaperOpen) homeShot = null
             if (!ccOpen || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return@LaunchedEffect
             delay(HOME_SHOT_AFTER_MS)
             while (true) {

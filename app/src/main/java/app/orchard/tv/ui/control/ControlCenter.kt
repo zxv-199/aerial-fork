@@ -169,8 +169,9 @@ fun ControlCenter(
         exit = fadeOut(tween(180, easing = Motion.EaseOut)),
         modifier = Modifier.fillMaxSize(),
     ) {
-        // A tap outside the panel closes Control Center.
-        Box(Modifier.fillMaxSize().dismissOnTap(onClose).background(Color.Black.copy(alpha = 0.16f)))
+        // A tap outside the panel closes Control Center. Home owns the one shared backdrop veil;
+        // adding another fading black layer here made Personalize flash during the hand-off.
+        Box(Modifier.fillMaxSize().dismissOnTap(onClose))
     }
 
     Box(Modifier.fillMaxSize().padding(top = 24.dp, end = 28.dp), contentAlignment = Alignment.TopEnd) {
@@ -331,6 +332,7 @@ private fun MainPage(
         memBusy -> stringResource(R.string.cc_mem_clearing)
         memFreed != null && memFreed!! > 0 -> stringResource(R.string.cc_mem_freed, Memory.text(memFreed!!))
         junkDone != null && junkDone!! > 0 -> stringResource(R.string.cc_junk_freed, Memory.text(junkDone!!))
+        memFreed != null && junkDone != null -> stringResource(R.string.cc_mem_clean)
         else -> stringResource(R.string.cc_mem_free, if (memTotal > 0) (memAvail * 100 / memTotal).toInt() else 0)
     }
 

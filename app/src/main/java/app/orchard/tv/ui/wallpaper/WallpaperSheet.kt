@@ -229,14 +229,10 @@ fun WallpaperSheet(
     }
 
     AnimatedVisibility(visible = visible, enter = fadeIn(tween(220, easing = Motion.EaseOut)), exit = fadeOut(tween(180, easing = Motion.EaseOut)), modifier = Modifier.fillMaxSize()) {
-        // A tap above the sheet closes it, back to Control Center as Back does. Once the sheet is
-        // in, the dimming stops where it starts: the sheet is opaque.
-        Box(
-            Modifier.fillMaxSize().dismissOnTap(onDismiss).drawBehind {
-                val h = if (settled) size.height - SheetCovers.toPx() else size.height
-                drawRect(Color.Black.copy(alpha = 0.25f), size = Size(size.width, h))
-            },
-        )
+        // A tap above the sheet closes it, back to Control Center as Back does. Home keeps the
+        // same backdrop veil across Control Center and Personalize: no second black layer fades
+        // in while the old one fades out, so the wallpaper never flashes during the hand-off.
+        Box(Modifier.fillMaxSize().dismissOnTap(onDismiss))
     }
 
     // The sheet as it opens, or (takeFocus false) drawn once nearly clear for the warm-up.
@@ -632,6 +628,10 @@ fun WallpaperSheet(
                             FocusStyle.Sweep to R.string.st_focus_sweep,
                             FocusStyle.Crystal to R.string.st_focus_crystal,
                             FocusStyle.Particles to R.string.st_focus_particles,
+                            FocusStyle.Neon to R.string.st_focus_neon,
+                            FocusStyle.Aurora to R.string.st_focus_aurora,
+                            FocusStyle.Pulse to R.string.st_focus_pulse,
+                            FocusStyle.Corners to R.string.st_focus_corners,
                         ),
                         AerialSettings.focusStyle, AerialSettings::chooseFocusStyle, first = true,
                         compact = true, perLine = 4,
@@ -642,6 +642,10 @@ fun WallpaperSheet(
                                     FocusStyle.Sweep -> R.string.st_focus_sweep_hint
                                     FocusStyle.Crystal -> R.string.st_focus_crystal_hint
                                     FocusStyle.Particles -> R.string.st_focus_particles_hint
+                                    FocusStyle.Neon -> R.string.st_focus_neon_hint
+                                    FocusStyle.Aurora -> R.string.st_focus_aurora_hint
+                                    FocusStyle.Pulse -> R.string.st_focus_pulse_hint
+                                    FocusStyle.Corners -> R.string.st_focus_corners_hint
                                 },
                             )
                         },
@@ -657,6 +661,15 @@ fun WallpaperSheet(
                             AerialSettings.FOCUS_VIOLET to R.string.st_focus_accent_violet,
                             AerialSettings.FOCUS_ROSE to R.string.st_focus_accent_rose,
                             AerialSettings.FOCUS_CHAMPAGNE to R.string.st_focus_accent_champagne,
+                            AerialSettings.FOCUS_CYAN to R.string.st_focus_accent_cyan,
+                            AerialSettings.FOCUS_MAGENTA to R.string.st_focus_accent_magenta,
+                            AerialSettings.FOCUS_LIME to R.string.st_focus_accent_lime,
+                            AerialSettings.FOCUS_BLUE to R.string.st_focus_accent_blue,
+                            AerialSettings.FOCUS_LASER to R.string.st_focus_accent_laser,
+                            AerialSettings.FOCUS_LAVA to R.string.st_focus_accent_lava,
+                            AerialSettings.FOCUS_AURORA to R.string.st_focus_accent_aurora,
+                            AerialSettings.FOCUS_CANDY to R.string.st_focus_accent_candy,
+                            AerialSettings.FOCUS_RAINBOW to R.string.st_focus_accent_rainbow,
                         ),
                         AerialSettings.focusAccent, AerialSettings::chooseFocusAccent,
                         compact = true, perLine = 4,
@@ -669,6 +682,15 @@ fun WallpaperSheet(
                             AerialSettings.FOCUS_VIOLET to SolidColor(Color(0xFFB78CFF)),
                             AerialSettings.FOCUS_ROSE to SolidColor(Color(0xFFFFA3B6)),
                             AerialSettings.FOCUS_CHAMPAGNE to SolidColor(Color(0xFFFFD8A2)),
+                            AerialSettings.FOCUS_CYAN to SolidColor(Color(0xFF28E7FF)),
+                            AerialSettings.FOCUS_MAGENTA to SolidColor(Color(0xFFFF4FD8)),
+                            AerialSettings.FOCUS_LIME to SolidColor(Color(0xFFC6FF4A)),
+                            AerialSettings.FOCUS_BLUE to SolidColor(Color(0xFF5C9DFF)),
+                            AerialSettings.FOCUS_LASER to SolidColor(Color(0xFF8B5CFF)),
+                            AerialSettings.FOCUS_LAVA to SolidColor(Color(0xFFFF5D47)),
+                            AerialSettings.FOCUS_AURORA to Brush.horizontalGradient(listOf(Color(0xFF52FFD4), Color(0xFF42CFFF), Color(0xFF7A7FFF), Color(0xFFD56CFF))),
+                            AerialSettings.FOCUS_CANDY to Brush.horizontalGradient(listOf(Color(0xFFFF70B7), Color(0xFFFFBA6B), Color(0xFFFFF178), Color(0xFF70FFD1))),
+                            AerialSettings.FOCUS_RAINBOW to Brush.horizontalGradient(listOf(Color(0xFFFF5D70), Color(0xFFFF9E58), Color(0xFFFFF178), Color(0xFF4CFFA8), Color(0xFF42CFFF), Color(0xFF8B5CFF), Color(0xFFFF4FD8))),
                         ),
                     )
                 }
