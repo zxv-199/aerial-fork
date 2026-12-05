@@ -429,6 +429,21 @@ private fun MainPage(
                     style = Type.Caption.copy(color = Palette.SecondaryLabel),
                 )
             }
+            // 总内存与可用内存，用 G 直接读：不再只有「可用 xx%」这个百分比。
+            if (memTotal > 0) {
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    BasicText(
+                        stringResource(R.string.cc_mem_total, Memory.gb(memTotal)),
+                        style = Type.Caption.copy(color = Palette.SecondaryLabel),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    BasicText(
+                        stringResource(R.string.cc_mem_avail, Memory.gb(memAvail)),
+                        style = Type.Caption.copy(color = Palette.SecondaryLabel),
+                    )
+                }
+            }
             if (memTotal > 0) {
                 Spacer(Modifier.height(8.dp))
                 Canvas(Modifier.fillMaxWidth().height(5.dp)) {

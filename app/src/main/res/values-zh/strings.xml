@@ -76,6 +76,8 @@
     <string name="cc_mem">清理内存</string>
     <string name="cc_clean">清理</string>
     <string name="cc_mem_free">可用 %1$d%%</string>
+    <string name="cc_mem_total">共 %1$s</string>
+    <string name="cc_mem_avail">剩余可用 %1$s</string>
     <string name="cc_mem_clearing">清理中…</string>
     <string name="cc_mem_freed">已释放 %1$s</string>
     <string name="cc_mem_clean">后台已经很干净</string>

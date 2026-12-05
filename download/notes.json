@@ -1,6 +1,27 @@
 {
   "releases": [
     {
+      "v": "0.55",
+      "zh": [
+        "个性化设置里所有选项按钮改成行内等宽：同一排按钮一样宽、文字居中，不再按文字长短决定宽度",
+        "底板样式等选项多的行自动拆成两行（5+4），整行高度随之变高：最后一个「纯黑」不再被挤成瘦条、文字不再上下断行",
+        "底板样式每个选项加了材质色点：玻璃、纯白、米白、霜白、雾蓝、烟灰、石墨、藏青、纯黑，不用先看说明就知道是哪一档",
+        "标签与按钮区按 3:7 分配，按钮多了也放得下；单行过长时文字省略，不会撑破按钮",
+        "控制中心「清理」只结束后台里你自己装的应用：系统与固件自带的程序（含信号源、桌面组件等）一律不动，不会把电视清坏",
+        "控制中心内存条下新增总容量与可用容量，按 G 显示（共 3.4 G / 剩余可用 1.2 G），不再只有百分比",
+        "版本号 0.55（versionCode 232）"
+      ],
+      "en": [
+        "Every option chip in Personalize is now as wide as its row mates, with its label centred, instead of sizing to its text",
+        "Rows with many options, such as Plate Style, wrap into two lines (5+4) and grow taller: the last chip is no longer squeezed into a narrow strip with its label broken over two lines",
+        "Each Plate Style chip carries a dot of its material, so glass, white, warm, frost, mist, smoke, graphite, navy and black can be told apart before choosing",
+        "Labels and chips share the row 3:7, leaving room for many chips; an over-long label ellipsizes rather than stretching its chip",
+        "Control Center's Clean now only stops the background of the apps you installed yourself; system and firmware apps, tuners and launchers are left alone",
+        "The memory meter in Control Center shows the total and the free memory in GB under the bar, not just a percentage",
+        "Version 0.55 (versionCode 232)"
+      ]
+    },
+    {
       "v": "0.54",
       "zh": [
         "长按 App 弹出的整理菜单改成白底：不透明白纸、细边框与一层柔和阴影，不再是一层压在壁纸上的深色玻璃",

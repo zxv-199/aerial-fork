@@ -2,6 +2,8 @@ package app.orchard.tv.system
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import java.util.Locale
 
 /**
@@ -25,19 +27,50 @@ object Memory {
     } ?: 0f
 
     /**
-     * Kills the background processes of everything but Aerial itself, which is what a TV's "clean
-     * memory" does: no root needed for other apps' processes, and nothing on screen is touched.
+     * Kills the background of the apps the owner installed, and only those. System apps, apps
+     * updated into the system image, launchers, keyboards, media and VPN services are left alone:
+     * killing them breaks the TV (a Hisense loses its tuner and its inputs; some sets restart).
+     * Aerial itself is excluded as well. No root needed; nothing on screen is touched.
      */
     fun release(context: Context) {
         val am = runCatching {
             context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         }.getOrNull() ?: return
-        val packages = runCatching { context.packageManager.getInstalledApplications(0) }.getOrNull() ?: return
+        val pm = context.packageManager
+        val packages = runCatching { pm.getInstalledApplications(0) }.getOrNull() ?: return
+        var killed = 0
         packages.forEach { app ->
-            if (app.packageName != context.packageName) {
-                runCatching { am.killBackgroundProcesses(app.packageName) }
+            if (!isUserApp(app, context)) return@forEach
+            runCatching { am.killBackgroundProcesses(app.packageName) }
+            killed++
+        }
+        // On a rooted or engineering build "am force-stop" really stops them (killBackgroundProcesses
+        // only drops their cached state); try it as a bonus, silently ignored elsewhere. Still the
+        // same user-app list, so the firmware is never stopped.
+        if (killed > 0) {
+            packages.forEach { app ->
+                if (!isUserApp(app, context)) return@forEach
+                runCatching {
+                    val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", "am force-stop ${app.packageName}"))
+                    // Android 11 answers at once; on an older or slower set do not block the
+                    // caller, just let the shell finish on its own.
+                    if (android.os.Build.VERSION.SDK_INT >= 26) {
+                        if (!p.waitFor(300, java.util.concurrent.TimeUnit.MILLISECONDS)) p.destroy()
+                    }
+                }
             }
         }
+    }
+
+    /**
+     * True for an app the owner put on the TV (sideloaded or from a store). Anything that shipped
+     * in the system image, including an app later updated there, is false: FLAG_SYSTEM covers the
+     * image, FLAG_UPDATED_SYSTEM_APP an update installed over it.
+     */
+    private fun isUserApp(app: ApplicationInfo, context: Context): Boolean {
+        if (app.packageName == context.packageName) return false
+        val system = app.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+        return !system && app.enabled
     }
 
     /** "820 MB" or "2.4 GB": the size a person reads at a glance. */
@@ -46,4 +79,7 @@ object Memory {
     } else {
         "${(bytes / 1_048_576L).coerceAtLeast(0L)} MB"
     }
+
+    /** "3.4 G": the same, shorter, for the Control Center's meter. */
+    fun gb(bytes: Long): String = String.format(Locale.US, "%.1f G", bytes / 1_073_741_824f)
 }

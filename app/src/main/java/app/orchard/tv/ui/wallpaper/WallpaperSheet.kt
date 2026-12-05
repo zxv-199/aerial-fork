@@ -382,7 +382,7 @@ fun WallpaperSheet(
                             AerialSettings.PANEL_OPAQUE to R.string.st_panel_opaque,
                         ),
                         AerialSettings.panelStyle, AerialSettings::choosePanelStyle,
-                        compact = true,
+                        compact = true, perLine = 4,
                     )
                     // Two page layouts: the console rail, and the light sidebar with a brand block.
                     Choices(
@@ -520,6 +520,7 @@ fun WallpaperSheet(
                             AerialSettings.PLATE_NONE to R.string.st_plate_none,
                         ),
                         AerialSettings.plateMode, AerialSettings::choosePlateMode, first = true,
+                        perLine = 4,
                         hintOf = {
                             stringResource(
                                 when (it) {
@@ -539,7 +540,7 @@ fun WallpaperSheet(
                             AerialSettings.PLATE_BORDER_ICE to R.string.st_plate_border_ice,
                         ),
                         AerialSettings.plateBorder, AerialSettings::choosePlateBorder,
-                        compact = true,
+                        compact = true, perLine = 2,
                     )
                     // Its material, only while there is a plate to give one to.
                     if (AerialSettings.homePlate) Choices(
@@ -556,7 +557,19 @@ fun WallpaperSheet(
                             AerialSettings.PLATE_STYLE_BLACK to R.string.st_plate_effect_black,
                         ),
                         AerialSettings.plateStyle, AerialSettings::choosePlateStyle,
-                        compact = true,
+                        compact = true, perLine = 5,
+                        // 材质预览：按钮上就看见这一档是什么颜色（玻璃=壁纸透色，用中性灰表示）。
+                        swatches = mapOf(
+                            AerialSettings.PLATE_STYLE_GLASS to SolidColor(Color(0xFF9AA3AB)),
+                            AerialSettings.PLATE_STYLE_WHITE to SolidColor(Color(0xFFF4F7FB)),
+                            AerialSettings.PLATE_STYLE_WARM to SolidColor(Color(0xFFF7F1E6)),
+                            AerialSettings.PLATE_STYLE_FROST to SolidColor(Color(0xFFB9C2CC)),
+                            AerialSettings.PLATE_STYLE_MIST to SolidColor(Color(0xFFD6E4F0)),
+                            AerialSettings.PLATE_STYLE_SMOKE to SolidColor(Color(0xFF3C4148)),
+                            AerialSettings.PLATE_STYLE_GRAPHITE to SolidColor(Color(0xFF383C44)),
+                            AerialSettings.PLATE_STYLE_NAVY to SolidColor(Color(0xFF18243C)),
+                            AerialSettings.PLATE_STYLE_BLACK to SolidColor(Color(0xFF0C0E12)),
+                        ),
                         hintOf = {
                             stringResource(
                                 when (it) {
@@ -583,7 +596,7 @@ fun WallpaperSheet(
                             AerialSettings.ICON_CRYSTAL to R.string.st_icon_crystal,
                         ),
                         AerialSettings.iconStyle, AerialSettings::chooseIconStyle,
-                        compact = true,
+                        compact = true, perLine = 5,
                     )
                     Choices(
                         R.string.st_names, stringResource(R.string.st_names_hint), note,
@@ -593,6 +606,7 @@ fun WallpaperSheet(
                             AerialSettings.APP_NAMES_ALL to R.string.st_names_all,
                         ),
                         AerialSettings.appNameMode, AerialSettings::chooseAppNameMode,
+                        perLine = 3,
                     )
                     // Apps taken off Home are kept with the rest of how Home looks.
                     SettingRow(R.string.st_hidden_apps, stringResource(R.string.st_hidden_apps_hint), note) {
@@ -620,7 +634,7 @@ fun WallpaperSheet(
                             FocusStyle.Particles to R.string.st_focus_particles,
                         ),
                         AerialSettings.focusStyle, AerialSettings::chooseFocusStyle, first = true,
-                        compact = true,
+                        compact = true, perLine = 4,
                         hintOf = {
                             stringResource(
                                 when (it) {
@@ -1534,8 +1548,12 @@ private fun SettingRow(
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(stringResource(label), style = Type.Body, modifier = Modifier.weight(1f), maxLines = 1)
-        control()
+        BasicText(
+            stringResource(label), style = Type.Body, maxLines = 1,
+            // 标签占三成，其余留给按钮区：按钮多时右侧空间足够。
+            modifier = Modifier.weight(0.30f),
+        )
+        Box(Modifier.weight(0.70f), contentAlignment = Alignment.CenterEnd) { control() }
     }
 }
 
@@ -1563,7 +1581,10 @@ private fun <T> Choices(
 ) {
     var focusedValue by remember { mutableStateOf<T?>(null) }
     val rowHint = if (hintOf != null) hintOf(focusedValue ?: current) else hint
-    val lines = if (perLine > 0) options.chunked(perLine) else listOf(options)
+    // 没指定 perLine 时按个数定：一行最多 5 个，多了就拆成两行。行内按钮永远等宽，
+    // 文字再长也不会把后面的挤窄；两行时整行高度自动加倍。
+    val per = if (perLine > 0) perLine else if (options.size > 5) 5 else options.size.coerceAtLeast(1)
+    val lines = options.chunked(per)
     SettingRow(
         label, rowHint, note, first,
         height = if (lines.size > 1) 44.dp * lines.size + 8.dp * (lines.size - 1) + 18.dp else 58.dp,
@@ -1571,7 +1592,9 @@ private fun <T> Choices(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             var seen = 0
             lines.forEach { line ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // 一行铺满控制区，这一行的每个按钮一样宽。不是按文字宽度走：字多的按钮
+                // 不再被挤成瘦条，也不会把最后的选项挤成「纯\n黑」那样。
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     line.forEachIndexed { inLine, (value, text) ->
                         val index = seen + inLine
                         Chip(
@@ -1583,6 +1606,7 @@ private fun <T> Choices(
                             rowEnd = inLine == line.lastIndex,
                             compact = compact,
                             swatch = swatches?.get(value),
+                            modifier = Modifier.weight(1f),
                         ) { choose(value) }
                     }
                 }
@@ -1643,13 +1667,14 @@ private fun Chip(
     rowStart: Boolean = false,
     rowEnd: Boolean = false,
     swatch: Brush? = null,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val rail = LocalRailFocus.current
     Pressable(
         onClick = onClick, focusRequester = focusRequester, focusedScale = 1.06f,
         // Left is not cancelled on a row's first chip: the rail is where it should go.
-        modifier = Modifier.focusProperties {
+        modifier = modifier.focusProperties {
             if (rowStart) left = rail ?: FocusRequester.Cancel
             if (rowEnd) right = FocusRequester.Cancel
         },
@@ -1678,16 +1703,24 @@ private fun Chip(
                     },
                 )
                 .height(42.dp)
-                .padding(horizontal = if (compact) 15.dp else 20.dp),
+                .padding(horizontal = if (compact) 10.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+            // 内容整体居中：等宽后短标签不再挤在左边。
+            horizontalArrangement = Arrangement.Center,
         ) {
             if (swatch != null) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(swatch))
+                Spacer(Modifier.width(6.dp))
             }
-            if (on) GlyphIcon(Glyph.Check, fg, 14.dp)
+            if (on) {
+                GlyphIcon(Glyph.Check, fg, 14.dp)
+                Spacer(Modifier.width(5.dp))
+            }
             BasicText(
                 label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
                 style = if (Palette.accentIsRainbow && (state.focused || on) && !Palette.lightPanels) {
                     Type.Body.copy(brush = Palette.AccentBrush)
                 } else {

@@ -6,6 +6,7 @@
     <string name="greeting_afternoon">Қайырлы күн</string>
     <string name="greeting_evening">Қайырлы кеш</string>
     <string name="cc_title">Басқару орталығы</string>
+    <string name="cc_mem_total">Барлығы %1$s</string><string name="cc_mem_avail">Қолжетімді %1$s</string>
     <string name="cc_inputs">Көздер</string>
     <string name="cc_network">Желі</string>
     <string name="cc_settings">Параметрлер</string>
