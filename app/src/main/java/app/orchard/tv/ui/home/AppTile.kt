@@ -291,6 +291,7 @@ fun AppTile(
     } else null
     val scan = if (focused && focusStyle in setOf(
             FocusStyle.Sweep, FocusStyle.Particles, FocusStyle.Aurora, FocusStyle.Pulse, FocusStyle.Corners,
+            FocusStyle.Comet, FocusStyle.Ripple, FocusStyle.Prism, FocusStyle.Wave,
         ) && !reduced) {
         rememberInfiniteTransition(label = "focus-scan").animateFloat(
             initialValue = 0f, targetValue = 1f,
@@ -301,6 +302,10 @@ fun AppTile(
                         FocusStyle.Aurora -> 4200
                         FocusStyle.Pulse -> 1800
                         FocusStyle.Corners -> 1400
+                        FocusStyle.Comet -> 2600
+                        FocusStyle.Ripple -> 3000
+                        FocusStyle.Prism -> 3600
+                        FocusStyle.Wave -> 2400
                         else -> 5200
                     },
                     easing = if (focusStyle == FocusStyle.Pulse || focusStyle == FocusStyle.Corners) SineEasing else LinearEasing,
@@ -748,6 +753,10 @@ fun AppTile(
                     FocusStyle.Aurora -> auroraFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
                     FocusStyle.Pulse -> pulseFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0.5f)
                     FocusStyle.Corners -> cornersFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0.5f)
+                    FocusStyle.Comet -> cometFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Ripple -> rippleFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Prism -> prismFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Wave -> waveFocus(ink, spectrum, scan?.value ?: 0f)
                 }
             }
         }
@@ -1008,6 +1017,117 @@ private fun DrawScope.cornersFocus(ink: Color, spectrum: List<Color>, corner: Fl
         drawCircle(colour.copy(alpha = 0.10f + 0.12f * pulse), (4.5f + 2f * pulse).dp.toPx(), point)
         drawCircle(Color.White.copy(alpha = 0.70f + 0.28f * pulse), 1.35.dp.toPx(), point)
     }
+}
+
+/** A path section that crosses the rim's start/end instead of disappearing at the wrap point. */
+private fun rimLoopSection(rim: Path, start: Float, length: Float): Path {
+    val first = ((start % 1f) + 1f) % 1f
+    val end = first + length
+    if (end <= 1f) return rimSection(rim, first, end)
+    return Path().apply {
+        addPath(rimSection(rim, first, 1f))
+        addPath(rimSection(rim, 0f, end - 1f))
+    }
+}
+
+/** Two opposite-moving comets, each with a tapered-looking layered tail and a white-hot head. */
+private fun DrawScope.cometFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val gap = 7.dp.toPx()
+    val rim = smoothRectPath(Rect(-gap, -gap, size.width + gap, size.height + gap), corner + gap)
+    val colours = if (spectrum.size == 1) listOf(spectrum[0], spectrum[0]) else spectrum
+    val brush = Brush.linearGradient(colours, start = Offset.Zero, end = Offset(size.width, size.height))
+    drawPath(rim, ink.copy(alpha = 0.06f), style = Stroke(13.dp.toPx()))
+    drawPath(rim, brush, alpha = 0.24f, style = Stroke(2.4.dp.toPx()))
+    val at = phase.coerceIn(0f, 1f)
+    val heads = listOf(at, (1f - at) % 1f)
+    val tails = listOf(
+        rimLoopSection(rim, at - 0.19f, 0.19f),
+        rimLoopSection(rim, heads[1], 0.19f),
+    )
+    val measure = android.graphics.PathMeasure(rim.asAndroidPath(), false)
+    for (index in tails.indices) {
+        val tail = tails[index]
+        val head = rimPoint(measure, heads[index])
+        val colour = spectrum[index % spectrum.size]
+        drawPath(tail, colour.copy(alpha = 0.10f), style = Stroke(13.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(tail, brush, alpha = 0.72f, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(tail, Color.White.copy(alpha = 0.36f), style = Stroke(1.1.dp.toPx(), cap = StrokeCap.Round))
+        drawCircle(colour.copy(alpha = 0.12f), 10.dp.toPx(), head)
+        drawCircle(colour.copy(alpha = 0.34f), 5.dp.toPx(), head)
+        drawCircle(Color.White.copy(alpha = 0.96f), 1.8.dp.toPx(), head)
+    }
+}
+
+/** Three successive expanding rings, anchored by a crisp inner rim so focus never becomes vague. */
+private fun DrawScope.rippleFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val colours = if (spectrum.size == 1) listOf(spectrum[0], spectrum[0]) else spectrum
+    val brush = Brush.linearGradient(colours, start = Offset.Zero, end = Offset(size.width, size.height))
+    for (index in 0 until 3) {
+        val wave = (phase + index / 3f) % 1f
+        val gap = (3f + wave * 13f).dp.toPx()
+        val rim = smoothRectPath(Rect(-gap, -gap, size.width + gap, size.height + gap), corner + gap)
+        val fade = 1f - wave
+        drawPath(rim, ink.copy(alpha = 0.07f * fade), style = Stroke((9f - wave * 4f).dp.toPx()))
+        drawPath(rim, brush, alpha = 0.58f * fade, style = Stroke((2.2f - wave).dp.toPx()))
+    }
+    val gap = 1.5.dp.toPx()
+    val core = smoothRectPath(Rect(-gap, -gap, size.width + gap, size.height + gap), corner + gap)
+    drawPath(core, brush, alpha = 0.88f, style = Stroke(2.3.dp.toPx()))
+    drawPath(core, Color.White.copy(alpha = 0.72f), style = Stroke(0.75.dp.toPx()))
+}
+
+/** A double spectral lens with three travelling refraction highlights, distinct from the removed crystal. */
+private fun DrawScope.prismFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val colours = if (spectrum.size == 1) listOf(spectrum[0], spectrum[0]) else spectrum
+    val brush = Brush.linearGradient(colours, start = Offset(size.width, 0f), end = Offset(0f, size.height))
+    val outerGap = 7.dp.toPx()
+    val outer = smoothRectPath(Rect(-outerGap, -outerGap, size.width + outerGap, size.height + outerGap), corner + outerGap)
+    val innerGap = 1.5.dp.toPx()
+    val inner = smoothRectPath(Rect(-innerGap, -innerGap, size.width + innerGap, size.height + innerGap), corner + innerGap)
+    drawPath(outer, ink.copy(alpha = 0.09f), style = Stroke(17.dp.toPx()))
+    drawPath(outer, brush, alpha = 0.24f, style = Stroke(8.dp.toPx()))
+    drawPath(outer, brush, alpha = 0.94f, style = Stroke(3.4.dp.toPx()))
+    drawPath(outer, Color.White.copy(alpha = 0.66f), style = Stroke(0.75.dp.toPx()))
+    drawPath(inner, brush, alpha = 0.58f, style = Stroke(1.6.dp.toPx()))
+    drawPath(inner, Color.White.copy(alpha = 0.52f), style = Stroke(0.6.dp.toPx()))
+    for (index in 0 until 3) {
+        val start = phase + index / 3f
+        val glint = rimLoopSection(outer, start, 0.105f)
+        val colour = spectrum[index % spectrum.size]
+        drawPath(glint, colour.copy(alpha = 0.22f), style = Stroke(10.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(glint, Color.White.copy(alpha = 0.92f), style = Stroke(1.65.dp.toPx(), cap = StrokeCap.Round))
+    }
+}
+
+/** Two continuous sine-wave light ribbons and a pearl that fades at the ends of each journey. */
+private fun DrawScope.waveFocus(ink: Color, spectrum: List<Color>, phase: Float) {
+    val colours = if (spectrum.size == 1) listOf(spectrum[0], spectrum[0]) else spectrum
+    val left = size.width * 0.06f
+    val span = size.width * 0.88f
+    val base = size.height + 8.dp.toPx()
+    fun wave(baseY: Float, amplitude: Float, offset: Float): Path {
+        val path = Path()
+        for (step in 0..64) {
+            val t = step / 64f
+            val x = left + span * t
+            val y = baseY + sin((t * 2.2f - phase * 2f + offset) * PI).toFloat() * amplitude
+            if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        return path
+    }
+    val first = wave(base, 2.6.dp.toPx(), 0f)
+    val second = wave(base + 4.5.dp.toPx(), 1.8.dp.toPx(), 0.65f)
+    val brush = Brush.horizontalGradient(colours, startX = left, endX = left + span)
+    for (path in listOf(first, second)) {
+        drawPath(path, ink.copy(alpha = 0.07f), style = Stroke(12.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, ink.copy(alpha = 0.16f), style = Stroke(6.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, brush, alpha = 0.90f, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, Color.White.copy(alpha = 0.48f), style = Stroke(0.65.dp.toPx(), cap = StrokeCap.Round))
+    }
+    val pearlAlpha = sin(phase * PI).toFloat().coerceIn(0f, 1f)
+    val pearl = Offset(left + span * phase, base + sin((phase * 2.2f - phase * 2f) * PI).toFloat() * 2.6.dp.toPx())
+    drawCircle(ink.copy(alpha = 0.15f * pearlAlpha), 8.dp.toPx(), pearl)
+    drawCircle(Color.White.copy(alpha = 0.92f * pearlAlpha), 1.6.dp.toPx(), pearl)
 }
 
 private fun GraphicsLayerScope.zoom(scale: Float) {

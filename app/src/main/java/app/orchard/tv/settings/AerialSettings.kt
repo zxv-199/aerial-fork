@@ -20,11 +20,14 @@ import java.security.MessageDigest
  */
 enum class FocusStyle(val key: String) {
     Underline("underline"), Sweep("sweep"), Crystal("crystal"), Particles("particles"),
-    Neon("neon"), Aurora("aurora"), Pulse("pulse"), Corners("corners");
+    Neon("neon"), Aurora("aurora"), Pulse("pulse"), Corners("corners"),
+    Comet("comet"), Ripple("ripple"), Prism("prism"), Wave("wave");
 
     companion object {
-        // Removed styles and the old white frames fall back to the simplest, brightest light bar.
-        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Underline
+        // Sweep and Crystal were retired in 0.58; migrate their saved keys instead of leaving an
+        // invisible selected row. Older white frames also fall back to the bright bottom bar.
+        fun of(key: String?) = if (key == "sweep" || key == "crystal") Underline
+        else entries.firstOrNull { it.key == key } ?: Underline
     }
 }
 
@@ -167,9 +170,9 @@ object AerialSettings {
      * the wallpaper's colours, or a pane of a fixed colour — cool white, near-black, or one of the
      * two half-way, the wallpaper still showing through (the owner, 2026-12-02: more of them).
      */
-    var plateStyle by mutableIntStateOf(PLATE_STYLE_GLASS); private set
+    var plateStyle by mutableIntStateOf(PLATE_STYLE_FROST); private set
 
-    /** The plate's material: glass, or one of the panes, see [plateStyle]. */
+    /** The plate's material. Only frost and smoke remain from the original fixed-colour panes. */
     const val PLATE_STYLE_GLASS = 0
     const val PLATE_STYLE_WHITE = 1
     const val PLATE_STYLE_BLACK = 2
@@ -179,8 +182,17 @@ object AerialSettings {
     const val PLATE_STYLE_MIST = 6
     const val PLATE_STYLE_NAVY = 7
     const val PLATE_STYLE_GRAPHITE = 8
+    const val PLATE_STYLE_AURORA = 9
+    const val PLATE_STYLE_CANDY = 10
+    const val PLATE_STYLE_SUNSET = 11
+    const val PLATE_STYLE_GLACIER = 12
+    const val PLATE_STYLE_GALAXY = 13
+    const val PLATE_STYLE_RAINBOW = 14
 
-    val plateStyles = PLATE_STYLE_GLASS..PLATE_STYLE_GRAPHITE
+    val plateStyles = listOf(
+        PLATE_STYLE_FROST, PLATE_STYLE_SMOKE, PLATE_STYLE_AURORA, PLATE_STYLE_CANDY,
+        PLATE_STYLE_SUNSET, PLATE_STYLE_GLACIER, PLATE_STYLE_GALAXY, PLATE_STYLE_RAINBOW,
+    )
 
     /**
      * The colour of the glass frame around the focused app (the owner, 2026-12-02: "the white
@@ -483,11 +495,9 @@ object AerialSettings {
         homePlate = prefs.getBoolean("home_plate", true)
         plateNarrow = prefs.getBoolean("plate_narrow", false)
         plateWide = prefs.getBoolean("plate_wide", false)
-        // Before 2.22-v19-3 this was on or off; on meant the white pane.
-        plateStyle = prefs.getInt(
-            "plate_style",
-            if (prefs.getBoolean("plate_white", false)) PLATE_STYLE_WHITE else PLATE_STYLE_GLASS,
-        ).takeIf { it in plateStyles } ?: PLATE_STYLE_GLASS
+        // Retired materials migrate to Frost; only Frost and Smoke remain from the original set.
+        plateStyle = prefs.getInt("plate_style", PLATE_STYLE_FROST)
+            .takeIf { it in plateStyles } ?: PLATE_STYLE_FROST
         ringStyle = prefs.getInt("ring_style", RING_ICE).takeIf { it in ringStyles } ?: RING_ICE
         filmFrame = prefs.getInt("film_frame", FRAME_30).takeIf { it in filmFrames } ?: FRAME_30
         sharpBackdrop = prefs.getBoolean("sharp_backdrop", false)
@@ -616,7 +626,7 @@ object AerialSettings {
 
     /** The plate's material: frosted glass of the wallpaper, or one of the fixed-colour panes. */
     fun choosePlateStyle(style: Int) {
-        val chosen = style.takeIf { it in plateStyles } ?: PLATE_STYLE_GLASS
+        val chosen = style.takeIf { it in plateStyles } ?: PLATE_STYLE_FROST
         plateStyle = chosen
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("plate_style", chosen) }
     }
@@ -823,8 +833,9 @@ object AerialSettings {
     }
 
     fun chooseFocusStyle(style: FocusStyle) {
-        chosenFocusStyle = style
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("focus_style", style.key) }
+        val chosen = if (style == FocusStyle.Sweep || style == FocusStyle.Crystal) FocusStyle.Underline else style
+        chosenFocusStyle = chosen
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("focus_style", chosen.key) }
     }
 
 }

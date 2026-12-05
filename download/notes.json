@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "v": "0.58",
+      "zh": [
+        "底板旧材质只保留霜白和烟灰，玻璃、纯白、纯黑、米白、雾蓝、藏青、石墨不再出现在选项中",
+        "新增极光幻彩、糖果炫彩、霓虹晚霞、冰川流光、星河紫、七彩流光六款真正的斜向半透明渐变底板",
+        "底板选项保留同步渐变色预览，新增材质仍支持原有顶部光泽、阴影和底板边框",
+        "焦点样式移除水晶玻璃和扫描光条，旧选择自动回到底部光条",
+        "新增彗星追光、涟漪光环、棱镜炫彩、星潮波光四种动态焦点：双向彗星光尾、三圈扩散、双层折射与流动水波各不相同",
+        "版本号 0.58（versionCode 235）"
+      ],
+      "en": [
+        "Only Frost and Smoke remain from the original plate materials; the other seven retired choices no longer appear",
+        "Six real diagonal translucent gradients join them: Aurora Prism, Candy Prism, Neon Sunset, Glacier Flow, Galaxy Violet and Rainbow Flow",
+        "Plate choices preview the same gradients, and the new materials keep the existing sheen, shadow and plate borders",
+        "Crystal Glass and Scanning Bar are removed from focus styles; saved choices migrate to Bottom Light Bar",
+        "Four distinct animated focus styles join the set: Comet Chase, Ripple Halo, Prism Light and Star Tide",
+        "Version 0.58 (versionCode 235)"
+      ]
+    },
+    {
       "v": "0.57",
       "zh": [
         "新增霓虹辉光、极光流彩、呼吸星环、能量四角四种焦点样式，包含真实发光、流动与呼吸动画",

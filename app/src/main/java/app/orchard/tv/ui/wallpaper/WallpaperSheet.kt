@@ -542,42 +542,38 @@ fun WallpaperSheet(
                     if (AerialSettings.homePlate) Choices(
                         R.string.st_plate_effect, stringResource(R.string.st_plate_effect_hint), note,
                         listOf(
-                            AerialSettings.PLATE_STYLE_GLASS to R.string.st_plate_effect_glass,
-                            AerialSettings.PLATE_STYLE_WHITE to R.string.st_plate_effect_white,
-                            AerialSettings.PLATE_STYLE_WARM to R.string.st_plate_effect_warm,
                             AerialSettings.PLATE_STYLE_FROST to R.string.st_plate_effect_frost,
-                            AerialSettings.PLATE_STYLE_MIST to R.string.st_plate_effect_mist,
                             AerialSettings.PLATE_STYLE_SMOKE to R.string.st_plate_effect_smoke,
-                            AerialSettings.PLATE_STYLE_GRAPHITE to R.string.st_plate_effect_graphite,
-                            AerialSettings.PLATE_STYLE_NAVY to R.string.st_plate_effect_navy,
-                            AerialSettings.PLATE_STYLE_BLACK to R.string.st_plate_effect_black,
+                            AerialSettings.PLATE_STYLE_AURORA to R.string.st_plate_effect_aurora,
+                            AerialSettings.PLATE_STYLE_CANDY to R.string.st_plate_effect_candy,
+                            AerialSettings.PLATE_STYLE_SUNSET to R.string.st_plate_effect_sunset,
+                            AerialSettings.PLATE_STYLE_GLACIER to R.string.st_plate_effect_glacier,
+                            AerialSettings.PLATE_STYLE_GALAXY to R.string.st_plate_effect_galaxy,
+                            AerialSettings.PLATE_STYLE_RAINBOW to R.string.st_plate_effect_rainbow,
                         ),
                         AerialSettings.plateStyle, AerialSettings::choosePlateStyle,
-                        compact = true, perLine = 5,
-                        // 材质预览：按钮上就看见这一档是什么颜色（玻璃=壁纸透色，用中性灰表示）。
+                        compact = true, perLine = 4,
                         swatches = mapOf(
-                            AerialSettings.PLATE_STYLE_GLASS to SolidColor(Color(0xFF9AA3AB)),
-                            AerialSettings.PLATE_STYLE_WHITE to SolidColor(Color(0xFFF4F7FB)),
-                            AerialSettings.PLATE_STYLE_WARM to SolidColor(Color(0xFFF7F1E6)),
                             AerialSettings.PLATE_STYLE_FROST to SolidColor(Color(0xFFB9C2CC)),
-                            AerialSettings.PLATE_STYLE_MIST to SolidColor(Color(0xFFD6E4F0)),
                             AerialSettings.PLATE_STYLE_SMOKE to SolidColor(Color(0xFF3C4148)),
-                            AerialSettings.PLATE_STYLE_GRAPHITE to SolidColor(Color(0xFF383C44)),
-                            AerialSettings.PLATE_STYLE_NAVY to SolidColor(Color(0xFF18243C)),
-                            AerialSettings.PLATE_STYLE_BLACK to SolidColor(Color(0xFF0C0E12)),
+                            AerialSettings.PLATE_STYLE_AURORA to Brush.horizontalGradient(listOf(Color(0xFF42E8CB), Color(0xFF4EB7FF), Color(0xFF8B7CFF), Color(0xFFD16EFF))),
+                            AerialSettings.PLATE_STYLE_CANDY to Brush.horizontalGradient(listOf(Color(0xFFFF8FBE), Color(0xFFFFCF8A), Color(0xFFFFF4A6), Color(0xFF70E8D2))),
+                            AerialSettings.PLATE_STYLE_SUNSET to Brush.horizontalGradient(listOf(Color(0xFFFF6F91), Color(0xFFFF8A5C), Color(0xFFB66DFF))),
+                            AerialSettings.PLATE_STYLE_GLACIER to Brush.horizontalGradient(listOf(Color(0xFF6DEBFF), Color(0xFF7B9DFF), Color(0xFFB3F4FF))),
+                            AerialSettings.PLATE_STYLE_GALAXY to Brush.horizontalGradient(listOf(Color(0xFF614FE8), Color(0xFFA855F7), Color(0xFFEC64C0))),
+                            AerialSettings.PLATE_STYLE_RAINBOW to Brush.horizontalGradient(listOf(Color(0xFFFF5D70), Color(0xFFFF9E58), Color(0xFFFFF178), Color(0xFF4CFFA8), Color(0xFF42CFFF), Color(0xFF8B5CFF), Color(0xFFFF4FD8))),
                         ),
                         hintOf = {
                             stringResource(
                                 when (it) {
-                                    AerialSettings.PLATE_STYLE_WHITE -> R.string.st_plate_effect_white_hint
-                                    AerialSettings.PLATE_STYLE_BLACK -> R.string.st_plate_effect_black_hint
-                                    AerialSettings.PLATE_STYLE_FROST -> R.string.st_plate_effect_frost_hint
                                     AerialSettings.PLATE_STYLE_SMOKE -> R.string.st_plate_effect_smoke_hint
-                                    AerialSettings.PLATE_STYLE_WARM -> R.string.st_plate_effect_warm_hint
-                                    AerialSettings.PLATE_STYLE_MIST -> R.string.st_plate_effect_mist_hint
-                                    AerialSettings.PLATE_STYLE_NAVY -> R.string.st_plate_effect_navy_hint
-                                    AerialSettings.PLATE_STYLE_GRAPHITE -> R.string.st_plate_effect_graphite_hint
-                                    else -> R.string.st_plate_effect_glass_hint
+                                    AerialSettings.PLATE_STYLE_AURORA -> R.string.st_plate_effect_aurora_hint
+                                    AerialSettings.PLATE_STYLE_CANDY -> R.string.st_plate_effect_candy_hint
+                                    AerialSettings.PLATE_STYLE_SUNSET -> R.string.st_plate_effect_sunset_hint
+                                    AerialSettings.PLATE_STYLE_GLACIER -> R.string.st_plate_effect_glacier_hint
+                                    AerialSettings.PLATE_STYLE_GALAXY -> R.string.st_plate_effect_galaxy_hint
+                                    AerialSettings.PLATE_STYLE_RAINBOW -> R.string.st_plate_effect_rainbow_hint
+                                    else -> R.string.st_plate_effect_frost_hint
                                 },
                             )
                         },
@@ -625,27 +621,31 @@ fun WallpaperSheet(
                         R.string.st_focus_style, null, note,
                         listOf(
                             FocusStyle.Underline to R.string.st_focus_underline,
-                            FocusStyle.Sweep to R.string.st_focus_sweep,
-                            FocusStyle.Crystal to R.string.st_focus_crystal,
                             FocusStyle.Particles to R.string.st_focus_particles,
                             FocusStyle.Neon to R.string.st_focus_neon,
                             FocusStyle.Aurora to R.string.st_focus_aurora,
                             FocusStyle.Pulse to R.string.st_focus_pulse,
                             FocusStyle.Corners to R.string.st_focus_corners,
+                            FocusStyle.Comet to R.string.st_focus_comet,
+                            FocusStyle.Ripple to R.string.st_focus_ripple,
+                            FocusStyle.Prism to R.string.st_focus_prism,
+                            FocusStyle.Wave to R.string.st_focus_wave,
                         ),
                         AerialSettings.focusStyle, AerialSettings::chooseFocusStyle, first = true,
                         compact = true, perLine = 4,
                         hintOf = {
                             stringResource(
                                 when (it) {
-                                    FocusStyle.Underline -> R.string.st_focus_underline_hint
-                                    FocusStyle.Sweep -> R.string.st_focus_sweep_hint
-                                    FocusStyle.Crystal -> R.string.st_focus_crystal_hint
                                     FocusStyle.Particles -> R.string.st_focus_particles_hint
                                     FocusStyle.Neon -> R.string.st_focus_neon_hint
                                     FocusStyle.Aurora -> R.string.st_focus_aurora_hint
                                     FocusStyle.Pulse -> R.string.st_focus_pulse_hint
                                     FocusStyle.Corners -> R.string.st_focus_corners_hint
+                                    FocusStyle.Comet -> R.string.st_focus_comet_hint
+                                    FocusStyle.Ripple -> R.string.st_focus_ripple_hint
+                                    FocusStyle.Prism -> R.string.st_focus_prism_hint
+                                    FocusStyle.Wave -> R.string.st_focus_wave_hint
+                                    else -> R.string.st_focus_underline_hint
                                 },
                             )
                         },

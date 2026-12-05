@@ -611,7 +611,19 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
         // any picture. White covers the wallpaper outright; black hides it behind a night plate; the
         // half-way two let it through, softened (the owner, 2026-12-02: more kinds of them).
         val pane = tint?.let { Color(it) }
-        if (pane != null) {
+        val spectrum = if (tint != null) plateGradientOf(AerialSettings.plateStyle) else null
+        if (spectrum != null) {
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    spectrum,
+                    start = Offset(r.left, r.top), end = Offset(r.right, r.bottom),
+                ),
+                topLeft = Offset(r.left, r.top),
+                size = Size(r.width, r.height),
+                cornerRadius = CornerRadius(PlateCorner.toPx()),
+                alpha = alpha,
+            )
+        } else if (pane != null) {
             drawRoundRect(
                 color = pane.copy(alpha = pane.alpha * alpha),
                 topLeft = Offset(r.left, r.top),
@@ -620,11 +632,11 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
             )
         }
         if (crystal || pane != null) {
-            // The pane's own light: a sheen along the top that falls away by the middle, so the
-            // glass reads as a sheet with thickness rather than a flat wash. A dark pane takes a
-            // fainter one: a white sheen laid on black reads as a grey band, not as light (the
-            // owner, 2026-12-02: the black plate looked dusty).
-            val sheen = if (pane != null && pane.luminance() < 0.4f) 0.09f else 0.18f
+            // The pane's own light: a sheen along the top that falls away by the middle. Prismatic
+            // panes use their average lightness so dark galaxy and pale candy each get the right rim.
+            val lightness = spectrum?.let { colours -> colours.map { it.luminance() }.average().toFloat() }
+                ?: pane?.luminance() ?: 1f
+            val sheen = if (lightness < 0.4f) 0.09f else 0.18f
             drawRoundRect(
                 brush = Brush.verticalGradient(
                     0f to Color.White.copy(alpha = sheen * alpha),
@@ -715,14 +727,27 @@ private fun smooth(x: Float) = x * x * (3f - 2f * x)
  * two half-way ones (frost, smoke) let it through, softened (the owner, 2026-12-02).
  */
 internal fun plateTintOf(style: Int): Int? = when (style) {
-    AerialSettings.PLATE_STYLE_WHITE -> android.graphics.Color.argb(219, 244, 247, 251)
-    AerialSettings.PLATE_STYLE_BLACK -> android.graphics.Color.argb(235, 12, 14, 18)
     AerialSettings.PLATE_STYLE_FROST -> android.graphics.Color.argb(115, 244, 247, 251)
     AerialSettings.PLATE_STYLE_SMOKE -> android.graphics.Color.argb(128, 12, 14, 18)
-    AerialSettings.PLATE_STYLE_WARM -> android.graphics.Color.argb(228, 247, 241, 230)
-    AerialSettings.PLATE_STYLE_MIST -> android.graphics.Color.argb(120, 214, 228, 240)
-    AerialSettings.PLATE_STYLE_NAVY -> android.graphics.Color.argb(219, 24, 36, 60)
-    AerialSettings.PLATE_STYLE_GRAPHITE -> android.graphics.Color.argb(200, 56, 60, 68)
+    // A transparent tint is the non-null marker that tells Plate to use its pane path over films;
+    // the actual coloured material is the gradient below, not a flat colour.
+    AerialSettings.PLATE_STYLE_AURORA, AerialSettings.PLATE_STYLE_CANDY,
+    AerialSettings.PLATE_STYLE_SUNSET, AerialSettings.PLATE_STYLE_GLACIER,
+    AerialSettings.PLATE_STYLE_GALAXY, AerialSettings.PLATE_STYLE_RAINBOW -> 0
+    else -> null
+}
+
+/** Real translucent diagonal colour washes for the prismatic plate materials added in 0.58. */
+internal fun plateGradientOf(style: Int): List<Color>? = when (style) {
+    AerialSettings.PLATE_STYLE_AURORA -> listOf(Color(0x8842E8CB), Color(0x884EB7FF), Color(0x888B7CFF), Color(0x88D16EFF))
+    AerialSettings.PLATE_STYLE_CANDY -> listOf(Color(0x80FF8FBE), Color(0x80FFCF8A), Color(0x80FFF4A6), Color(0x8070E8D2))
+    AerialSettings.PLATE_STYLE_SUNSET -> listOf(Color(0x99FF6F91), Color(0x99FF8A5C), Color(0x99B66DFF))
+    AerialSettings.PLATE_STYLE_GLACIER -> listOf(Color(0x806DEBFF), Color(0x807B9DFF), Color(0x80B3F4FF))
+    AerialSettings.PLATE_STYLE_GALAXY -> listOf(Color(0x99614FE8), Color(0x99A855F7), Color(0x99EC64C0))
+    AerialSettings.PLATE_STYLE_RAINBOW -> listOf(
+        Color(0x70FF5D70), Color(0x70FF9E58), Color(0x70FFF178), Color(0x704CFFA8),
+        Color(0x7042CFFF), Color(0x708B5CFF), Color(0x70FF4FD8),
+    )
     else -> null
 }
 
