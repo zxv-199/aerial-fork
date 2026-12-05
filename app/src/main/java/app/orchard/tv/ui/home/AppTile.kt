@@ -933,7 +933,7 @@ private fun DrawScope.neonFocus(ink: Color, spectrum: List<Color>, corner: Float
     drawPath(rimSection(rim, 0.54f, 0.72f), ink.copy(alpha = 0.95f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
 }
 
-/** A prismatic rim with one bright, round-ended aurora glint travelling around the actual outline. */
+/** A seamless aurora glint: the segment and its head wrap across the closed path's start/end. */
 private fun DrawScope.auroraFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
     val gap = 7.dp.toPx()
     val rim = smoothRectPath(Rect(-gap, -gap, size.width + gap, size.height + gap), corner + gap)
@@ -942,8 +942,10 @@ private fun DrawScope.auroraFocus(ink: Color, spectrum: List<Color>, corner: Flo
     drawPath(rim, ink.copy(alpha = 0.08f), style = Stroke(16.dp.toPx()))
     drawPath(rim, brush, alpha = 0.28f, style = Stroke(8.dp.toPx()))
     drawPath(rim, brush, alpha = 0.92f, style = Stroke(3.2.dp.toPx()))
-    val start = phase.coerceIn(0f, 1f) * 0.78f
-    val glint = rimSection(rim, start, start + 0.22f)
+    // Travel the whole rim, not 0…78% followed by a jump. rimLoopSection joins the last part of
+    // the path to the first while crossing the seam, so the glint never vanishes or restarts early.
+    val start = ((phase % 1f) + 1f) % 1f
+    val glint = rimLoopSection(rim, start, 0.22f)
     drawPath(glint, ink.copy(alpha = 0.16f), style = Stroke(15.dp.toPx(), cap = StrokeCap.Round))
     drawPath(glint, brush, style = Stroke(6.dp.toPx(), cap = StrokeCap.Round))
     drawPath(glint, Color.White.copy(alpha = 0.94f), style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round))

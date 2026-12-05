@@ -513,6 +513,10 @@ fun WallpaperSheet(
                             AerialSettings.PLATE_NARROW to R.string.st_plate_narrow,
                             AerialSettings.PLATE_WIDE to R.string.st_plate_wide,
                             AerialSettings.PLATE_GLASS to R.string.st_plate_full,
+                            AerialSettings.PLATE_LEFT to R.string.st_plate_left,
+                            AerialSettings.PLATE_RIGHT to R.string.st_plate_right,
+                            AerialSettings.PLATE_CINEMA to R.string.st_plate_cinema,
+                            AerialSettings.PLATE_CASCADE to R.string.st_plate_cascade,
                             AerialSettings.PLATE_NONE to R.string.st_plate_none,
                         ),
                         AerialSettings.plateMode, AerialSettings::choosePlateMode, first = true,
@@ -522,21 +526,54 @@ fun WallpaperSheet(
                                 when (it) {
                                     AerialSettings.PLATE_NARROW -> R.string.st_plate_narrow_hint
                                     AerialSettings.PLATE_WIDE -> R.string.st_plate_wide_hint
+                                    AerialSettings.PLATE_LEFT -> R.string.st_plate_left_hint
+                                    AerialSettings.PLATE_RIGHT -> R.string.st_plate_right_hint
+                                    AerialSettings.PLATE_CINEMA -> R.string.st_plate_cinema_hint
+                                    AerialSettings.PLATE_CASCADE -> R.string.st_plate_cascade_hint
                                     AerialSettings.PLATE_NONE -> R.string.st_plate_none_hint
                                     else -> R.string.st_plate_full_hint
                                 },
                             )
                         },
                     )
-                    // The lit outline is independent of the plate's material.
+                    // The silhouette is independent of the material. Every sculpted option contains
+                    // the complete app-row rectangle; decoration extends outwards, never into apps.
                     if (AerialSettings.homePlate) Choices(
                         R.string.st_plate_border, stringResource(R.string.st_plate_border_hint), note,
                         listOf(
                             AerialSettings.PLATE_BORDER_NONE to R.string.st_plate_border_none,
-                            AerialSettings.PLATE_BORDER_ICE to R.string.st_plate_border_ice,
+                            AerialSettings.PLATE_BORDER_CANOPY to R.string.st_plate_border_canopy,
+                            AerialSettings.PLATE_BORDER_PHOTON to R.string.st_plate_border_photon,
+                            AerialSettings.PLATE_BORDER_CROWN to R.string.st_plate_border_crown,
+                            AerialSettings.PLATE_BORDER_MIRAGE to R.string.st_plate_border_mirage,
+                            AerialSettings.PLATE_BORDER_RIPPLE to R.string.st_plate_border_ripple,
+                            AerialSettings.PLATE_BORDER_ORIGAMI to R.string.st_plate_border_origami,
+                            AerialSettings.PLATE_BORDER_HALO to R.string.st_plate_border_halo,
+                            AerialSettings.PLATE_BORDER_LOTUS to R.string.st_plate_border_lotus,
+                            AerialSettings.PLATE_BORDER_PRISM to R.string.st_plate_border_prism,
+                            AerialSettings.PLATE_BORDER_AURA to R.string.st_plate_border_aura,
+                            AerialSettings.PLATE_BORDER_NEXUS to R.string.st_plate_border_nexus,
                         ),
                         AerialSettings.plateBorder, AerialSettings::choosePlateBorder,
-                        compact = true, perLine = 2,
+                        compact = true, perLine = 4,
+                        hintOf = {
+                            stringResource(
+                                when (it) {
+                                    AerialSettings.PLATE_BORDER_CANOPY -> R.string.st_plate_border_canopy_hint
+                                    AerialSettings.PLATE_BORDER_PHOTON -> R.string.st_plate_border_photon_hint
+                                    AerialSettings.PLATE_BORDER_CROWN -> R.string.st_plate_border_crown_hint
+                                    AerialSettings.PLATE_BORDER_MIRAGE -> R.string.st_plate_border_mirage_hint
+                                    AerialSettings.PLATE_BORDER_RIPPLE -> R.string.st_plate_border_ripple_hint
+                                    AerialSettings.PLATE_BORDER_ORIGAMI -> R.string.st_plate_border_origami_hint
+                                    AerialSettings.PLATE_BORDER_HALO -> R.string.st_plate_border_halo_hint
+                                    AerialSettings.PLATE_BORDER_LOTUS -> R.string.st_plate_border_lotus_hint
+                                    AerialSettings.PLATE_BORDER_PRISM -> R.string.st_plate_border_prism_hint
+                                    AerialSettings.PLATE_BORDER_AURA -> R.string.st_plate_border_aura_hint
+                                    AerialSettings.PLATE_BORDER_NEXUS -> R.string.st_plate_border_nexus_hint
+                                    else -> R.string.st_plate_border_hint
+                                },
+                            )
+                        },
                     )
                     // Its material, only while there is a plate to give one to.
                     if (AerialSettings.homePlate) Choices(
@@ -550,6 +587,12 @@ fun WallpaperSheet(
                             AerialSettings.PLATE_STYLE_GLACIER to R.string.st_plate_effect_glacier,
                             AerialSettings.PLATE_STYLE_GALAXY to R.string.st_plate_effect_galaxy,
                             AerialSettings.PLATE_STYLE_RAINBOW to R.string.st_plate_effect_rainbow,
+                            AerialSettings.PLATE_STYLE_EMERALD to R.string.st_plate_effect_emerald,
+                            AerialSettings.PLATE_STYLE_ROSE to R.string.st_plate_effect_rose,
+                            AerialSettings.PLATE_STYLE_OBSIDIAN to R.string.st_plate_effect_obsidian,
+                            AerialSettings.PLATE_STYLE_OCEAN to R.string.st_plate_effect_ocean,
+                            AerialSettings.PLATE_STYLE_PEACH to R.string.st_plate_effect_peach,
+                            AerialSettings.PLATE_STYLE_NEON to R.string.st_plate_effect_neon,
                         ),
                         AerialSettings.plateStyle, AerialSettings::choosePlateStyle,
                         compact = true, perLine = 4,
@@ -562,6 +605,12 @@ fun WallpaperSheet(
                             AerialSettings.PLATE_STYLE_GLACIER to Brush.horizontalGradient(listOf(Color(0xFF6DEBFF), Color(0xFF7B9DFF), Color(0xFFB3F4FF))),
                             AerialSettings.PLATE_STYLE_GALAXY to Brush.horizontalGradient(listOf(Color(0xFF614FE8), Color(0xFFA855F7), Color(0xFFEC64C0))),
                             AerialSettings.PLATE_STYLE_RAINBOW to Brush.horizontalGradient(listOf(Color(0xFFFF5D70), Color(0xFFFF9E58), Color(0xFFFFF178), Color(0xFF4CFFA8), Color(0xFF42CFFF), Color(0xFF8B5CFF), Color(0xFFFF4FD8))),
+                            AerialSettings.PLATE_STYLE_EMERALD to Brush.horizontalGradient(listOf(Color(0xFF38E0A2), Color(0xFF26B8B2), Color(0xFFE4C86B))),
+                            AerialSettings.PLATE_STYLE_ROSE to Brush.horizontalGradient(listOf(Color(0xFFFF9FCB), Color(0xFFD8A1FF), Color(0xFF9CB8FF))),
+                            AerialSettings.PLATE_STYLE_OBSIDIAN to Brush.horizontalGradient(listOf(Color(0xFF141620), Color(0xFF5D4428), Color(0xFFD9A653))),
+                            AerialSettings.PLATE_STYLE_OCEAN to Brush.horizontalGradient(listOf(Color(0xFF204FA8), Color(0xFF158FCB), Color(0xFF56E0E4))),
+                            AerialSettings.PLATE_STYLE_PEACH to Brush.horizontalGradient(listOf(Color(0xFFFFAC8E), Color(0xFFFF8FB5), Color(0xFFC4A1FF))),
+                            AerialSettings.PLATE_STYLE_NEON to Brush.horizontalGradient(listOf(Color(0xFF3520C8), Color(0xFF7735EF), Color(0xFFFF3BC8))),
                         ),
                         hintOf = {
                             stringResource(
@@ -573,6 +622,12 @@ fun WallpaperSheet(
                                     AerialSettings.PLATE_STYLE_GLACIER -> R.string.st_plate_effect_glacier_hint
                                     AerialSettings.PLATE_STYLE_GALAXY -> R.string.st_plate_effect_galaxy_hint
                                     AerialSettings.PLATE_STYLE_RAINBOW -> R.string.st_plate_effect_rainbow_hint
+                                    AerialSettings.PLATE_STYLE_EMERALD -> R.string.st_plate_effect_emerald_hint
+                                    AerialSettings.PLATE_STYLE_ROSE -> R.string.st_plate_effect_rose_hint
+                                    AerialSettings.PLATE_STYLE_OBSIDIAN -> R.string.st_plate_effect_obsidian_hint
+                                    AerialSettings.PLATE_STYLE_OCEAN -> R.string.st_plate_effect_ocean_hint
+                                    AerialSettings.PLATE_STYLE_PEACH -> R.string.st_plate_effect_peach_hint
+                                    AerialSettings.PLATE_STYLE_NEON -> R.string.st_plate_effect_neon_hint
                                     else -> R.string.st_plate_effect_frost_hint
                                 },
                             )

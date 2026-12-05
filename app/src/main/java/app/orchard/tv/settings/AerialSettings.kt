@@ -165,6 +165,9 @@ object AerialSettings {
      */
     var plateWide by mutableStateOf(false); private set
 
+    /** Additional top-row arrangements: docked left/right, enlarged cinema and staggered stage. */
+    var plateArrangement by mutableIntStateOf(PLATE_GLASS); private set
+
     /**
      * The plate's material, a choice of its own (the owner, 2026-12-02): frosted glass that takes
      * the wallpaper's colours, or a pane of a fixed colour — cool white, near-black, or one of the
@@ -188,10 +191,18 @@ object AerialSettings {
     const val PLATE_STYLE_GLACIER = 12
     const val PLATE_STYLE_GALAXY = 13
     const val PLATE_STYLE_RAINBOW = 14
+    const val PLATE_STYLE_EMERALD = 15
+    const val PLATE_STYLE_ROSE = 16
+    const val PLATE_STYLE_OBSIDIAN = 17
+    const val PLATE_STYLE_OCEAN = 18
+    const val PLATE_STYLE_PEACH = 19
+    const val PLATE_STYLE_NEON = 20
 
     val plateStyles = listOf(
         PLATE_STYLE_FROST, PLATE_STYLE_SMOKE, PLATE_STYLE_AURORA, PLATE_STYLE_CANDY,
         PLATE_STYLE_SUNSET, PLATE_STYLE_GLACIER, PLATE_STYLE_GALAXY, PLATE_STYLE_RAINBOW,
+        PLATE_STYLE_EMERALD, PLATE_STYLE_ROSE, PLATE_STYLE_OBSIDIAN, PLATE_STYLE_OCEAN,
+        PLATE_STYLE_PEACH, PLATE_STYLE_NEON,
     )
 
     /**
@@ -252,10 +263,15 @@ object AerialSettings {
     const val PLATE_NARROW = 1
     const val PLATE_NONE = 2
     const val PLATE_WIDE = 3
+    const val PLATE_LEFT = 4
+    const val PLATE_RIGHT = 5
+    const val PLATE_CINEMA = 6
+    const val PLATE_CASCADE = 7
 
     val plateMode: Int
         get() = when {
             !homePlate -> PLATE_NONE
+            plateArrangement in PLATE_LEFT..PLATE_CASCADE -> plateArrangement
             plateNarrow -> PLATE_NARROW
             plateWide -> PLATE_WIDE
             else -> PLATE_GLASS
@@ -368,7 +384,23 @@ object AerialSettings {
     const val PLATE_BORDER_METAL = 3
     const val PLATE_BORDER_GOLD = 4
     const val PLATE_BORDER_ORBIT = 5
-    val plateBorders = listOf(PLATE_BORDER_NONE, PLATE_BORDER_ICE)
+    // Twelve plate styles: the original rounded rectangle plus eleven new sculpted silhouettes.
+    const val PLATE_BORDER_CANOPY = 23
+    const val PLATE_BORDER_PHOTON = 24
+    const val PLATE_BORDER_CROWN = 25
+    const val PLATE_BORDER_MIRAGE = 26
+    const val PLATE_BORDER_RIPPLE = 27
+    const val PLATE_BORDER_ORIGAMI = 28
+    const val PLATE_BORDER_HALO = 29
+    const val PLATE_BORDER_LOTUS = 30
+    const val PLATE_BORDER_PRISM = 31
+    const val PLATE_BORDER_AURA = 32
+    const val PLATE_BORDER_NEXUS = 33
+    val plateBorders = listOf(
+        PLATE_BORDER_NONE, PLATE_BORDER_CANOPY, PLATE_BORDER_PHOTON, PLATE_BORDER_CROWN,
+        PLATE_BORDER_MIRAGE, PLATE_BORDER_RIPPLE, PLATE_BORDER_ORIGAMI, PLATE_BORDER_HALO,
+        PLATE_BORDER_LOTUS, PLATE_BORDER_PRISM, PLATE_BORDER_AURA, PLATE_BORDER_NEXUS,
+    )
     var plateBorder by mutableIntStateOf(PLATE_BORDER_NONE); private set
 
     /** The silhouette and finish of every app tile, without changing the app's own artwork. */
@@ -495,7 +527,8 @@ object AerialSettings {
         homePlate = prefs.getBoolean("home_plate", true)
         plateNarrow = prefs.getBoolean("plate_narrow", false)
         plateWide = prefs.getBoolean("plate_wide", false)
-        // Retired materials migrate to Frost; only Frost and Smoke remain from the original set.
+        plateArrangement = prefs.getInt("plate_arrangement", PLATE_GLASS)
+            .takeIf { it in PLATE_LEFT..PLATE_CASCADE } ?: PLATE_GLASS
         plateStyle = prefs.getInt("plate_style", PLATE_STYLE_FROST)
             .takeIf { it in plateStyles } ?: PLATE_STYLE_FROST
         ringStyle = prefs.getInt("ring_style", RING_ICE).takeIf { it in ringStyles } ?: RING_ICE
@@ -524,7 +557,8 @@ object AerialSettings {
                 putInt("look_style", lookStyle)
             }
         }
-        plateBorder = prefs.getInt("plate_border", PLATE_BORDER_NONE).takeIf { it in plateBorders } ?: PLATE_BORDER_NONE
+        plateBorder = prefs.getInt("plate_border", PLATE_BORDER_NONE)
+            .takeIf { it in plateBorders } ?: PLATE_BORDER_CANOPY
         iconStyle = prefs.getInt("icon_style", ICON_NATIVE).takeIf { it in iconStyles } ?: ICON_NATIVE
         statusDetailed = prefs.getBoolean("status_detailed_v2", true)
         screensaverClock = prefs.getBoolean("screensaver_clock", true)
@@ -618,9 +652,11 @@ object AerialSettings {
         chooseHomePlate(mode != PLATE_NONE)
         plateNarrow = mode == PLATE_NARROW
         plateWide = mode == PLATE_WIDE
+        plateArrangement = mode.takeIf { it in PLATE_LEFT..PLATE_CASCADE } ?: PLATE_GLASS
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
             putBoolean("plate_narrow", plateNarrow)
             putBoolean("plate_wide", plateWide)
+            putInt("plate_arrangement", plateArrangement)
         }
     }
 

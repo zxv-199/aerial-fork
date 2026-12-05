@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "v": "0.59",
+      "zh": [
+        "极光流彩焦点修复首尾跳变：光带现在沿完整闭合轮廓循环，跨过起点时也不会消失或提前重新开始",
+        "底板样式整套重做：保留经典圆角，新增星穹拱廊、银河飞翼、水晶王冠、悬浮云海、时空涟漪、曜金折面、星轨环抱、流光花瓣、棱镜回廊、极光缎带、未来星舰，共十二套",
+        "底板效果新增翡翠流金、蔷薇星雾、曜石熔金、深海蓝钻、蜜桃气泡、赛博霓虹六款材质；十二套轮廓与全部材质均可自由组合",
+        "所有新轮廓都有完整底舱，装饰层只向外扩展，不让 App 突出底板；旧造型选项全部移除",
+        "第一排底板新增左侧码头、右侧码头、影院加宽、舞台错落四种排布；舞台错落会同步扩大底板的垂直包裹范围",
+        "版本号 0.59（versionCode 236）"
+      ],
+      "en": [
+        "Aurora Flow now travels the complete closed rim seamlessly; its glint wraps across the start instead of disappearing and restarting early",
+        "Twelve Plate Styles: Classic Round remains, joined by eleven new designs — Celestial Canopy, Photon Wings, Crystal Crown, Cloud Mirage, Chrono Ripple, Gilded Origami, Orbital Halo, Luminous Lotus, Prism Gallery, Aurora Ribbons and Nexus Starship",
+        "Six new Plate Effects: Emerald Gilt, Rose Nebula, Obsidian Gold, Ocean Diamond, Peach Bubbles and Cyber Neon; every silhouette can use every material",
+        "Every sculpted style keeps a complete cabin over the apps and extends its decoration outwards; all former sculpted choices are retired",
+        "Four new top-row arrangements: Left Dock, Right Dock, Cinema Wide and Staggered Stage, whose plate grows vertically with its alternating tiles",
+        "Version 0.59 (versionCode 236)"
+      ]
+    },
+    {
       "v": "0.58",
       "zh": [
         "底板旧材质只保留霜白和烟灰，玻璃、纯白、纯黑、米白、雾蓝、藏青、石墨不再出现在选项中",

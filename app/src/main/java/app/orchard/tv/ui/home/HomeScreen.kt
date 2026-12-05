@@ -183,7 +183,7 @@ internal fun gridGap(columns: Int): Dp = when (columns) {
 internal fun restTileWidth(screenW: Dp, columns: Int): Dp = (screenW - GridMargin * 2 - gridGap(columns) * (columns - 1)) / columns
 
 /** Grid geometry for the screen at hand. On a 1080p TV this is a 960×540 dp canvas. */
-private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Boolean, plateNames: Boolean, peek: Boolean, plate: Boolean, inset: Float, largeClock: Boolean, clockRight: Boolean, topApps: Int = 0) {
+private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Boolean, plateNames: Boolean, peek: Boolean, plate: Boolean, mode: Int, largeClock: Boolean, clockRight: Boolean, topApps: Int = 0) {
     val margin = GridMargin
     val gap = gridGap(columns)
     val tileW = restTileWidth(screenW, columns)
@@ -192,31 +192,44 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
     val pitchY = tileH + 50.dp
 
     /**
-     * "First row plate: centred" (AerialSettings.plateNarrow / plateWide): the plate keeps the row
-     * less [inset] columns' worth, a column off each end in the narrow one, half in the wide, and
-     * the top row shrinks by as much, so its apps stand on the plate rather than half on the bare
-     * wallpaper at either end. One row only: in two the second keeps the grid's width and a plate
-     * narrower than it would meet it oddly.
+     * Custom shelf arrangements keep every app on the plate: centred narrow/wide, left and right
+     * docks, a gently enlarged cinema shelf, and an alternating stage. They are one-row designs;
+     * two rows keep the grid's width so both rows sit on the same full cabin.
      */
-    val narrowPlate = inset > 0f && oneRow && columns >= 4
+    val narrowPlate = mode != AerialSettings.PLATE_GLASS && mode != AerialSettings.PLATE_NONE && oneRow && columns >= 4
 
     /**
-     * "First row plate: centred" keeps the middle of the row — [inset] columns off its ends —
-     * whatever the apps on it, and the row is fitted into it: fewer apps, bigger tiles, so a row
-     * of five does not leave a fifth of the bar empty.
+     * Each arrangement fits its apps to the shelf, whatever their number: fewer apps can stand
+     * larger rather than leaving a vacant end, and the cinema scheme may grow modestly beyond the
+     * resting grid size while keeping safe screen margins.
      */
     private val rowFull = screenW - GridMargin * 2
-    val shelfRowW = if (narrowPlate) rowFull - pitchX * inset else rowFull
+    val shelfRowW = if (!narrowPlate) rowFull else when (mode) {
+        AerialSettings.PLATE_NARROW -> rowFull - pitchX * 2f
+        AerialSettings.PLATE_WIDE, AerialSettings.PLATE_LEFT, AerialSettings.PLATE_RIGHT,
+        AerialSettings.PLATE_CASCADE -> rowFull - pitchX
+        AerialSettings.PLATE_CINEMA -> rowFull + pitchX * 0.22f
+        else -> rowFull
+    }
 
     /** The apps actually on the first row, and the widest tile that fills [shelfRowW] with them. */
     val shelfCount = topApps.coerceIn(1, columns)
     private val shelfFit = shelfRowW / (shelfCount + (shelfCount - 1).toFloat() * (gap / tileW))
-    val shelfTileW = if (narrowPlate) minOf(shelfFit, tileW) else tileW
+    val shelfTileW = if (!narrowPlate) tileW else if (mode == AerialSettings.PLATE_CINEMA) {
+        minOf(shelfFit, tileW * 1.06f)
+    } else minOf(shelfFit, tileW)
     val shelfGap = if (narrowPlate) gap * (shelfTileW / tileW) else gap
     val shelfTileH = shelfTileW * 9f / 16f
 
     /** Where the shrunken row starts, so that it, and the plate, sit centred. */
-    val shelfStartX = (screenW - shelfRowW) / 2f
+    val shelfStartX = if (narrowPlate) when (mode) {
+        AerialSettings.PLATE_LEFT -> GridMargin
+        AerialSettings.PLATE_RIGHT -> screenW - GridMargin - shelfRowW
+        else -> (screenW - shelfRowW) / 2f
+    } else (screenW - shelfRowW) / 2f
+
+    /** Vertical room for the alternating stage arrangement; the plate encloses both heights. */
+    val shelfExtraV = if (narrowPlate && mode == AerialSettings.PLATE_CASCADE) tileH * 0.065f else 0.dp
 
     /**
      * The plate's padding in [narrowPlate], scaled with the row: kept at the row's own 26×20 dp it
@@ -313,10 +326,15 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
     }
 
     /** The shrunk top row's slot: centred on the plate, its tiles level with the row's middle. */
-    fun shelfSlot(index: Int): DpOffset = DpOffset(
-        shelfStartX + (shelfTileW + shelfGap) * (index % columns),
-        topRowY + (tileH - shelfTileH) / 2,
-    )
+    fun shelfSlot(index: Int): DpOffset {
+        val stagger = if (shelfExtraV > 0.dp) {
+            if (index % 2 == 0) -tileH * 0.055f else tileH * 0.055f
+        } else 0.dp
+        return DpOffset(
+            shelfStartX + (shelfTileW + shelfGap) * (index % columns),
+            topRowY + (tileH - shelfTileH) / 2 + stagger,
+        )
+    }
 
     fun scrollFor(row: Int, rows: Int): Dp {
         if (row <= 0) return 0.dp
@@ -687,15 +705,9 @@ fun HomeScreen(
         val hasPlate = AerialSettings.homePlate
         val largeClock = AerialSettings.largeClock
         val clockRightNow = AerialSettings.clockRight
-        // How much of a column the centred plate gives up at each end: one in the narrow scheme,
-        // half in the wide, none across the whole row.
-        val plateInset = when {
-            AerialSettings.plateNarrow -> 2f
-            AerialSettings.plateWide -> 1f
-            else -> 0f
-        }
-        val metrics = remember(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, plateInset, largeClock, clockRightNow, apps.size) {
-            GridMetrics(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, plateInset, largeClock, clockRightNow, apps.size)
+        val plateLayout = AerialSettings.plateMode
+        val metrics = remember(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, plateLayout, largeClock, clockRightNow, apps.size) {
+            GridMetrics(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, plateLayout, largeClock, clockRightNow, apps.size)
         }
         val collapsePx = with(density) { metrics.collapse.toPx() }
         // The shelf gives way as the picture travels, not when a threshold is crossed: the top row
@@ -933,9 +945,9 @@ fun HomeScreen(
                 with(density) {
                     val shelfEdge = Rect(
                         (metrics.shelfStartX - metrics.shelfPadH).toPx(),
-                        (midY - half - metrics.shelfPadV).toPx(),
+                        (midY - half - metrics.shelfPadV - metrics.shelfExtraV).toPx(),
                         (metrics.shelfStartX + metrics.shelfRowW + metrics.shelfPadH).toPx(),
-                        (midY + half + metrics.shelfPadV + metrics.firstGap).toPx(),
+                        (midY + half + metrics.shelfPadV + metrics.shelfExtraV + metrics.firstGap).toPx(),
                     )
                     val gridEdge = Rect(
                         (metrics.margin - PlatePadH).toPx(),

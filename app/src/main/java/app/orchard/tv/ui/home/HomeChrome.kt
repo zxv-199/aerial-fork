@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.togetherWith
@@ -83,6 +84,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -584,24 +586,32 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
         if (alpha < 0.01f) return@Canvas
         val grow = PlateSwell.toPx() * (1f - rest)
         val r = plate.translate(0f, -scroll() - lift()).inflate(grow)
+        val sculpted = sculptedPlate(AerialSettings.plateBorder, r)
         // A pane of glass rather than a picture: a soft shadow under it on the wallpaper, so the
-        // row sits above Home instead of lying in it (the owner, 2026-12-02). The white pane sits
-        // on Home the same way.
+        // row sits above Home instead of lying in it. Sculpted plates cast their own silhouette.
         if (crystal || tint != null) {
-            val corner = PlateCorner.toPx()
-            val drop = CrystalDrop.toPx()
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0f),
-                    0.30f to Color.Black.copy(alpha = 0.28f * alpha),
-                    1f to Color.Black.copy(alpha = 0f),
-                    startY = r.bottom,
-                    endY = r.bottom + drop,
-                ),
-                topLeft = Offset(r.left + corner * 0.7f, r.bottom),
-                size = Size(r.width - corner * 1.4f, drop),
-                cornerRadius = CornerRadius(corner * 0.5f),
-            )
+            if (sculpted != null) {
+                translate(top = 6.dp.toPx()) {
+                    sculpted.forEach { layer ->
+                        drawPath(layer.path, Color.Black.copy(alpha = 0.16f * alpha * layer.opacity))
+                    }
+                }
+            } else {
+                val corner = PlateCorner.toPx()
+                val drop = CrystalDrop.toPx()
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0f),
+                        0.30f to Color.Black.copy(alpha = 0.28f * alpha),
+                        1f to Color.Black.copy(alpha = 0f),
+                        startY = r.bottom,
+                        endY = r.bottom + drop,
+                    ),
+                    topLeft = Offset(r.left + corner * 0.7f, r.bottom),
+                    size = Size(r.width - corner * 1.4f, drop),
+                    cornerRadius = CornerRadius(corner * 0.5f),
+                )
+            }
         }
         val t = swap.value
         val below = bottom.takeIf { under != null }
@@ -613,23 +623,39 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
         val pane = tint?.let { Color(it) }
         val spectrum = if (tint != null) plateGradientOf(AerialSettings.plateStyle) else null
         if (spectrum != null) {
-            drawRoundRect(
-                brush = Brush.linearGradient(
-                    spectrum,
-                    start = Offset(r.left, r.top), end = Offset(r.right, r.bottom),
-                ),
-                topLeft = Offset(r.left, r.top),
-                size = Size(r.width, r.height),
-                cornerRadius = CornerRadius(PlateCorner.toPx()),
-                alpha = alpha,
+            val material = Brush.linearGradient(
+                spectrum,
+                start = Offset(r.left, r.top), end = Offset(r.right, r.bottom),
             )
+            if (sculpted != null) {
+                sculpted.forEach { layer ->
+                    drawPath(layer.path, material, alpha = alpha * layer.opacity)
+                }
+            } else {
+                drawRoundRect(
+                    brush = material,
+                    topLeft = Offset(r.left, r.top),
+                    size = Size(r.width, r.height),
+                    cornerRadius = CornerRadius(PlateCorner.toPx()),
+                    alpha = alpha,
+                )
+            }
         } else if (pane != null) {
-            drawRoundRect(
-                color = pane.copy(alpha = pane.alpha * alpha),
-                topLeft = Offset(r.left, r.top),
-                size = Size(r.width, r.height),
-                cornerRadius = CornerRadius(PlateCorner.toPx()),
-            )
+            if (sculpted != null) {
+                sculpted.forEach { layer ->
+                    drawPath(
+                        layer.path,
+                        pane.copy(alpha = pane.alpha * alpha * layer.opacity),
+                    )
+                }
+            } else {
+                drawRoundRect(
+                    color = pane.copy(alpha = pane.alpha * alpha),
+                    topLeft = Offset(r.left, r.top),
+                    size = Size(r.width, r.height),
+                    cornerRadius = CornerRadius(PlateCorner.toPx()),
+                )
+            }
         }
         if (crystal || pane != null) {
             // The pane's own light: a sheen along the top that falls away by the middle. Prismatic
@@ -637,18 +663,26 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
             val lightness = spectrum?.let { colours -> colours.map { it.luminance() }.average().toFloat() }
                 ?: pane?.luminance() ?: 1f
             val sheen = if (lightness < 0.4f) 0.09f else 0.18f
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = sheen * alpha),
-                    0.55f to Color.White.copy(alpha = sheen * 0.17f * alpha),
-                    1f to Color.White.copy(alpha = 0f),
-                    startY = r.top,
-                    endY = r.bottom,
-                ),
-                topLeft = Offset(r.left, r.top),
-                size = Size(r.width, r.height),
-                cornerRadius = CornerRadius(PlateCorner.toPx()),
+            val light = Brush.verticalGradient(
+                0f to Color.White.copy(alpha = sheen * alpha),
+                0.55f to Color.White.copy(alpha = sheen * 0.17f * alpha),
+                1f to Color.White.copy(alpha = 0f),
+                startY = r.top,
+                endY = r.bottom,
             )
+            if (sculpted != null) {
+                sculpted.filter { it.sheen }.forEach { layer ->
+                    drawPath(layer.path, light, alpha = layer.opacity)
+                }
+                sculptedPlateAccents(AerialSettings.plateBorder, r, sculpted, alpha)
+            } else {
+                drawRoundRect(
+                    brush = light,
+                    topLeft = Offset(r.left, r.top),
+                    size = Size(r.width, r.height),
+                    cornerRadius = CornerRadius(PlateCorner.toPx()),
+                )
+            }
         }
 
         // A separate light outline: it rides and fades with the plate and costs only vector draws.
@@ -657,14 +691,24 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
             val corner = PlateCorner.toPx()
             fun line(insetDp: Float, widthDp: Float, brush: Brush, strength: Float) {
                 val inset = insetDp.dp.toPx()
-                drawRoundRect(
-                    brush = brush,
-                    topLeft = Offset(r.left + inset, r.top + inset),
-                    size = Size(r.width - inset * 2f, r.height - inset * 2f),
-                    cornerRadius = CornerRadius((corner - inset).coerceAtLeast(1f)),
-                    alpha = alpha * strength,
-                    style = Stroke(widthDp.dp.toPx()),
-                )
+                if (sculpted != null) {
+                    sculpted.forEach { layer ->
+                        drawPath(
+                            layer.path, brush,
+                            alpha = alpha * strength * layer.opacity,
+                            style = Stroke(widthDp.dp.toPx()),
+                        )
+                    }
+                } else {
+                    drawRoundRect(
+                        brush = brush,
+                        topLeft = Offset(r.left + inset, r.top + inset),
+                        size = Size(r.width - inset * 2f, r.height - inset * 2f),
+                        cornerRadius = CornerRadius((corner - inset).coerceAtLeast(1f)),
+                        alpha = alpha * strength,
+                        style = Stroke(widthDp.dp.toPx()),
+                    )
+                }
             }
             when (border) {
                 AerialSettings.PLATE_BORDER_ICE -> {
@@ -719,6 +763,345 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBaked(image: Im
     filterQuality = FilterQuality.Low,
 )
 
+/** One independently shaped piece of a sculpted plate; opacity separates foreground from underlays. */
+private data class SculptedLayer(val path: Path, val opacity: Float = 1f, val sheen: Boolean = true)
+
+private fun roundedPlate(r: Rect, radius: Float) = Path().apply {
+    addRoundRect(RoundRect(r.left, r.top, r.right, r.bottom, CornerRadius(radius)))
+}
+
+/**
+ * Eleven sculpted alternatives to the classic rounded plate: canopies, wings, crowns, clouds,
+ * ripples, folds, orbital halos, petals, prisms, ribbons and starship armour. Every design has a
+ * complete cabin over the original app rectangle; decoration extends outwards from that cabin.
+ */
+private fun sculptedPlate(style: Int, r: Rect): List<SculptedLayer>? {
+    val w = r.width
+    val h = r.height
+    if (w <= 0f || h <= 0f) return null
+    fun path(build: Path.() -> Unit) = Path().apply(build)
+    return when (style) {
+        AerialSettings.PLATE_BORDER_CANOPY -> {
+            val dx = h * 0.045f
+            val top = r.top - h * 0.12f
+            val bottom = r.bottom + h * 0.075f
+            val shell = path {
+                moveTo(r.left - dx, r.center.y)
+                cubicTo(r.left - dx, top + h * 0.025f, r.left + w * 0.08f, top, r.left + w * 0.24f, top)
+                lineTo(r.right - w * 0.24f, top)
+                cubicTo(r.right - w * 0.08f, top, r.right + dx, top + h * 0.025f, r.right + dx, r.center.y)
+                lineTo(r.right + dx, bottom - h * 0.055f)
+                cubicTo(r.right + dx, bottom, r.right - w * 0.06f, bottom, r.right - w * 0.12f, bottom)
+                lineTo(r.left + w * 0.12f, bottom)
+                cubicTo(r.left + w * 0.06f, bottom, r.left - dx, bottom, r.left - dx, bottom - h * 0.055f)
+                close()
+            }
+            listOf(
+                SculptedLayer(shell, opacity = 0.52f),
+                SculptedLayer(roundedPlate(r.inflate(h * 0.018f), h * 0.22f), opacity = 0.86f),
+                SculptedLayer(roundedPlate(Rect(r.left + w * 0.07f, r.bottom - h * 0.025f, r.right - w * 0.07f, r.bottom + h * 0.105f), h * 0.05f), opacity = 0.48f, sheen = false),
+            )
+        }
+        AerialSettings.PLATE_BORDER_PHOTON -> {
+            val wing = h * 0.19f
+            val leftWing = path {
+                moveTo(r.left + h * 0.055f, r.top + h * 0.08f)
+                lineTo(r.left - wing * 0.45f, r.top - h * 0.065f)
+                lineTo(r.left - wing, r.center.y)
+                lineTo(r.left - wing * 0.35f, r.bottom + h * 0.075f)
+                lineTo(r.left + h * 0.055f, r.bottom - h * 0.08f)
+                close()
+            }
+            val rightWing = path {
+                moveTo(r.right - h * 0.055f, r.top + h * 0.08f)
+                lineTo(r.right + wing * 0.45f, r.top - h * 0.065f)
+                lineTo(r.right + wing, r.center.y)
+                lineTo(r.right + wing * 0.35f, r.bottom + h * 0.075f)
+                lineTo(r.right - h * 0.055f, r.bottom - h * 0.08f)
+                close()
+            }
+            listOf(
+                SculptedLayer(leftWing, opacity = 0.56f),
+                SculptedLayer(rightWing, opacity = 0.56f),
+                SculptedLayer(roundedPlate(r.inflate(h * 0.022f), h * 0.19f), opacity = 0.88f),
+                SculptedLayer(roundedPlate(Rect(r.left + w * 0.31f, r.top - h * 0.09f, r.right - w * 0.31f, r.top - h * 0.035f), h * 0.025f), opacity = 0.64f, sheen = false),
+            )
+        }
+        AerialSettings.PLATE_BORDER_CROWN -> {
+            val dx = h * 0.09f
+            val top = r.top - h * 0.11f
+            val crown = path {
+                moveTo(r.left - dx, r.top + h * 0.08f)
+                lineTo(r.left + w * 0.08f, top + h * 0.045f)
+                lineTo(r.left + w * 0.20f, top - h * 0.025f)
+                lineTo(r.left + w * 0.32f, top + h * 0.045f)
+                lineTo(r.center.x, top - h * 0.055f)
+                lineTo(r.right - w * 0.32f, top + h * 0.045f)
+                lineTo(r.right - w * 0.20f, top - h * 0.025f)
+                lineTo(r.right - w * 0.08f, top + h * 0.045f)
+                lineTo(r.right + dx, r.top + h * 0.08f)
+                lineTo(r.right + dx * 0.65f, r.bottom + h * 0.055f)
+                lineTo(r.left - dx * 0.65f, r.bottom + h * 0.055f)
+                close()
+            }
+            val jewelLeft = path {
+                moveTo(r.left - h * 0.15f, r.center.y); lineTo(r.left - h * 0.055f, r.top + h * 0.12f)
+                lineTo(r.left + h * 0.015f, r.center.y); lineTo(r.left - h * 0.055f, r.bottom - h * 0.12f); close()
+            }
+            val jewelRight = path {
+                moveTo(r.right + h * 0.15f, r.center.y); lineTo(r.right + h * 0.055f, r.top + h * 0.12f)
+                lineTo(r.right - h * 0.015f, r.center.y); lineTo(r.right + h * 0.055f, r.bottom - h * 0.12f); close()
+            }
+            listOf(
+                SculptedLayer(crown, opacity = 0.48f),
+                SculptedLayer(jewelLeft, opacity = 0.55f), SculptedLayer(jewelRight, opacity = 0.55f),
+                SculptedLayer(roundedPlate(r.inflate(h * 0.018f), h * 0.16f), opacity = 0.86f),
+            )
+        }
+        AerialSettings.PLATE_BORDER_MIRAGE -> {
+            val back = roundedPlate(Rect(r.left + w * 0.035f, r.top - h * 0.085f, r.right - w * 0.035f, r.bottom - h * 0.055f), h * 0.24f)
+            val front = roundedPlate(Rect(r.left - w * 0.018f, r.top + h * 0.10f, r.right + w * 0.018f, r.bottom + h * 0.065f), h * 0.22f)
+            val leftCloud = path { addOval(Rect(r.left - h * 0.15f, r.top + h * 0.20f, r.left + h * 0.075f, r.bottom - h * 0.14f)) }
+            val rightCloud = path { addOval(Rect(r.right - h * 0.075f, r.top + h * 0.14f, r.right + h * 0.15f, r.bottom - h * 0.20f)) }
+            val shadow = path { addOval(Rect(r.left + w * 0.19f, r.bottom + h * 0.055f, r.right - w * 0.19f, r.bottom + h * 0.15f)) }
+            listOf(
+                SculptedLayer(back, opacity = 0.38f, sheen = false),
+                SculptedLayer(leftCloud, opacity = 0.35f), SculptedLayer(rightCloud, opacity = 0.35f),
+                SculptedLayer(roundedPlate(r.inflate(h * 0.018f), h * 0.23f), opacity = 0.84f),
+                SculptedLayer(front, opacity = 0.43f), SculptedLayer(shadow, opacity = 0.16f, sheen = false),
+            )
+        }
+        AerialSettings.PLATE_BORDER_RIPPLE -> {
+            val leftEcho = path { addOval(Rect(r.left - h * 0.15f, r.top + h * 0.08f, r.left + h * 0.11f, r.bottom - h * 0.08f)) }
+            val rightEcho = path { addOval(Rect(r.right - h * 0.11f, r.top + h * 0.08f, r.right + h * 0.15f, r.bottom - h * 0.08f)) }
+            listOf(
+                SculptedLayer(roundedPlate(r.inflate(h * 0.135f), h * 0.29f), opacity = 0.18f, sheen = false),
+                SculptedLayer(roundedPlate(r.inflate(h * 0.085f), h * 0.26f), opacity = 0.25f, sheen = false),
+                SculptedLayer(leftEcho, opacity = 0.22f, sheen = false), SculptedLayer(rightEcho, opacity = 0.22f, sheen = false),
+                SculptedLayer(roundedPlate(r.inflate(h * 0.025f), h * 0.21f), opacity = 0.86f),
+            )
+        }
+        AerialSettings.PLATE_BORDER_ORIGAMI -> {
+            val cut = h * 0.16f
+            val o = Rect(r.left - cut, r.top - h * 0.085f, r.right + cut, r.bottom + h * 0.085f)
+            val shell = path {
+                moveTo(o.left + cut, o.top); lineTo(o.right - cut * 1.4f, o.top)
+                lineTo(o.right, o.top + cut * 0.72f); lineTo(o.right - cut * 0.28f, o.center.y)
+                lineTo(o.right, o.bottom - cut * 0.72f); lineTo(o.right - cut, o.bottom)
+                lineTo(o.left + cut * 1.4f, o.bottom); lineTo(o.left, o.bottom - cut * 0.72f)
+                lineTo(o.left + cut * 0.28f, o.center.y); lineTo(o.left, o.top + cut * 0.72f); close()
+            }
+            val leftFold = path {
+                moveTo(o.left + cut, o.top); lineTo(o.left + cut * 1.8f, o.top + cut * 0.40f)
+                lineTo(o.left + cut * 0.35f, o.bottom); lineTo(o.left, o.bottom - cut * 0.72f); close()
+            }
+            val rightFold = path {
+                moveTo(o.right - cut * 1.4f, o.top); lineTo(o.right, o.top + cut * 0.72f)
+                lineTo(o.right - cut * 0.28f, o.center.y); lineTo(o.right - cut * 1.25f, o.bottom); close()
+            }
+            listOf(
+                SculptedLayer(shell, opacity = 0.50f), SculptedLayer(leftFold, opacity = 0.32f),
+                SculptedLayer(rightFold, opacity = 0.32f),
+                SculptedLayer(roundedPlate(r.inflate(h * 0.015f), h * 0.13f), opacity = 0.86f),
+            )
+        }
+        AerialSettings.PLATE_BORDER_HALO -> {
+            val orbit = path { addOval(Rect(r.left - h * 0.16f, r.top - h * 0.14f, r.right + h * 0.16f, r.bottom + h * 0.14f)) }
+            val upperOrbit = path { addOval(Rect(r.left + w * 0.07f, r.top - h * 0.105f, r.right - w * 0.07f, r.bottom + h * 0.025f)) }
+            val leftNode = path { addOval(Rect(r.left - h * 0.13f, r.center.y - h * 0.10f, r.left + h * 0.07f, r.center.y + h * 0.10f)) }
+            val rightNode = path { addOval(Rect(r.right - h * 0.07f, r.center.y - h * 0.10f, r.right + h * 0.13f, r.center.y + h * 0.10f)) }
+            listOf(
+                SculptedLayer(orbit, opacity = 0.18f, sheen = false),
+                SculptedLayer(upperOrbit, opacity = 0.20f, sheen = false),
+                SculptedLayer(leftNode, opacity = 0.45f), SculptedLayer(rightNode, opacity = 0.45f),
+                SculptedLayer(roundedPlate(r.inflate(h * 0.022f), h * 0.23f), opacity = 0.87f),
+            )
+        }
+        AerialSettings.PLATE_BORDER_LOTUS -> {
+            val leftPetal = path {
+                moveTo(r.left + h * 0.055f, r.center.y)
+                cubicTo(r.left - h * 0.18f, r.top + h * 0.04f, r.left - h * 0.19f, r.top - h * 0.07f, r.left - h * 0.025f, r.top - h * 0.055f)
+                cubicTo(r.left + h * 0.11f, r.top + h * 0.08f, r.left + h * 0.11f, r.bottom - h * 0.08f, r.left - h * 0.025f, r.bottom + h * 0.055f)
+                cubicTo(r.left - h * 0.19f, r.bottom + h * 0.07f, r.left - h * 0.18f, r.bottom - h * 0.04f, r.left + h * 0.055f, r.center.y)
+                close()
+            }
+            val rightPetal = path {
+                moveTo(r.right - h * 0.055f, r.center.y)
+                cubicTo(r.right + h * 0.18f, r.top + h * 0.04f, r.right + h * 0.19f, r.top - h * 0.07f, r.right + h * 0.025f, r.top - h * 0.055f)
+                cubicTo(r.right - h * 0.11f, r.top + h * 0.08f, r.right - h * 0.11f, r.bottom - h * 0.08f, r.right + h * 0.025f, r.bottom + h * 0.055f)
+                cubicTo(r.right + h * 0.19f, r.bottom + h * 0.07f, r.right + h * 0.18f, r.bottom - h * 0.04f, r.right - h * 0.055f, r.center.y)
+                close()
+            }
+            val crownPetal = path {
+                moveTo(r.center.x - w * 0.10f, r.top + h * 0.025f)
+                cubicTo(r.center.x - w * 0.07f, r.top - h * 0.13f, r.center.x + w * 0.07f, r.top - h * 0.13f, r.center.x + w * 0.10f, r.top + h * 0.025f)
+                close()
+            }
+            listOf(
+                SculptedLayer(leftPetal, opacity = 0.44f), SculptedLayer(rightPetal, opacity = 0.44f),
+                SculptedLayer(crownPetal, opacity = 0.36f),
+                SculptedLayer(roundedPlate(r.inflate(h * 0.022f), h * 0.26f), opacity = 0.86f),
+                SculptedLayer(roundedPlate(Rect(r.left + w * 0.12f, r.bottom - h * 0.035f, r.right - w * 0.12f, r.bottom + h * 0.065f), h * 0.045f), opacity = 0.32f, sheen = false),
+            )
+        }
+        AerialSettings.PLATE_BORDER_PRISM -> {
+            val dx = h * 0.13f
+            val dy = h * 0.09f
+            val o = Rect(r.left - dx, r.top - dy, r.right + dx, r.bottom + dy)
+            val shell = path {
+                moveTo(o.left + dx, o.top); lineTo(o.left + w * 0.28f, o.top - dy * 0.35f)
+                lineTo(o.left + w * 0.34f, o.top); lineTo(o.right - w * 0.34f, o.top)
+                lineTo(o.right - w * 0.28f, o.top - dy * 0.35f); lineTo(o.right - dx, o.top)
+                lineTo(o.right, o.center.y); lineTo(o.right - dx, o.bottom)
+                lineTo(o.right - w * 0.30f, o.bottom + dy * 0.30f); lineTo(o.right - w * 0.36f, o.bottom)
+                lineTo(o.left + w * 0.36f, o.bottom); lineTo(o.left + w * 0.30f, o.bottom + dy * 0.30f)
+                lineTo(o.left + dx, o.bottom); lineTo(o.left, o.center.y); close()
+            }
+            val leftShard = path {
+                moveTo(o.left, o.center.y); lineTo(o.left + dx * 1.3f, o.top + dy)
+                lineTo(o.left + dx * 1.8f, o.center.y); lineTo(o.left + dx * 1.3f, o.bottom - dy); close()
+            }
+            val rightShard = path {
+                moveTo(o.right, o.center.y); lineTo(o.right - dx * 1.3f, o.top + dy)
+                lineTo(o.right - dx * 1.8f, o.center.y); lineTo(o.right - dx * 1.3f, o.bottom - dy); close()
+            }
+            listOf(
+                SculptedLayer(shell, opacity = 0.44f), SculptedLayer(leftShard, opacity = 0.36f),
+                SculptedLayer(rightShard, opacity = 0.36f),
+                SculptedLayer(roundedPlate(r.inflate(h * 0.016f), h * 0.12f), opacity = 0.87f),
+            )
+        }
+        AerialSettings.PLATE_BORDER_AURA -> {
+            val topRibbon = path {
+                moveTo(r.left - h * 0.055f, r.top + h * 0.055f)
+                cubicTo(r.left + w * 0.14f, r.top - h * 0.15f, r.left + w * 0.30f, r.top - h * 0.035f, r.center.x, r.top - h * 0.095f)
+                cubicTo(r.right - w * 0.30f, r.top - h * 0.15f, r.right - w * 0.14f, r.top - h * 0.025f, r.right + h * 0.055f, r.top - h * 0.075f)
+                lineTo(r.right + h * 0.025f, r.top + h * 0.09f)
+                cubicTo(r.right - w * 0.22f, r.top + h * 0.035f, r.left + w * 0.22f, r.top + h * 0.10f, r.left - h * 0.025f, r.top + h * 0.13f)
+                close()
+            }
+            val bottomRibbon = path {
+                moveTo(r.left - h * 0.04f, r.bottom - h * 0.045f)
+                cubicTo(r.left + w * 0.20f, r.bottom + h * 0.10f, r.left + w * 0.35f, r.bottom - h * 0.01f, r.center.x, r.bottom + h * 0.085f)
+                cubicTo(r.right - w * 0.30f, r.bottom + h * 0.13f, r.right - w * 0.12f, r.bottom - h * 0.025f, r.right + h * 0.04f, r.bottom + h * 0.065f)
+                lineTo(r.right + h * 0.02f, r.bottom + h * 0.14f)
+                cubicTo(r.right - w * 0.25f, r.bottom + h * 0.07f, r.left + w * 0.25f, r.bottom + h * 0.18f, r.left - h * 0.02f, r.bottom + h * 0.07f)
+                close()
+            }
+            listOf(
+                SculptedLayer(topRibbon, opacity = 0.48f), SculptedLayer(bottomRibbon, opacity = 0.42f),
+                SculptedLayer(roundedPlate(r.inflate(h * 0.018f), h * 0.22f), opacity = 0.86f),
+            )
+        }
+        AerialSettings.PLATE_BORDER_NEXUS -> {
+            val shoulder = h * 0.14f
+            val leftArmor = path {
+                moveTo(r.left + h * 0.05f, r.top - h * 0.035f); lineTo(r.left - shoulder, r.top + h * 0.10f)
+                lineTo(r.left - shoulder * 0.75f, r.bottom - h * 0.04f); lineTo(r.left - shoulder * 0.20f, r.bottom + h * 0.10f)
+                lineTo(r.left + h * 0.07f, r.bottom - h * 0.08f); close()
+            }
+            val rightArmor = path {
+                moveTo(r.right - h * 0.05f, r.top - h * 0.035f); lineTo(r.right + shoulder, r.top + h * 0.10f)
+                lineTo(r.right + shoulder * 0.75f, r.bottom - h * 0.04f); lineTo(r.right + shoulder * 0.20f, r.bottom + h * 0.10f)
+                lineTo(r.right - h * 0.07f, r.bottom - h * 0.08f); close()
+            }
+            listOf(
+                SculptedLayer(leftArmor, opacity = 0.55f), SculptedLayer(rightArmor, opacity = 0.55f),
+                SculptedLayer(roundedPlate(r.inflate(h * 0.02f), h * 0.15f), opacity = 0.88f),
+                SculptedLayer(roundedPlate(Rect(r.left + w * 0.04f, r.bottom - h * 0.025f, r.right - w * 0.04f, r.bottom + h * 0.12f), h * 0.045f), opacity = 0.54f),
+                SculptedLayer(roundedPlate(Rect(r.left + w * 0.36f, r.top - h * 0.105f, r.right - w * 0.36f, r.top - h * 0.035f), h * 0.025f), opacity = 0.64f, sheen = false),
+            )
+        }
+        else -> null
+    }
+}
+
+/** Small construction details make the new silhouettes read as designed objects rather than polygons. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.sculptedPlateAccents(
+    style: Int, r: Rect, layers: List<SculptedLayer>, alpha: Float,
+) {
+    val w = r.width
+    val h = r.height
+    val line = 1.1.dp.toPx()
+    when (style) {
+        AerialSettings.PLATE_BORDER_CANOPY -> {
+            drawPath(layers[0].path, Brush.verticalGradient(listOf(Color.White, Color(0xFF9DE7FF))), alpha = 0.48f * alpha, style = Stroke(line))
+            drawLine(Color.White.copy(alpha = 0.52f * alpha), Offset(r.left + w * 0.17f, r.bottom + h * 0.065f), Offset(r.right - w * 0.17f, r.bottom + h * 0.065f), line * 1.2f)
+        }
+        AerialSettings.PLATE_BORDER_PHOTON -> {
+            val cyan = Color(0xFF8FEAFF)
+            drawLine(cyan.copy(alpha = 0.62f * alpha), Offset(r.left - h * 0.13f, r.center.y), Offset(r.left + h * 0.035f, r.top + h * 0.10f), line * 1.3f)
+            drawLine(cyan.copy(alpha = 0.62f * alpha), Offset(r.right + h * 0.13f, r.center.y), Offset(r.right - h * 0.035f, r.top + h * 0.10f), line * 1.3f)
+            drawLine(Color.White.copy(alpha = 0.74f * alpha), Offset(r.left + w * 0.36f, r.top - h * 0.062f), Offset(r.right - w * 0.36f, r.top - h * 0.062f), line)
+        }
+        AerialSettings.PLATE_BORDER_CROWN -> {
+            drawPath(layers[0].path, Brush.horizontalGradient(listOf(Color(0xFFFFE8B0), Color.White, Color(0xFFD9B7FF))), alpha = 0.50f * alpha, style = Stroke(line))
+            for (x in listOf(r.left + w * 0.20f, r.center.x, r.right - w * 0.20f)) {
+                drawCircle(Color.White.copy(alpha = 0.14f * alpha), 4.5.dp.toPx(), Offset(x, r.top - h * 0.07f))
+                drawCircle(Color.White.copy(alpha = 0.88f * alpha), 1.25.dp.toPx(), Offset(x, r.top - h * 0.07f))
+            }
+        }
+        AerialSettings.PLATE_BORDER_MIRAGE -> {
+            drawPath(layers[0].path, Color.White.copy(alpha = 0.28f * alpha), style = Stroke(line))
+            drawPath(layers[4].path, Color(0xFFD4F4FF).copy(alpha = 0.28f * alpha), style = Stroke(line))
+            for (fraction in listOf(0.38f, 0.50f, 0.62f)) {
+                drawCircle(Color.White.copy(alpha = 0.64f * alpha), 1.2.dp.toPx(), Offset(r.left + w * fraction, r.bottom + h * 0.115f))
+            }
+        }
+        AerialSettings.PLATE_BORDER_RIPPLE -> {
+            drawPath(layers[0].path, Color(0xFF9EDCFF).copy(alpha = 0.26f * alpha), style = Stroke(line))
+            drawPath(layers[1].path, Color.White.copy(alpha = 0.30f * alpha), style = Stroke(line))
+            drawPath(layers[4].path, Brush.horizontalGradient(listOf(Color(0xFF8FE8FF), Color.White, Color(0xFFD4AEFF))), alpha = 0.54f * alpha, style = Stroke(line))
+        }
+        AerialSettings.PLATE_BORDER_ORIGAMI -> {
+            drawPath(layers[0].path, Brush.horizontalGradient(listOf(Color(0xFFFFD79A), Color.White, Color(0xFF9EDFFF))), alpha = 0.46f * alpha, style = Stroke(line))
+            drawLine(Color.White.copy(alpha = 0.26f * alpha), Offset(r.left - h * 0.05f, r.top + h * 0.04f), Offset(r.left + h * 0.07f, r.bottom - h * 0.02f), line)
+            drawLine(Color.White.copy(alpha = 0.26f * alpha), Offset(r.right + h * 0.05f, r.top + h * 0.04f), Offset(r.right - h * 0.07f, r.bottom - h * 0.02f), line)
+        }
+        AerialSettings.PLATE_BORDER_HALO -> {
+            val spectral = Brush.horizontalGradient(listOf(Color(0xFF77E7FF), Color.White, Color(0xFFC39AFF), Color(0xFFFFB6DC)))
+            drawPath(layers[0].path, spectral, alpha = 0.42f * alpha, style = Stroke(line * 1.2f))
+            drawPath(layers[1].path, Color.White.copy(alpha = 0.22f * alpha), style = Stroke(line))
+            for (x in listOf(r.left - h * 0.03f, r.right + h * 0.03f)) {
+                drawCircle(Color(0xFFA5ECFF).copy(alpha = 0.12f * alpha), 7.dp.toPx(), Offset(x, r.center.y))
+                drawCircle(Color.White.copy(alpha = 0.88f * alpha), 1.5.dp.toPx(), Offset(x, r.center.y))
+            }
+        }
+        AerialSettings.PLATE_BORDER_LOTUS -> {
+            val petalLight = Brush.verticalGradient(listOf(Color.White, Color(0xFFFFC6EA), Color(0xFF9EEAFF)))
+            drawPath(layers[0].path, petalLight, alpha = 0.45f * alpha, style = Stroke(line))
+            drawPath(layers[1].path, petalLight, alpha = 0.45f * alpha, style = Stroke(line))
+            drawPath(layers[2].path, Color.White.copy(alpha = 0.38f * alpha), style = Stroke(line))
+        }
+        AerialSettings.PLATE_BORDER_PRISM -> {
+            val prism = Brush.linearGradient(
+                listOf(Color(0xFF8FE8FF), Color.White, Color(0xFFFFD2F2), Color(0xFFC0A8FF)),
+                start = Offset(r.left, r.top), end = Offset(r.right, r.bottom),
+            )
+            drawPath(layers[0].path, prism, alpha = 0.54f * alpha, style = Stroke(line))
+            for (fraction in listOf(0.28f, 0.50f, 0.72f)) {
+                val x = r.left + w * fraction
+                drawLine(Color.White.copy(alpha = 0.36f * alpha), Offset(x - h * 0.035f, r.top - h * 0.075f), Offset(x + h * 0.035f, r.top + h * 0.015f), line)
+            }
+        }
+        AerialSettings.PLATE_BORDER_AURA -> {
+            val aurora = Brush.horizontalGradient(listOf(Color(0xFF63F3E5), Color(0xFF66AFFF), Color(0xFFC495FF), Color(0xFFFF9DCB)))
+            drawPath(layers[0].path, aurora, alpha = 0.62f * alpha, style = Stroke(line * 1.4f))
+            drawPath(layers[1].path, aurora, alpha = 0.48f * alpha, style = Stroke(line * 1.2f))
+        }
+        AerialSettings.PLATE_BORDER_NEXUS -> {
+            val cyan = Color(0xFF78E9FF)
+            drawLine(cyan.copy(alpha = 0.60f * alpha), Offset(r.left - h * 0.09f, r.top + h * 0.13f), Offset(r.left - h * 0.055f, r.bottom - h * 0.06f), line * 1.4f)
+            drawLine(cyan.copy(alpha = 0.60f * alpha), Offset(r.right + h * 0.09f, r.top + h * 0.13f), Offset(r.right + h * 0.055f, r.bottom - h * 0.06f), line * 1.4f)
+            drawLine(Color.White.copy(alpha = 0.72f * alpha), Offset(r.left + w * 0.40f, r.top - h * 0.070f), Offset(r.right - w * 0.40f, r.top - h * 0.070f), line)
+            for (x in listOf(r.left + w * 0.08f, r.right - w * 0.08f)) {
+                drawCircle(cyan.copy(alpha = 0.12f * alpha), 6.dp.toPx(), Offset(x, r.bottom + h * 0.055f))
+                drawCircle(Color.White.copy(alpha = 0.82f * alpha), 1.3.dp.toPx(), Offset(x, r.bottom + h * 0.055f))
+            }
+        }
+    }
+}
+
 private fun smooth(x: Float) = x * x * (3f - 2f * x)
 
 /**
@@ -733,7 +1116,10 @@ internal fun plateTintOf(style: Int): Int? = when (style) {
     // the actual coloured material is the gradient below, not a flat colour.
     AerialSettings.PLATE_STYLE_AURORA, AerialSettings.PLATE_STYLE_CANDY,
     AerialSettings.PLATE_STYLE_SUNSET, AerialSettings.PLATE_STYLE_GLACIER,
-    AerialSettings.PLATE_STYLE_GALAXY, AerialSettings.PLATE_STYLE_RAINBOW -> 0
+    AerialSettings.PLATE_STYLE_GALAXY, AerialSettings.PLATE_STYLE_RAINBOW,
+    AerialSettings.PLATE_STYLE_EMERALD, AerialSettings.PLATE_STYLE_ROSE,
+    AerialSettings.PLATE_STYLE_OBSIDIAN, AerialSettings.PLATE_STYLE_OCEAN,
+    AerialSettings.PLATE_STYLE_PEACH, AerialSettings.PLATE_STYLE_NEON -> 0
     else -> null
 }
 
@@ -748,6 +1134,12 @@ internal fun plateGradientOf(style: Int): List<Color>? = when (style) {
         Color(0x70FF5D70), Color(0x70FF9E58), Color(0x70FFF178), Color(0x704CFFA8),
         Color(0x7042CFFF), Color(0x708B5CFF), Color(0x70FF4FD8),
     )
+    AerialSettings.PLATE_STYLE_EMERALD -> listOf(Color(0x9038E0A2), Color(0x9026B8B2), Color(0x90E4C86B))
+    AerialSettings.PLATE_STYLE_ROSE -> listOf(Color(0x85FF9FCB), Color(0x85D8A1FF), Color(0x859CB8FF))
+    AerialSettings.PLATE_STYLE_OBSIDIAN -> listOf(Color(0xB0141620), Color(0xB05D4428), Color(0xB0D9A653))
+    AerialSettings.PLATE_STYLE_OCEAN -> listOf(Color(0x99204FA8), Color(0x99158FCB), Color(0x9956E0E4))
+    AerialSettings.PLATE_STYLE_PEACH -> listOf(Color(0x88FFAC8E), Color(0x88FF8FB5), Color(0x88C4A1FF))
+    AerialSettings.PLATE_STYLE_NEON -> listOf(Color(0xA03520C8), Color(0xA07735EF), Color(0xA0FF3BC8))
     else -> null
 }
 
