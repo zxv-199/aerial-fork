@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "v": "0.54",
+      "zh": [
+        "长按 App 弹出的整理菜单改成白底：不透明白纸、细边框与一层柔和阴影，不再是一层压在壁纸上的深色玻璃",
+        "白底上的文字与图标改用墨色，选中的一行用主题色铺满、字跟着主题色的明暗走；「卸载」是红字，选中时红底白字",
+        "菜单的四角仍是原来那套连续圆角，弹出与收起的动画不变",
+        "这一版只动菜单外观，主屏幕、壁纸、图标与所有设置都不变",
+        "版本号 0.54（versionCode 231）"
+      ],
+      "en": [
+        "The long-press menu on an app is a white sheet now: opaque white, a hairline rim and a soft shadow, instead of dark glass pressed on the wallpaper",
+        "On white the labels and icons are ink, the focused row is filled with the accent and written in ink or white as that accent's light asks; Uninstall is red, white on red when focused",
+        "The menu keeps its continuous corners and the way it grows in and out of the tile",
+        "Only the menu's look changes here: Home, the wallpaper, the icons and every setting stay as they are",
+        "Version 0.54 (versionCode 231)"
+      ]
+    },
+    {
       "v": "0.53",
       "zh": [
         "包名改成 app.fasttv.launcher，和上游 Aerial 彻底分开：两个可以同时装在一台电视上，不再互相覆盖",

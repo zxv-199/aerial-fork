@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asAndroidPath
@@ -158,6 +159,31 @@ fun Modifier.liquidGlass(corner: Dp, bottomCorners: Boolean = true, seeThroughFi
                 }
             }
         }
+}
+
+/**
+ * A sheet of plain white in the same continuous outline as the glass, with a hairline rim and a
+ * soft shadow under it. The menus use it where the dark glass would have to hold white text over a
+ * bright picture: on white they are ink instead (see LocalMenuOnLight in Overlays.kt).
+ */
+fun Modifier.whiteSheet(corner: Dp): Modifier = drawWithCache {
+    val radius = corner.toPx()
+    val sheet = smoothRectPath(Rect(0f, 0f, size.width, size.height), radius)
+    // The shadow grows a little downward: three rings, faintest at the outside.
+    val lift = 3.dp.toPx()
+    val shadow = listOf(0.10f to 10.dp.toPx(), 0.07f to 5.dp.toPx(), 0.05f to 2.dp.toPx())
+        .map { (alpha, grow) ->
+            smoothRectPath(
+                Rect(-grow, -grow * 0.4f + lift, size.width + grow, size.height + grow + lift),
+                radius + grow,
+            ) to Color.Black.copy(alpha = alpha)
+        }
+    val rim = 1.2.dp.toPx()
+    onDrawBehind {
+        shadow.forEach { (path, color) -> drawPath(path, color) }
+        drawPath(sheet, Color.White)
+        drawPath(sheet, Color(0x1F000000), style = Stroke(rim))
+    }
 }
 
 /**

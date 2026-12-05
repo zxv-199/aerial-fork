@@ -32,12 +32,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +51,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -70,6 +73,7 @@ import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
 import app.orchard.tv.ui.components.dismissOnTap
 import app.orchard.tv.ui.components.liquidGlass
+import app.orchard.tv.ui.components.whiteSheet
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.ui.components.smoothBackground
 import app.orchard.tv.ui.components.smoothBorder
@@ -92,6 +96,21 @@ fun <T : Any> rememberLatest(value: T?): T? {
     return holder[0] as T?
 }
 
+/**
+ * True inside a menu drawn on the white sheet: its rows are ink on white, where the glass menus
+ * have light on dark.
+ */
+private val LocalMenuOnLight = staticCompositionLocalOf { false }
+
+/** The ink of a menu on the white sheet. */
+private object MenuInk {
+    val Label = Color(0xFF1D1D1F)
+    val Secondary = Color(0x991D1D1F)
+    val Hairline = Color(0x1F000000)
+    val Danger = Color(0xFFD70015)
+    val OnDanger = Color(0xFFFFFFFF)
+}
+
 /** A row in a glass menu: transparent at rest, the tvOS white plate when focused. */
 @Composable
 fun MenuRow(
@@ -107,11 +126,28 @@ fun MenuRow(
     /** A short level bar before [trailing], 0 to 1 (memory in use): filled green, orange when full. */
     bar: Float? = null,
 ) {
+    val onLight = LocalMenuOnLight.current
     Pressable(onClick = onClick, focusRequester = focusRequester, focusedScale = 1.03f, modifier = modifier.fillMaxWidth()) { state ->
+        // On the white sheet the focused row is the accent, written in ink or in white as the
+        // accent's own light asks (the light skin's accents are dark).
+        val accent = Palette.Accent
+        val onAccent = if (accent.luminance() > 0.45f) MenuInk.Label else Color.White
         val bg by animateColorAsState(
-            if (state.focused) Palette.CardFocused else Color.Transparent, tween(140, easing = Motion.EaseOut), label = "row-bg",
+            when {
+                !state.focused -> Color.Transparent
+                onLight && destructive -> MenuInk.Danger
+                onLight -> accent
+                else -> Palette.CardFocused
+            },
+            tween(140, easing = Motion.EaseOut), label = "row-bg",
         )
         val fg = when {
+            onLight -> when {
+                state.focused && destructive -> MenuInk.OnDanger
+                state.focused -> onAccent
+                destructive -> MenuInk.Danger
+                else -> MenuInk.Label
+            }
             state.focused -> if (destructive) Palette.Red else Palette.Accent
             destructive -> Palette.Red
             else -> Palette.Label
@@ -120,7 +156,7 @@ fun MenuRow(
             Modifier
                 .fillMaxWidth()
                 .smoothBackground({ bg }, 12.dp)
-                .smoothBorder(if (state.focused) 2.dp else 0.dp, Palette.Accent, 12.dp)
+                .smoothBorder(if (state.focused && !onLight) 2.dp else 0.dp, Palette.Accent, 12.dp)
                 .height(44.dp)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -135,14 +171,18 @@ fun MenuRow(
                         .width(46.dp)
                         .height(5.dp)
                         .clip(RoundedCornerShape(2.5.dp))
-                        .background(if (state.focused) Palette.OnFocus.copy(alpha = 0.25f) else Palette.Hairline),
+                        .background(
+                            if (state.focused) (if (onLight) onAccent else Palette.OnFocus).copy(alpha = 0.25f)
+                            else if (onLight) MenuInk.Hairline
+                            else Palette.Hairline,
+                        ),
                 ) {
                     Box(
                         Modifier
                             .fillMaxWidth(level.coerceAtLeast(0.04f))
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(2.5.dp))
-                            .background(if (state.focused) Palette.OnFocus else if (level > 0.85f) Palette.Orange else Palette.Green),
+                            .background(if (state.focused) (if (onLight) onAccent else Palette.OnFocus) else if (level > 0.85f) Palette.Orange else Palette.Green),
                     )
                 }
             }
@@ -150,7 +190,7 @@ fun MenuRow(
             if (trailing != null) {
                 BasicText(
                     trailing,
-                    style = Type.Callout.copy(color = if (state.focused) Palette.Accent else Palette.SecondaryLabel),
+                    style = Type.Callout.copy(color = if (state.focused) (if (onLight) onAccent else Palette.Accent) else if (onLight) MenuInk.Secondary else Palette.SecondaryLabel),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp),
                 )
             }
@@ -240,11 +280,14 @@ fun AppMenu(
             enter = fadeIn(tween(160, easing = Motion.EaseOut)) + scaleIn(tween(220, easing = Motion.EaseOut), initialScale = 0.92f, transformOrigin = origin),
             exit = fadeOut(tween(120, easing = Motion.EaseOut)) + scaleOut(tween(120, easing = Motion.EaseOut), targetScale = 0.96f, transformOrigin = origin),
         ) {
+            // A white sheet: the menu is read as ink on paper, which holds over any wallpaper,
+            // bright films included (the dark glass turned into a grey-green slab on the owner's).
+            CompositionLocalProvider(LocalMenuOnLight provides true) {
             Column(
                 Modifier
                     .width(MenuWidth)
                     .consumeTaps()
-                    .liquidGlass(20.dp)
+                    .whiteSheet(20.dp)
                     .verticalScroll(scroll)
                     .padding(8.dp),
             ) {
@@ -255,7 +298,7 @@ fun AppMenu(
                     MenuPage.Device -> stringResource(R.string.menu_source_device)
                 }
                 BasicText(
-                    title, style = Type.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    title, style = Type.Headline.copy(color = MenuInk.Label), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 6.dp),
                 )
                 when (page) {
@@ -334,6 +377,7 @@ fun AppMenu(
                         }
                     }
                 }
+            }
             }
         }
     }
