@@ -129,7 +129,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
-import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
@@ -1416,55 +1415,68 @@ private fun DrawScope.spectrumFocus(ink: Color, spectrum: List<Color>, corner: F
 
 /**
  * A projection field over the whole card: a hairline grid, bands drifting down it and one bright
- * scan line, with the clamps of a projector at the four corners. Not a rim effect like Spectrum:
- * the face itself reads as a hologram floating in front of the tile.
+ * scan line, and the clamps of a projector standing at the four corners outside the tile, so the
+ * app reads as an object held inside the field rather than a picture with marks printed on it.
  */
 private fun DrawScope.holoFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
     val w = size.width
     val h = size.height
     val colours = if (spectrum.size == 1) listOf(spectrum[0], ink) else spectrum
-    val wash = flowWash(colours, phase * 0.35f)
+    val wash = flowWash(colours, phase)
     val brush = Brush.linearGradient(wash, start = Offset.Zero, end = Offset(w, h))
+    val tint = wash[((phase * wash.size).toInt() % wash.size + wash.size) % wash.size]
     val rim = smoothRectPath(Rect(0f, 0f, w, h), corner)
     val gap = 3.dp.toPx()
     val field = smoothRectPath(Rect(-gap, -gap, w + gap, h + gap), corner + gap)
-    drawPath(field, brush, alpha = 0.34f, style = Stroke(1.1.dp.toPx()))
-    drawPath(rim, Color.White.copy(alpha = 0.12f), style = Stroke(0.8.dp.toPx()))
+    drawPath(field, brush, alpha = 0.52f, style = Stroke(1.7.dp.toPx()))
+    drawPath(rim, Color.White.copy(alpha = 0.14f), style = Stroke(0.8.dp.toPx()))
     clipPath(rim) {
         val column = w / 7f
         for (i in 1..6) {
-            drawLine(Color.White.copy(alpha = 0.055f), Offset(column * i, 0f), Offset(column * i, h), 0.6.dp.toPx())
+            drawLine(Color.White.copy(alpha = 0.11f), Offset(column * i, 0f), Offset(column * i, h), 0.9.dp.toPx())
         }
         val row = h / 5f
         for (i in 1..4) {
-            drawLine(Color.White.copy(alpha = 0.04f), Offset(0f, row * i), Offset(w, row * i), 0.6.dp.toPx())
+            drawLine(Color.White.copy(alpha = 0.085f), Offset(0f, row * i), Offset(w, row * i), 0.85.dp.toPx())
         }
+        // Whole revolutions only, so the sweep leaves the bottom edge as the next one enters the
+        // top: the line loops instead of snapping halfway down.
         for (i in 0 until 7) {
-            val y = (((i / 7f) + phase * 0.6f) % 1f) * h
-            drawLine(brush, Offset(0f, y), Offset(w, y), 1.2.dp.toPx(), alpha = 0.10f)
+            val y = (((i / 7f) + phase) % 1f) * h
+            drawLine(brush, Offset(0f, y), Offset(w, y), 1.8.dp.toPx(), alpha = 0.22f)
         }
-        val head = ((phase * 1.25f) % 1f) * (h + 30.dp.toPx()) - 15.dp.toPx()
-        val tail = 26.dp.toPx()
-        val tint = wash[((phase * wash.size).toInt() % wash.size + wash.size) % wash.size]
+        val head = (phase % 1f) * (h + 36.dp.toPx()) - 18.dp.toPx()
+        val tail = 32.dp.toPx()
         drawRect(
-            Brush.verticalGradient(listOf(Color.Transparent, tint.copy(alpha = 0.26f)), startY = head - tail, endY = head),
+            Brush.verticalGradient(listOf(Color.Transparent, tint.copy(alpha = 0.40f)), startY = head - tail, endY = head),
             topLeft = Offset(0f, head - tail), size = Size(w, tail),
         )
-        drawLine(Color.White.copy(alpha = 0.70f), Offset(0f, head), Offset(w, head), 1.2.dp.toPx())
+        drawLine(tint.copy(alpha = 0.32f), Offset(0f, head), Offset(w, head), 4.6.dp.toPx())
+        drawLine(Color.White.copy(alpha = 0.92f), Offset(0f, head), Offset(w, head), 1.9.dp.toPx())
     }
-    val arm = 13.dp.toPx()
-    val inset = 5.dp.toPx()
+    // Corner clamps: the arms stand clear of the tile and close around it, so the icon sits inside
+    // the field instead of under four marks drawn on top of it.
+    val out = 7.dp.toPx()
+    val arm = 18.dp.toPx()
     val spots = listOf(
-        Triple(Offset(inset, inset), 1f, 1f),
-        Triple(Offset(w - inset, inset), -1f, 1f),
-        Triple(Offset(w - inset, h - inset), -1f, -1f),
-        Triple(Offset(inset, h - inset), 1f, -1f),
+        Triple(Offset(-out, -out), 1f, 1f),
+        Triple(Offset(w + out, -out), -1f, 1f),
+        Triple(Offset(w + out, h + out), -1f, -1f),
+        Triple(Offset(-out, h + out), 1f, -1f),
     )
-    for ((at, dx, dy) in spots) {
-        drawLine(brush, at, at + Offset(arm * dx, 0f), 2.2.dp.toPx(), StrokeCap.Round)
-        drawLine(brush, at, at + Offset(0f, arm * dy), 2.2.dp.toPx(), StrokeCap.Round)
-        drawLine(Color.White.copy(alpha = 0.80f), at, at + Offset(arm * 0.78f * dx, 0f), 0.9.dp.toPx(), StrokeCap.Round)
-        drawLine(Color.White.copy(alpha = 0.80f), at, at + Offset(0f, arm * 0.78f * dy), 0.9.dp.toPx(), StrokeCap.Round)
+    for ((index, spot) in spots.withIndex()) {
+        val (at, dx, dy) = spot
+        val along = at + Offset(arm * dx, 0f)
+        val down = at + Offset(0f, arm * dy)
+        // One colour per clamp, taken round the wash, so the four corners read as four lamps.
+        val colour = wash[(index * wash.size / 4) % wash.size]
+        drawLine(colour.copy(alpha = 0.30f), at, along, 7.dp.toPx(), StrokeCap.Round)
+        drawLine(colour.copy(alpha = 0.30f), at, down, 7.dp.toPx(), StrokeCap.Round)
+        drawLine(colour, at, along, 3.2.dp.toPx(), StrokeCap.Round)
+        drawLine(colour, at, down, 3.2.dp.toPx(), StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.90f), at, at + Offset(arm * 0.72f * dx, 0f), 1.7.dp.toPx(), StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.90f), at, at + Offset(0f, arm * 0.72f * dy), 1.7.dp.toPx(), StrokeCap.Round)
+        drawCircle(Color.White.copy(alpha = 0.92f), 2.dp.toPx(), at)
     }
 }
 
@@ -1513,7 +1525,7 @@ private fun DrawScope.radarFocus(ink: Color, spectrum: List<Color>, corner: Floa
         )
         for ((fx, fy, strength) in blips) {
             val at = Offset(w * fx, h * fy)
-            val delta = ((atan2(at.y - centre.y, at.x - centre.x) * 180f / PI.toFloat() - angle) % 360f + 360f) % 360f
+            val delta = (((kotlin.math.atan2(at.y - centre.y, at.x - centre.x) * 180f / PI.toFloat() - angle) % 360f) + 360f) % 360f
             val lit = if (delta > 180f) 0f else (1f - delta / 46f).coerceIn(0f, 1f) * strength
             if (lit > 0.01f) {
                 drawCircle(wash.last().copy(alpha = 0.30f * lit), (6f * lit).dp.toPx(), at)
