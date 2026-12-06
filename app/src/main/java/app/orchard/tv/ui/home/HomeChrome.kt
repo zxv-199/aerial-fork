@@ -800,9 +800,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.plateChrome(
  * plate, only ride and fade with it, so one picture a frame draws them and the GPU stops running
  * two full-plate shaders per frame (18 ms of a 26 ms frame on the TV, skip_layers=plate).
  *
- * A sculpted plate reaches past its rect — wings, petals and sparks — so that bake is grown by
- * [pad] on every side; without it the parts outside the rect were cut off (the owner, 0.68: "两边
- * 都缺东西").
+ * A sculpted plate reaches past its rect — wings, petals, clouds and sparks — so the bake is grown
+ * to the sculpture's own bounds (and a stroke's slack), not to a guessed margin: a fixed 0.22h cut
+ * the 0.25h tails of some styles (the owner, 0.68: "两边都缺东西").
  */
 private class Chrome(val image: ImageBitmap, val pad: Float) {
     fun draw(scope: androidx.compose.ui.graphics.drawscope.DrawScope, at: Rect, alpha: Float) = with(scope) {
@@ -817,16 +817,34 @@ private class Chrome(val image: ImageBitmap, val pad: Float) {
     }
 }
 
-private fun bakeChrome(plate: Rect, crystal: Boolean, tint: Int?, border: Int, density: Density): Chrome {
+private fun bakeChrome(plate: Rect, crystal: Boolean, tint: Int?, border: Int, density: Density): Chrome? {
     val w = plate.width.roundToInt().coerceAtLeast(1)
     val h = plate.height.roundToInt().coerceAtLeast(1)
-    // Enough for the widest sculpture: wings reach about a tenth of the height, petals a little more.
-    val pad = if (sculptedPlate(border, Rect(0f, 0f, w.toFloat(), h.toFloat())) != null) h * 0.22f else 0f
-    val padPx = pad.roundToInt()
-    val out = ImageBitmap(w + padPx * 2, h + padPx * 2)
+    val flat = Rect(0f, 0f, w.toFloat(), h.toFloat())
+    val shapes = sculptedPlate(border, flat)
+    // Nothing to bake: the glass plate's fill and sheen are drawn by the film's own glass.
+    if (tint == null && !crystal && shapes == null) return null
+    val slack = with(density) { 8.dp.toPx() }
+    var pad = slack
+    if (shapes != null) {
+        var left = flat.left
+        var top = flat.top
+        var right = flat.right
+        var bottom = flat.bottom
+        shapes.forEach {
+            val b = it.path.getBounds()
+            left = minOf(left, b.left)
+            top = minOf(top, b.top)
+            right = maxOf(right, b.right)
+            bottom = maxOf(bottom, b.bottom)
+        }
+        pad = maxOf(pad, flat.left - left, flat.top - top, right - flat.right, bottom - flat.bottom) + slack
+    }
+    val size = pad.roundToInt()
+    val out = ImageBitmap(w + size * 2, h + size * 2)
     val inside = Rect(pad, pad, pad + w.toFloat(), pad + h.toFloat())
-    val sculpted = sculptedPlate(border, inside)
-    val full = Size((w + padPx * 2).toFloat(), (h + padPx * 2).toFloat())
+    val sculpted = if (shapes == null) null else sculptedPlate(border, inside)
+    val full = Size((w + size * 2).toFloat(), (h + size * 2).toFloat())
     CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(out), full) {
         plateChrome(inside, 1f, crystal, tint, AerialSettings.plateStyle, sculpted)
     }
