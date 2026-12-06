@@ -546,9 +546,12 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
     // itself is one draw either way, so nothing about it changes but the cost.
     val plateStyle = AerialSettings.plateStyle
     val plateBorder = AerialSettings.plateBorder
-    val chrome by produceState<Chrome?>(null, bakeRect, crystal, tint, plateStyle, plateBorder) {
+    // Full keeps the two shaders a frame; Lite bakes them (AerialSettings.plateBaked). The picture
+    // is the same one either way, so the switch changes only the cost.
+    val baked = AerialSettings.plateBaked
+    val chrome by produceState<Chrome?>(null, bakeRect, crystal, tint, plateStyle, plateBorder, baked) {
         val at = bakeRect
-        value = if (at == null || at.width < 1f || at.height < 1f) null else withContext(Dispatchers.Default) {
+        value = if (!baked || at == null || at.width < 1f || at.height < 1f) null else withContext(Dispatchers.Default) {
             bakeChrome(at, crystal, tint, plateBorder, density)
         }
     }

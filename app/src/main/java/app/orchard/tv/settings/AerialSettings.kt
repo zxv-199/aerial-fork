@@ -46,11 +46,12 @@ enum class UiSounds(val key: String) {
 }
 
 /**
- * How much of the interface's light and motion to draw. Full is the glass panels, a focused tile's
- * sheen, parallax and shadow, and the panel's highest refresh rate. Lite draws the panels in plain
- * dark glass (no offscreen layer per frame), a focused tile without sheen, parallax or shadow, and
- * stays at 60 Hz: for TVs whose GPU cannot keep up (issues #232, #354). Auto is Lite on a low-end
- * TV (DeviceClass) and Full elsewhere.
+ * How much of the interface's light and motion to draw. Full is every effect — glass panels, a
+ * focused tile's sheen, parallax, shadow — and the panel's highest refresh rate: effect first.
+ * Lite draws every one of those too, and only changes how they are made: the plate's pane and
+ * sheen are baked into one picture a frame instead of two shaders: performance first, none of the
+ * picture given up (the owner, 2026-12-06). The plain-panel fallback of old Lite now belongs to
+ * Auto on a low-end TV (DeviceClass) alone; Auto is Full elsewhere.
  */
 enum class Effects(val key: String) {
     Auto("auto"), Full("full"), Lite("lite");
@@ -517,8 +518,18 @@ object AerialSettings {
     /** This TV counts as low-end for [Effects.Auto]; see DeviceClass. */
     var lowEnd = false; private set
 
-    /** Draw the lighter interface (see [Effects]). */
-    val lite: Boolean get() = effects == Effects.Lite || (effects == Effects.Auto && lowEnd)
+    /**
+     * Draw the lighter interface (see [Effects]). Only Auto on a low-end TV asks for it: Lite and
+     * Full both keep every effect, as the owner asked (2026-12-06: "别的就不做弱处理").
+     */
+    val lite: Boolean get() = effects == Effects.Auto && lowEnd
+
+    /**
+     * The plate's pane and sheen baked into one picture a frame instead of drawn as two shaders:
+     * the Fast path. Full keeps the shaders (effect first), Lite bakes them (performance first);
+     * Auto bakes only where it also picked [lite]. Same picture either way — only the cost differs.
+     */
+    val plateBaked: Boolean get() = effects == Effects.Lite || (effects == Effects.Auto && lowEnd)
     private const val DEFAULT_SCREENSAVER_MINUTES = 5
 
     val HOME_COLUMNS = 3..7

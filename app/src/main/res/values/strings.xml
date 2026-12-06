@@ -474,8 +474,8 @@
     <string name="st_effects_auto">Auto</string>
     <string name="st_effects_full">Full</string>
     <string name="st_effects_lite">Lite</string>
-    <string name="st_effects_hint">Lite draws plain panels and the selected app without its sheen, and keeps the screen at 60 Hz: for TVs that stutter.</string>
-    <string name="st_effects_auto_lite_hint">This TV has little memory or an older Android, so Auto uses Lite.</string>
+    <string name="st_effects_hint">Full puts the picture first: every effect, drawn live each frame. Lite keeps every one of them and changes only how they are made — the plate is baked once and not redrawn while the screen holds still: for TVs with a weaker GPU.</string>
+    <string name="st_effects_auto_lite_hint">This TV has little memory or an older Android, so Auto takes the cheaper way to the same picture.</string>
     <string name="cc_inputs_settings">Input Settings</string>
     <string name="cc_inputs_list">Show in the List</string>
     <string name="cc_inputs_list_hint">Untick inputs this TV lists but does not have, or that you never use. They leave the list and Home.</string>
