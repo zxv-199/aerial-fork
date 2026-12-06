@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Path
@@ -191,6 +192,13 @@ private class TileBounds {
 private val ScanFocusStyles = setOf(
     FocusStyle.Sweep, FocusStyle.Particles, FocusStyle.Aurora, FocusStyle.Pulse, FocusStyle.Corners,
     FocusStyle.Comet, FocusStyle.Ripple, FocusStyle.Prism, FocusStyle.Wave,
+    FocusStyle.Nebula, FocusStyle.Halo, FocusStyle.Sparkle, FocusStyle.Voltage,
+    FocusStyle.Bloom, FocusStyle.Spectrum,
+)
+
+/** The styles whose one motion reads better turning over at each end than restarting. */
+private val SineFocusStyles = setOf(
+    FocusStyle.Pulse, FocusStyle.Corners, FocusStyle.Halo, FocusStyle.Sparkle,
 )
 
 /**
@@ -316,11 +324,17 @@ fun AppTile(
                         FocusStyle.Ripple -> 3000
                         FocusStyle.Prism -> 3600
                         FocusStyle.Wave -> 2400
+                        FocusStyle.Nebula -> 6200
+                        FocusStyle.Halo -> 2200
+                        FocusStyle.Sparkle -> 1500
+                        FocusStyle.Voltage -> 900
+                        FocusStyle.Bloom -> 3200
+                        FocusStyle.Spectrum -> 5400
                         else -> 5200
                     },
-                    easing = if (focusStyle == FocusStyle.Pulse || focusStyle == FocusStyle.Corners) SineEasing else LinearEasing,
+                    easing = if (focusStyle in SineFocusStyles) SineEasing else LinearEasing,
                 ),
-                if (focusStyle == FocusStyle.Pulse || focusStyle == FocusStyle.Corners) RepeatMode.Reverse else RepeatMode.Restart,
+                if (focusStyle in SineFocusStyles) RepeatMode.Reverse else RepeatMode.Restart,
             ),
             label = "focus-scan-position",
         )
@@ -774,6 +788,12 @@ fun AppTile(
                     FocusStyle.Ripple -> rippleFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
                     FocusStyle.Prism -> prismFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
                     FocusStyle.Wave -> waveFocus(ink, spectrum, scan?.value ?: 0f)
+                    FocusStyle.Nebula -> nebulaFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Halo -> haloFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0.5f)
+                    FocusStyle.Sparkle -> sparkleFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0.5f)
+                    FocusStyle.Voltage -> voltageFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Bloom -> bloomFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Spectrum -> spectrumFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
                 }
             }
         }
@@ -1147,6 +1167,182 @@ private fun DrawScope.waveFocus(ink: Color, spectrum: List<Color>, phase: Float)
     val pearl = Offset(left + span * phase, base + sin((phase * 2.2f - phase * 2f) * PI).toFloat() * 2.6.dp.toPx())
     drawCircle(ink.copy(alpha = 0.15f * pearlAlpha), 8.dp.toPx(), pearl)
     drawCircle(Color.White.copy(alpha = 0.92f * pearlAlpha), 1.6.dp.toPx(), pearl)
+}
+
+/**
+ * [palette] turned by [phase] of a full revolution, interpolated so a wash slides through its
+ * colours instead of stepping from one to the next.
+ */
+private fun flowWash(palette: List<Color>, phase: Float): List<Color> {
+    if (palette.size < 2) return palette
+    val n = palette.size
+    val at = (((phase % 1f) + 1f) % 1f) * n
+    return List(n) { index ->
+        val f = (index + at) % n
+        val i = f.toInt() % n
+        lerp(palette[i], palette[(i + 1) % n], f - f.toInt())
+    }
+}
+
+/** A cracked bolt between two points: a straight line pushed off its middle by a fresh seed. */
+private fun lightning(from: Offset, to: Offset, amplitude: Float, seed: Float, steps: Int = 7): Path {
+    val path = Path()
+    val span = to - from
+    val length = span.getDistance()
+    if (length < 1f) return path
+    val normal = Offset(-span.y / length, span.x / length)
+    for (i in 0..steps) {
+        val t = i.toFloat() / steps
+        val jitter = if (i == 0 || i == steps) 0f
+        else sin((i * 12.9898f + seed * 78.233f) * PI).toFloat() * amplitude
+        val point = from + span * t + normal * jitter
+        if (i == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+    }
+    return path
+}
+
+/** A drifting nebula: a wide colour wash whose hues travel, with slow stars riding the rim. */
+private fun DrawScope.nebulaFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val gap = 7.dp.toPx()
+    val rim = smoothRectPath(Rect(-gap, -gap, size.width + gap, size.height + gap), corner + gap)
+    val wash = flowWash(if (spectrum.size == 1) listOf(spectrum[0], ink) else spectrum, phase)
+    val brush = Brush.linearGradient(wash, start = Offset.Zero, end = Offset(size.width, size.height))
+    drawPath(rim, ink.copy(alpha = 0.05f), style = Stroke(22.dp.toPx()))
+    drawPath(rim, brush, alpha = 0.16f, style = Stroke(13.dp.toPx()))
+    drawPath(rim, brush, alpha = 0.58f, style = Stroke(6.4.dp.toPx()))
+    drawPath(rim, Color.White.copy(alpha = 0.55f), style = Stroke(1.1.dp.toPx()))
+    val measure = android.graphics.PathMeasure(rim.asAndroidPath(), false)
+    val stars = 18
+    for (i in 0 until stars) {
+        val point = rimPoint(measure, i.toFloat() / stars + phase * 0.35f)
+        val twinkle = 0.5f + 0.5f * sin((i * 0.9f - phase * 2f) * PI).toFloat()
+        val colour = wash[i % wash.size]
+        drawCircle(colour.copy(alpha = 0.10f * twinkle), 5.5.dp.toPx(), point)
+        drawCircle(colour.copy(alpha = 0.72f * twinkle), 1.5.dp.toPx(), point)
+        if (i % 3 == 0) drawCircle(Color.White.copy(alpha = 0.85f * twinkle), 0.7.dp.toPx(), point)
+    }
+}
+
+/** One wide halo breathing in and out around a crisp rim; the quiet showiest of the set. */
+private fun DrawScope.haloFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val pulse = phase.coerceIn(0f, 1f)
+    val wash = flowWash(if (spectrum.size == 1) listOf(spectrum[0], ink) else spectrum, phase * 0.5f)
+    val gap = (4f + 3f * pulse).dp.toPx()
+    val rim = smoothRectPath(Rect(-gap, -gap, size.width + gap, size.height + gap), corner + gap)
+    val innerGap = 1.dp.toPx()
+    val inner = smoothRectPath(
+        Rect(-innerGap, -innerGap, size.width + innerGap, size.height + innerGap),
+        corner + innerGap,
+    )
+    val brush = Brush.linearGradient(wash, start = Offset.Zero, end = Offset(size.width, size.height))
+    drawPath(rim, ink.copy(alpha = 0.04f + 0.05f * pulse), style = Stroke((26f + 8f * pulse).dp.toPx()))
+    drawPath(rim, brush, alpha = 0.14f + 0.10f * pulse, style = Stroke((14f + 4f * pulse).dp.toPx()))
+    drawPath(rim, brush, alpha = 0.60f + 0.30f * pulse, style = Stroke((5.5f + 1.5f * pulse).dp.toPx()))
+    drawPath(rim, Color.White.copy(alpha = 0.62f + 0.30f * pulse), style = Stroke(1.dp.toPx()))
+    drawPath(inner, ink.copy(alpha = 0.10f + 0.10f * pulse), style = Stroke(3.2.dp.toPx()))
+    drawPath(inner, Color.White.copy(alpha = 0.30f + 0.30f * pulse), style = Stroke(0.9.dp.toPx()))
+}
+
+/** Four corner flares that swell together, each a cross of two tapering rays over the rim. */
+private fun DrawScope.sparkleFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val gap = 6.dp.toPx()
+    val rim = smoothRectPath(Rect(-gap, -gap, size.width + gap, size.height + gap), corner + gap)
+    val wash = flowWash(if (spectrum.size == 1) listOf(spectrum[0], ink) else spectrum, phase)
+    val brush = Brush.linearGradient(wash, start = Offset.Zero, end = Offset(size.width, size.height))
+    drawPath(rim, ink.copy(alpha = 0.06f), style = Stroke(12.dp.toPx()))
+    drawPath(rim, brush, alpha = 0.85f, style = Stroke(2.4.dp.toPx()))
+    drawPath(rim, Color.White.copy(alpha = 0.55f), style = Stroke(0.7.dp.toPx()))
+    val glow = phase.coerceIn(0f, 1f)
+    val ray = (16f + 9f * glow).dp.toPx()
+    val corners = listOf(
+        Offset(-gap, -gap), Offset(size.width + gap, -gap),
+        Offset(size.width + gap, size.height + gap), Offset(-gap, size.height + gap),
+    )
+    val outX = listOf(-1f, 1f, 1f, -1f)
+    val outY = listOf(-1f, -1f, 1f, 1f)
+    for (index in corners.indices) {
+        val at = corners[index]
+        val colour = wash[index % wash.size]
+        drawCircle(colour.copy(alpha = 0.14f + 0.20f * glow), (7f + 3f * glow).dp.toPx(), at)
+        val horizontal = at + Offset(outX[index] * ray, 0f)
+        val vertical = at + Offset(0f, outY[index] * ray)
+        val inwardH = at - Offset(outX[index] * ray * 0.55f, 0f)
+        val inwardV = at - Offset(0f, outY[index] * ray * 0.55f)
+        drawLine(colour.copy(alpha = 0.22f + 0.28f * glow), inwardH, horizontal, (3.2f + 1.2f * glow).dp.toPx(), StrokeCap.Round)
+        drawLine(colour.copy(alpha = 0.22f + 0.28f * glow), inwardV, vertical, (3.2f + 1.2f * glow).dp.toPx(), StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.70f + 0.28f * glow), inwardH, horizontal, 1.1.dp.toPx(), StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.70f + 0.28f * glow), inwardV, vertical, 1.1.dp.toPx(), StrokeCap.Round)
+        drawCircle(Color.White.copy(alpha = 0.94f), 1.9.dp.toPx(), at)
+    }
+}
+
+/** Crackling bolts running each side of the rim; they re-crack rather than travel. */
+private fun DrawScope.voltageFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val gap = 7.dp.toPx()
+    val rim = smoothRectPath(Rect(-gap, -gap, size.width + gap, size.height + gap), corner + gap)
+    val wash = if (spectrum.size == 1) listOf(spectrum[0], ink) else spectrum
+    val brush = Brush.linearGradient(wash, start = Offset.Zero, end = Offset(size.width, size.height))
+    drawPath(rim, ink.copy(alpha = 0.05f), style = Stroke(15.dp.toPx()))
+    drawPath(rim, brush, alpha = 0.16f, style = Stroke(3.dp.toPx()))
+    val left = -gap
+    val top = -gap
+    val right = size.width + gap
+    val bottom = size.height + gap
+    val sides = listOf(
+        Offset(left + corner, top) to Offset(right - corner, top),
+        Offset(right, top + corner) to Offset(right, bottom - corner),
+        Offset(right - corner, bottom) to Offset(left + corner, bottom),
+        Offset(left, bottom - corner) to Offset(left, top + corner),
+    )
+    for ((index, side) in sides.withIndex()) {
+        val colour = wash[index % wash.size]
+        val bolt = lightning(side.first, side.second, 2.6.dp.toPx(), phase * 41f + index * 13f)
+        drawPath(bolt, colour.copy(alpha = 0.28f), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(bolt, brush, alpha = 0.88f, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(bolt, Color.White.copy(alpha = 0.86f), style = Stroke(0.8.dp.toPx(), cap = StrokeCap.Round))
+    }
+}
+
+/** Embers flying off the rim and fading, over a bright hairline; the fireworks of the set. */
+private fun DrawScope.bloomFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val gap = 6.dp.toPx()
+    val rim = smoothRectPath(Rect(-gap, -gap, size.width + gap, size.height + gap), corner + gap)
+    val wash = if (spectrum.size == 1) listOf(spectrum[0], ink) else spectrum
+    val brush = Brush.linearGradient(wash, start = Offset.Zero, end = Offset(size.width, size.height))
+    drawPath(rim, ink.copy(alpha = 0.07f), style = Stroke(14.dp.toPx()))
+    drawPath(rim, brush, alpha = 0.58f, style = Stroke(2.2.dp.toPx()))
+    drawPath(rim, Color.White.copy(alpha = 0.45f), style = Stroke(0.7.dp.toPx()))
+    val measure = android.graphics.PathMeasure(rim.asAndroidPath(), false)
+    val centre = Offset(size.width / 2f, size.height / 2f)
+    val sparks = 26
+    for (i in 0 until sparks) {
+        val life = ((phase + i.toFloat() / sparks) % 1f + 1f) % 1f
+        val point = rimPoint(measure, i.toFloat() / sparks)
+        val away = point - centre
+        val length = away.getDistance()
+        if (length < 1f) continue
+        val at = point + away / length * (life * 9.dp.toPx())
+        val fade = 1f - life
+        val colour = wash[i % wash.size]
+        drawCircle(colour.copy(alpha = 0.55f * fade), (2.2f - 1.2f * life).dp.toPx(), at)
+        if (i % 2 == 0) drawCircle(Color.White.copy(alpha = 0.70f * fade), (0.9f - 0.5f * life).dp.toPx(), at)
+    }
+}
+
+/** A whole rim revolving through the palette, with one white glint riding the colours. */
+private fun DrawScope.spectrumFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val gap = 7.dp.toPx()
+    val rim = smoothRectPath(Rect(-gap, -gap, size.width + gap, size.height + gap), corner + gap)
+    val wash = flowWash(if (spectrum.size == 1) listOf(spectrum[0], ink) else spectrum, phase)
+    val closed = wash + wash.first()
+    val brush = Brush.sweepGradient(closed, center = Offset(size.width / 2f, size.height / 2f))
+    drawPath(rim, ink.copy(alpha = 0.08f), style = Stroke(18.dp.toPx()))
+    drawPath(rim, brush, alpha = 0.22f, style = Stroke(9.dp.toPx()))
+    drawPath(rim, brush, alpha = 0.96f, style = Stroke(3.4.dp.toPx()))
+    drawPath(rim, Color.White.copy(alpha = 0.50f), style = Stroke(0.8.dp.toPx()))
+    val glint = rimLoopSection(rim, phase, 0.18f)
+    drawPath(glint, Color.White.copy(alpha = 0.20f), style = Stroke(12.dp.toPx(), cap = StrokeCap.Round))
+    drawPath(glint, Color.White.copy(alpha = 0.90f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
 }
 
 private fun GraphicsLayerScope.zoom(scale: Float) {

@@ -1,6 +1,27 @@
 {
   "releases": [
     {
+      "v": "0.64",
+      "zh": [
+        "个性化页新增六个焦点样式：星云流彩、光环呼吸、四角星芒、电光脉冲、花火飞散、幻彩流转",
+        "六个样式全部是纯画布绘制——渐变色带、呼吸光晕、四角星芒、锯齿电光、飞散火星、旋转色轮，不用模糊蒙版和离屏图层，低端 GPU 也扛得住",
+        "焦点颜色新增六款七彩：赛博青紫、樱粉霞光、霜蓝冰晶、银河紫蓝、霓虹玫粉、极光流火，可与任意样式自由组合",
+        "原有十款样式与十七款配色原样保留，个性化页里的排列顺序、名称和提示文案一并补齐",
+        "VIDAA_TV 实测：六个新样式静置帧中位 24.8–26.5 ms、GPU 10.2–10.5 ms，与下划光条持平；0.63 与 0.64 的静置、滚动、网格三项全部一致，没有性能下降",
+        "新增 ADB 调参入口：--es focus_style <key>、--ei focus_accent <n>，focus_accent 传 auto 还原跟随主题",
+        "版本号 0.64（versionCode 241）"
+      ],
+      "en": [
+        "Six new focus styles on the Personalize page: Nebula Drift, Soft Halo, Star Flare, Voltage, Firework and Spectrum Wheel",
+        "All six are plain canvas drawing - a drifting gradient band, a breathing halo, four-point stars, jagged bolts, flying sparks and a spinning colour wheel - with no blur masks or offscreen layers, so a weak GPU still keeps up",
+        "Six new seven-hue focus accents: cyber, sakura, frost, galaxy, neon pink and aurora fire, free to combine with any style",
+        "The ten existing styles and seventeen existing accents are untouched, and the list order, names and hints on the Personalize page are filled in for both languages",
+        "VIDAA_TV run: the six new styles hold 24.8-26.5 ms median frame and 10.2-10.5 ms GPU, level with the underline bar; 0.63 and 0.64 match on idle, row scrolling and grid hold, with no slowdown",
+        "New ADB hooks: --es focus_style <key> and --ei focus_accent <n>; pass auto to focus_accent to go back to the theme colour",
+        "Version 0.64 (versionCode 241)"
+      ]
+    },
+    {
       "v": "0.63",
       "zh": [
         "七彩斑斓主题下，个性化页面里当前项所在那一栏的底色改为七彩渐变，不再固定显示紫色",

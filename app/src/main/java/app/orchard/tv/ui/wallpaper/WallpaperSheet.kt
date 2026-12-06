@@ -712,6 +712,12 @@ fun WallpaperSheet(
                             FocusStyle.Ripple to R.string.st_focus_ripple,
                             FocusStyle.Prism to R.string.st_focus_prism,
                             FocusStyle.Wave to R.string.st_focus_wave,
+                            FocusStyle.Nebula to R.string.st_focus_nebula,
+                            FocusStyle.Halo to R.string.st_focus_halo,
+                            FocusStyle.Sparkle to R.string.st_focus_sparkle,
+                            FocusStyle.Voltage to R.string.st_focus_voltage,
+                            FocusStyle.Bloom to R.string.st_focus_bloom,
+                            FocusStyle.Spectrum to R.string.st_focus_spectrum,
                         ),
                         AerialSettings.focusStyle, AerialSettings::chooseFocusStyle, first = true,
                         compact = true, perLine = 4,
@@ -727,6 +733,12 @@ fun WallpaperSheet(
                                     FocusStyle.Ripple -> R.string.st_focus_ripple_hint
                                     FocusStyle.Prism -> R.string.st_focus_prism_hint
                                     FocusStyle.Wave -> R.string.st_focus_wave_hint
+                                    FocusStyle.Nebula -> R.string.st_focus_nebula_hint
+                                    FocusStyle.Halo -> R.string.st_focus_halo_hint
+                                    FocusStyle.Sparkle -> R.string.st_focus_sparkle_hint
+                                    FocusStyle.Voltage -> R.string.st_focus_voltage_hint
+                                    FocusStyle.Bloom -> R.string.st_focus_bloom_hint
+                                    FocusStyle.Spectrum -> R.string.st_focus_spectrum_hint
                                     else -> R.string.st_focus_underline_hint
                                 },
                             )
@@ -752,6 +764,12 @@ fun WallpaperSheet(
                             AerialSettings.FOCUS_AURORA to R.string.st_focus_accent_aurora,
                             AerialSettings.FOCUS_CANDY to R.string.st_focus_accent_candy,
                             AerialSettings.FOCUS_RAINBOW to R.string.st_focus_accent_rainbow,
+                            AerialSettings.FOCUS_CYBER to R.string.st_focus_accent_cyber,
+                            AerialSettings.FOCUS_SAKURA to R.string.st_focus_accent_sakura,
+                            AerialSettings.FOCUS_FROST to R.string.st_focus_accent_frost,
+                            AerialSettings.FOCUS_GALAXY to R.string.st_focus_accent_galaxy,
+                            AerialSettings.FOCUS_NEON_PINK to R.string.st_focus_accent_neon_pink,
+                            AerialSettings.FOCUS_AURORA_FIRE to R.string.st_focus_accent_aurora_fire,
                         ),
                         AerialSettings.focusAccent, AerialSettings::chooseFocusAccent,
                         compact = true, perLine = 4,
@@ -773,6 +791,12 @@ fun WallpaperSheet(
                             AerialSettings.FOCUS_AURORA to Brush.horizontalGradient(listOf(Color(0xFF52FFD4), Color(0xFF42CFFF), Color(0xFF7A7FFF), Color(0xFFD56CFF))),
                             AerialSettings.FOCUS_CANDY to Brush.horizontalGradient(listOf(Color(0xFFFF70B7), Color(0xFFFFBA6B), Color(0xFFFFF178), Color(0xFF70FFD1))),
                             AerialSettings.FOCUS_RAINBOW to Brush.horizontalGradient(listOf(Color(0xFFFF5D70), Color(0xFFFF9E58), Color(0xFFFFF178), Color(0xFF4CFFA8), Color(0xFF42CFFF), Color(0xFF8B5CFF), Color(0xFFFF4FD8))),
+                            AerialSettings.FOCUS_CYBER to Brush.horizontalGradient(listOf(Color(0xFF00F5FF), Color(0xFF6E5CFF), Color(0xFFFF3DDC))),
+                            AerialSettings.FOCUS_SAKURA to Brush.horizontalGradient(listOf(Color(0xFFFF6FB5), Color(0xFFFF9E58), Color(0xFFFFE27A))),
+                            AerialSettings.FOCUS_FROST to Brush.horizontalGradient(listOf(Color(0xFFEAF9FF), Color(0xFF8FD8FF), Color(0xFF3AC6FF))),
+                            AerialSettings.FOCUS_GALAXY to Brush.horizontalGradient(listOf(Color(0xFF7A3CFF), Color(0xFF3D7BFF), Color(0xFFFF4FB8))),
+                            AerialSettings.FOCUS_NEON_PINK to Brush.horizontalGradient(listOf(Color(0xFFFF2D95), Color(0xFFFF6FB5), Color(0xFFFFC2E6))),
+                            AerialSettings.FOCUS_AURORA_FIRE to Brush.horizontalGradient(listOf(Color(0xFF52FFD4), Color(0xFF42CFFF), Color(0xFFFF9E58), Color(0xFFFF5D70))),
                         ),
                     )
                 }

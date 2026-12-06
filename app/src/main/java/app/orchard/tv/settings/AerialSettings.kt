@@ -21,7 +21,9 @@ import java.security.MessageDigest
 enum class FocusStyle(val key: String) {
     Underline("underline"), Sweep("sweep"), Crystal("crystal"), Particles("particles"),
     Neon("neon"), Aurora("aurora"), Pulse("pulse"), Corners("corners"),
-    Comet("comet"), Ripple("ripple"), Prism("prism"), Wave("wave");
+    Comet("comet"), Ripple("ripple"), Prism("prism"), Wave("wave"),
+    Nebula("nebula"), Halo("halo"), Sparkle("sparkle"), Voltage("voltage"),
+    Bloom("bloom"), Spectrum("spectrum");
 
     companion object {
         // Sweep and Crystal were retired in 0.58; migrate their saved keys instead of leaving an
@@ -243,8 +245,14 @@ object AerialSettings {
     const val FOCUS_AURORA = 14
     const val FOCUS_CANDY = 15
     const val FOCUS_RAINBOW = 16
+    const val FOCUS_CYBER = 17
+    const val FOCUS_SAKURA = 18
+    const val FOCUS_FROST = 19
+    const val FOCUS_GALAXY = 20
+    const val FOCUS_NEON_PINK = 21
+    const val FOCUS_AURORA_FIRE = 22
 
-    val focusAccents = FOCUS_PASTEL..FOCUS_RAINBOW
+    val focusAccents = FOCUS_PASTEL..FOCUS_AURORA_FIRE
 
     fun chooseFocusAccent(style: Int) {
         val chosen = style.takeIf { it in focusAccents } ?: FOCUS_PASTEL

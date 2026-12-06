@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import app.orchard.tv.apps.TileSheet
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.FocusStyle
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.Effects
 import app.orchard.tv.system.DeviceProfile
@@ -143,6 +144,19 @@ class ConfigReceiver : BroadcastReceiver() {
         if (intent.hasExtra("home_columns")) {
             AerialSettings.init(context)
             AerialSettings.chooseHomeColumns(intent.getIntExtra("home_columns", 5))
+        }
+        // ... --es focus_style <key> / --ei focus_accent <n>   (handy when measuring one
+        //     style at a time over ADB; --es focus_accent auto goes back to the theme's)
+        if (intent.extras?.get("focus_style") is String) {
+            AerialSettings.init(context)
+            AerialSettings.chooseFocusStyle(FocusStyle.of(intent.getStringExtra("focus_style")))
+        }
+        if (intent.extras?.get("focus_accent") is String) {
+            AerialSettings.init(context)
+            AerialSettings.chooseFocusAccent(AerialSettings.FOCUS_PASTEL)
+        } else if (intent.hasExtra("focus_accent")) {
+            AerialSettings.init(context)
+            AerialSettings.chooseFocusAccent(intent.getIntExtra("focus_accent", AerialSettings.focusAccent))
         }
         // ... --ez diag true / --ez mode_switch false / --ez soft_layer true   (see DiagLog;
         //                                 the last two apply the next time Home starts)

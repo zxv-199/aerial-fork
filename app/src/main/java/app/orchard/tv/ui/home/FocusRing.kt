@@ -97,10 +97,20 @@ internal object FocusInk {
         Color(0xFFFF5D70), Color(0xFFFF9E58), Color(0xFFFFF178), Color(0xFF4CFFA8),
         Color(0xFF42CFFF), Color(0xFF8B5CFF), Color(0xFFFF4FD8),
     )
+    private val cyber = listOf(Color(0xFF00F5FF), Color(0xFF6E5CFF), Color(0xFFFF3DDC))
+    private val sakura = listOf(Color(0xFFFF6FB5), Color(0xFFFF9E58), Color(0xFFFFE27A))
+    private val frost = listOf(Color(0xFFEAF9FF), Color(0xFF8FD8FF), Color(0xFF3AC6FF))
+    private val galaxy = listOf(Color(0xFF7A3CFF), Color(0xFF3D7BFF), Color(0xFFFF4FB8))
+    private val neonPink = listOf(Color(0xFFFF2D95), Color(0xFFFF6FB5), Color(0xFFFFC2E6))
+    private val auroraFire = listOf(
+        Color(0xFF52FFD4), Color(0xFF42CFFF), Color(0xFFFF9E58), Color(0xFFFF5D70),
+    )
     private val glowingAccents = setOf(
         AerialSettings.FOCUS_PASTEL, AerialSettings.FOCUS_NEON, AerialSettings.FOCUS_CYAN,
         AerialSettings.FOCUS_MAGENTA, AerialSettings.FOCUS_LIME, AerialSettings.FOCUS_LASER,
         AerialSettings.FOCUS_AURORA, AerialSettings.FOCUS_CANDY, AerialSettings.FOCUS_RAINBOW,
+        AerialSettings.FOCUS_CYBER, AerialSettings.FOCUS_SAKURA, AerialSettings.FOCUS_FROST,
+        AerialSettings.FOCUS_GALAXY, AerialSettings.FOCUS_NEON_PINK, AerialSettings.FOCUS_AURORA_FIRE,
     )
     // Solid accents are immutable too. Keep their tiny lists instead of allocating them again in
     // every focus draw; quick navigation can ask for these several times in one frame.
@@ -128,6 +138,12 @@ internal object FocusInk {
         AerialSettings.FOCUS_AURORA -> Color(0xFF65DFFF)
         AerialSettings.FOCUS_CANDY -> Color(0xFFFF9E9E)
         AerialSettings.FOCUS_RAINBOW -> Color(0xFF8BDFFF)
+        AerialSettings.FOCUS_CYBER -> Color(0xFF35E7FF)
+        AerialSettings.FOCUS_SAKURA -> Color(0xFFFF8FC4)
+        AerialSettings.FOCUS_FROST -> Color(0xFFBFEFFF)
+        AerialSettings.FOCUS_GALAXY -> Color(0xFF7A6BFF)
+        AerialSettings.FOCUS_NEON_PINK -> Color(0xFFFF3D9E)
+        AerialSettings.FOCUS_AURORA_FIRE -> Color(0xFFFF8A5C)
         else -> Color(0xFFEFC6FF)
     }
 
@@ -137,6 +153,12 @@ internal object FocusInk {
         AerialSettings.FOCUS_AURORA -> aurora
         AerialSettings.FOCUS_CANDY -> candy
         AerialSettings.FOCUS_RAINBOW -> rainbow
+        AerialSettings.FOCUS_CYBER -> cyber
+        AerialSettings.FOCUS_SAKURA -> sakura
+        AerialSettings.FOCUS_FROST -> frost
+        AerialSettings.FOCUS_GALAXY -> galaxy
+        AerialSettings.FOCUS_NEON_PINK -> neonPink
+        AerialSettings.FOCUS_AURORA_FIRE -> auroraFire
         else -> solidPalettes.getOrPut(style) { listOf(color(style)) }
     }
 
@@ -146,6 +168,12 @@ internal object FocusInk {
         AerialSettings.FOCUS_AURORA -> aurora
         AerialSettings.FOCUS_CANDY -> candy
         AerialSettings.FOCUS_RAINBOW -> rainbow
+        AerialSettings.FOCUS_CYBER -> cyber
+        AerialSettings.FOCUS_SAKURA -> sakura
+        AerialSettings.FOCUS_FROST -> frost
+        AerialSettings.FOCUS_GALAXY -> galaxy
+        AerialSettings.FOCUS_NEON_PINK -> neonPink
+        AerialSettings.FOCUS_AURORA_FIRE -> auroraFire
         else -> solidStops.getOrPut(style) {
             val ink = color(style)
             listOf(Color.Transparent, ink, ink, Color.Transparent)
