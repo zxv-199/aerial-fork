@@ -1351,6 +1351,16 @@ private fun darkened(src: ImageBitmap, alpha: Float): ImageBitmap {
     return out.asImageBitmap()
 }
 
+/** The glass clock's card in pixels: fixed for a density, so the draw lambda allocates nothing. */
+private class GlassCard(
+    val corner: Float,
+    val padX: Float,
+    val padY: Float,
+    val growW: Float,
+    val growH: Float,
+    val stroke: Stroke,
+)
+
 /**
  * The large clock, as on the lock screen: the date (in Chinese, with the lunar one) over the time
  * in heavy digits, and under it the weather, the city it is for (issue #59) and today's high and
@@ -1379,22 +1389,31 @@ fun ShelfClock(
     // on a dark card, or drop the weight and the shadow altogether.
     val style = AerialSettings.clockStyle
     val neon = style == AerialSettings.CLOCK_STYLE_NEON
+    val accent = Palette.Accent
     // Neon keeps the digits white-hot and puts the colour in the halo: a sign, not a filter.
     val ink = Color.White.copy(alpha = 0.98f)
-    val shadow = when (style) {
-        AerialSettings.CLOCK_STYLE_MINIMAL -> null
-        AerialSettings.CLOCK_STYLE_NEON -> Shadow(Palette.Accent.copy(alpha = 0.9f), Offset.Zero, blurRadius = 36f)
-        else -> Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 2f), blurRadius = 20f)
+    // Held per style: the clock recomposes every second, and a new Shadow or TextStyle each time is
+    // churn the renderer pays for on the biggest text on screen.
+    val shadow = remember(style, accent) {
+        when (style) {
+            AerialSettings.CLOCK_STYLE_MINIMAL -> null
+            AerialSettings.CLOCK_STYLE_NEON -> Shadow(accent.copy(alpha = 0.95f), Offset.Zero, blurRadius = 20f)
+            else -> Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 2f), blurRadius = 20f)
+        }
     }
-    val timeStyle = if (style == AerialSettings.CLOCK_STYLE_MINIMAL) {
-        Type.Clock.copy(color = ink, shadow = null, fontWeight = FontWeight.W300)
-    } else {
-        Type.Clock.copy(color = ink, shadow = shadow)
+    val timeStyle = remember(style, ink, shadow) {
+        if (style == AerialSettings.CLOCK_STYLE_MINIMAL) {
+            Type.Clock.copy(color = ink, shadow = null, fontWeight = FontWeight.W300)
+        } else {
+            Type.Clock.copy(color = ink, shadow = shadow)
+        }
     }
     // The date and the weather keep to white even when the digits are tinted: three glowing lines
     // read as a sign, not a clock.
     val subInk = if (neon) Color.White.copy(alpha = 0.92f) else ink
-    val subShadow = if (style == AerialSettings.CLOCK_STYLE_MINIMAL) null else Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 2f), blurRadius = 20f)
+    val subShadow = if (style == AerialSettings.CLOCK_STYLE_MINIMAL) null else remember {
+        Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 2f), blurRadius = 20f)
+    }
     // The Chinese calendar's date and the weather's details in white too, only lighter in weight:
     // dimmed, they faded into an unshaded film (the owner, Xiaomi MiTV-MFTR0).
     val second = SpanStyle(fontWeight = FontWeight.W500)
@@ -1416,15 +1435,23 @@ fun ShelfClock(
         compositingStrategy = CompositingStrategy.ModulateAlpha
     }
     val glass = style == AerialSettings.CLOCK_STYLE_GLASS
+    // The glass card's geometry in pixels, worked out once per density rather than on every frame
+    // of the film playing under it. The drawing itself is unchanged.
+    val density = LocalDensity.current
+    val card = remember(density) {
+        with(density) {
+            GlassCard(26.dp.toPx(), 22.dp.toPx(), 16.dp.toPx(), 44.dp.toPx(), 32.dp.toPx(), Stroke(1.dp.toPx()))
+        }
+    }
     Column(
         modifier.then(
             if (glass) {
                 Modifier.drawBehind {
-                    val corner = CornerRadius(26.dp.toPx())
-                    val at = Offset(-22.dp.toPx(), -16.dp.toPx())
-                    val box = Size(size.width + 44.dp.toPx(), size.height + 32.dp.toPx())
+                    val at = Offset(-card.padX, -card.padY)
+                    val box = Size(size.width + card.growW, size.height + card.growH)
+                    val corner = CornerRadius(card.corner)
                     drawRoundRect(Color.Black.copy(alpha = 0.32f), at, box, corner)
-                    drawRoundRect(Color.White.copy(alpha = 0.12f), at, box, corner, style = Stroke(1.dp.toPx()))
+                    drawRoundRect(Color.White.copy(alpha = 0.12f), at, box, corner, style = card.stroke)
                 }
             } else {
                 Modifier
@@ -1433,27 +1460,46 @@ fun ShelfClock(
         horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
     ) {
         // On a TV set to Chinese, the Chinese calendar's date follows, as on the iPhone's lock screen.
-        val lunar = if (Locale.getDefault().language == "zh") Lunar.text(now.toLocalDate()) else null
+        // The date line changes with the day, not with the second: held, so a tick of the clock
+        // does not build it and its lunar text again.
+        val day = now.toLocalDate()
+        val lunar = remember(day) { if (Locale.getDefault().language == "zh") Lunar.text(day) else null }
+        val dateLabel = dateText(now)
+        val dateLine = remember(day, lunar, dateLabel) {
+            buildAnnotatedString {
+                append(dateLabel)
+                if (lunar != null) withStyle(second) { append("  $lunar") }
+            }
+        }
+        val dateStyle = remember(subInk, subShadow) { Type.ClockDate.copy(color = subInk, shadow = subShadow) }
         if (showTime) {
             BasicText(
-                buildAnnotatedString {
-                    append(dateText(now))
-                    if (lunar != null) withStyle(second) { append("  $lunar") }
-                },
-                style = Type.ClockDate.copy(color = subInk, shadow = subShadow),
+                dateLine,
+                style = dateStyle,
                 modifier = aside.capBox(Type.ClockDate.fontSize),
             )
             val context = LocalContext.current
             val softDigits = remember { DiagLog.softClock(context) }
-            var timeLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+            val timeLayout = remember { mutableStateOf<TextLayoutResult?>(null) }
+            // The time reads the same within a minute: held with its modifier and its layout hook,
+            // so a tick that only moves the seconds leaves the biggest text on screen alone
+            // instead of measuring and drawing it again. The saver's progress is read inside the
+            // lambda, so one held reference follows the animation.
+            val saverProgress = remember { toSaver }
+            val timeModifier = remember(softDigits, drift, saverProgress) {
+                Modifier.padding(top = 16.dp)
+                    .toSaverClock(saverProgress, Type.Clock.fontSize, 0.dp, drift)
+                    .capBox(Type.Clock.fontSize)
+                    .then(if (softDigits) Modifier.softwareText({ timeLayout.value }, saverProgress) else Modifier)
+            }
+            val onTimeLayout = remember {
+                { layout: TextLayoutResult -> timeLayout.value = layout }
+            }
             BasicText(
                 timeText(now),
                 style = timeStyle,
-                modifier = Modifier.padding(top = 16.dp)
-                    .toSaverClock(toSaver, Type.Clock.fontSize, 0.dp, drift)
-                    .capBox(Type.Clock.fontSize)
-                    .then(if (softDigits) Modifier.softwareText({ timeLayout }, toSaver) else Modifier),
-                onTextLayout = { timeLayout = it },
+                modifier = timeModifier,
+                onTextLayout = onTimeLayout,
             )
         }
         val atMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -1461,16 +1507,23 @@ fun ShelfClock(
             val place = Weather.place?.takeIf { it.length <= 12 }
             val range = if (w.high != null && w.low != null) stringResource(R.string.weather_high_low, w.high, w.low) else null
             val age = Weather.hoursOld(w, atMs)?.let { stringResource(R.string.weather_hours_ago, it) }
-            val detail = listOfNotNull(place, stringResource(conditionName(w.kind)), range, age).joinToString(" · ")
+            val condition = stringResource(conditionName(w.kind))
+            // The same three lines as before, built when the weather changes rather than on each
+            // tick of the clock.
+            val detail = remember(w, place, condition, range, age) {
+                listOfNotNull(place, condition, range, age).joinToString(" · ")
+            }
+            val temperature = stringResource(R.string.weather_temperature, w.celsius)
+            val weatherLine = remember(temperature, detail) {
+                buildAnnotatedString {
+                    append(temperature)
+                    withStyle(second) { append("  $detail") }
+                }
+            }
+            val detailStyle = remember(subInk, subShadow) { Type.ClockDetail.copy(color = subInk, shadow = subShadow) }
             Row(aside.padding(top = 18.dp).capBox(Type.ClockDetail.fontSize), verticalAlignment = Alignment.CenterVertically) {
                 GlyphIcon(glyphFor(w), Color.White, 18.dp, Modifier.padding(end = 7.dp))
-                BasicText(
-                    buildAnnotatedString {
-                        append(stringResource(R.string.weather_temperature, w.celsius))
-                        withStyle(second) { append("  $detail") }
-                    },
-                    style = Type.ClockDetail.copy(color = subInk, shadow = subShadow),
-                )
+                BasicText(weatherLine, style = detailStyle)
             }
         }
     }
