@@ -213,6 +213,7 @@
     <string name="st_icon_porcelain">瓷白</string>
     <string name="st_icon_carbon">碳黑</string>
     <string name="st_icon_crystal">水晶立体</string>
+    <string name="st_icon_float">悬浮立体</string>
     <string name="st_status_and_clock">Status &amp; clock</string>
     <string name="st_status_detailed">Detailed status</string>
     <string name="st_status_detailed_hint">Shows VPN and used memory in the status line.</string>
@@ -427,6 +428,13 @@
     <string name="st_focus_voltage">Voltage</string>
     <string name="st_focus_bloom">Firework</string>
     <string name="st_focus_spectrum">Spectrum Wheel</string>
+    <string name="st_focus_holo">Hologram</string>
+    <string name="st_focus_radar">Radar Sweep</string>
+    <string name="st_focus_hex">Hex Shield</string>
+    <string name="st_focus_orbit">Orbit Rings</string>
+    <string name="st_focus_glitch">Glitch</string>
+    <string name="st_focus_singularity">Singularity</string>
+    <string name="st_focus_circuit">Circuit Pulse</string>
     <string name="st_focus_underline_hint">A soft light bar beneath the selected app.</string>
     <string name="st_focus_sweep_hint">A bright segment repeatedly scans from left to right along the bottom rail.</string>
     <string name="st_focus_crystal_hint">A near-white transparent crystal wall, inner and outer contours and restrained cyan-violet refraction create clear polished glass.</string>
@@ -445,6 +453,13 @@
     <string name="st_focus_voltage_hint">Crackling bolts run the four sides of the rim and re-crack at every beat, white-hot inside coloured glow.</string>
     <string name="st_focus_bloom_hint">Embers fly off the rim, fade in the dark and keep bursting, with a bright hairline holding the shape.</string>
     <string name="st_focus_spectrum_hint">The whole rim revolves through the palette as one rainbow wheel, with a white glint riding the colours.</string>
+    <string name="st_focus_holo_hint">The whole card reads as a hologram: a hairline grid and drifting bands, one bright scan line crossing it, and the projector\'s clamps at the corners.</string>
+    <string name="st_focus_radar_hint">A radar sweep turning from the card\'s centre, its trailing wedge lighting range rings and picking out blips.</string>
+    <string name="st_focus_hex_hint">A hex energy shield that gathers inward from the four edges, cell by cell, with emitters breathing at the corners.</string>
+    <string name="st_focus_orbit_hint">Three tilted orbits sail around the card, each star trailing light — the one style with depth outside the tile.</string>
+    <string name="st_focus_glitch_hint">A signal that keeps slipping: red and cyan edges pull apart, and short bursts of torn slices flicker across the card.</string>
+    <string name="st_focus_singularity_hint">A fine white horizon ring inside the card, with three accretion arcs turning against each other like a black hole\'s edge.</string>
+    <string name="st_focus_circuit_hint">Glowing circuit traces in from all four edges, pads at every bend, and pulses running the copper.</string>
     <string name="st_focus_accent">Focus Colour</string>
     <string name="st_focus_accent_hint">Colours the app light marks independently of the status bar accent.</string>
     <string name="st_focus_accent_pastel">Pastel Glow</string>

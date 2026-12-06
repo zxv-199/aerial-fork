@@ -23,7 +23,9 @@ enum class FocusStyle(val key: String) {
     Neon("neon"), Aurora("aurora"), Pulse("pulse"), Corners("corners"),
     Comet("comet"), Ripple("ripple"), Prism("prism"), Wave("wave"),
     Nebula("nebula"), Halo("halo"), Sparkle("sparkle"), Voltage("voltage"),
-    Bloom("bloom"), Spectrum("spectrum");
+    Bloom("bloom"), Spectrum("spectrum"), Holo("holo"), Radar("radar"),
+    Hex("hex"), Orbit("orbit"), Glitch("glitch"), Singularity("singularity"),
+    Circuit("circuit");
 
     companion object {
         // Sweep and Crystal were retired in 0.58; migrate their saved keys instead of leaving an
@@ -438,7 +440,8 @@ object AerialSettings {
     const val ICON_PORCELAIN = 4
     const val ICON_CARBON = 5
     const val ICON_CRYSTAL = 6
-    val iconStyles = listOf(ICON_NATIVE, ICON_ROUNDED, ICON_NEON, ICON_PORCELAIN, ICON_CRYSTAL)
+    const val ICON_FLOAT = 7
+    val iconStyles = listOf(ICON_NATIVE, ICON_ROUNDED, ICON_NEON, ICON_PORCELAIN, ICON_CRYSTAL, ICON_FLOAT)
     var iconStyle by mutableIntStateOf(ICON_NATIVE); private set
 
     /** Compact status icons by default; Detailed brings back names, place and free memory. */

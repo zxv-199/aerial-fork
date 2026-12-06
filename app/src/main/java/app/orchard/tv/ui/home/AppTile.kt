@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -128,8 +129,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.roundToInt
 
@@ -166,6 +170,7 @@ private fun tileCorner(style: Int): Dp = when (style) {
     AerialSettings.ICON_PORCELAIN -> 20.dp
     AerialSettings.ICON_CARBON -> 14.dp
     AerialSettings.ICON_CRYSTAL -> 25.dp
+    AerialSettings.ICON_FLOAT -> 22.dp
     else -> Corner
 }
 
@@ -193,7 +198,9 @@ private val ScanFocusStyles = setOf(
     FocusStyle.Sweep, FocusStyle.Particles, FocusStyle.Aurora, FocusStyle.Pulse, FocusStyle.Corners,
     FocusStyle.Comet, FocusStyle.Ripple, FocusStyle.Prism, FocusStyle.Wave,
     FocusStyle.Nebula, FocusStyle.Halo, FocusStyle.Sparkle, FocusStyle.Voltage,
-    FocusStyle.Bloom, FocusStyle.Spectrum,
+    FocusStyle.Bloom, FocusStyle.Spectrum, FocusStyle.Holo, FocusStyle.Radar,
+    FocusStyle.Hex, FocusStyle.Orbit, FocusStyle.Glitch, FocusStyle.Singularity,
+    FocusStyle.Circuit,
 )
 
 /** The styles whose one motion reads better turning over at each end than restarting. */
@@ -330,6 +337,13 @@ fun AppTile(
                         FocusStyle.Voltage -> 900
                         FocusStyle.Bloom -> 3200
                         FocusStyle.Spectrum -> 5400
+                        FocusStyle.Holo -> 2600
+                        FocusStyle.Radar -> 2800
+                        FocusStyle.Hex -> 2400
+                        FocusStyle.Orbit -> 5200
+                        FocusStyle.Glitch -> 2200
+                        FocusStyle.Singularity -> 4600
+                        FocusStyle.Circuit -> 3000
                         else -> 5200
                     },
                     easing = if (focusStyle in SineFocusStyles) SineEasing else LinearEasing,
@@ -562,6 +576,26 @@ fun AppTile(
                     TileFaces.version
                     // Lite: no sheen (a shader per frame) and no parallax on the focused tile.
                     val lite = AerialSettings.lite
+                    if (iconStyle == AerialSettings.ICON_FLOAT) {
+                        // The slab hangs above the plate: a soft shadow well under it, then the dark
+                        // wall of its underside, which its own bright lip sits on top of.
+                        val liftGap = 5.dp.toPx()
+                        drawOval(
+                            Brush.radialGradient(
+                                listOf(Color.Black.copy(alpha = 0.34f), Color.Transparent),
+                                center = Offset(size.width / 2f, size.height + liftGap * 0.4f),
+                                radius = size.width * 0.54f,
+                            ),
+                            topLeft = Offset(size.width * 0.05f, size.height - liftGap * 1.1f),
+                            size = Size(size.width * 0.90f, liftGap * 3.4f),
+                        )
+                        drawRoundRect(
+                            Color(0xFF05070A).copy(alpha = 0.52f),
+                            topLeft = Offset(size.width * 0.035f, size.height - liftGap),
+                            size = Size(size.width * 0.93f, liftGap * 2.2f),
+                            cornerRadius = CornerRadius(iconCorner.toPx(), iconCorner.toPx()),
+                        )
+                    }
                     scale(size.width / pw, size.height / ph, pivot = Offset.Zero) {
                         // Crystal 3D is a finish over the original artwork, never a replacement for it.
                         // Keeping the app's own colours and logo is what makes it recognizable.
@@ -612,7 +646,34 @@ fun AppTile(
                             )
                         }
                     }
-                    if (lift > 0.01f && !lite && iconStyle != AerialSettings.ICON_CRYSTAL) {
+                    if (iconStyle == AerialSettings.ICON_FLOAT) {
+                        // Bevels of a thick slab: lit on the top lip, in shade along the bottom,
+                        // with one hair of bounced light under it. Static: no shader per frame.
+                        val gap = 0.6.dp.toPx()
+                        val top = Offset(gap, gap)
+                        val area = Size(size.width - gap * 2f, size.height - gap * 2f)
+                        val radius = CornerRadius((tileCorner(iconStyle).toPx() - gap).coerceAtLeast(1f))
+                        drawRoundRect(
+                            Brush.verticalGradient(
+                                0f to Color.White.copy(alpha = 0.50f),
+                                0.06f to Color.White.copy(alpha = 0.05f),
+                                0.88f to Color.Transparent,
+                                1f to Color.Black.copy(alpha = 0.26f),
+                            ),
+                            topLeft = top, size = area, cornerRadius = radius,
+                            style = Stroke(1.3.dp.toPx()),
+                        )
+                        drawRoundRect(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.86f to Color.Transparent,
+                                1f to Color.White.copy(alpha = 0.34f),
+                            ),
+                            topLeft = top, size = area, cornerRadius = radius,
+                            style = Stroke(0.9.dp.toPx()),
+                        )
+                    }
+                    if (lift > 0.01f && !lite && iconStyle != AerialSettings.ICON_CRYSTAL && iconStyle != AerialSettings.ICON_FLOAT) {
                         // Light from above: a soft sheen across the top, brighter where the tile leans toward it.
                         val glintX = size.width * (0.3f + leanY.value / 7f * 0.25f)
                         val glint = RadialGradient(
@@ -622,7 +683,7 @@ fun AppTile(
                         drawRect(ShaderBrush(ComposeShader(glint, shape, PorterDuff.Mode.DST_IN)), blendMode = BlendMode.Screen)
                     }
                     // A focused tile's rim catches a little more light.
-                    if (lift > 0.01f && iconStyle != AerialSettings.ICON_CRYSTAL) drawImage(rim, dstSize = full, alpha = 0.08f * lift)
+                    if (lift > 0.01f && iconStyle != AerialSettings.ICON_CRYSTAL && iconStyle != AerialSettings.ICON_FLOAT) drawImage(rim, dstSize = full, alpha = 0.08f * lift)
 
                     // App icon finishes: the artwork is untouched, only its silhouette and surface.
                     if (iconStyle != AerialSettings.ICON_NATIVE) {
@@ -671,6 +732,7 @@ fun AppTile(
                                 )
                                 border(edge, 1.4.dp.toPx(), 0.88f)
                             }
+                            AerialSettings.ICON_FLOAT -> Unit
                         }
                     }
                 }
@@ -794,6 +856,13 @@ fun AppTile(
                     FocusStyle.Voltage -> voltageFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
                     FocusStyle.Bloom -> bloomFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
                     FocusStyle.Spectrum -> spectrumFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Holo -> holoFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Radar -> radarFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Hex -> hexFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Orbit -> orbitFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Glitch -> glitchFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Singularity -> singularityFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Circuit -> circuitFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
                 }
             }
         }
@@ -1343,6 +1412,347 @@ private fun DrawScope.spectrumFocus(ink: Color, spectrum: List<Color>, corner: F
     val glint = rimLoopSection(rim, phase, 0.18f)
     drawPath(glint, Color.White.copy(alpha = 0.20f), style = Stroke(12.dp.toPx(), cap = StrokeCap.Round))
     drawPath(glint, Color.White.copy(alpha = 0.90f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+}
+
+/**
+ * A projection field over the whole card: a hairline grid, bands drifting down it and one bright
+ * scan line, with the clamps of a projector at the four corners. Not a rim effect like Spectrum:
+ * the face itself reads as a hologram floating in front of the tile.
+ */
+private fun DrawScope.holoFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val w = size.width
+    val h = size.height
+    val colours = if (spectrum.size == 1) listOf(spectrum[0], ink) else spectrum
+    val wash = flowWash(colours, phase * 0.35f)
+    val brush = Brush.linearGradient(wash, start = Offset.Zero, end = Offset(w, h))
+    val rim = smoothRectPath(Rect(0f, 0f, w, h), corner)
+    val gap = 3.dp.toPx()
+    val field = smoothRectPath(Rect(-gap, -gap, w + gap, h + gap), corner + gap)
+    drawPath(field, brush, alpha = 0.34f, style = Stroke(1.1.dp.toPx()))
+    drawPath(rim, Color.White.copy(alpha = 0.12f), style = Stroke(0.8.dp.toPx()))
+    clipPath(rim) {
+        val column = w / 7f
+        for (i in 1..6) {
+            drawLine(Color.White.copy(alpha = 0.055f), Offset(column * i, 0f), Offset(column * i, h), 0.6.dp.toPx())
+        }
+        val row = h / 5f
+        for (i in 1..4) {
+            drawLine(Color.White.copy(alpha = 0.04f), Offset(0f, row * i), Offset(w, row * i), 0.6.dp.toPx())
+        }
+        for (i in 0 until 7) {
+            val y = (((i / 7f) + phase * 0.6f) % 1f) * h
+            drawLine(brush, Offset(0f, y), Offset(w, y), 1.2.dp.toPx(), alpha = 0.10f)
+        }
+        val head = ((phase * 1.25f) % 1f) * (h + 30.dp.toPx()) - 15.dp.toPx()
+        val tail = 26.dp.toPx()
+        val tint = wash[((phase * wash.size).toInt() % wash.size + wash.size) % wash.size]
+        drawRect(
+            Brush.verticalGradient(listOf(Color.Transparent, tint.copy(alpha = 0.26f)), startY = head - tail, endY = head),
+            topLeft = Offset(0f, head - tail), size = Size(w, tail),
+        )
+        drawLine(Color.White.copy(alpha = 0.70f), Offset(0f, head), Offset(w, head), 1.2.dp.toPx())
+    }
+    val arm = 13.dp.toPx()
+    val inset = 5.dp.toPx()
+    val spots = listOf(
+        Triple(Offset(inset, inset), 1f, 1f),
+        Triple(Offset(w - inset, inset), -1f, 1f),
+        Triple(Offset(w - inset, h - inset), -1f, -1f),
+        Triple(Offset(inset, h - inset), 1f, -1f),
+    )
+    for ((at, dx, dy) in spots) {
+        drawLine(brush, at, at + Offset(arm * dx, 0f), 2.2.dp.toPx(), StrokeCap.Round)
+        drawLine(brush, at, at + Offset(0f, arm * dy), 2.2.dp.toPx(), StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.80f), at, at + Offset(arm * 0.78f * dx, 0f), 0.9.dp.toPx(), StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.80f), at, at + Offset(0f, arm * 0.78f * dy), 0.9.dp.toPx(), StrokeCap.Round)
+    }
+}
+
+/** A radar sweep turning out of the card's centre, its trailing wedge lighting range rings and blips. */
+private fun DrawScope.radarFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val w = size.width
+    val h = size.height
+    val centre = Offset(w / 2f, h / 2f)
+    val colours = if (spectrum.size == 1) listOf(spectrum[0], ink) else spectrum
+    val wash = flowWash(colours, phase * 0.25f)
+    val tint = wash.first()
+    val rim = smoothRectPath(Rect(0f, 0f, w, h), corner)
+    drawPath(rim, tint.copy(alpha = 0.30f), style = Stroke(1.2.dp.toPx()))
+    drawPath(rim, Color.White.copy(alpha = 0.16f), style = Stroke(0.6.dp.toPx()))
+    for (i in 1..3) {
+        val rx = w / 2f * i / 3f
+        val ry = h / 2f * i / 3f
+        drawOval(
+            tint.copy(alpha = 0.10f),
+            topLeft = centre - Offset(rx, ry), size = Size(rx * 2f, ry * 2f),
+            style = Stroke(0.8.dp.toPx()),
+        )
+    }
+    val radius = hypot(w.toDouble(), h.toDouble()).toFloat() / 2f
+    val angle = phase * 360f - 90f
+    val rad = angle * PI.toFloat() / 180f
+    val dir = Offset(cos(rad), sin(rad))
+    val wedge = Path().apply {
+        moveTo(centre.x, centre.y)
+        arcTo(Rect(centre - Offset(radius, radius), centre + Offset(radius, radius)), angle - 58f, 58f, false)
+        close()
+    }
+    clipPath(rim) {
+        drawPath(
+            wedge,
+            Brush.linearGradient(
+                listOf(wash[wash.size / 2].copy(alpha = 0.30f), Color.Transparent),
+                start = centre, end = centre + dir * radius,
+            ),
+        )
+        drawLine(Color.White.copy(alpha = 0.55f), centre, centre + dir * radius, 1.3.dp.toPx())
+        drawCircle(Color.White.copy(alpha = 0.85f), 1.6.dp.toPx(), centre)
+        val blips = listOf(
+            Triple(0.66f, 0.30f, 0.9f), Triple(0.30f, 0.64f, 0.7f),
+            Triple(0.76f, 0.72f, 1f), Triple(0.22f, 0.26f, 0.6f),
+        )
+        for ((fx, fy, strength) in blips) {
+            val at = Offset(w * fx, h * fy)
+            val delta = ((atan2(at.y - centre.y, at.x - centre.x) * 180f / PI.toFloat() - angle) % 360f + 360f) % 360f
+            val lit = if (delta > 180f) 0f else (1f - delta / 46f).coerceIn(0f, 1f) * strength
+            if (lit > 0.01f) {
+                drawCircle(wash.last().copy(alpha = 0.30f * lit), (6f * lit).dp.toPx(), at)
+                drawCircle(Color.White.copy(alpha = 0.90f * lit), 1.5.dp.toPx(), at)
+            }
+        }
+    }
+}
+
+/** A honeycomb shield: hex cells lighting up only near the edge, four emitters breathing at the corners. */
+private fun DrawScope.hexFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val w = size.width
+    val h = size.height
+    val colours = if (spectrum.size == 1) listOf(spectrum[0], ink) else spectrum
+    val wash = flowWash(colours, phase * 0.4f)
+    val rim = smoothRectPath(Rect(0f, 0f, w, h), corner)
+    drawPath(rim, wash.first().copy(alpha = 0.24f), style = Stroke(1.dp.toPx()))
+    val r = 15.dp.toPx()
+    val hexW = 1.7320508f * r
+    val rowH = 1.5f * r
+    val band = minOf(w, h) * 0.20f
+    val points = Array(6) { i ->
+        val a = (-90f + i * 60f) * PI.toFloat() / 180f
+        Offset(cos(a) * r, sin(a) * r)
+    }
+    clipPath(rim) {
+        var row = 0
+        var y = 0f
+        while (y <= h + r) {
+            val offsetX = if (row % 2 == 0) 0f else hexW / 2f
+            var x = offsetX - hexW
+            while (x <= w + hexW) {
+                val edge = minOf(x, w - x, y, h - y)
+                if (edge >= 0f && edge < band) {
+                    val near = 1f - edge / band
+                    val ripple = 0.5f + 0.5f * sin((near * 3.2f - phase * 2f) * PI).toFloat()
+                    val cell = Path()
+                    for (i in 0 until 6) {
+                        val p = Offset(x + points[i].x, y + points[i].y)
+                        if (i == 0) cell.moveTo(p.x, p.y) else cell.lineTo(p.x, p.y)
+                    }
+                    cell.close()
+                    val tint = wash[((row + (x / hexW).toInt()) % wash.size + wash.size) % wash.size]
+                    drawPath(cell, tint.copy(alpha = 0.10f + 0.30f * near * ripple), style = Stroke(0.9.dp.toPx()))
+                    if (ripple > 0.86f) drawCircle(Color.White.copy(alpha = 0.32f * near), 1.dp.toPx(), Offset(x, y))
+                }
+                x += hexW
+            }
+            y += rowH
+            row++
+        }
+    }
+    val at = 9.dp.toPx()
+    val spots = listOf(Offset(at, at), Offset(w - at, at), Offset(w - at, h - at), Offset(at, h - at))
+    for ((i, spot) in spots.withIndex()) {
+        val bloom = 0.5f + 0.5f * sin((phase * 2f + i * 0.25f) * PI).toFloat()
+        drawCircle(wash[i % wash.size].copy(alpha = 0.22f + 0.20f * bloom), (7f + 2f * bloom).dp.toPx(), spot)
+        drawCircle(Color.White.copy(alpha = 0.80f), 1.5.dp.toPx(), spot)
+    }
+}
+
+/** Tilted orbits sailing around the card, each star trailing light: the one style with depth outside it. */
+private fun DrawScope.orbitFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val w = size.width
+    val h = size.height
+    val centre = Offset(w / 2f, h / 2f)
+    val colours = if (spectrum.size == 1) listOf(spectrum[0], ink) else spectrum
+    val wash = flowWash(colours, phase * 0.3f)
+    val rim = smoothRectPath(Rect(0f, 0f, w, h), corner)
+    drawPath(rim, Color.White.copy(alpha = 0.10f), style = Stroke(0.8.dp.toPx()))
+    val rings = listOf(
+        Triple(-18f, 0.62f, 0.42f),
+        Triple(14f, 0.56f, 0.32f),
+        Triple(-4f, 0.48f, 0.52f),
+    )
+    for ((index, ring) in rings.withIndex()) {
+        val (tilt, fx, fy) = ring
+        val rx = w * fx
+        val ry = h * fy
+        val colour = wash[index % wash.size]
+        rotate(tilt, centre) {
+            drawOval(
+                colour.copy(alpha = 0.16f),
+                topLeft = centre - Offset(rx, ry), size = Size(rx * 2f, ry * 2f),
+                style = Stroke(1.1.dp.toPx()),
+            )
+            drawOval(
+                Color.White.copy(alpha = 0.10f),
+                topLeft = centre - Offset(rx, ry), size = Size(rx * 2f, ry * 2f),
+                style = Stroke(0.5.dp.toPx()),
+            )
+        }
+        val angle = phase * 360f + index * 120f
+        fun point(atAngle: Float): Offset {
+            val a = atAngle * PI.toFloat() / 180f
+            val x = cos(a) * rx
+            val y = sin(a) * ry
+            val t = tilt * PI.toFloat() / 180f
+            return centre + Offset(x * cos(t) - y * sin(t), x * sin(t) + y * cos(t))
+        }
+        val head = point(angle)
+        val tail = point(angle - 26f)
+        drawLine(colour.copy(alpha = 0.40f), tail, head, 2.4.dp.toPx(), StrokeCap.Round)
+        drawCircle(colour.copy(alpha = 0.22f), 7.dp.toPx(), head)
+        drawCircle(colour.copy(alpha = 0.70f), 2.6.dp.toPx(), head)
+        drawCircle(Color.White.copy(alpha = 0.95f), 1.2.dp.toPx(), head)
+    }
+}
+
+/** A signal that keeps slipping: split red and cyan edges, and short bursts of torn slices. */
+private fun DrawScope.glitchFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val w = size.width
+    val h = size.height
+    val rim = smoothRectPath(Rect(0f, 0f, w, h), corner)
+    val colours = if (spectrum.size == 1) listOf(spectrum[0], ink) else spectrum
+    val wash = flowWash(colours, phase)
+    val cycle = (phase * 3f) % 1f
+    val burst = if (cycle < 0.22f) 1f - cycle / 0.22f else 0f
+    val seed = floor(phase * 3f) * 7.13f
+    val split = (1.1f + 2.6f * burst).dp.toPx()
+    translate(-split, 0f) {
+        drawPath(rim, Color(0xFFFF2E63).copy(alpha = 0.26f + 0.40f * burst), style = Stroke(1.6.dp.toPx()))
+    }
+    translate(split, 0f) {
+        drawPath(rim, Color(0xFF29E7FF).copy(alpha = 0.26f + 0.40f * burst), style = Stroke(1.6.dp.toPx()))
+    }
+    drawPath(rim, Color.White.copy(alpha = 0.34f), style = Stroke(0.8.dp.toPx()))
+    if (burst > 0.02f) {
+        clipPath(rim) {
+            for (i in 0 until 5) {
+                val noise = sin(seed + i * 78.233f) * 43758.5453f
+                val f = noise - floor(noise)
+                val y = f * h
+                val band = (2f + 4f * (1f - burst)).dp.toPx()
+                val shift = (f - 0.5f) * 20.dp.toPx() * burst
+                val tint = wash[(i + (phase * 6f).toInt()) % wash.size]
+                drawRect(tint.copy(alpha = 0.20f * burst), topLeft = Offset(shift, y), size = Size(w, band))
+                drawRect(Color.White.copy(alpha = 0.18f * burst), topLeft = Offset(shift, y), size = Size(w, 0.8.dp.toPx()))
+            }
+        }
+    }
+}
+
+/** A horizon ring inside the card with three accretion arcs turning at different speeds behind it. */
+private fun DrawScope.singularityFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val w = size.width
+    val h = size.height
+    val centre = Offset(w / 2f, h / 2f)
+    val colours = if (spectrum.size == 1) listOf(spectrum[0], ink) else spectrum
+    val wash = flowWash(colours, phase)
+    for (i in 1..2) {
+        val gap = (2f + i * 3f).dp.toPx()
+        val halo = smoothRectPath(Rect(-gap, -gap, w + gap, h + gap), corner + gap)
+        drawPath(halo, wash[i % wash.size].copy(alpha = 0.06f / i), style = Stroke(4.dp.toPx() / i))
+    }
+    val gap = 1.2.dp.toPx()
+    val horizon = smoothRectPath(Rect(gap, gap, w - gap, h - gap), (corner - gap).coerceAtLeast(1f))
+    drawPath(horizon, wash.first().copy(alpha = 0.30f), style = Stroke(5.dp.toPx()))
+    drawPath(horizon, Color.White.copy(alpha = 0.78f), style = Stroke(1.1.dp.toPx()))
+    val arcs = listOf(
+        Triple(0.46f, 0.34f, -12f),
+        Triple(0.40f, 0.27f, 9f),
+        Triple(0.33f, 0.21f, -3f),
+    )
+    for ((index, arc) in arcs.withIndex()) {
+        val (fx, fy, tilt) = arc
+        val rx = w * fx
+        val ry = h * fy
+        val colour = wash[(index + 1) % wash.size]
+        rotate(tilt, centre) {
+            val start = phase * 360f * (if (index % 2 == 0) 1f else -1f) + index * 120f
+            drawArc(
+                colour.copy(alpha = 0.20f), start, 76f, false,
+                topLeft = centre - Offset(rx, ry), size = Size(rx * 2f, ry * 2f),
+                style = Stroke((7f - index).dp.toPx(), cap = StrokeCap.Round),
+            )
+            drawArc(
+                colour.copy(alpha = 0.85f), start, 76f, false,
+                topLeft = centre - Offset(rx, ry), size = Size(rx * 2f, ry * 2f),
+                style = Stroke((2.6f - index * 0.4f).dp.toPx(), cap = StrokeCap.Round),
+            )
+            drawArc(
+                Color.White.copy(alpha = 0.55f), start + 58f, 18f, false,
+                topLeft = centre - Offset(rx, ry), size = Size(rx * 2f, ry * 2f),
+                style = Stroke(0.9.dp.toPx(), cap = StrokeCap.Round),
+            )
+        }
+    }
+}
+
+/** Circuit traces in from all four edges, pads at every bend, and pulses running the copper. */
+private fun DrawScope.circuitFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+    val w = size.width
+    val h = size.height
+    val colours = if (spectrum.size == 1) listOf(spectrum[0], ink) else spectrum
+    val wash = flowWash(colours, phase * 0.2f)
+    val rim = smoothRectPath(Rect(0f, 0f, w, h), corner)
+    drawPath(rim, Color.White.copy(alpha = 0.10f), style = Stroke(0.8.dp.toPx()))
+    val inset = 8.dp.toPx()
+    val jog = 4.dp.toPx()
+    val margin = 20.dp.toPx()
+    val traces = listOf(
+        listOf(
+            Offset(corner + margin, inset), Offset(w * 0.30f, inset), Offset(w * 0.30f, inset + jog),
+            Offset(w * 0.62f, inset + jog), Offset(w * 0.62f, inset), Offset(w - corner - margin, inset),
+        ),
+        listOf(
+            Offset(w - corner - margin, h - inset), Offset(w * 0.66f, h - inset), Offset(w * 0.66f, h - inset - jog),
+            Offset(w * 0.36f, h - inset - jog), Offset(w * 0.36f, h - inset), Offset(corner + margin, h - inset),
+        ),
+        listOf(
+            Offset(inset, corner + margin), Offset(inset, h * 0.34f), Offset(inset + jog, h * 0.34f),
+            Offset(inset + jog, h * 0.70f), Offset(inset, h * 0.70f), Offset(inset, h - corner - margin),
+        ),
+        listOf(
+            Offset(w - inset, h - corner - margin), Offset(w - inset, h * 0.64f), Offset(w - inset - jog, h * 0.64f),
+            Offset(w - inset - jog, h * 0.30f), Offset(w - inset, h * 0.30f), Offset(w - inset, corner + margin),
+        ),
+    )
+    for ((index, points) in traces.withIndex()) {
+        val path = Path()
+        for ((i, p) in points.withIndex()) if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
+        val colour = wash[index % wash.size]
+        drawPath(path, colour.copy(alpha = 0.10f), style = Stroke(6.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, colour.copy(alpha = 0.55f), style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, Color.White.copy(alpha = 0.35f), style = Stroke(0.6.dp.toPx(), cap = StrokeCap.Round))
+        for (p in points) {
+            drawCircle(colour.copy(alpha = 0.30f), 3.4.dp.toPx(), p)
+            drawCircle(Color.White.copy(alpha = 0.55f), 1.1.dp.toPx(), p)
+        }
+        val measure = android.graphics.PathMeasure(path.asAndroidPath(), false)
+        val t = ((phase + index * 0.27f) % 1f + 1f) % 1f
+        val point = FloatArray(2)
+        measure.getPosTan(measure.length * t, point, null)
+        val at = Offset(point[0], point[1])
+        drawCircle(colour.copy(alpha = 0.35f), 6.dp.toPx(), at)
+        drawCircle(colour.copy(alpha = 0.85f), 2.4.dp.toPx(), at)
+        drawCircle(Color.White.copy(alpha = 0.95f), 1.dp.toPx(), at)
+    }
 }
 
 private fun GraphicsLayerScope.zoom(scale: Float) {

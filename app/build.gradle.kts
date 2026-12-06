@@ -24,8 +24,8 @@ android {
         targetSdk = 34
         // Open-source line: 0.1, 0.11, 0.12, 0.13, ... (dotted numbers are compared part by part);
         // versionCode keeps counting up (never lower it, the installer refuses a downgrade).
-        versionCode = 246
-        versionName = "0.70"
+        versionCode = 247
+        versionName = "0.71"
         // `./gradlew -Pdiag ...`: a build for one reporter's TV whose logcat shows no app lines;
         // see system/DiagLog.kt.
         val diag = project.hasProperty("diag")

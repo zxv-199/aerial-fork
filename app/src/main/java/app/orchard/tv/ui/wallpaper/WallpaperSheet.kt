@@ -489,9 +489,10 @@ fun WallpaperSheet(
                             AerialSettings.ICON_NEON to R.string.st_icon_neon,
                             AerialSettings.ICON_PORCELAIN to R.string.st_icon_porcelain,
                             AerialSettings.ICON_CRYSTAL to R.string.st_icon_crystal,
+                            AerialSettings.ICON_FLOAT to R.string.st_icon_float,
                         ),
                         AerialSettings.iconStyle, AerialSettings::chooseIconStyle,
-                        compact = true, perLine = 5,
+                        compact = true, perLine = 6,
                     )
                 }
 
@@ -516,6 +517,13 @@ fun WallpaperSheet(
                             FocusStyle.Voltage to R.string.st_focus_voltage,
                             FocusStyle.Bloom to R.string.st_focus_bloom,
                             FocusStyle.Spectrum to R.string.st_focus_spectrum,
+                            FocusStyle.Holo to R.string.st_focus_holo,
+                            FocusStyle.Radar to R.string.st_focus_radar,
+                            FocusStyle.Hex to R.string.st_focus_hex,
+                            FocusStyle.Orbit to R.string.st_focus_orbit,
+                            FocusStyle.Glitch to R.string.st_focus_glitch,
+                            FocusStyle.Singularity to R.string.st_focus_singularity,
+                            FocusStyle.Circuit to R.string.st_focus_circuit,
                         ),
                         AerialSettings.focusStyle, AerialSettings::chooseFocusStyle, first = true,
                         compact = true, perLine = 4,
@@ -537,6 +545,13 @@ fun WallpaperSheet(
                                     FocusStyle.Voltage -> R.string.st_focus_voltage_hint
                                     FocusStyle.Bloom -> R.string.st_focus_bloom_hint
                                     FocusStyle.Spectrum -> R.string.st_focus_spectrum_hint
+                                    FocusStyle.Holo -> R.string.st_focus_holo_hint
+                                    FocusStyle.Radar -> R.string.st_focus_radar_hint
+                                    FocusStyle.Hex -> R.string.st_focus_hex_hint
+                                    FocusStyle.Orbit -> R.string.st_focus_orbit_hint
+                                    FocusStyle.Glitch -> R.string.st_focus_glitch_hint
+                                    FocusStyle.Singularity -> R.string.st_focus_singularity_hint
+                                    FocusStyle.Circuit -> R.string.st_focus_circuit_hint
                                     else -> R.string.st_focus_underline_hint
                                 },
                             )
