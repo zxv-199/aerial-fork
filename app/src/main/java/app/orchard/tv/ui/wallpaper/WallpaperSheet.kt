@@ -754,9 +754,15 @@ fun WallpaperSheet(
                         listOf(Effects.Auto to R.string.st_effects_auto, Effects.Full to R.string.st_effects_full, Effects.Lite to R.string.st_effects_lite),
                         AerialSettings.effects, AerialSettings::chooseEffects,
                         hintOf = {
+                            // One line of explanation per tier, not one long sentence for the row:
+                            // the note held two lines and the old text ran past them.
                             stringResource(
-                                if (it == Effects.Auto && AerialSettings.lowEnd) R.string.st_effects_auto_lite_hint
-                                else R.string.st_effects_hint,
+                                when {
+                                    it == Effects.Full -> R.string.st_effects_full_hint
+                                    it == Effects.Lite -> R.string.st_effects_lite_hint
+                                    AerialSettings.lowEnd -> R.string.st_effects_auto_lite_hint
+                                    else -> R.string.st_effects_auto_hint
+                                },
                             )
                         },
                     )

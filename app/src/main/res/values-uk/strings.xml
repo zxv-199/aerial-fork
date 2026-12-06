@@ -173,7 +173,7 @@
     <string name="st_effects_auto">Авто</string>
     <string name="st_effects_full">Повні</string>
     <string name="st_effects_lite">Легкі</string>
-    <string name="st_effects_hint">Легкі: прості панелі, вибраний застосунок без відблиску, екран лишається на 60 Гц. Для телевізорів, що пригальмовують.</string>
+    <string name="st_effects_hint">Повний — усі ефекти малюються щокадру; Легкий — ті самі ефекти, панель запікається один раз: на 7–8 мс на кадр швидше.</string>
     <string name="st_effects_auto_lite_hint">У цього телевізора мало пам\'яті або старий Android, тому «Авто» вибирає легкі.</string>
     <string name="cc_inputs_settings">Налаштування джерел</string>
     <string name="cc_inputs_list">Показувати у списку</string>

@@ -474,7 +474,10 @@
     <string name="st_effects_auto">Auto</string>
     <string name="st_effects_full">Full</string>
     <string name="st_effects_lite">Lite</string>
-    <string name="st_effects_hint">Full puts the picture first: every effect, drawn live each frame. Lite keeps every one of them and changes only how they are made — the plate is baked once and not redrawn while the screen holds still: for TVs with a weaker GPU.</string>
+    <string name="st_effects_auto_hint">Picked from what the TV can do; the picture matches Full.</string>
+    <string name="st_effects_full_hint">Every effect drawn live each frame: the heaviest, the purest picture.</string>
+    <string name="st_effects_lite_hint">Every effect kept, the plate baked once: 7–8 ms a frame faster.</string>
+    <string name="st_effects_hint">Full draws every effect live each frame; Lite keeps the same effects and bakes the plate once: 7–8 ms a frame faster.</string>
     <string name="st_effects_auto_lite_hint">This TV has little memory or an older Android, so Auto takes the cheaper way to the same picture.</string>
     <string name="cc_inputs_settings">Input Settings</string>
     <string name="cc_inputs_list">Show in the List</string>

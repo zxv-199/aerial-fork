@@ -173,7 +173,7 @@
     <string name="st_effects_auto">Авто</string>
     <string name="st_effects_full">Толық</string>
     <string name="st_effects_lite">Жеңіл</string>
-    <string name="st_effects_hint">Жеңіл: панельдер қарапайым, таңдалған қолданбада жылтыр жоқ, экран 60 Гц-те қалады. Кідіретін теледидарларға арналған.</string>
+    <string name="st_effects_hint">Толық — барлық әсер кадр сайын салынады; Жеңіл — сол әсерлер, панель бір рет күйдіріледі: кадрға 7–8 мс жылдам.</string>
     <string name="st_effects_auto_lite_hint">Бұл теледидарда жад аз немесе Android ескі, сондықтан «Авто» жеңілді таңдайды.</string>
     <string name="cc_inputs_settings">Көздер параметрлері</string>
     <string name="cc_inputs_list">Тізімде көрсету</string>

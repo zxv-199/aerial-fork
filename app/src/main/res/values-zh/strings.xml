@@ -469,7 +469,10 @@
     <string name="st_effects_auto">自动</string>
     <string name="st_effects_full">完整</string>
     <string name="st_effects_lite">流畅</string>
-    <string name="st_effects_hint">完整以效果优先：全部光效逐帧绘制。流畅同样保留全部效果，只换更省的画法——底板预先烘成一张图，静止时不再重绘，给 GPU 弱一些的电视用。</string>
+    <string name="st_effects_auto_hint">按电视性能自动挑，画面与「完整」一样。</string>
+    <string name="st_effects_full_hint">全部光效逐帧绘制，最吃性能，画质最纯。</string>
+    <string name="st_effects_lite_hint">全部光效一个不少，底板一次烘成一张图，快 7–8 毫秒。</string>
+    <string name="st_effects_hint">完整把全部效果逐帧画出来；流畅保留同一套效果，只把底板烘一次，每帧快 7–8 毫秒。</string>
     <string name="st_effects_auto_lite_hint">这台电视内存较小或系统较旧，「自动」用的是完整画面的省电画法。</string>
     <string name="cc_inputs_settings">信号源设置</string>
     <string name="cc_inputs_list">在列表里显示</string>
