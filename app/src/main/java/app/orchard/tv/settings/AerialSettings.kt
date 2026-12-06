@@ -315,6 +315,14 @@ object AerialSettings {
     /** The date and weather over a big clock above the top row, instead of one small line in the corner. */
     var largeClock by mutableStateOf(false); private set
 
+    /** How the big clock is set: white digits, a dark card behind them, light digits, or a glow. */
+    const val CLOCK_STYLE_CLASSIC = 0
+    const val CLOCK_STYLE_GLASS = 1
+    const val CLOCK_STYLE_MINIMAL = 2
+    const val CLOCK_STYLE_NEON = 3
+    val clockStyles = CLOCK_STYLE_CLASSIC..CLOCK_STYLE_NEON
+    var clockStyle by mutableIntStateOf(CLOCK_STYLE_CLASSIC); private set
+
     /**
      * How often "My Photos, in turn" moves to the next photo, in minutes; a day (1440) unless the
      * owner chose shorter, for a home that wants Home to be a slideshow (issue #1314).
@@ -539,6 +547,8 @@ object AerialSettings {
             if (prefs.getBoolean("clock_right", false)) CLOCK_RIGHT else CLOCK_LEFT,
         )
         largeClock = prefs.getBoolean("large_clock", false)
+        clockStyle = prefs.getInt("clock_style", CLOCK_STYLE_CLASSIC)
+            .takeIf { it in clockStyles } ?: CLOCK_STYLE_CLASSIC
         clockHours = ClockHours.of(prefs.getString("clock_hours", null))
         homeLocked = prefs.getBoolean("home_locked", false)
         photoMinutes = prefs.getInt("photo_minutes", DAY_MINUTES).takeIf { it in PHOTO_MINUTES } ?: DAY_MINUTES
@@ -728,6 +738,12 @@ object AerialSettings {
     fun chooseLargeClock(on: Boolean) {
         largeClock = on
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("large_clock", on) }
+    }
+
+    fun chooseClockStyle(style: Int) {
+        if (style !in clockStyles) return
+        clockStyle = style
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("clock_style", style) }
     }
 
     fun choosePhotoMinutes(minutes: Int) {

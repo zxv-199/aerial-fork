@@ -145,6 +145,12 @@ class ConfigReceiver : BroadcastReceiver() {
             AerialSettings.init(context)
             AerialSettings.chooseHomeColumns(intent.getIntExtra("home_columns", 5))
         }
+        if (intent.hasExtra("clock_style")) {
+            AerialSettings.init(context)
+            val style = intent.getIntExtra("clock_style", AerialSettings.CLOCK_STYLE_CLASSIC)
+            AerialSettings.chooseClockStyle(style)
+            resultData = "clock_style=${AerialSettings.clockStyle} (asked $style)"
+        }
         // ... --es focus_style <key> / --ei focus_accent <n>   (handy when measuring one
         //     style at a time over ADB; --es focus_accent auto goes back to the theme's)
         if (intent.extras?.get("focus_style") is String) {

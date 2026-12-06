@@ -1375,9 +1375,26 @@ fun ShelfClock(
     val drift = heldDrift(saving, now)
     // White whatever the panel skin: the wallpaper under it is the owner's, and on a dark picture
     // the skin's ink read as black type on black (the owner, 2026-12-03). The shadow, deepened a
-    // little, is what keeps it legible on a bright photo.
-    val ink = Color.White.copy(alpha = 0.96f)
-    val shadow = Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 2f), blurRadius = 20f)
+    // little, is what keeps it legible on a bright photo. Its style may tint the digits, sit them
+    // on a dark card, or drop the weight and the shadow altogether.
+    val style = AerialSettings.clockStyle
+    val neon = style == AerialSettings.CLOCK_STYLE_NEON
+    // Neon keeps the digits white-hot and puts the colour in the halo: a sign, not a filter.
+    val ink = Color.White.copy(alpha = 0.98f)
+    val shadow = when (style) {
+        AerialSettings.CLOCK_STYLE_MINIMAL -> null
+        AerialSettings.CLOCK_STYLE_NEON -> Shadow(Palette.Accent.copy(alpha = 0.9f), Offset.Zero, blurRadius = 36f)
+        else -> Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 2f), blurRadius = 20f)
+    }
+    val timeStyle = if (style == AerialSettings.CLOCK_STYLE_MINIMAL) {
+        Type.Clock.copy(color = ink, shadow = null, fontWeight = FontWeight.W300)
+    } else {
+        Type.Clock.copy(color = ink, shadow = shadow)
+    }
+    // The date and the weather keep to white even when the digits are tinted: three glowing lines
+    // read as a sign, not a clock.
+    val subInk = if (neon) Color.White.copy(alpha = 0.92f) else ink
+    val subShadow = if (style == AerialSettings.CLOCK_STYLE_MINIMAL) null else Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 2f), blurRadius = 20f)
     // The Chinese calendar's date and the weather's details in white too, only lighter in weight:
     // dimmed, they faded into an unshaded film (the owner, Xiaomi MiTV-MFTR0).
     val second = SpanStyle(fontWeight = FontWeight.W500)
@@ -1398,7 +1415,23 @@ fun ShelfClock(
         // as the fade ended (the owner, Xiaomi MiTV-MFTR0).
         compositingStrategy = CompositingStrategy.ModulateAlpha
     }
-    Column(modifier, horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
+    val glass = style == AerialSettings.CLOCK_STYLE_GLASS
+    Column(
+        modifier.then(
+            if (glass) {
+                Modifier.drawBehind {
+                    val corner = CornerRadius(26.dp.toPx())
+                    val at = Offset(-22.dp.toPx(), -16.dp.toPx())
+                    val box = Size(size.width + 44.dp.toPx(), size.height + 32.dp.toPx())
+                    drawRoundRect(Color.Black.copy(alpha = 0.32f), at, box, corner)
+                    drawRoundRect(Color.White.copy(alpha = 0.12f), at, box, corner, style = Stroke(1.dp.toPx()))
+                }
+            } else {
+                Modifier
+            },
+        ),
+        horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
+    ) {
         // On a TV set to Chinese, the Chinese calendar's date follows, as on the iPhone's lock screen.
         val lunar = if (Locale.getDefault().language == "zh") Lunar.text(now.toLocalDate()) else null
         if (showTime) {
@@ -1407,7 +1440,7 @@ fun ShelfClock(
                     append(dateText(now))
                     if (lunar != null) withStyle(second) { append("  $lunar") }
                 },
-                style = Type.ClockDate.copy(color = ink, shadow = shadow),
+                style = Type.ClockDate.copy(color = subInk, shadow = subShadow),
                 modifier = aside.capBox(Type.ClockDate.fontSize),
             )
             val context = LocalContext.current
@@ -1415,7 +1448,7 @@ fun ShelfClock(
             var timeLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
             BasicText(
                 timeText(now),
-                style = Type.Clock.copy(color = ink, shadow = shadow),
+                style = timeStyle,
                 modifier = Modifier.padding(top = 16.dp)
                     .toSaverClock(toSaver, Type.Clock.fontSize, 0.dp, drift)
                     .capBox(Type.Clock.fontSize)
@@ -1436,7 +1469,7 @@ fun ShelfClock(
                         append(stringResource(R.string.weather_temperature, w.celsius))
                         withStyle(second) { append("  $detail") }
                     },
-                    style = Type.ClockDetail.copy(color = ink, shadow = shadow),
+                    style = Type.ClockDetail.copy(color = subInk, shadow = subShadow),
                 )
             }
         }

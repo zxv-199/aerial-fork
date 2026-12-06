@@ -253,7 +253,7 @@ fun WallpaperSheet(
             var section by remember { mutableStateOf(SheetSection.Wallpaper) }
             // Opening on the hidden apps opens the page they are kept on, not the first one.
             LaunchedEffect(visible, focusTarget) {
-                if (visible) section = if (focusTarget == WallpaperFocus.HiddenApps) SheetSection.Home else SheetSection.Wallpaper
+                if (visible) section = if (focusTarget == WallpaperFocus.HiddenApps) SheetSection.Family else SheetSection.Wallpaper
             }
             LaunchedEffect(section) { scroll.scrollTo(0) }
 
@@ -312,17 +312,31 @@ fun WallpaperSheet(
                         )
                     }
                 }
-                // Only for the owner's videos: whether keys stop them. The aerial films always move.
-                if (Wallpapers.isVideo()) Group { note ->
+                // What moves behind the tiles, and how often: the owner's film, the photo rotation,
+                // and the frame rate the film is decoded at.
+                Group { note ->
                     Choices(
-                        R.string.st_play, stringResource(R.string.st_play_hint), note,
-                        listOf(false to R.string.st_play_still, true to R.string.st_play_always),
-                        AerialSettings.wallpaperAlwaysMoves, AerialSettings::chooseWallpaperAlwaysMoves, first = true,
+                        R.string.st_backdrop, null, note,
+                        listOf(false to R.string.st_backdrop_frosted, true to R.string.st_backdrop_clear),
+                        AerialSettings.sharpBackdrop, AerialSettings::chooseSharpBackdrop, first = true,
+                        hintOf = {
+                            stringResource(
+                                if (it) R.string.st_backdrop_clear_hint else R.string.st_backdrop_frosted_hint,
+                            )
+                        },
                     )
                 }
-                // Only for "My Photos, in turn": how often the next photo comes (issue #1314).
-                if (Wallpapers.selectedId == Wallpapers.ROTATE_PHOTOS) Group { note ->
-                    Choices(
+                GroupTitle(R.string.wp_rotate)
+                Group { note ->
+                    // Only for the owner's videos: whether keys stop them. The aerial films always move.
+                    if (Wallpapers.isVideo()) Choices(
+                        R.string.st_play, stringResource(R.string.st_play_hint), note,
+                        listOf(false to R.string.st_play_still, true to R.string.st_play_always),
+                        AerialSettings.wallpaperAlwaysMoves, AerialSettings::chooseWallpaperAlwaysMoves,
+                        first = true,
+                    )
+                    // Only for "My Photos, in turn": how often the next photo comes (issue #1314).
+                    if (Wallpapers.selectedId == Wallpapers.ROTATE_PHOTOS) Choices(
                         R.string.st_photo_every, stringResource(R.string.st_photo_every_hint), note,
                         AerialSettings.PHOTO_MINUTES.map { m ->
                             m to when {
@@ -331,7 +345,79 @@ fun WallpaperSheet(
                                 else -> stringResource(R.string.kids_m, m)
                             }
                         },
-                        AerialSettings.photoMinutes, { AerialSettings.choosePhotoMinutes(it); Wallpapers.rotateIfDue() }, first = true,
+                        AerialSettings.photoMinutes, { AerialSettings.choosePhotoMinutes(it); Wallpapers.rotateIfDue() },
+                        first = !Wallpapers.isVideo(),
+                    )
+                    Choices(
+                        R.string.st_frame, stringResource(R.string.st_frame_hint), note,
+                        listOf(
+                            AerialSettings.FRAME_30 to R.string.st_frame_30,
+                            AerialSettings.FRAME_60 to R.string.st_frame_60,
+                        ),
+                        AerialSettings.filmFrame, AerialSettings::chooseFilmFrame,
+                        compact = true, perLine = 2,
+                        first = !Wallpapers.isVideo() && Wallpapers.selectedId != Wallpapers.ROTATE_PHOTOS,
+                    )
+                }
+                GroupTitle(R.string.wp_screensaver)
+                Group { note ->
+                    var focusedMode by remember { mutableStateOf<ScreensaverMode?>(null) }
+                    val mode = focusedMode ?: Wallpapers.screensaver
+                    SettingRow(
+                        R.string.ss_kind,
+                        when {
+                            mode == ScreensaverMode.Videos -> stringResource(R.string.ss_videos_hint)
+                            mode == ScreensaverMode.System -> stringResource(R.string.ss_system_hint)
+                            mode == ScreensaverMode.Sleep -> stringResource(R.string.ss_sleep_hint)
+                            mode == Wallpapers.screensaver && Wallpapers.screensaverFollows -> stringResource(R.string.ss_follow_hint)
+                            else -> null
+                        },
+                        note, first = true,
+                    ) {
+                        ScreensaverChoice(onStartScreensaver, onFocusMode = { focusedMode = it }, firstFocus = null)
+                    }
+                    val qualities = remember { AerialFormats.supported(context) }
+                    if (qualities.size > 1) {
+                        val keeps = stringResource(
+                            R.string.ss_aerial_keeps,
+                            remember { android.text.format.Formatter.formatShortFileSize(context, AerialStream.keepLimit(context)) },
+                            AerialSet.MAX,
+                        )
+                        Choices(
+                            R.string.ss_quality, keeps, note,
+                            listOf(AerialQuality.Auto to R.string.ss_quality_auto, AerialQuality.Hd to R.string.ss_quality_hd) +
+                                listOf(AerialQuality.Uhd to R.string.ss_quality_uhd, AerialQuality.DolbyVision to R.string.ss_quality_dv)
+                                    .filter { it.first in qualities },
+                            AerialSettings.aerialQuality, AerialSettings::chooseAerialQuality,
+                        )
+                    }
+                    if (Wallpapers.screensaver == ScreensaverMode.Aerial || Wallpapers.screensaver == ScreensaverMode.Photos) Choices(
+                        R.string.ss_show_time, stringResource(R.string.ss_show_time_hint), note,
+                        listOf(true to R.string.st_on, false to R.string.st_off),
+                        AerialSettings.screensaverClock, AerialSettings::chooseScreensaverClock,
+                    )
+                    if (Wallpapers.screensaver == ScreensaverMode.Aerial || Wallpapers.screensaver == ScreensaverMode.Photos) Choices(
+                        R.string.ss_show_caption, stringResource(R.string.ss_show_caption_hint), note,
+                        listOf(true to R.string.st_on, false to R.string.st_off),
+                        AerialSettings.screensaverCaption, AerialSettings::chooseScreensaverCaption,
+                    )
+                    if (Wallpapers.screensaver == ScreensaverMode.System) SettingRow(R.string.ss_delay, null, note) {
+                        val delay = remember { SystemScreensaver.firmwareDelayMs(context) }
+                        BasicText(
+                            when {
+                                delay == null -> stringResource(R.string.ss_delay_system)
+                                delay == 0L -> stringResource(R.string.ss_delay_system_off)
+                                else -> stringResource(R.string.ss_delay_system_minutes, ((delay + 30_000) / 60_000).coerceAtLeast(1).toInt())
+                            },
+                            style = Type.Body.copy(color = Palette.SecondaryLabel),
+                            modifier = Modifier.padding(end = 8.dp),
+                        )
+                    } else Choices(
+                        R.string.ss_delay, null, note,
+                        AerialSettings.screensaverChoices.map {
+                            it to if (it == AerialSettings.NEVER) stringResource(R.string.ss_never) else stringResource(R.string.ss_minutes, it)
+                        },
+                        AerialSettings.screensaverMinutes, AerialSettings::chooseScreensaverMinutes,
                     )
                 }
 
@@ -370,6 +456,10 @@ fun WallpaperSheet(
                             AerialSettings.ACCENT_RAINBOW to Brush.horizontalGradient(Palette.Rainbow),
                         ),
                     )
+                }
+
+                GroupTitle(R.string.st_group_interface)
+                Group { note ->
                     Choices(
                         R.string.st_panel_style, stringResource(R.string.st_panel_style_hint), note,
                         listOf(
@@ -391,275 +481,6 @@ fun WallpaperSheet(
                         AerialSettings.uiStyle, AerialSettings::chooseUiStyle,
                         compact = true, perLine = 2,
                     )
-                }
-                GroupTitle(R.string.st_status_and_clock)
-                Group { note ->
-                    Choices(
-                        R.string.st_status_bar, stringResource(R.string.st_status_bar_hint), note,
-                        listOf(false to R.string.st_status_bar_on, true to R.string.st_status_bar_hide),
-                        AerialSettings.pillOnFocusOnly, AerialSettings::choosePillOnFocusOnly, first = true,
-                    )
-                    Choices(
-                        R.string.st_status_detailed, stringResource(R.string.st_status_detailed_hint), note,
-                        listOf(false to R.string.st_off, true to R.string.st_on),
-                        AerialSettings.statusDetailed, AerialSettings::chooseStatusDetailed,
-                    )
-                    Choices(
-                        R.string.st_clock, stringResource(R.string.st_clock_hint), note,
-                        listOf(
-                            AerialSettings.CLOCK_LEFT to R.string.st_clock_left,
-                            AerialSettings.CLOCK_RIGHT to R.string.st_clock_right,
-                            AerialSettings.CLOCK_OFF to R.string.st_clock_off,
-                        ),
-                        AerialSettings.clockSide, AerialSettings::chooseClockSide,
-                    )
-                    Choices(
-                        R.string.st_clock_size, stringResource(R.string.st_clock_size_hint), note,
-                        listOf(false to R.string.st_clock_small, true to R.string.st_clock_large),
-                        AerialSettings.largeClock, AerialSettings::chooseLargeClock,
-                    )
-                    Choices(
-                        R.string.st_clock_hours, stringResource(R.string.st_clock_hours_hint), note,
-                        listOf(ClockHours.System to R.string.st_clock_hours_system, ClockHours.H24 to R.string.st_clock_hours_24, ClockHours.H12 to R.string.st_clock_hours_12),
-                        AerialSettings.clockHours, AerialSettings::chooseClockHours,
-                    )
-                }
-                // The weather sits with the clock it shows beside (the owner, 2026-12-03), not on
-                // Home Screen where a page of layout put it a screen away from the line it lives on.
-                GroupTitle(R.string.wp_weather)
-                Group(stringResource(if (Weather.chosen) R.string.wp_weather_chosen else R.string.wp_weather_guessed)) { note ->
-                    Choices(
-                        R.string.wp_weather_show, null, note,
-                        listOf(true to R.string.st_on, false to R.string.st_off),
-                        AerialSettings.showWeather, AerialSettings::chooseShowWeather, first = true,
-                    )
-                    SettingRow(R.string.wp_weather_city, null, note) { WeatherValue() }
-                }
-                GroupTitle(R.string.st_background)
-                Group { note ->
-                    Choices(
-                        R.string.st_backdrop, null, note,
-                        listOf(false to R.string.st_backdrop_frosted, true to R.string.st_backdrop_clear),
-                        AerialSettings.sharpBackdrop, AerialSettings::chooseSharpBackdrop, first = true,
-                        hintOf = {
-                            stringResource(
-                                if (it) R.string.st_backdrop_clear_hint else R.string.st_backdrop_frosted_hint,
-                            )
-                        },
-                    )
-                    Choices(
-                        R.string.st_frame, stringResource(R.string.st_frame_hint), note,
-                        listOf(
-                            AerialSettings.FRAME_30 to R.string.st_frame_30,
-                            AerialSettings.FRAME_60 to R.string.st_frame_60,
-                        ),
-                        AerialSettings.filmFrame, AerialSettings::chooseFilmFrame,
-                        compact = true, perLine = 2,
-                    )
-                }
-                GroupTitle(R.string.st_section_feel)
-                Group { note ->
-                    Choices(
-                        R.string.st_sounds, null, note,
-                        listOf(UiSounds.Tv to R.string.st_sounds_tv, UiSounds.Aerial to R.string.st_sounds_aerial, UiSounds.Off to R.string.st_off),
-                        AerialSettings.uiSounds, { AerialSettings.chooseUiSounds(it); Sounds.prepare() }, first = true,
-                        hintOf = {
-                            when (it) {
-                                UiSounds.Tv -> stringResource(R.string.st_sounds_tv_hint)
-                                UiSounds.Aerial -> stringResource(R.string.st_sounds_hint)
-                                UiSounds.Off -> null
-                            }
-                        },
-                    )
-                    Choices(
-                        R.string.st_effects, null, note,
-                        listOf(Effects.Auto to R.string.st_effects_auto, Effects.Full to R.string.st_effects_full, Effects.Lite to R.string.st_effects_lite),
-                        AerialSettings.effects, AerialSettings::chooseEffects,
-                        hintOf = {
-                            stringResource(
-                                if (it == Effects.Auto && AerialSettings.lowEnd) R.string.st_effects_auto_lite_hint
-                                else R.string.st_effects_hint,
-                            )
-                        },
-                    )
-                }
-
-                }
-                if (section == SheetSection.Home) {
-                Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.st_home_layout)
-                // What is on Home and where; then the clock; then how the remote feels.
-                Group { note ->
-                    Choices(
-                        R.string.st_layout, stringResource(R.string.st_home_layout_hint), note,
-                        listOf(true to R.string.st_home_one_row, false to R.string.st_home_standard),
-                        AerialSettings.oneRowHome, AerialSettings::chooseOneRowHome, first = true, focusRequester = pageFirst,
-                    )
-                    // Two rows show the second row whole; only one row has a peek to hide.
-                    if (AerialSettings.oneRowHome) Choices(
-                        R.string.st_peek, stringResource(R.string.st_peek_hint), note,
-                        listOf(true to R.string.st_peek_show, false to R.string.st_peek_hide),
-                        AerialSettings.peekNextRow, AerialSettings::choosePeekNextRow,
-                    )
-                    Choices(
-                        R.string.st_columns, stringResource(R.string.st_columns_hint), note,
-                        AerialSettings.HOME_COLUMNS.map { it to it.toString() },
-                        AerialSettings.homeColumns, AerialSettings::chooseHomeColumns,
-                    )
-                }
-                // The row count and the shelf are independent settings: keep them in separate
-                // framed groups so changing one never reads as part of configuring the other.
-                Group { note ->
-                    // Two rows where there was one three-way: where the plate sits (and whether it
-                    // shows at all), then what it is made of — the two no longer imply each other.
-                    Choices(
-                        R.string.st_plate, stringResource(R.string.st_plate_hint), note,
-                        listOf(
-                            AerialSettings.PLATE_NARROW to R.string.st_plate_narrow,
-                            AerialSettings.PLATE_WIDE to R.string.st_plate_wide,
-                            AerialSettings.PLATE_GLASS to R.string.st_plate_full,
-                            AerialSettings.PLATE_LEFT to R.string.st_plate_left,
-                            AerialSettings.PLATE_RIGHT to R.string.st_plate_right,
-                            AerialSettings.PLATE_CINEMA to R.string.st_plate_cinema,
-                            AerialSettings.PLATE_CASCADE to R.string.st_plate_cascade,
-                            AerialSettings.PLATE_NONE to R.string.st_plate_none,
-                        ),
-                        AerialSettings.plateMode, AerialSettings::choosePlateMode, first = true,
-                        perLine = 4,
-                        hintOf = {
-                            stringResource(
-                                when (it) {
-                                    AerialSettings.PLATE_NARROW -> R.string.st_plate_narrow_hint
-                                    AerialSettings.PLATE_WIDE -> R.string.st_plate_wide_hint
-                                    AerialSettings.PLATE_LEFT -> R.string.st_plate_left_hint
-                                    AerialSettings.PLATE_RIGHT -> R.string.st_plate_right_hint
-                                    AerialSettings.PLATE_CINEMA -> R.string.st_plate_cinema_hint
-                                    AerialSettings.PLATE_CASCADE -> R.string.st_plate_cascade_hint
-                                    AerialSettings.PLATE_NONE -> R.string.st_plate_none_hint
-                                    else -> R.string.st_plate_full_hint
-                                },
-                            )
-                        },
-                    )
-                    // The silhouette is independent of the material. Every sculpted option contains
-                    // the complete app-row rectangle; decoration extends outwards, never into apps.
-                    if (AerialSettings.homePlate) Choices(
-                        R.string.st_plate_border, stringResource(R.string.st_plate_border_hint), note,
-                        listOf(
-                            AerialSettings.PLATE_BORDER_NONE to R.string.st_plate_border_none,
-                            AerialSettings.PLATE_BORDER_CANOPY to R.string.st_plate_border_canopy,
-                            AerialSettings.PLATE_BORDER_PHOTON to R.string.st_plate_border_photon,
-                            AerialSettings.PLATE_BORDER_CROWN to R.string.st_plate_border_crown,
-                            AerialSettings.PLATE_BORDER_MIRAGE to R.string.st_plate_border_mirage,
-                            AerialSettings.PLATE_BORDER_RIPPLE to R.string.st_plate_border_ripple,
-                            AerialSettings.PLATE_BORDER_ORIGAMI to R.string.st_plate_border_origami,
-                            AerialSettings.PLATE_BORDER_HALO to R.string.st_plate_border_halo,
-                            AerialSettings.PLATE_BORDER_LOTUS to R.string.st_plate_border_lotus,
-                            AerialSettings.PLATE_BORDER_PRISM to R.string.st_plate_border_prism,
-                            AerialSettings.PLATE_BORDER_AURA to R.string.st_plate_border_aura,
-                            AerialSettings.PLATE_BORDER_NEXUS to R.string.st_plate_border_nexus,
-                            AerialSettings.PLATE_BORDER_TIDE to R.string.st_plate_border_tide,
-                            AerialSettings.PLATE_BORDER_FIREFLY to R.string.st_plate_border_firefly,
-                        ),
-                        AerialSettings.plateBorder, AerialSettings::choosePlateBorder,
-                        compact = true, perLine = 4,
-                        hintOf = {
-                            stringResource(
-                                when (it) {
-                                    AerialSettings.PLATE_BORDER_CANOPY -> R.string.st_plate_border_canopy_hint
-                                    AerialSettings.PLATE_BORDER_PHOTON -> R.string.st_plate_border_photon_hint
-                                    AerialSettings.PLATE_BORDER_CROWN -> R.string.st_plate_border_crown_hint
-                                    AerialSettings.PLATE_BORDER_MIRAGE -> R.string.st_plate_border_mirage_hint
-                                    AerialSettings.PLATE_BORDER_RIPPLE -> R.string.st_plate_border_ripple_hint
-                                    AerialSettings.PLATE_BORDER_ORIGAMI -> R.string.st_plate_border_origami_hint
-                                    AerialSettings.PLATE_BORDER_HALO -> R.string.st_plate_border_halo_hint
-                                    AerialSettings.PLATE_BORDER_LOTUS -> R.string.st_plate_border_lotus_hint
-                                    AerialSettings.PLATE_BORDER_PRISM -> R.string.st_plate_border_prism_hint
-                                    AerialSettings.PLATE_BORDER_AURA -> R.string.st_plate_border_aura_hint
-                                    AerialSettings.PLATE_BORDER_NEXUS -> R.string.st_plate_border_nexus_hint
-                                    AerialSettings.PLATE_BORDER_TIDE -> R.string.st_plate_border_tide_hint
-                                    AerialSettings.PLATE_BORDER_FIREFLY -> R.string.st_plate_border_firefly_hint
-                                    else -> R.string.st_plate_border_hint
-                                },
-                            )
-                        },
-                    )
-                    // Its material, only while there is a plate to give one to.
-                    if (AerialSettings.homePlate) Choices(
-                        R.string.st_plate_effect, stringResource(R.string.st_plate_effect_hint), note,
-                        listOf(
-                            AerialSettings.PLATE_STYLE_FROST to R.string.st_plate_effect_frost,
-                            AerialSettings.PLATE_STYLE_SMOKE to R.string.st_plate_effect_smoke,
-                            AerialSettings.PLATE_STYLE_AURORA to R.string.st_plate_effect_aurora,
-                            AerialSettings.PLATE_STYLE_CANDY to R.string.st_plate_effect_candy,
-                            AerialSettings.PLATE_STYLE_SUNSET to R.string.st_plate_effect_sunset,
-                            AerialSettings.PLATE_STYLE_GLACIER to R.string.st_plate_effect_glacier,
-                            AerialSettings.PLATE_STYLE_GALAXY to R.string.st_plate_effect_galaxy,
-                            AerialSettings.PLATE_STYLE_RAINBOW to R.string.st_plate_effect_rainbow,
-                            AerialSettings.PLATE_STYLE_EMERALD to R.string.st_plate_effect_emerald,
-                            AerialSettings.PLATE_STYLE_ROSE to R.string.st_plate_effect_rose,
-                            AerialSettings.PLATE_STYLE_OBSIDIAN to R.string.st_plate_effect_obsidian,
-                            AerialSettings.PLATE_STYLE_OCEAN to R.string.st_plate_effect_ocean,
-                            AerialSettings.PLATE_STYLE_PEACH to R.string.st_plate_effect_peach,
-                            AerialSettings.PLATE_STYLE_NEON to R.string.st_plate_effect_neon,
-                            AerialSettings.PLATE_STYLE_VIOLET to R.string.st_plate_effect_violet,
-                            AerialSettings.PLATE_STYLE_ROSE_NEON to R.string.st_plate_effect_rose_neon,
-                            AerialSettings.PLATE_STYLE_BUTTERFLY to R.string.st_plate_effect_butterfly,
-                            AerialSettings.PLATE_STYLE_WISTERIA to R.string.st_plate_effect_wisteria,
-                            AerialSettings.PLATE_STYLE_MIDNIGHT to R.string.st_plate_effect_midnight,
-                            AerialSettings.PLATE_STYLE_AURORA_FIRE to R.string.st_plate_effect_aurora_fire,
-                        ),
-                        AerialSettings.plateStyle, AerialSettings::choosePlateStyle,
-                        compact = true, perLine = 4,
-                        swatches = mapOf(
-                            AerialSettings.PLATE_STYLE_FROST to SolidColor(Color(0xFFB9C2CC)),
-                            AerialSettings.PLATE_STYLE_SMOKE to SolidColor(Color(0xFF3C4148)),
-                            AerialSettings.PLATE_STYLE_AURORA to Brush.horizontalGradient(listOf(Color(0xFF42E8CB), Color(0xFF4EB7FF), Color(0xFF8B7CFF), Color(0xFFD16EFF))),
-                            AerialSettings.PLATE_STYLE_CANDY to Brush.horizontalGradient(listOf(Color(0xFFFF8FBE), Color(0xFFFFCF8A), Color(0xFFFFF4A6), Color(0xFF70E8D2))),
-                            AerialSettings.PLATE_STYLE_SUNSET to Brush.horizontalGradient(listOf(Color(0xFFFF6F91), Color(0xFFFF8A5C), Color(0xFFB66DFF))),
-                            AerialSettings.PLATE_STYLE_GLACIER to Brush.horizontalGradient(listOf(Color(0xFF6DEBFF), Color(0xFF7B9DFF), Color(0xFFB3F4FF))),
-                            AerialSettings.PLATE_STYLE_GALAXY to Brush.horizontalGradient(listOf(Color(0xFF614FE8), Color(0xFFA855F7), Color(0xFFEC64C0))),
-                            AerialSettings.PLATE_STYLE_RAINBOW to Brush.horizontalGradient(listOf(Color(0xFFFF5D70), Color(0xFFFF9E58), Color(0xFFFFF178), Color(0xFF4CFFA8), Color(0xFF42CFFF), Color(0xFF8B5CFF), Color(0xFFFF4FD8))),
-                            AerialSettings.PLATE_STYLE_EMERALD to Brush.horizontalGradient(listOf(Color(0xFF38E0A2), Color(0xFF26B8B2), Color(0xFFE4C86B))),
-                            AerialSettings.PLATE_STYLE_ROSE to Brush.horizontalGradient(listOf(Color(0xFFFF9FCB), Color(0xFFD8A1FF), Color(0xFF9CB8FF))),
-                            AerialSettings.PLATE_STYLE_OBSIDIAN to Brush.horizontalGradient(listOf(Color(0xFF141620), Color(0xFF5D4428), Color(0xFFD9A653))),
-                            AerialSettings.PLATE_STYLE_OCEAN to Brush.horizontalGradient(listOf(Color(0xFF204FA8), Color(0xFF158FCB), Color(0xFF56E0E4))),
-                            AerialSettings.PLATE_STYLE_PEACH to Brush.horizontalGradient(listOf(Color(0xFFFFAC8E), Color(0xFFFF8FB5), Color(0xFFC4A1FF))),
-                            AerialSettings.PLATE_STYLE_NEON to Brush.horizontalGradient(listOf(Color(0xFF3520C8), Color(0xFF7735EF), Color(0xFFFF3BC8))),
-                            AerialSettings.PLATE_STYLE_VIOLET to Brush.horizontalGradient(listOf(Color(0xFF7832C7), Color(0xFF914DFF), Color(0xFF5CCFF2), Color(0xFF3B218C))),
-                            AerialSettings.PLATE_STYLE_ROSE_NEON to Brush.horizontalGradient(listOf(Color(0xFFD71C86), Color(0xFFFF4EB8), Color(0xFFFF92D7), Color(0xFF7E2BBF))),
-                            AerialSettings.PLATE_STYLE_BUTTERFLY to Brush.horizontalGradient(listOf(Color(0xFF34D9EB), Color(0xFF6482FF), Color(0xFFB96BFF), Color(0xFFFF75C9))),
-                            AerialSettings.PLATE_STYLE_WISTERIA to Brush.horizontalGradient(listOf(Color(0xFFE7E8FF), Color(0xFFC9B7FF), Color(0xFF9B8BE8), Color(0xFFC8E5FF))),
-                            AerialSettings.PLATE_STYLE_MIDNIGHT to Brush.horizontalGradient(listOf(Color(0xFF0A1642), Color(0xFF163D91), Color(0xFF4B35B8), Color(0xFF281657))),
-                            AerialSettings.PLATE_STYLE_AURORA_FIRE to Brush.horizontalGradient(listOf(Color(0xFFFF7D71), Color(0xFFFFAA8E), Color(0xFFF16CC7), Color(0xFF6A67E8))),
-                        ),
-                        hintOf = {
-                            stringResource(
-                                when (it) {
-                                    AerialSettings.PLATE_STYLE_SMOKE -> R.string.st_plate_effect_smoke_hint
-                                    AerialSettings.PLATE_STYLE_AURORA -> R.string.st_plate_effect_aurora_hint
-                                    AerialSettings.PLATE_STYLE_CANDY -> R.string.st_plate_effect_candy_hint
-                                    AerialSettings.PLATE_STYLE_SUNSET -> R.string.st_plate_effect_sunset_hint
-                                    AerialSettings.PLATE_STYLE_GLACIER -> R.string.st_plate_effect_glacier_hint
-                                    AerialSettings.PLATE_STYLE_GALAXY -> R.string.st_plate_effect_galaxy_hint
-                                    AerialSettings.PLATE_STYLE_RAINBOW -> R.string.st_plate_effect_rainbow_hint
-                                    AerialSettings.PLATE_STYLE_EMERALD -> R.string.st_plate_effect_emerald_hint
-                                    AerialSettings.PLATE_STYLE_ROSE -> R.string.st_plate_effect_rose_hint
-                                    AerialSettings.PLATE_STYLE_OBSIDIAN -> R.string.st_plate_effect_obsidian_hint
-                                    AerialSettings.PLATE_STYLE_OCEAN -> R.string.st_plate_effect_ocean_hint
-                                    AerialSettings.PLATE_STYLE_PEACH -> R.string.st_plate_effect_peach_hint
-                                    AerialSettings.PLATE_STYLE_NEON -> R.string.st_plate_effect_neon_hint
-                                    AerialSettings.PLATE_STYLE_VIOLET -> R.string.st_plate_effect_violet_hint
-                                    AerialSettings.PLATE_STYLE_ROSE_NEON -> R.string.st_plate_effect_rose_neon_hint
-                                    AerialSettings.PLATE_STYLE_BUTTERFLY -> R.string.st_plate_effect_butterfly_hint
-                                    AerialSettings.PLATE_STYLE_WISTERIA -> R.string.st_plate_effect_wisteria_hint
-                                    AerialSettings.PLATE_STYLE_MIDNIGHT -> R.string.st_plate_effect_midnight_hint
-                                    AerialSettings.PLATE_STYLE_AURORA_FIRE -> R.string.st_plate_effect_aurora_fire_hint
-                                    else -> R.string.st_plate_effect_frost_hint
-                                },
-                            )
-                        },
-                    )
                     Choices(
                         R.string.st_icon_style, stringResource(R.string.st_icon_style_hint), note,
                         listOf(
@@ -672,32 +493,9 @@ fun WallpaperSheet(
                         AerialSettings.iconStyle, AerialSettings::chooseIconStyle,
                         compact = true, perLine = 5,
                     )
-                    Choices(
-                        R.string.st_names, stringResource(R.string.st_names_hint), note,
-                        listOf(
-                            AerialSettings.APP_NAMES_NONE to R.string.st_names_none,
-                            AerialSettings.APP_NAMES_FOCUSED to R.string.st_names_focused,
-                            AerialSettings.APP_NAMES_ALL to R.string.st_names_all,
-                        ),
-                        AerialSettings.appNameMode, AerialSettings::chooseAppNameMode,
-                        perLine = 3,
-                    )
-                    // Apps taken off Home are kept with the rest of how Home looks.
-                    SettingRow(R.string.st_hidden_apps, stringResource(R.string.st_hidden_apps_hint), note) {
-                        ActionChip(
-                            if (hiddenCount == 0) stringResource(R.string.st_hidden_none) else stringResource(R.string.st_hidden_count, hiddenCount),
-                            Glyph.ChevronRight,
-                            onHiddenApps,
-                            focusRequester = hiddenAppsFocus,
-                        )
-                    }
-                    Choices(
-                        R.string.st_home_lock, stringResource(R.string.st_home_lock_hint), note,
-                        listOf(false to R.string.st_off, true to R.string.st_on),
-                        AerialSettings.homeLocked, onHomeLock,
-                    )
                 }
-                GroupTitle(R.string.st_home_interaction)
+
+                GroupTitle(R.string.st_group_focus)
                 Group { note ->
                     Choices(
                         R.string.st_focus_style, null, note,
@@ -801,82 +599,275 @@ fun WallpaperSheet(
                     )
                 }
 
-                }
-                if (section == SheetSection.Screensaver) {
-                Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.wp_screensaver)
+                GroupTitle(R.string.st_group_plate)
                 Group { note ->
-                    // The note is the focused chip's (the chosen one's on "Start Now"), issue #1782.
-                    var focusedMode by remember { mutableStateOf<ScreensaverMode?>(null) }
-                    val mode = focusedMode ?: Wallpapers.screensaver
-                    SettingRow(
-                        R.string.ss_kind,
-                        when {
-                            mode == ScreensaverMode.Videos -> stringResource(R.string.ss_videos_hint)
-                            mode == ScreensaverMode.System -> stringResource(R.string.ss_system_hint)
-                            mode == ScreensaverMode.Sleep -> stringResource(R.string.ss_sleep_hint)
-                            // Following the wallpaper is what the chosen mode does until one is picked.
-                            mode == Wallpapers.screensaver && Wallpapers.screensaverFollows -> stringResource(R.string.ss_follow_hint)
-                            AerialSettings.backStartsScreensaver -> stringResource(R.string.ss_back_hint)
-                            else -> null
+                    Choices(
+                        R.string.st_plate, stringResource(R.string.st_plate_hint), note,
+                        listOf(
+                            AerialSettings.PLATE_NARROW to R.string.st_plate_narrow,
+                            AerialSettings.PLATE_WIDE to R.string.st_plate_wide,
+                            AerialSettings.PLATE_GLASS to R.string.st_plate_full,
+                            AerialSettings.PLATE_LEFT to R.string.st_plate_left,
+                            AerialSettings.PLATE_RIGHT to R.string.st_plate_right,
+                            AerialSettings.PLATE_CINEMA to R.string.st_plate_cinema,
+                            AerialSettings.PLATE_CASCADE to R.string.st_plate_cascade,
+                            AerialSettings.PLATE_NONE to R.string.st_plate_none,
+                        ),
+                        AerialSettings.plateMode, AerialSettings::choosePlateMode, first = true,
+                        perLine = 4,
+                        hintOf = {
+                            stringResource(
+                                when (it) {
+                                    AerialSettings.PLATE_NARROW -> R.string.st_plate_narrow_hint
+                                    AerialSettings.PLATE_WIDE -> R.string.st_plate_wide_hint
+                                    AerialSettings.PLATE_LEFT -> R.string.st_plate_left_hint
+                                    AerialSettings.PLATE_RIGHT -> R.string.st_plate_right_hint
+                                    AerialSettings.PLATE_CINEMA -> R.string.st_plate_cinema_hint
+                                    AerialSettings.PLATE_CASCADE -> R.string.st_plate_cascade_hint
+                                    AerialSettings.PLATE_NONE -> R.string.st_plate_none_hint
+                                    else -> R.string.st_plate_full_hint
+                                },
+                            )
                         },
-                        note, first = true,
-                    ) {
-                        ScreensaverChoice(
-                            onStartScreensaver,
-                            onFocusMode = { focusedMode = it },
-                            firstFocus = pageFirst,
-                        )
-                    }
-                    // Only the qualities this TV can play; a 1080p-only TV has nothing to choose.
-                    val qualities = remember { AerialFormats.supported(context) }
-                    if (qualities.size > 1) {
-                        // The films kept on the TV (AerialSet, AerialStream): how many, how much
-                        // space at most, and how they change. In place of the quality's own note,
-                        // as a note shows two lines at most.
-                        val keeps = stringResource(
-                            R.string.ss_aerial_keeps,
-                            remember { android.text.format.Formatter.formatShortFileSize(context, AerialStream.keepLimit(context)) },
-                            AerialSet.MAX,
-                        )
-                        Choices(
-                            R.string.ss_quality, keeps, note,
-                            listOf(AerialQuality.Auto to R.string.ss_quality_auto, AerialQuality.Hd to R.string.ss_quality_hd) +
-                                listOf(AerialQuality.Uhd to R.string.ss_quality_uhd, AerialQuality.DolbyVision to R.string.ss_quality_dv)
-                                    .filter { it.first in qualities },
-                            AerialSettings.aerialQuality, AerialSettings::chooseAerialQuality,
-                        )
-                    }
-                    // The clock screensaver is its clock, and the others show none.
-                    if (Wallpapers.screensaver == ScreensaverMode.Aerial || Wallpapers.screensaver == ScreensaverMode.Photos) Choices(
-                        R.string.ss_show_time, stringResource(R.string.ss_show_time_hint), note,
-                        listOf(true to R.string.st_on, false to R.string.st_off),
-                        AerialSettings.screensaverClock, AerialSettings::chooseScreensaverClock,
                     )
-                    if (Wallpapers.screensaver == ScreensaverMode.Aerial || Wallpapers.screensaver == ScreensaverMode.Photos) Choices(
-                        R.string.ss_show_caption, stringResource(R.string.ss_show_caption_hint), note,
-                        listOf(true to R.string.st_on, false to R.string.st_off),
-                        AerialSettings.screensaverCaption, AerialSettings::chooseScreensaverCaption,
-                    )
-                    // The firmware's screensaver starts on the firmware's timer: Aerial's delay
-                    // did nothing there, and Xiaomi's 1 minute came before the 5 chosen (issue #675).
-                    if (Wallpapers.screensaver == ScreensaverMode.System) SettingRow(R.string.ss_delay, null, note) {
-                        val delay = remember { SystemScreensaver.firmwareDelayMs(context) }
-                        BasicText(
-                            when {
-                                delay == null -> stringResource(R.string.ss_delay_system)
-                                delay == 0L -> stringResource(R.string.ss_delay_system_off)
-                                else -> stringResource(R.string.ss_delay_system_minutes, ((delay + 30_000) / 60_000).coerceAtLeast(1).toInt())
-                            },
-                            style = Type.Body.copy(color = Palette.SecondaryLabel),
-                            modifier = Modifier.padding(end = 8.dp),
-                        )
-                    } else Choices(
-                        R.string.ss_delay, null, note,
-                        AerialSettings.screensaverChoices.map {
-                            it to if (it == AerialSettings.NEVER) stringResource(R.string.ss_never) else stringResource(R.string.ss_minutes, it)
+                    if (AerialSettings.homePlate) Choices(
+                        R.string.st_plate_border, stringResource(R.string.st_plate_border_hint), note,
+                        listOf(
+                            AerialSettings.PLATE_BORDER_NONE to R.string.st_plate_border_none,
+                            AerialSettings.PLATE_BORDER_CANOPY to R.string.st_plate_border_canopy,
+                            AerialSettings.PLATE_BORDER_PHOTON to R.string.st_plate_border_photon,
+                            AerialSettings.PLATE_BORDER_CROWN to R.string.st_plate_border_crown,
+                            AerialSettings.PLATE_BORDER_MIRAGE to R.string.st_plate_border_mirage,
+                            AerialSettings.PLATE_BORDER_RIPPLE to R.string.st_plate_border_ripple,
+                            AerialSettings.PLATE_BORDER_ORIGAMI to R.string.st_plate_border_origami,
+                            AerialSettings.PLATE_BORDER_HALO to R.string.st_plate_border_halo,
+                            AerialSettings.PLATE_BORDER_LOTUS to R.string.st_plate_border_lotus,
+                            AerialSettings.PLATE_BORDER_PRISM to R.string.st_plate_border_prism,
+                            AerialSettings.PLATE_BORDER_AURA to R.string.st_plate_border_aura,
+                            AerialSettings.PLATE_BORDER_NEXUS to R.string.st_plate_border_nexus,
+                            AerialSettings.PLATE_BORDER_TIDE to R.string.st_plate_border_tide,
+                            AerialSettings.PLATE_BORDER_FIREFLY to R.string.st_plate_border_firefly,
+                        ),
+                        AerialSettings.plateBorder, AerialSettings::choosePlateBorder,
+                        compact = true, perLine = 4,
+                        hintOf = {
+                            stringResource(
+                                when (it) {
+                                    AerialSettings.PLATE_BORDER_CANOPY -> R.string.st_plate_border_canopy_hint
+                                    AerialSettings.PLATE_BORDER_PHOTON -> R.string.st_plate_border_photon_hint
+                                    AerialSettings.PLATE_BORDER_CROWN -> R.string.st_plate_border_crown_hint
+                                    AerialSettings.PLATE_BORDER_MIRAGE -> R.string.st_plate_border_mirage_hint
+                                    AerialSettings.PLATE_BORDER_RIPPLE -> R.string.st_plate_border_ripple_hint
+                                    AerialSettings.PLATE_BORDER_ORIGAMI -> R.string.st_plate_border_origami_hint
+                                    AerialSettings.PLATE_BORDER_HALO -> R.string.st_plate_border_halo_hint
+                                    AerialSettings.PLATE_BORDER_LOTUS -> R.string.st_plate_border_lotus_hint
+                                    AerialSettings.PLATE_BORDER_PRISM -> R.string.st_plate_border_prism_hint
+                                    AerialSettings.PLATE_BORDER_AURA -> R.string.st_plate_border_aura_hint
+                                    AerialSettings.PLATE_BORDER_NEXUS -> R.string.st_plate_border_nexus_hint
+                                    AerialSettings.PLATE_BORDER_TIDE -> R.string.st_plate_border_tide_hint
+                                    AerialSettings.PLATE_BORDER_FIREFLY -> R.string.st_plate_border_firefly_hint
+                                    else -> R.string.st_plate_border_hint
+                                },
+                            )
                         },
-                        AerialSettings.screensaverMinutes, AerialSettings::chooseScreensaverMinutes,
+                    )
+                    if (AerialSettings.homePlate) Choices(
+                        R.string.st_plate_effect, stringResource(R.string.st_plate_effect_hint), note,
+                        listOf(
+                            AerialSettings.PLATE_STYLE_FROST to R.string.st_plate_effect_frost,
+                            AerialSettings.PLATE_STYLE_SMOKE to R.string.st_plate_effect_smoke,
+                            AerialSettings.PLATE_STYLE_AURORA to R.string.st_plate_effect_aurora,
+                            AerialSettings.PLATE_STYLE_CANDY to R.string.st_plate_effect_candy,
+                            AerialSettings.PLATE_STYLE_SUNSET to R.string.st_plate_effect_sunset,
+                            AerialSettings.PLATE_STYLE_GLACIER to R.string.st_plate_effect_glacier,
+                            AerialSettings.PLATE_STYLE_GALAXY to R.string.st_plate_effect_galaxy,
+                            AerialSettings.PLATE_STYLE_RAINBOW to R.string.st_plate_effect_rainbow,
+                            AerialSettings.PLATE_STYLE_EMERALD to R.string.st_plate_effect_emerald,
+                            AerialSettings.PLATE_STYLE_ROSE to R.string.st_plate_effect_rose,
+                            AerialSettings.PLATE_STYLE_OBSIDIAN to R.string.st_plate_effect_obsidian,
+                            AerialSettings.PLATE_STYLE_OCEAN to R.string.st_plate_effect_ocean,
+                            AerialSettings.PLATE_STYLE_PEACH to R.string.st_plate_effect_peach,
+                            AerialSettings.PLATE_STYLE_NEON to R.string.st_plate_effect_neon,
+                            AerialSettings.PLATE_STYLE_VIOLET to R.string.st_plate_effect_violet,
+                            AerialSettings.PLATE_STYLE_ROSE_NEON to R.string.st_plate_effect_rose_neon,
+                            AerialSettings.PLATE_STYLE_BUTTERFLY to R.string.st_plate_effect_butterfly,
+                            AerialSettings.PLATE_STYLE_WISTERIA to R.string.st_plate_effect_wisteria,
+                            AerialSettings.PLATE_STYLE_MIDNIGHT to R.string.st_plate_effect_midnight,
+                            AerialSettings.PLATE_STYLE_AURORA_FIRE to R.string.st_plate_effect_aurora_fire,
+                        ),
+                        AerialSettings.plateStyle, AerialSettings::choosePlateStyle,
+                        compact = true, perLine = 4,
+                        swatches = mapOf(
+                            AerialSettings.PLATE_STYLE_FROST to SolidColor(Color(0xFFB9C2CC)),
+                            AerialSettings.PLATE_STYLE_SMOKE to SolidColor(Color(0xFF3C4148)),
+                            AerialSettings.PLATE_STYLE_AURORA to Brush.horizontalGradient(listOf(Color(0xFF42E8CB), Color(0xFF4EB7FF), Color(0xFF8B7CFF), Color(0xFFD16EFF))),
+                            AerialSettings.PLATE_STYLE_CANDY to Brush.horizontalGradient(listOf(Color(0xFFFF8FBE), Color(0xFFFFCF8A), Color(0xFFFFF4A6), Color(0xFF70E8D2))),
+                            AerialSettings.PLATE_STYLE_SUNSET to Brush.horizontalGradient(listOf(Color(0xFFFF6F91), Color(0xFFFF8A5C), Color(0xFFB66DFF))),
+                            AerialSettings.PLATE_STYLE_GLACIER to Brush.horizontalGradient(listOf(Color(0xFF6DEBFF), Color(0xFF7B9DFF), Color(0xFFB3F4FF))),
+                            AerialSettings.PLATE_STYLE_GALAXY to Brush.horizontalGradient(listOf(Color(0xFF614FE8), Color(0xFFA855F7), Color(0xFFEC64C0))),
+                            AerialSettings.PLATE_STYLE_RAINBOW to Brush.horizontalGradient(listOf(Color(0xFFFF5D70), Color(0xFFFF9E58), Color(0xFFFFF178), Color(0xFF4CFFA8), Color(0xFF42CFFF), Color(0xFF8B5CFF), Color(0xFFFF4FD8))),
+                            AerialSettings.PLATE_STYLE_EMERALD to Brush.horizontalGradient(listOf(Color(0xFF38E0A2), Color(0xFF26B8B2), Color(0xFFE4C86B))),
+                            AerialSettings.PLATE_STYLE_ROSE to Brush.horizontalGradient(listOf(Color(0xFFFF9FCB), Color(0xFFD8A1FF), Color(0xFF9CB8FF))),
+                            AerialSettings.PLATE_STYLE_OBSIDIAN to Brush.horizontalGradient(listOf(Color(0xFF141620), Color(0xFF5D4428), Color(0xFFD9A653))),
+                            AerialSettings.PLATE_STYLE_OCEAN to Brush.horizontalGradient(listOf(Color(0xFF204FA8), Color(0xFF158FCB), Color(0xFF56E0E4))),
+                            AerialSettings.PLATE_STYLE_PEACH to Brush.horizontalGradient(listOf(Color(0xFFFFAC8E), Color(0xFFFF8FB5), Color(0xFFC4A1FF))),
+                            AerialSettings.PLATE_STYLE_NEON to Brush.horizontalGradient(listOf(Color(0xFF3520C8), Color(0xFF7735EF), Color(0xFFFF3BC8))),
+                            AerialSettings.PLATE_STYLE_VIOLET to Brush.horizontalGradient(listOf(Color(0xFF7832C7), Color(0xFF914DFF), Color(0xFF5CCFF2), Color(0xFF3B218C))),
+                            AerialSettings.PLATE_STYLE_ROSE_NEON to Brush.horizontalGradient(listOf(Color(0xFFD71C86), Color(0xFFFF4EB8), Color(0xFFFF92D7), Color(0xFF7E2BBF))),
+                            AerialSettings.PLATE_STYLE_BUTTERFLY to Brush.horizontalGradient(listOf(Color(0xFF34D9EB), Color(0xFF6482FF), Color(0xFFB96BFF), Color(0xFFFF75C9))),
+                            AerialSettings.PLATE_STYLE_WISTERIA to Brush.horizontalGradient(listOf(Color(0xFFE7E8FF), Color(0xFFC9B7FF), Color(0xFF9B8BE8), Color(0xFFC8E5FF))),
+                            AerialSettings.PLATE_STYLE_MIDNIGHT to Brush.horizontalGradient(listOf(Color(0xFF0A1642), Color(0xFF163D91), Color(0xFF4B35B8), Color(0xFF281657))),
+                            AerialSettings.PLATE_STYLE_AURORA_FIRE to Brush.horizontalGradient(listOf(Color(0xFFFF7D71), Color(0xFFFFAA8E), Color(0xFFF16CC7), Color(0xFF6A67E8))),
+                        ),
+                        hintOf = {
+                            stringResource(
+                                when (it) {
+                                    AerialSettings.PLATE_STYLE_SMOKE -> R.string.st_plate_effect_smoke_hint
+                                    AerialSettings.PLATE_STYLE_AURORA -> R.string.st_plate_effect_aurora_hint
+                                    AerialSettings.PLATE_STYLE_CANDY -> R.string.st_plate_effect_candy_hint
+                                    AerialSettings.PLATE_STYLE_SUNSET -> R.string.st_plate_effect_sunset_hint
+                                    AerialSettings.PLATE_STYLE_GLACIER -> R.string.st_plate_effect_glacier_hint
+                                    AerialSettings.PLATE_STYLE_GALAXY -> R.string.st_plate_effect_galaxy_hint
+                                    AerialSettings.PLATE_STYLE_RAINBOW -> R.string.st_plate_effect_rainbow_hint
+                                    AerialSettings.PLATE_STYLE_EMERALD -> R.string.st_plate_effect_emerald_hint
+                                    AerialSettings.PLATE_STYLE_ROSE -> R.string.st_plate_effect_rose_hint
+                                    AerialSettings.PLATE_STYLE_OBSIDIAN -> R.string.st_plate_effect_obsidian_hint
+                                    AerialSettings.PLATE_STYLE_OCEAN -> R.string.st_plate_effect_ocean_hint
+                                    AerialSettings.PLATE_STYLE_PEACH -> R.string.st_plate_effect_peach_hint
+                                    AerialSettings.PLATE_STYLE_NEON -> R.string.st_plate_effect_neon_hint
+                                    AerialSettings.PLATE_STYLE_VIOLET -> R.string.st_plate_effect_violet_hint
+                                    AerialSettings.PLATE_STYLE_ROSE_NEON -> R.string.st_plate_effect_rose_neon_hint
+                                    AerialSettings.PLATE_STYLE_BUTTERFLY -> R.string.st_plate_effect_butterfly_hint
+                                    AerialSettings.PLATE_STYLE_WISTERIA -> R.string.st_plate_effect_wisteria_hint
+                                    AerialSettings.PLATE_STYLE_MIDNIGHT -> R.string.st_plate_effect_midnight_hint
+                                    AerialSettings.PLATE_STYLE_AURORA_FIRE -> R.string.st_plate_effect_aurora_fire_hint
+                                    else -> R.string.st_plate_effect_frost_hint
+                                },
+                            )
+                        },
+                    )
+                }
+                GroupTitle(R.string.st_section_motion)
+                Group { note ->
+                    Choices(
+                        R.string.st_effects, null, note,
+                        listOf(Effects.Auto to R.string.st_effects_auto, Effects.Full to R.string.st_effects_full, Effects.Lite to R.string.st_effects_lite),
+                        AerialSettings.effects, AerialSettings::chooseEffects,
+                        hintOf = {
+                            stringResource(
+                                if (it == Effects.Auto && AerialSettings.lowEnd) R.string.st_effects_auto_lite_hint
+                                else R.string.st_effects_hint,
+                            )
+                        },
+                    )
+                }
+                }
+                if (section == SheetSection.Home) {
+                Spacer(Modifier.height(22.dp))
+                SectionTitle(R.string.st_home_layout)
+                // What is on Home and where; then the clock; then how the remote feels.
+                Group { note ->
+                    Choices(
+                        R.string.st_layout, stringResource(R.string.st_home_layout_hint), note,
+                        listOf(true to R.string.st_home_one_row, false to R.string.st_home_standard),
+                        AerialSettings.oneRowHome, AerialSettings::chooseOneRowHome, first = true, focusRequester = pageFirst,
+                    )
+                    // Two rows show the second row whole; only one row has a peek to hide.
+                    if (AerialSettings.oneRowHome) Choices(
+                        R.string.st_peek, stringResource(R.string.st_peek_hint), note,
+                        listOf(true to R.string.st_peek_show, false to R.string.st_peek_hide),
+                        AerialSettings.peekNextRow, AerialSettings::choosePeekNextRow,
+                    )
+                    Choices(
+                        R.string.st_columns, stringResource(R.string.st_columns_hint), note,
+                        AerialSettings.HOME_COLUMNS.map { it to it.toString() },
+                        AerialSettings.homeColumns, AerialSettings::chooseHomeColumns,
+                    )
+                    Choices(
+                        R.string.st_names, stringResource(R.string.st_names_hint), note,
+                        listOf(
+                            AerialSettings.APP_NAMES_NONE to R.string.st_names_none,
+                            AerialSettings.APP_NAMES_FOCUSED to R.string.st_names_focused,
+                            AerialSettings.APP_NAMES_ALL to R.string.st_names_all,
+                        ),
+                        AerialSettings.appNameMode, AerialSettings::chooseAppNameMode,
+                        perLine = 3,
+                    )
+                }
+                GroupTitle(R.string.st_status_and_clock)
+                Group { note ->
+                    Choices(
+                        R.string.st_status_bar, stringResource(R.string.st_status_bar_hint), note,
+                        listOf(false to R.string.st_status_bar_on, true to R.string.st_status_bar_hide),
+                        AerialSettings.pillOnFocusOnly, AerialSettings::choosePillOnFocusOnly, first = true,
+                    )
+                    Choices(
+                        R.string.st_status_detailed, stringResource(R.string.st_status_detailed_hint), note,
+                        listOf(false to R.string.st_off, true to R.string.st_on),
+                        AerialSettings.statusDetailed, AerialSettings::chooseStatusDetailed,
+                    )
+                    Choices(
+                        R.string.st_clock, stringResource(R.string.st_clock_hint), note,
+                        listOf(
+                            AerialSettings.CLOCK_LEFT to R.string.st_clock_left,
+                            AerialSettings.CLOCK_RIGHT to R.string.st_clock_right,
+                            AerialSettings.CLOCK_OFF to R.string.st_clock_off,
+                        ),
+                        AerialSettings.clockSide, AerialSettings::chooseClockSide,
+                    )
+                    Choices(
+                        R.string.st_clock_size, stringResource(R.string.st_clock_size_hint), note,
+                        listOf(false to R.string.st_clock_small, true to R.string.st_clock_large),
+                        AerialSettings.largeClock, AerialSettings::chooseLargeClock,
+                    )
+                    // Only the big clock has room for a look of its own: the small one is a line.
+                    if (AerialSettings.largeClock) Choices(
+                        R.string.st_clock_style, stringResource(R.string.st_clock_style_hint), note,
+                        listOf(
+                            AerialSettings.CLOCK_STYLE_CLASSIC to R.string.st_clock_style_classic,
+                            AerialSettings.CLOCK_STYLE_GLASS to R.string.st_clock_style_glass,
+                            AerialSettings.CLOCK_STYLE_MINIMAL to R.string.st_clock_style_minimal,
+                            AerialSettings.CLOCK_STYLE_NEON to R.string.st_clock_style_neon,
+                        ),
+                        AerialSettings.clockStyle, AerialSettings::chooseClockStyle,
+                        compact = true, perLine = 4,
+                    )
+                    Choices(
+                        R.string.st_clock_hours, stringResource(R.string.st_clock_hours_hint), note,
+                        listOf(ClockHours.System to R.string.st_clock_hours_system, ClockHours.H24 to R.string.st_clock_hours_24, ClockHours.H12 to R.string.st_clock_hours_12),
+                        AerialSettings.clockHours, AerialSettings::chooseClockHours,
+                    )
+                }
+                // The weather sits with the clock it shows beside (the owner, 2026-12-03), not on
+                // Home Screen where a page of layout put it a screen away from the line it lives on.
+                GroupTitle(R.string.wp_weather)
+                Group(stringResource(if (Weather.chosen) R.string.wp_weather_chosen else R.string.wp_weather_guessed)) { note ->
+                    Choices(
+                        R.string.wp_weather_show, null, note,
+                        listOf(true to R.string.st_on, false to R.string.st_off),
+                        AerialSettings.showWeather, AerialSettings::chooseShowWeather, first = true,
+                    )
+                    SettingRow(R.string.wp_weather_city, null, note) { WeatherValue() }
+                }
+
+                GroupTitle(R.string.st_group_actions)
+                Group { note ->
+                    Choices(
+                        R.string.st_sounds, null, note,
+                        listOf(UiSounds.Tv to R.string.st_sounds_tv, UiSounds.Aerial to R.string.st_sounds_aerial, UiSounds.Off to R.string.st_off),
+                        AerialSettings.uiSounds, { AerialSettings.chooseUiSounds(it); Sounds.prepare() }, first = true,
+                        hintOf = {
+                            when (it) {
+                                UiSounds.Tv -> stringResource(R.string.st_sounds_tv_hint)
+                                UiSounds.Aerial -> stringResource(R.string.st_sounds_hint)
+                                UiSounds.Off -> null
+                            }
+                        },
+                    )
+                    Choices(
+                        R.string.st_home_lock, stringResource(R.string.st_home_lock_hint), note,
+                        listOf(false to R.string.st_off, true to R.string.st_on),
+                        AerialSettings.homeLocked, onHomeLock,
                     )
                     Choices(
                         R.string.ss_back, stringResource(R.string.ss_back_choice_hint), note,
@@ -888,13 +879,12 @@ fun WallpaperSheet(
                         AerialSettings.backChoice, AerialSettings::chooseBackChoice,
                     )
                 }
-
                 }
-                if (section == SheetSection.Security) {
-                // The PIN and the children's mode are the two things that keep others out, so they
-                // get their own section rather than trailing the weather without a word over them.
+                if (section == SheetSection.Family) {
+                // The PIN, the modes that keep others out, and the apps taken off Home: what the
+                // family, rather than the owner, decides.
                 Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.st_section_security)
+                SectionTitle(R.string.st_section_family)
                 Group(stringResource(R.string.st_pin_hint)) { note ->
                     SettingRow(R.string.st_pin, null, note, first = true) {
                         // No scroll of its own here: About sits below now, and a scroll to the
@@ -912,12 +902,20 @@ fun WallpaperSheet(
                             onKids,
                         )
                     }
+                    SettingRow(R.string.st_hidden_apps, stringResource(R.string.st_hidden_apps_hint), note) {
+                        ActionChip(
+                            if (hiddenCount == 0) stringResource(R.string.st_hidden_none) else stringResource(R.string.st_hidden_count, hiddenCount),
+                            Glyph.ChevronRight,
+                            onHiddenApps,
+                            focusRequester = hiddenAppsFocus,
+                        )
+                    }
                 }
                 }
-                if (section == SheetSection.About) {
+                if (section == SheetSection.System) {
                 // About Aerial, last (issue #1606): Control Center shows only a new version.
                 Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.cc_about)
+                SectionTitle(R.string.st_section_system)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 20.dp)) {
                     Image(
                         painterResource(R.drawable.ic_brand_tile), contentDescription = null,
@@ -956,10 +954,13 @@ fun WallpaperSheet(
                     }
                 }
                 }
+                // The phone page answers what the remote cannot: pictures, icons, the weather's
+                // city. A page of its own, at the end of the rail.
                 if (section == SheetSection.Phone) {
-                    Spacer(Modifier.height(22.dp))
-                    SectionTitle(R.string.st_qr)
-                    PhonePage(phoneUrl, qr)
+                Spacer(Modifier.height(22.dp))
+                SectionTitle(R.string.st_section_phone)
+                Spacer(Modifier.height(4.dp))
+                PhonePage(phoneUrl, qr)
                 }
                 // Room under the last row of any page, now that a page ends where it ends.
                 Spacer(Modifier.height(24.dp))
@@ -1264,10 +1265,9 @@ private enum class SheetSection(val title: Int, val glyph: Glyph) {
     Wallpaper(R.string.wp_wallpaper, Glyph.Photo),
     Appearance(R.string.st_appearance, Glyph.Switches),
     Home(R.string.st_home_layout, Glyph.Home),
-    Screensaver(R.string.wp_screensaver, Glyph.Moon),
-    Security(R.string.st_section_security, Glyph.Shield),
-    About(R.string.cc_about, Glyph.Info),
-    Phone(R.string.st_qr, Glyph.Cast),
+    Family(R.string.st_section_family, Glyph.Shield),
+    System(R.string.st_section_system, Glyph.Info),
+    Phone(R.string.st_section_phone, Glyph.Globe),
 }
 
 /** The rail's item for the page on show: Left from a row's first chip lands on it, so the rail is
@@ -1275,7 +1275,7 @@ private enum class SheetSection(val title: Int, val glyph: Glyph) {
 private val LocalRailFocus = compositionLocalOf<FocusRequester?> { null }
 
 /** Pages whose first setting is a chip row: Right from the rail goes to that row, not to whichever row happens to sit nearest the rail. */
-private val PAGE_FIRST_SECTIONS = setOf(SheetSection.Appearance, SheetSection.Home, SheetSection.Screensaver)
+private val PAGE_FIRST_SECTIONS = setOf(SheetSection.Appearance, SheetSection.Home)
 
 /**
  * One page in the rail: the heading of a page, marked while it is the one shown. Arriving on it with
