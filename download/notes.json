@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "v": "0.63",
+      "zh": [
+        "七彩斑斓主题下，个性化页面里当前项所在那一栏的底色改为七彩渐变，不再固定显示紫色",
+        "同一栏左侧的竖条标记和标题文字也跟随七彩渐变，与其他主题“底色跟随主题色”的表现一致",
+        "荧光绿、冰蓝、香槟金、紫罗兰等单色主题的底色与标记保持原样，本次没有改动",
+        "十四套底板样式、二十款底板效果及全部材质、动画完整保留，本次不涉及性能参数调整",
+        "VIDAA_TV 热缓存实测：快速上下整帧中位 20.3–21.2 ms、90 分位 23.5–27.0 ms，与 0.62 持平，未变慢",
+        "版本号 0.63（versionCode 240）"
+      ],
+      "en": [
+        "With the Rainbow theme, the band behind the focused row on the Personalize pages now uses the seven hues instead of a fixed violet",
+        "The stripe and the row title on the left of that band follow the same rainbow gradient, matching how a single-colour theme tints its band",
+        "Green, ice blue, champagne gold and violet themes keep their existing band and stripe unchanged",
+        "All fourteen shelf styles, twenty shelf effects, materials and animations are untouched; no performance parameters changed in this build",
+        "VIDAA_TV warm-cache run: fast vertical moves measured 20.3-21.2 ms median frame and 23.5-27.0 ms p90, level with 0.62 and no regression",
+        "Version 0.63 (versionCode 240)"
+      ]
+    },
+    {
       "v": "0.62",
       "zh": [
         "主屏上下移动、连续反向时的图标缩放由 420 ms 调整为 520 ms，保留完整 1.15 倍放大幅度；放大与缩回都使用相同的柔和曲线，不减少任何动画或视觉效果",

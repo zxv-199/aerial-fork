@@ -31,6 +31,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewResponder
 import androidx.compose.foundation.relocation.bringIntoViewResponder
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -1659,15 +1660,28 @@ private fun SettingRow(
             .fillMaxWidth()
             .height(height)
             .clip(RoundedCornerShape(10.dp))
-            .background(
-                if (focused) Palette.AccentDim.copy(alpha = if (Palette.lightPanels) 0.58f else 0.42f)
-                else Color.Transparent,
-            )
             .drawBehind {
                 if (focused) {
+                    // The rainbow theme has no single accent, so its dim stays a fixed violet. Paint
+                    // the row with the seven hues instead, or the highlight reads violet (issue: the
+                    // band did not follow the chosen theme).
+                    val corner = CornerRadius(10.dp.toPx(), 10.dp.toPx())
+                    if (Palette.accentIsRainbow) {
+                        drawRoundRect(
+                            brush = Brush.horizontalGradient(Palette.Rainbow),
+                            cornerRadius = corner,
+                            alpha = if (Palette.lightPanels) 0.34f else 0.30f,
+                        )
+                    } else {
+                        drawRoundRect(
+                            color = Palette.AccentDim.copy(alpha = if (Palette.lightPanels) 0.58f else 0.42f),
+                            cornerRadius = corner,
+                        )
+                    }
                     val stripeHeight = size.height * 0.56f
                     drawRect(
-                        Palette.Accent,
+                        brush = if (Palette.accentIsRainbow) Brush.verticalGradient(Palette.Rainbow)
+                        else SolidColor(Palette.Accent),
                         topLeft = Offset(0f, (size.height - stripeHeight) / 2f),
                         size = Size(4.dp.toPx(), stripeHeight),
                     )
@@ -1683,10 +1697,14 @@ private fun SettingRow(
     ) {
         BasicText(
             stringResource(label),
-            style = Type.Body.copy(
-                color = if (focused) Palette.Accent else Palette.Label,
-                fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal,
-            ),
+            style = if (focused && Palette.accentIsRainbow) {
+                Type.Body.copy(brush = Palette.AccentBrush, fontWeight = FontWeight.SemiBold)
+            } else {
+                Type.Body.copy(
+                    color = if (focused) Palette.Accent else Palette.Label,
+                    fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            },
             modifier = Modifier.weight(1f),
             maxLines = 1,
         )
