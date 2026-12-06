@@ -98,6 +98,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -538,6 +540,18 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
         filmBottom = null
     }
     val frostPaint = remember { androidx.compose.ui.graphics.Paint() }
+    // The pane's tint, its sheen and its outline sit still with the plate; baked into one picture
+    // they are one image a frame instead of five shader passes over the plate. Six shaders on this
+    // TV's GPU measured 18 ms of a 26 ms frame (tools/perf.py with skip_layers=plate); the plate
+    // itself is one draw either way, so nothing about it changes but the cost.
+    val plateStyle = AerialSettings.plateStyle
+    val plateBorder = AerialSettings.plateBorder
+    val chrome by produceState<Chrome?>(null, bakeRect, crystal, tint, plateStyle, plateBorder) {
+        val at = bakeRect
+        value = if (at == null || at.width < 1f || at.height < 1f) null else withContext(Dispatchers.Default) {
+            bakeChrome(at, crystal, tint, plateBorder, density)
+        }
+    }
 
     Canvas(Modifier.fillMaxSize().onSizeChanged { screen = Size(it.width.toFloat(), it.height.toFloat()) }) {
         if (plate == null) return@Canvas
@@ -617,72 +631,14 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
         val below = bottom.takeIf { under != null }
         if (t < 1f) below?.let { drawBaked(it, r, alpha) }
         top?.let { drawBaked(it, r, if (below != null) alpha * t else alpha) }
-        // A "Plate style" pane: one colour over whatever the glass had, so the row reads the same on
-        // any picture. White covers the wallpaper outright; black hides it behind a night plate; the
-        // half-way two let it through, softened (the owner, 2026-12-02: more kinds of them).
-        val pane = tint?.let { Color(it) }
-        val spectrum = if (tint != null) plateGradientOf(AerialSettings.plateStyle) else null
-        if (spectrum != null) {
-            val material = Brush.linearGradient(
-                spectrum,
-                start = Offset(r.left, r.top), end = Offset(r.right, r.bottom),
-            )
-            if (sculpted != null) {
-                sculpted.forEach { layer ->
-                    drawPath(layer.path, material, alpha = alpha * layer.opacity)
-                }
-            } else {
-                drawRoundRect(
-                    brush = material,
-                    topLeft = Offset(r.left, r.top),
-                    size = Size(r.width, r.height),
-                    cornerRadius = CornerRadius(PlateCorner.toPx()),
-                    alpha = alpha,
-                )
-            }
-        } else if (pane != null) {
-            if (sculpted != null) {
-                sculpted.forEach { layer ->
-                    drawPath(
-                        layer.path,
-                        pane.copy(alpha = pane.alpha * alpha * layer.opacity),
-                    )
-                }
-            } else {
-                drawRoundRect(
-                    color = pane.copy(alpha = pane.alpha * alpha),
-                    topLeft = Offset(r.left, r.top),
-                    size = Size(r.width, r.height),
-                    cornerRadius = CornerRadius(PlateCorner.toPx()),
-                )
-            }
-        }
-        if (crystal || pane != null) {
-            // The pane's own light: a sheen along the top that falls away by the middle. Prismatic
-            // panes use their average lightness so dark galaxy and pale candy each get the right rim.
-            val lightness = spectrum?.let { colours -> colours.map { it.luminance() }.average().toFloat() }
-                ?: pane?.luminance() ?: 1f
-            val sheen = if (lightness < 0.4f) 0.09f else 0.18f
-            val light = Brush.verticalGradient(
-                0f to Color.White.copy(alpha = sheen * alpha),
-                0.55f to Color.White.copy(alpha = sheen * 0.17f * alpha),
-                1f to Color.White.copy(alpha = 0f),
-                startY = r.top,
-                endY = r.bottom,
-            )
-            if (sculpted != null) {
-                sculpted.filter { it.sheen }.forEach { layer ->
-                    drawPath(layer.path, light, alpha = layer.opacity)
-                }
-                sculptedPlateAccents(AerialSettings.plateBorder, r, sculpted, alpha)
-            } else {
-                drawRoundRect(
-                    brush = light,
-                    topLeft = Offset(r.left, r.top),
-                    size = Size(r.width, r.height),
-                    cornerRadius = CornerRadius(PlateCorner.toPx()),
-                )
-            }
+        // Everything below this line is baked (chrome); until the bake lands, the same draws are
+        // made by hand, so a plate that appears before its picture is never missing its tint.
+        val chromeImage = chrome
+        if (chromeImage != null) {
+            chromeImage.draw(this, r, alpha)
+        } else {
+            // The pane's fill and its sheen, one picture wherever it has landed (plateChrome).
+            plateChrome(r, alpha, crystal, tint, AerialSettings.plateStyle, sculpted)
         }
 
         // A separate light outline: it rides and fades with the plate and costs only vector draws.
@@ -762,6 +718,120 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBaked(image: Im
     alpha = alpha,
     filterQuality = FilterQuality.Low,
 )
+
+/**
+ * The pane's fill and its sheen, the two full-plate shader passes the plate used to make inline.
+ * Kept as one function so [bakeChrome] bakes exactly what the hand-drawn fallback draws.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.plateChrome(
+    r: Rect,
+    alpha: Float,
+    crystal: Boolean,
+    tint: Int?,
+    plateStyle: Int,
+    sculpted: List<SculptedLayer>?,
+) {
+    val pane = tint?.let { Color(it) }
+    val spectrum = if (tint != null) plateGradientOf(plateStyle) else null
+    if (spectrum != null) {
+        val material = Brush.linearGradient(
+            spectrum,
+            start = Offset(r.left, r.top), end = Offset(r.right, r.bottom),
+        )
+        if (sculpted != null) {
+            sculpted.forEach { layer ->
+                drawPath(layer.path, material, alpha = alpha * layer.opacity)
+            }
+        } else {
+            drawRoundRect(
+                brush = material,
+                topLeft = Offset(r.left, r.top),
+                size = Size(r.width, r.height),
+                cornerRadius = CornerRadius(PlateCorner.toPx()),
+                alpha = alpha,
+            )
+        }
+    } else if (pane != null) {
+        if (sculpted != null) {
+            sculpted.forEach { layer ->
+                drawPath(
+                    layer.path,
+                    pane.copy(alpha = pane.alpha * alpha * layer.opacity),
+                )
+            }
+        } else {
+            drawRoundRect(
+                color = pane.copy(alpha = pane.alpha * alpha),
+                topLeft = Offset(r.left, r.top),
+                size = Size(r.width, r.height),
+                cornerRadius = CornerRadius(PlateCorner.toPx()),
+            )
+        }
+    }
+    if (crystal || pane != null) {
+        val lightness = spectrum?.let { colours -> colours.map { it.luminance() }.average().toFloat() }
+            ?: pane?.luminance() ?: 1f
+        val sheen = if (lightness < 0.4f) 0.09f else 0.18f
+        val light = Brush.verticalGradient(
+            0f to Color.White.copy(alpha = sheen * alpha),
+            0.55f to Color.White.copy(alpha = sheen * 0.17f * alpha),
+            1f to Color.White.copy(alpha = 0f),
+            startY = r.top,
+            endY = r.bottom,
+        )
+        if (sculpted != null) {
+            sculpted.filter { it.sheen }.forEach { layer ->
+                drawPath(layer.path, light, alpha = layer.opacity)
+            }
+            sculptedPlateAccents(AerialSettings.plateBorder, r, sculpted, alpha)
+        } else {
+            drawRoundRect(
+                brush = light,
+                topLeft = Offset(r.left, r.top),
+                size = Size(r.width, r.height),
+                cornerRadius = CornerRadius(PlateCorner.toPx()),
+            )
+        }
+    }
+}
+
+/**
+ * [plateChrome] baked at the plate's resting rect. The pane and its sheen do not move with the
+ * plate, only ride and fade with it, so one picture a frame draws them and the GPU stops running
+ * two full-plate shaders per frame (18 ms of a 26 ms frame on the TV, skip_layers=plate).
+ *
+ * A sculpted plate reaches past its rect — wings, petals and sparks — so that bake is grown by
+ * [pad] on every side; without it the parts outside the rect were cut off (the owner, 0.68: "两边
+ * 都缺东西").
+ */
+private class Chrome(val image: ImageBitmap, val pad: Float) {
+    fun draw(scope: androidx.compose.ui.graphics.drawscope.DrawScope, at: Rect, alpha: Float) = with(scope) {
+        val grown = at.inflate(pad)
+        drawImage(
+            image,
+            dstOffset = IntOffset(grown.left.roundToInt(), grown.top.roundToInt()),
+            dstSize = IntSize(grown.width.roundToInt(), grown.height.roundToInt()),
+            alpha = alpha,
+            filterQuality = FilterQuality.Low,
+        )
+    }
+}
+
+private fun bakeChrome(plate: Rect, crystal: Boolean, tint: Int?, border: Int, density: Density): Chrome {
+    val w = plate.width.roundToInt().coerceAtLeast(1)
+    val h = plate.height.roundToInt().coerceAtLeast(1)
+    // Enough for the widest sculpture: wings reach about a tenth of the height, petals a little more.
+    val pad = if (sculptedPlate(border, Rect(0f, 0f, w.toFloat(), h.toFloat())) != null) h * 0.22f else 0f
+    val padPx = pad.roundToInt()
+    val out = ImageBitmap(w + padPx * 2, h + padPx * 2)
+    val inside = Rect(pad, pad, pad + w.toFloat(), pad + h.toFloat())
+    val sculpted = sculptedPlate(border, inside)
+    val full = Size((w + padPx * 2).toFloat(), (h + padPx * 2).toFloat())
+    CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(out), full) {
+        plateChrome(inside, 1f, crystal, tint, AerialSettings.plateStyle, sculpted)
+    }
+    return Chrome(out, pad)
+}
 
 /** One independently shaped piece of a sculpted plate; opacity separates foreground from underlays. */
 private data class SculptedLayer(val path: Path, val opacity: Float = 1f, val sheen: Boolean = true)
