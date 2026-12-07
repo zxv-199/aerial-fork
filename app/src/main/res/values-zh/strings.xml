@@ -424,12 +424,6 @@
     <string name="st_focus_bloom">花火飞散</string>
     <string name="st_focus_spectrum">幻彩流转</string>
     <string name="st_focus_holo">全息投影</string>
-    <string name="st_focus_radar">雷达扫描</string>
-    <string name="st_focus_hex">蜂巢护盾</string>
-    <string name="st_focus_orbit">星轨环绕</string>
-    <string name="st_focus_glitch">故障色散</string>
-    <string name="st_focus_singularity">奇点引力</string>
-    <string name="st_focus_circuit">电路脉冲</string>
     <string name="st_focus_underline_hint">在选中 App 下方显示一条柔和光条，简洁醒目。</string>
     <string name="st_focus_sweep_hint">亮点沿底部光轨从左向右循环扫过。</string>
     <string name="st_focus_crystal_hint">近白色透明晶体厚边、内外双圈和局部青紫折射，呈现清透的水晶玻璃。</string>
@@ -449,12 +443,6 @@
     <string name="st_focus_bloom_hint">火花从边框不断向外飞散并淡去，循环绽放，配一圈细亮线保持轮廓。</string>
     <string name="st_focus_spectrum_hint">整条边框像七彩转盘一样循环换色，另有一道白光沿着颜色流动，最花哨的一档。</string>
     <string name="st_focus_holo_hint">整块卡片像被全息投影：细网格与横向光带缓缓流动，一道亮扫描线自上而下扫过，四角还有投影支架。</string>
-    <string name="st_focus_radar_hint">一道雷达波从卡片中心旋转扫出，扇形尾光点亮几圈刻度环，扫过的目标点会亮一下。</string>
-    <string name="st_focus_hex_hint">六边形能量网格只从四边收拢，护盾一样一格格亮起，四角能量节点同步呼吸。</string>
-    <string name="st_focus_orbit_hint">三条倾斜的椭圆轨道绕着卡片缓缓旋转，每颗星都拖着光尾，是唯一有立体纵深的一档。</string>
-    <string name="st_focus_glitch_hint">边框像信号错位：红蓝两色边缘轻轻分离，每隔一会儿横向切片抖一下，赛博故障感。</string>
-    <string name="st_focus_singularity_hint">卡片里浮着一圈极细的白色视界环，三层彩色吸积光弧绕着它反向旋转，像黑洞边缘。</string>
-    <string name="st_focus_circuit_hint">四条边是发光的电路走线，拐角带焊盘圆点，脉冲光点沿着铜线一圈圈向前跑。</string>
     <string name="st_focus_accent">焦点颜色</string>
     <string name="st_focus_accent_hint">只作用于主屏幕 App 的焦点光效，与状态栏主题色互不影响。</string>
     <string name="st_focus_accent_pastel">粉彩发光</string>

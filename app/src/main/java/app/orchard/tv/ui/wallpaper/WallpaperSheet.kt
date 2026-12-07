@@ -518,12 +518,6 @@ fun WallpaperSheet(
                             FocusStyle.Bloom to R.string.st_focus_bloom,
                             FocusStyle.Spectrum to R.string.st_focus_spectrum,
                             FocusStyle.Holo to R.string.st_focus_holo,
-                            FocusStyle.Radar to R.string.st_focus_radar,
-                            FocusStyle.Hex to R.string.st_focus_hex,
-                            FocusStyle.Orbit to R.string.st_focus_orbit,
-                            FocusStyle.Glitch to R.string.st_focus_glitch,
-                            FocusStyle.Singularity to R.string.st_focus_singularity,
-                            FocusStyle.Circuit to R.string.st_focus_circuit,
                         ),
                         AerialSettings.focusStyle, AerialSettings::chooseFocusStyle, first = true,
                         compact = true, perLine = 4,
@@ -546,12 +540,6 @@ fun WallpaperSheet(
                                     FocusStyle.Bloom -> R.string.st_focus_bloom_hint
                                     FocusStyle.Spectrum -> R.string.st_focus_spectrum_hint
                                     FocusStyle.Holo -> R.string.st_focus_holo_hint
-                                    FocusStyle.Radar -> R.string.st_focus_radar_hint
-                                    FocusStyle.Hex -> R.string.st_focus_hex_hint
-                                    FocusStyle.Orbit -> R.string.st_focus_orbit_hint
-                                    FocusStyle.Glitch -> R.string.st_focus_glitch_hint
-                                    FocusStyle.Singularity -> R.string.st_focus_singularity_hint
-                                    FocusStyle.Circuit -> R.string.st_focus_circuit_hint
                                     else -> R.string.st_focus_underline_hint
                                 },
                             )

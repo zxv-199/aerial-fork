@@ -23,9 +23,7 @@ enum class FocusStyle(val key: String) {
     Neon("neon"), Aurora("aurora"), Pulse("pulse"), Corners("corners"),
     Comet("comet"), Ripple("ripple"), Prism("prism"), Wave("wave"),
     Nebula("nebula"), Halo("halo"), Sparkle("sparkle"), Voltage("voltage"),
-    Bloom("bloom"), Spectrum("spectrum"), Holo("holo"), Radar("radar"),
-    Hex("hex"), Orbit("orbit"), Glitch("glitch"), Singularity("singularity"),
-    Circuit("circuit");
+    Bloom("bloom"), Spectrum("spectrum"), Holo("holo");
 
     companion object {
         // Sweep and Crystal were retired in 0.58; migrate their saved keys instead of leaving an
