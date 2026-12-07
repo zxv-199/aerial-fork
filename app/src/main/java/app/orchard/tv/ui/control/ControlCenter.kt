@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import app.orchard.tv.ui.components.smoothBackground
 import app.orchard.tv.ui.components.smoothBorder
+import app.orchard.tv.ui.wallpaper.PersonalizationCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -413,6 +414,8 @@ private fun MainPage(
                     memBusy = true
                     memFreed = null
                     junkDone = null
+                    // Drop the personalization pages other than the one on screen.
+                    PersonalizationCache.clear()
                     val junkBefore = measureJunk()
                     memoryScope.launch {
                         val before = memAvail

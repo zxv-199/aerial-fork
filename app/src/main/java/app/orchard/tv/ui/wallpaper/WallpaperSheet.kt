@@ -2229,13 +2229,42 @@ val SheetCovers = SheetHeight - SheetCorner
 
 
 /**
- * One page at a time, but every page a person has visited stays composed.
+ * Control Center's Clean drops every retained personalization page except the one on screen.
+ * [epoch] is read by [RetainedSectionHost]; a bump starts a fresh cache, so the other pages are
+ * disposed while the current page stays composed and the next opening does not go blank.
+ */
+object PersonalizationCache {
+    var epoch by mutableStateOf(0)
+        private set
+
+    fun clear() {
+        epoch++
+    }
+}
+
+/** Current page plus the two most recently visited ones; older pages are composed again on demand. */
+private const val RETAINED_PAGES = 3
+
+private class RetainedPages(private val max: Int = RETAINED_PAGES) {
+    private val order = LinkedHashSet<SheetSection>()
+
+    /** Marks [page] as the most recently used and returns the pages still worth keeping. */
+    fun touch(page: SheetSection): List<SheetSection> {
+        order.remove(page)
+        order.add(page)
+        while (order.size > max) order.remove(order.first())
+        return order.toList()
+    }
+}
+
+/**
+ * One page at a time, with the most recent pages kept composed.
  *
  * The old sheet put the six pages in one scrolling Column behind six `if (section == ...)`
  * branches: turning the rail towards another page tore the old page down and composed the new
- * one from scratch, then did it again on the way back. Here each visited page keeps its own
- * subcomposition (and its own scroll position); only the current page is measured and placed.
- * A page is still built once the first time it is reached, but never again after that.
+ * one from scratch, then did it again on the way back. Here the current page and the two most
+ * recently visited ones keep their own subcomposition (and their own scroll position); only the
+ * current page is measured and placed. A fourth page evicts the least recently used one.
  */
 @Composable
 private fun RetainedSectionHost(
@@ -2243,11 +2272,13 @@ private fun RetainedSectionHost(
     modifier: Modifier = Modifier,
     content: @Composable (SheetSection, Boolean) -> Unit,
 ) {
-    val visited = remember { mutableSetOf<SheetSection>() }
-    visited.add(current)
+    val epoch = PersonalizationCache.epoch
+    // A clean starts a new set: only the page on screen is put back, the rest are disposed.
+    val retained = remember(epoch) { RetainedPages() }
+    val pages = retained.touch(current)
     SubcomposeLayout(modifier) { constraints ->
         var currentPlaceable: Placeable? = null
-        visited.forEach { page ->
+        pages.forEach { page ->
             val placeable = subcompose(page) { content(page, page == current) }.first()
             // Keep the hidden pages composed, but do not measure or place them: their layout
             // costs nothing until they are current again.
