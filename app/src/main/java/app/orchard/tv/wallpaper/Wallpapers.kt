@@ -165,6 +165,12 @@ object Wallpapers {
 
     fun isSource(id: String = selectedId) = id.startsWith(SOURCE_PREFIX)
 
+    /**
+     * True when the picture behind Home stays the same by itself: a still wallpaper, not a film,
+     * not a TV input. A baked plate is then the same picture as a live one, and cheaper.
+     */
+    val still: Boolean get() = !moves() && !isSource()
+
     /** The TV input whose picture is the wallpaper, or null. */
     val sourceInput: String? get() = selectedId.takeIf(::isSource)?.removePrefix(SOURCE_PREFIX)
 

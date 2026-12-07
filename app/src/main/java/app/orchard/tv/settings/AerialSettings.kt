@@ -12,6 +12,7 @@ import app.orchard.tv.apps.IconLibrary
 import app.orchard.tv.guard.GuardSetup
 import app.orchard.tv.system.DeviceClass
 import app.orchard.tv.wallpaper.AerialQuality
+import app.orchard.tv.wallpaper.Wallpapers
 import java.security.MessageDigest
 
 /**
@@ -528,9 +529,11 @@ object AerialSettings {
     /**
      * The plate's pane and sheen baked into one picture a frame instead of drawn as two shaders:
      * the Fast path. Full keeps the shaders (effect first), Lite bakes them (performance first);
-     * Auto bakes only where it also picked [lite]. Same picture either way — only the cost differs.
+     * Auto bakes wherever baking is the same picture — a low-end TV, or a wallpaper that never
+     * moves, where a baked plate and a live one show exactly the same thing. Only the cost differs.
      */
-    val plateBaked: Boolean get() = effects == Effects.Lite || (effects == Effects.Auto && lowEnd)
+    val plateBaked: Boolean get() = effects == Effects.Lite ||
+        (effects == Effects.Auto && (lowEnd || Wallpapers.still))
     private const val DEFAULT_SCREENSAVER_MINUTES = 5
 
     val HOME_COLUMNS = 3..7
