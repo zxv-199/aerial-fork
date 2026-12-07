@@ -62,8 +62,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -196,8 +198,6 @@ fun WallpaperSheet(
         }
     }
 
-    BackHandler(enabled = visible, onBack = onDismiss)
-
     // The phone page listens all along (PhoneServer.listen); the address is read again each time,
     // as the TV's may have changed.
     LaunchedEffect(visible) {
@@ -238,9 +238,12 @@ fun WallpaperSheet(
 
     // The sheet as it opens, or (takeFocus false) drawn once nearly clear for the warm-up.
     val sheet: @Composable (takeFocus: Boolean) -> Unit = { takeFocus ->
-        val railFocus = remember { FocusRequester() }
+        val railFocuses = remember { mutableStateMapOf<SheetSection, FocusRequester>() }
         val pageFirst = remember { FocusRequester() }
-        CompositionLocalProvider(LocalRailFocus provides railFocus) {
+        // Whether the page's settings have the focus, so Back knows which side it is leaving.
+        var pageHasFocus by remember { mutableStateOf(false) }
+        var section by remember { mutableStateOf(SheetSection.Wallpaper) }
+        CompositionLocalProvider(LocalRailFocus provides railFocuses[section]) {
         Row(
             Modifier
                 .fillMaxSize()
@@ -250,10 +253,23 @@ fun WallpaperSheet(
         ) {
             val scroll = rememberScrollState()
             val scope = rememberCoroutineScope()
-            var section by remember { mutableStateOf(SheetSection.Wallpaper) }
+            // The page takes the focus once, when the sheet opens on its first page. Coming back
+            // to that page from the rail must leave the rail the focus, or Back could never reach
+            // the first page's item.
+            var openingFocus by remember { mutableStateOf(false) }
             // Opening on the hidden apps opens the page they are kept on, not the first one.
             LaunchedEffect(visible, focusTarget) {
-                if (visible) section = if (focusTarget == WallpaperFocus.HiddenApps) SheetSection.Family else SheetSection.Wallpaper
+                if (visible) {
+                    section = if (focusTarget == WallpaperFocus.HiddenApps) SheetSection.Family else SheetSection.Wallpaper
+                    openingFocus = focusTarget == WallpaperFocus.Default
+                }
+            }
+            LaunchedEffect(openingFocus) {
+                if (!openingFocus) return@LaunchedEffect
+                // The page asks for the focus on the first frame; clear the one-shot after it.
+                withFrameNanos { }
+                withFrameNanos { }
+                openingFocus = false
             }
             LaunchedEffect(section) { scroll.scrollTo(0) }
 
@@ -263,6 +279,26 @@ fun WallpaperSheet(
             // the last page (About) came out below the bottom edge — unreachable by any pointer,
             // and a phone could not drag it into view either.
             val uiStyle = AerialSettings.uiStyle
+            // Back walks out the way focus came in: the settings on the right return to the rail's
+            // current page, a later page returns to the first one, and the first one closes the
+            // sheet to Control Center. It never shuts a page the owner is still reading.
+            BackHandler(enabled = visible) {
+                val first = SheetSection.entries.first()
+                when {
+                    uiStyle == AerialSettings.UI_TABS -> onDismiss()
+                    pageHasFocus -> railFocuses[section]?.let { runCatching { it.requestFocus() } }
+                    section != first -> {
+                        // Turn the page first, then let the rail take the focus once it has been
+                        // laid out for that page: the two never show a frame apart.
+                        section = first
+                        scope.launch {
+                            withFrameNanos { }
+                            railFocuses[first]?.let { runCatching { it.requestFocus() } }
+                        }
+                    }
+                    else -> onDismiss()
+                }
+            }
             val railScroll = rememberScrollState()
             if (uiStyle != AerialSettings.UI_TABS) {
                 SheetRail(
@@ -270,17 +306,19 @@ fun WallpaperSheet(
                     section = section,
                     onPick = { section = it },
                     railScroll = railScroll,
-                    railFocus = railFocus,
+                    railFocuses = railFocuses,
                     pageFirst = pageFirst,
                 )
                 Spacer(Modifier.width(if (uiStyle == AerialSettings.UI_SIDEBAR) 26.dp else 24.dp))
             }
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+            Box(Modifier.weight(1f).fillMaxHeight().onFocusChanged {
+                pageHasFocus = it.hasFocus
+            }) {
             if (uiStyle == AerialSettings.UI_TABS) {
                 SheetTabs(
                     section = section,
                     onPick = { section = it },
-                    railFocus = railFocus,
+                    railFocuses = railFocuses,
                     pageFirst = pageFirst,
                 )
             }
@@ -292,7 +330,7 @@ fun WallpaperSheet(
                 if (section == SheetSection.Wallpaper) {
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.wp_wallpaper, R.string.wp_wallpaper_hint)
-                WallpaperRows(takeFocus && focusTarget == WallpaperFocus.Default, onRemoveAsk = { removing = it })
+                WallpaperRows(takeFocus && openingFocus, onRemoveAsk = { removing = it })
                 // The TV's own folders, for a picture or a film kept on the set or a stick: chosen
                 // on the TV, where the remote already is (the phone page stays the other way in).
                 Group { note ->
@@ -1302,7 +1340,7 @@ private fun SheetRail(
     section: SheetSection,
     onPick: (SheetSection) -> Unit,
     railScroll: ScrollState,
-    railFocus: FocusRequester,
+    railFocuses: MutableMap<SheetSection, FocusRequester>,
     pageFirst: FocusRequester,
 ) {
     val light = style == AerialSettings.UI_SIDEBAR
@@ -1346,12 +1384,14 @@ private fun SheetRail(
                 Spacer(Modifier.height(8.dp))
             }
             SheetSection.entries.forEach { page ->
+                val itemFocus = remember(page) { FocusRequester() }
+                SideEffect { railFocuses[page] = itemFocus }
                 RailItem(
                     page.title,
                     page.glyph,
                     selected = section == page,
                     onArrive = { onPick(page) },
-                    focusRequester = if (section == page) railFocus else null,
+                    focusRequester = itemFocus,
                     rightFocus = if (section == page && page in PAGE_FIRST_SECTIONS) pageFirst else null,
                     light = light,
                 )
@@ -1371,7 +1411,7 @@ private fun SheetRail(
 private fun SheetTabs(
     section: SheetSection,
     onPick: (SheetSection) -> Unit,
-    railFocus: FocusRequester,
+    railFocuses: MutableMap<SheetSection, FocusRequester>,
     pageFirst: FocusRequester,
 ) {
     Column(Modifier.fillMaxWidth().padding(start = 2.dp, end = 8.dp)) {
@@ -1389,11 +1429,13 @@ private fun SheetTabs(
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.Top) {
             SheetSection.entries.forEach { page ->
+                val itemFocus = remember(page) { FocusRequester() }
+                SideEffect { railFocuses[page] = itemFocus }
                 TabItem(
                     title = page.title,
                     selected = section == page,
                     onArrive = { onPick(page) },
-                    focusRequester = if (section == page) railFocus else null,
+                    focusRequester = itemFocus,
                 )
             }
         }
@@ -1418,8 +1460,9 @@ private fun TabItem(
                 if (it.isFocused) onArrive()
             }
             .focusable()
-            // A finger picks a page too, as on the rail.
-            .pointerInput(title) { detectTapGestures { onArrive() } }
+            // A finger picks a page too, as on the rail; it takes the focus, so the tab under the
+            // finger and the page on show are the same one.
+            .pointerInput(title) { detectTapGestures { focusRequester?.requestFocus() } }
             .padding(top = 4.dp, bottom = 6.dp),
     ) {
         BasicText(
@@ -1564,8 +1607,10 @@ private fun RailItem(
             }
             .focusable()
             // A finger on the page (a phone driving the TV) picks a page as well: touch does not
-            // walk the focus, so without this the rail could only be reached with a remote.
-            .pointerInput(title) { detectTapGestures { onArrive() } }
+            // walk the focus, so without this the rail could only be reached with a remote. It
+            // moves the focus too, or the item tapped and the page shown would wear two different
+            // marks (the one focused still purple, the one shown still washed in the accent).
+            .pointerInput(title) { detectTapGestures { focusRequester?.requestFocus() } }
             .padding(horizontal = if (light) 16.dp else 14.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -2121,3 +2166,5 @@ private val SheetCorner = 0.dp
  * three full-screen layers and the tiles that nobody sees (Xiaomi MiTV-MFTR0).
  */
 val SheetCovers = SheetHeight - SheetCorner
+
+
