@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -1404,6 +1405,93 @@ private fun DrawScope.spectrumFocus(ink: Color, spectrum: List<Color>, corner: F
  * scan line, and the clamps of a projector standing at the four corners outside the tile, so the
  * app reads as an object held inside the field rather than a picture with marks printed on it.
  */
+private const val HOLO_PAD_DP = 14f
+
+/**
+ * The still part of Holo, baked once per tile size: the rim, the gridded field and the white
+ * centre of each corner clamp. The sweep, its head and the coloured clamp arms stay live, so the
+ * light still travels; only the vector work that never changes is a texture. No film, no page
+ * snapshot: the wallpaper and the focus ring keep their own frames.
+ */
+private object HoloArt {
+    private val bases = HashMap<List<Any>, ImageBitmap>()
+    private val tops = HashMap<List<Any>, ImageBitmap>()
+    private val fields = HashMap<List<Any>, Path>()
+    private val rims = HashMap<List<Any>, Path>()
+
+    fun pad(density: Float): Float = HOLO_PAD_DP * density
+
+    fun rim(w: Float, h: Float, corner: Float): Path = rims.getOrPut(listOf(w, h, corner)) {
+        smoothRectPath(Rect(0f, 0f, w, h), corner)
+    }
+
+    fun field(w: Float, h: Float, corner: Float, density: Float): Path =
+        fields.getOrPut(listOf(w, h, corner, density)) {
+            val gap = 3f * density
+            smoothRectPath(Rect(-gap, -gap, w + gap, h + gap), corner + gap)
+        }
+
+    fun base(w: Float, h: Float, corner: Float, density: Float): ImageBitmap =
+        bases.getOrPut(listOf(w, h, corner, density)) { make(w, h, corner, density, top = false) }
+
+    fun top(w: Float, h: Float, corner: Float, density: Float): ImageBitmap =
+        tops.getOrPut(listOf(w, h, corner, density)) { make(w, h, corner, density, top = true) }
+
+    private fun make(w: Float, h: Float, corner: Float, density: Float, top: Boolean): ImageBitmap {
+        val pad = pad(density)
+        val bw = (w + pad * 2f).roundToInt().coerceAtLeast(1)
+        val bh = (h + pad * 2f).roundToInt().coerceAtLeast(1)
+        val bitmap = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        canvas.translate(pad, pad)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val rim = android.graphics.Path().apply {
+            addRoundRect(
+                android.graphics.RectF(0f, 0f, w, h), corner, corner,
+                android.graphics.Path.Direction.CW,
+            )
+        }
+        if (!top) {
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.strokeWidth = 0.8f * density
+            paint.color = Color.White.copy(alpha = 0.14f).toArgb()
+            canvas.drawPath(rim, paint)
+            canvas.save()
+            canvas.clipPath(rim)
+            paint.strokeWidth = 0.9f * density
+            paint.color = Color.White.copy(alpha = 0.11f).toArgb()
+            val column = w / 7f
+            for (i in 1..6) canvas.drawLine(column * i, 0f, column * i, h, paint)
+            paint.strokeWidth = 0.85f * density
+            paint.color = Color.White.copy(alpha = 0.085f).toArgb()
+            val row = h / 5f
+            for (i in 1..4) canvas.drawLine(0f, row * i, w, row * i, paint)
+            canvas.restore()
+        } else {
+            val out = 7f * density
+            val arm = 18f * density
+            val spots = listOf(
+                Triple(-out, -out, 1f to 1f),
+                Triple(w + out, -out, -1f to 1f),
+                Triple(w + out, h + out, -1f to -1f),
+                Triple(-out, h + out, 1f to -1f),
+            )
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.strokeWidth = 1.7f * density
+            paint.color = Color.White.copy(alpha = 0.90f).toArgb()
+            for ((x, y, dir) in spots) {
+                val (dx, dy) = dir
+                canvas.drawLine(x, y, x + arm * 0.72f * dx, y, paint)
+                canvas.drawLine(x, y, x, y + arm * 0.72f * dy, paint)
+            }
+            paint.style = android.graphics.Paint.Style.FILL
+            paint.color = Color.White.copy(alpha = 0.92f).toArgb()
+            for ((x, y, _) in spots) canvas.drawCircle(x, y, 2f * density, paint)
+        }
+        return bitmap.asImageBitmap()
+    }
+}
+
 private fun DrawScope.holoFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
     val w = size.width
     val h = size.height
@@ -1411,20 +1499,16 @@ private fun DrawScope.holoFocus(ink: Color, spectrum: List<Color>, corner: Float
     val wash = flowWash(colours, phase)
     val brush = Brush.linearGradient(wash, start = Offset.Zero, end = Offset(w, h))
     val tint = wash[((phase * wash.size).toInt() % wash.size + wash.size) % wash.size]
-    val rim = smoothRectPath(Rect(0f, 0f, w, h), corner)
     val gap = 3.dp.toPx()
-    val field = smoothRectPath(Rect(-gap, -gap, w + gap, h + gap), corner + gap)
+    val field = HoloArt.field(w, h, corner, density)
     drawPath(field, brush, alpha = 0.52f, style = Stroke(1.7.dp.toPx()))
-    drawPath(rim, Color.White.copy(alpha = 0.14f), style = Stroke(0.8.dp.toPx()))
-    clipPath(rim) {
-        val column = w / 7f
-        for (i in 1..6) {
-            drawLine(Color.White.copy(alpha = 0.11f), Offset(column * i, 0f), Offset(column * i, h), 0.9.dp.toPx())
-        }
+
+    val pad = HoloArt.pad(density)
+    val padInt = pad.roundToInt()
+    drawImage(HoloArt.base(w, h, corner, density), dstOffset = IntOffset(-padInt, -padInt))
+    // The sweeps live inside the tile; a rect clip is far cheaper than a rounded clip each frame.
+    clipRect(0f, 0f, w, h) {
         val row = h / 5f
-        for (i in 1..4) {
-            drawLine(Color.White.copy(alpha = 0.085f), Offset(0f, row * i), Offset(w, row * i), 0.85.dp.toPx())
-        }
         // Whole revolutions only, so the sweep leaves the bottom edge as the next one enters the
         // top: the line loops instead of snapping halfway down.
         for (i in 0 until 7) {
@@ -1440,8 +1524,8 @@ private fun DrawScope.holoFocus(ink: Color, spectrum: List<Color>, corner: Float
         drawLine(tint.copy(alpha = 0.32f), Offset(0f, head), Offset(w, head), 4.6.dp.toPx())
         drawLine(Color.White.copy(alpha = 0.92f), Offset(0f, head), Offset(w, head), 1.9.dp.toPx())
     }
-    // Corner clamps: the arms stand clear of the tile and close around it, so the icon sits inside
-    // the field instead of under four marks drawn on top of it.
+    // Corner clamps: the coloured arms still travel round the wash; their white centre and dot
+    // are in the baked top picture, drawn last so the arms do not cover them.
     val out = 7.dp.toPx()
     val arm = 18.dp.toPx()
     val spots = listOf(
@@ -1460,10 +1544,8 @@ private fun DrawScope.holoFocus(ink: Color, spectrum: List<Color>, corner: Float
         drawLine(colour.copy(alpha = 0.30f), at, down, 7.dp.toPx(), StrokeCap.Round)
         drawLine(colour, at, along, 3.2.dp.toPx(), StrokeCap.Round)
         drawLine(colour, at, down, 3.2.dp.toPx(), StrokeCap.Round)
-        drawLine(Color.White.copy(alpha = 0.90f), at, at + Offset(arm * 0.72f * dx, 0f), 1.7.dp.toPx(), StrokeCap.Round)
-        drawLine(Color.White.copy(alpha = 0.90f), at, at + Offset(0f, arm * 0.72f * dy), 1.7.dp.toPx(), StrokeCap.Round)
-        drawCircle(Color.White.copy(alpha = 0.92f), 2.dp.toPx(), at)
     }
+    drawImage(HoloArt.top(w, h, corner, density), dstOffset = IntOffset(-padInt, -padInt))
 }
 
 private fun GraphicsLayerScope.zoom(scale: Float) {

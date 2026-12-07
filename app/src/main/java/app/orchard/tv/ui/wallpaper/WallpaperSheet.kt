@@ -116,6 +116,7 @@ import app.orchard.tv.settings.FocusStyle
 import app.orchard.tv.settings.UiSounds
 import app.orchard.tv.settings.Effects
 import app.orchard.tv.system.Sounds
+import app.orchard.tv.ui.components.LocalControlsFocusable
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
 import app.orchard.tv.ui.components.isSelect
@@ -200,16 +201,35 @@ fun WallpaperSheet(
 
     // The phone page listens all along (PhoneServer.listen); the address is read again each time,
     // as the TV's may have changed.
-    LaunchedEffect(visible) {
-        if (!visible) return@LaunchedEffect
+    // The phone page's server is ready before the sheet is first opened. Starting it on the
+    // opening frame put a 200 ms main-thread spike under the entrance (owner, 2026-12-07).
+    LaunchedEffect(Unit) {
         val url = withContext(Dispatchers.IO) { PhoneServer.start(context) }
         phoneUrl = url
         qr = url?.let { withContext(Dispatchers.Default) { PhoneServer.qr(it).asImageBitmap() } }
     }
 
-    val shown = remember { MutableTransitionState(false) }
-    shown.targetState = visible
-    val settled = shown.isIdle && shown.currentState
+    // The sheet is composed once and kept composed, closed, off the bottom of the screen,
+    // instead of being composed afresh on the opening frame. That first composition was the
+    // opening hitch: about 220 ms of main-thread work, against 4 ms once the same tree had been
+    // built before. Drawn for a few frames at 1% first, so its glyphs and shaders reach the GPU
+    // before the owner ever opens it.
+    var warm by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        repeat(4) { withFrameNanos { } }
+        warm = false
+    }
+    val panelUp = visible || warm
+    val panelSlide by animateFloatAsState(
+        targetValue = if (panelUp) 0f else 1f,
+        animationSpec = when {
+            visible -> tween(200, easing = Motion.Drawer)
+            warm -> snap()
+            else -> tween(200, easing = Motion.EaseOut)
+        },
+        label = "wallpaper-sheet-slide",
+    )
+    val settled = visible && !warm && panelSlide < 0.001f
     LaunchedEffect(settled) { onSettled(settled) }
 
     // Back from the TV's folders to the row that opened them.
@@ -243,7 +263,10 @@ fun WallpaperSheet(
         // Whether the page's settings have the focus, so Back knows which side it is leaving.
         var pageHasFocus by remember { mutableStateOf(false) }
         var section by remember { mutableStateOf(SheetSection.Wallpaper) }
-        CompositionLocalProvider(LocalRailFocus provides railFocuses[section]) {
+        CompositionLocalProvider(
+            LocalRailFocus provides { railFocuses[section] },
+            LocalSheetFocusable provides visible,
+        ) {
         Row(
             Modifier
                 .fillMaxSize()
@@ -1018,17 +1041,16 @@ fun WallpaperSheet(
     }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        // The first opening composed the sheet and gave the GPU its pictures, glyphs and shaders
-        // for the first time: frames of 250 and 316 ms, 1.16 s for the slide-in, against about
-        // 140 ms at worst on later openings (Xiaomi MiTV-MFTR0). Drawn once at 1% while Home is
-        // idle, without focus (HomeScreen, as Control Center), the first opening is like the next.
-        if (warm && !visible) Box(Modifier.graphicsLayer { alpha = 0.01f }) { sheet(false) }
-        AnimatedVisibility(
-            visibleState = shown,
-            enter = fadeIn(tween(200, easing = Motion.EaseOut)) + slideInVertically(tween(380, easing = Motion.Drawer)) { it / 3 },
-            exit = fadeOut(tween(160, easing = Motion.EaseOut)) + slideOutVertically(tween(200, easing = Motion.EaseOut)) { it / 4 },
+        // Composed once, kept composed (see panelFade above). Home draws under it until settled.
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                alpha = if (visible || !warm) 1f else 0.01f
+                translationY = panelSlide * size.height
+            },
         ) {
-            sheet(true)
+            CompositionLocalProvider(LocalControlsFocusable provides visible) {
+                sheet(true)
+            }
         }
         // Above the sheet, its own full screen: Back comes back to the sheet.
         if (localOpen) LocalImportScreen(onDismiss = { localOpen = false })
@@ -1194,7 +1216,7 @@ private fun WallpaperCard(
         // The first card is the row's left edge: Left from it is the rail, not a page picked by
         // whatever item happens to sit nearest to the card's height.
         modifier = Modifier.focusProperties {
-            if (focusRequester != null) left = railLeft ?: FocusRequester.Cancel
+            if (focusRequester != null) left = railLeft?.invoke() ?: FocusRequester.Cancel
         },
         // A finger held on the card asks as a held OK does (phone or touch screen on the TV).
         onLongPress = onLongPress,
@@ -1319,7 +1341,13 @@ private enum class SheetSection(val title: Int, val glyph: Glyph) {
 
 /** The rail's item for the page on show: Left from a row's first chip lands on it, so the rail is
  * always one press away from the settings it heads (the sheet used to cancel that Left outright). */
-private val LocalRailFocus = compositionLocalOf<FocusRequester?> { null }
+private val LocalRailFocus = compositionLocalOf<(() -> FocusRequester?)?> { null }
+
+/**
+ * The sheet stays composed after its first draw (see the panel at the end of [WallpaperSheet]),
+ * but while it is closed its own focusables must be invisible to Home's focus search.
+ */
+private val LocalSheetFocusable = compositionLocalOf { true }
 
 /** Pages whose first setting is a chip row: Right from the rail goes to that row, not to whichever row happens to sit nearest the rail. */
 private val PAGE_FIRST_SECTIONS = setOf(SheetSection.Appearance, SheetSection.Home)
@@ -1459,7 +1487,7 @@ private fun TabItem(
                 focused = it.isFocused
                 if (it.isFocused) onArrive()
             }
-            .focusable()
+            .focusable(LocalSheetFocusable.current)
             // A finger picks a page too, as on the rail; it takes the focus, so the tab under the
             // finger and the page on show are the same one.
             .pointerInput(title) { detectTapGestures { focusRequester?.requestFocus() } }
@@ -1605,7 +1633,7 @@ private fun RailItem(
                 focused = it.isFocused
                 if (it.isFocused) onArrive()
             }
-            .focusable()
+            .focusable(LocalSheetFocusable.current)
             // A finger on the page (a phone driving the TV) picks a page as well: touch does not
             // walk the focus, so without this the rail could only be reached with a remote. It
             // moves the focus too, or the item tapped and the page shown would wear two different
@@ -1740,22 +1768,9 @@ private fun SettingRow(
             .clip(RoundedCornerShape(10.dp))
             .drawBehind {
                 if (focused) {
-                    // The rainbow theme has no single accent, so its dim stays a fixed violet. Paint
-                    // the row with the seven hues instead, or the highlight reads violet (issue: the
-                    // band did not follow the chosen theme).
-                    val corner = CornerRadius(10.dp.toPx(), 10.dp.toPx())
-                    if (Palette.accentIsRainbow) {
-                        drawRoundRect(
-                            brush = Brush.horizontalGradient(Palette.Rainbow),
-                            cornerRadius = corner,
-                            alpha = if (Palette.lightPanels) 0.34f else 0.30f,
-                        )
-                    } else {
-                        drawRoundRect(
-                            color = Palette.AccentDim.copy(alpha = if (Palette.lightPanels) 0.58f else 0.42f),
-                            cornerRadius = corner,
-                        )
-                    }
+                    // Only the slim leading stripe marks the row. A full-width wash behind the
+                    // label and chips read as a coloured "underlay" — violet on the rainbow theme,
+                    // especially on the first row — and competed with the chip that owns the focus.
                     val stripeHeight = size.height * 0.56f
                     drawRect(
                         brush = if (Palette.accentIsRainbow) Brush.verticalGradient(Palette.Rainbow)
@@ -1902,7 +1917,7 @@ private fun Chip(
         onClick = onClick, focusRequester = focusRequester, focusedScale = 1.06f,
         // Left is not cancelled on a row's first chip: the rail is where it should go.
         modifier = modifier.focusProperties {
-            if (rowStart) left = rail ?: FocusRequester.Cancel
+            if (rowStart) left = rail?.invoke() ?: FocusRequester.Cancel
             if (rowEnd) right = FocusRequester.Cancel
         },
     ) { state ->
@@ -2058,7 +2073,7 @@ private fun ActionChip(label: String, glyph: Glyph, onClick: () -> Unit, focusRe
         onClick = onClick, focusRequester = focusRequester, focusedScale = 1.06f,
         modifier = Modifier.focusProperties {
             // A row whose only control is this pill: Left reaches the rail from it.
-            left = rail ?: FocusRequester.Cancel
+            left = rail?.invoke() ?: FocusRequester.Cancel
             right = FocusRequester.Cancel
         },
     ) { state ->

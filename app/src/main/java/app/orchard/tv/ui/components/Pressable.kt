@@ -34,6 +34,13 @@ import app.orchard.tv.system.Sounds
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 
+/**
+ * Whether controls composed under this provider may take the focus. A panel kept composed but
+ * out of sight (the wallpaper sheet, warmed so its first opening is not its first draw) sets it
+ * false, so Home's focus search never lands on a control no one can see.
+ */
+val LocalControlsFocusable = androidx.compose.runtime.compositionLocalOf { true }
+
 fun KeyEvent.isSelect(): Boolean = when (nativeKeyEvent.keyCode) {
     NativeKeyEvent.KEYCODE_DPAD_CENTER, NativeKeyEvent.KEYCODE_ENTER, NativeKeyEvent.KEYCODE_NUMPAD_ENTER,
     NativeKeyEvent.KEYCODE_BUTTON_A, NativeKeyEvent.KEYCODE_BUTTON_SELECT -> true
@@ -173,7 +180,7 @@ fun Pressable(
                 if (!enabled) disabled()
                 onClick { Sounds.select(); click(); true }
             }
-            .focusable(enabled)
+            .focusable(enabled && LocalControlsFocusable.current)
             // After the focusable: the bounds a scroll container brings into view are then the
             // card's own, not the 8% larger ones of the focus animation, which made a sheet or
             // list shift a few pixels with every move of focus and settle back.

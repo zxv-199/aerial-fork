@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -1179,7 +1180,13 @@ fun HomeScreen(
         }
 
         homeShot?.let { shot -> Canvas(Modifier.fillMaxSize()) { drawImage(shot) } }
-        PanelBackdrop(Wallpapers.frosted.takeIf { Wallpapers.backdrop != null }, { backdropFrost }, { backdropVeil })
+        // Over a moving film, the veil alone: a picture of the film under it froze the wallpaper
+        // for the whole opening beat, which read as the wallpaper stopping (owner, 2026-12-07).
+        PanelBackdrop(
+            Wallpapers.frosted.takeIf { Wallpapers.backdrop != null && (!Wallpapers.moves() || folderOpen) },
+            { backdropFrost },
+            { backdropVeil },
+        )
 
         // Transparent home chrome: no full-width plate. Clock placement and visibility retain
         // the user's settings; the network/control pill can still hide until focused.

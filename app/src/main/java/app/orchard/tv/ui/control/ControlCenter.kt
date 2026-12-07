@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -108,6 +109,7 @@ import app.orchard.tv.system.SourceKind
 import app.orchard.tv.system.Sounds
 import app.orchard.tv.system.OutputDevice
 import app.orchard.tv.system.SystemProbe
+import app.orchard.tv.ui.components.LocalControlsFocusable
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
 import app.orchard.tv.ui.components.dismissOnTap
@@ -174,22 +176,37 @@ fun ControlCenter(
         Box(Modifier.fillMaxSize().dismissOnTap(onClose))
     }
 
+    var warm by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        repeat(4) { withFrameNanos { } }
+        warm = false
+    }
+    val panelIn by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(if (visible) 200 else 160, easing = Motion.EaseOut),
+        label = "cc-fade",
+    )
+    val panelScale by animateFloatAsState(
+        targetValue = if (visible) 1f else 0.9f,
+        animationSpec = tween(if (visible) 280 else 160, easing = if (visible) Motion.Drawer else Motion.EaseOut),
+        label = "cc-scale",
+    )
+
     Box(Modifier.fillMaxSize().padding(top = 24.dp, end = 28.dp), contentAlignment = Alignment.TopEnd) {
-        // The first opening composed the panel and then, frame after frame, gave the GPU its
-        // pictures, glyphs and shaders for the first time: 55-95 ms a frame for the whole drop-in,
-        // against about 26 ms on the second opening (Xiaomi MiTV-MFTR0, release build). Drawn once
-        // at 1% while Home is idle, without focus, the first opening is like the second.
-        if (warm && !visible) {
-            Column(Modifier.graphicsLayer { alpha = 0.01f }.width(420.dp).clip(RoundedCornerShape(18.dp)).background(Palette.Ink.copy(alpha = AerialSettings.panelAlpha)).padding(18.dp)) {
-                MainPage(vm, now, takeFocus = false, poll = false, onOpen = onOpen)
-            }
-        }
-        AnimatedVisibility(
-            visible = visible,
-            // Grows out of the corner where the status pill lives; leaves faster than it came.
-            enter = fadeIn(tween(200, easing = Motion.EaseOut)) + scaleIn(tween(280, easing = Motion.Drawer), initialScale = 0.9f, transformOrigin = TransformOrigin(1f, 0f)),
-            exit = fadeOut(tween(160, easing = Motion.EaseOut)) + scaleOut(tween(160, easing = Motion.EaseOut), targetScale = 0.95f, transformOrigin = TransformOrigin(1f, 0f)),
+        // Composed once and kept composed, off the right of the screen when closed, instead of
+        // being composed afresh on the opening frame: that first composition was 90 ms of
+        // main-thread work and about 300 ms of frames. Drawn once at 1% first, for the glyphs
+        // and shaders.
+        Box(
+            Modifier.graphicsLayer {
+                alpha = if (visible) panelIn else if (warm) 0.01f else 0f
+                scaleX = if (warm && !visible) 1f else panelScale
+                scaleY = if (warm && !visible) 1f else panelScale
+                transformOrigin = TransformOrigin(1f, 0f)
+                translationX = if (visible || warm) 0f else size.width
+            },
         ) {
+            CompositionLocalProvider(LocalControlsFocusable provides visible) {
             Column(
                 Modifier
                     .width(420.dp)
@@ -227,6 +244,7 @@ fun ControlCenter(
                         }
                     }
                 }
+            }
             }
         }
     }
