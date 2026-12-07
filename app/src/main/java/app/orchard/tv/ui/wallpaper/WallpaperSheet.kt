@@ -93,6 +93,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -274,14 +276,24 @@ fun WallpaperSheet(
                 .background(Palette.Ink.copy(alpha = AerialSettings.panelAlpha))
                 .padding(start = 36.dp, end = 36.dp, top = 28.dp, bottom = 24.dp),
         ) {
-            val scroll = rememberScrollState()
             val scope = rememberCoroutineScope()
+            // Focus moves across the rail faster than a page can be built. Wait for it to
+            // rest before turning the page, so crossing three items builds one page, not three.
+            val pendingPick = remember { arrayOfNulls<Job>(1) }
+            val pickSection: (SheetSection) -> Unit = { page ->
+                pendingPick[0]?.cancel()
+                pendingPick[0] = scope.launch {
+                    delay(140)
+                    if (section != page) section = page
+                }
+            }
             // The page takes the focus once, when the sheet opens on its first page. Coming back
             // to that page from the rail must leave the rail the focus, or Back could never reach
             // the first page's item.
             var openingFocus by remember { mutableStateOf(false) }
             // Opening on the hidden apps opens the page they are kept on, not the first one.
             LaunchedEffect(visible, focusTarget) {
+                pendingPick[0]?.cancel()
                 if (visible) {
                     section = if (focusTarget == WallpaperFocus.HiddenApps) SheetSection.Family else SheetSection.Wallpaper
                     openingFocus = focusTarget == WallpaperFocus.Default
@@ -294,8 +306,6 @@ fun WallpaperSheet(
                 withFrameNanos { }
                 openingFocus = false
             }
-            LaunchedEffect(section) { scroll.scrollTo(0) }
-
             // A heading per page down the left, that page's settings on the right: one page at a
             // time, as tvOS Settings does, in place of one long column scrolled end to end.
             // The rail scrolls on its own: the sheet is only 360dp tall, and with the title over it
@@ -306,6 +316,7 @@ fun WallpaperSheet(
             // current page, a later page returns to the first one, and the first one closes the
             // sheet to Control Center. It never shuts a page the owner is still reading.
             BackHandler(enabled = visible) {
+                pendingPick[0]?.cancel()
                 val first = SheetSection.entries.first()
                 when {
                     uiStyle == AerialSettings.UI_TABS -> onDismiss()
@@ -327,7 +338,7 @@ fun WallpaperSheet(
                 SheetRail(
                     style = uiStyle,
                     section = section,
-                    onPick = { section = it },
+                    onPick = pickSection,
                     railScroll = railScroll,
                     railFocuses = railFocuses,
                     pageFirst = pageFirst,
@@ -340,17 +351,27 @@ fun WallpaperSheet(
             if (uiStyle == AerialSettings.UI_TABS) {
                 SheetTabs(
                     section = section,
-                    onPick = { section = it },
+                    onPick = pickSection,
                     railFocuses = railFocuses,
                     pageFirst = pageFirst,
                 )
             }
-            Column(
-                Modifier.fillMaxWidth().fillMaxHeight()
-                    .padding(top = if (uiStyle == AerialSettings.UI_TABS) 136.dp else 0.dp)
-                    .verticalScroll(scroll).latestBringIntoView(scroll),
-            ) {
-                if (section == SheetSection.Wallpaper) {
+            RetainedSectionHost(
+                current = section,
+                modifier = Modifier.fillMaxWidth().fillMaxHeight()
+                    .padding(top = if (uiStyle == AerialSettings.UI_TABS) 136.dp else 0.dp),
+            ) { page, active ->
+                CompositionLocalProvider(
+                    LocalSheetFocusable provides (visible && active),
+                    LocalControlsFocusable provides (visible && active),
+                ) {
+                val pageScroll = remember { ScrollState(0) }
+                LaunchedEffect(active) { if (active) pageScroll.scrollTo(0) }
+                Column(
+                    Modifier.fillMaxSize()
+                        .verticalScroll(pageScroll).latestBringIntoView(pageScroll),
+                ) {
+                if (page == SheetSection.Wallpaper) {
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.wp_wallpaper, R.string.wp_wallpaper_hint)
                 WallpaperRows(takeFocus && openingFocus, onRemoveAsk = { removing = it })
@@ -483,7 +504,7 @@ fun WallpaperSheet(
                 }
 
                 }
-                if (section == SheetSection.Appearance) {
+                if (page == SheetSection.Appearance) {
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.st_appearance, R.string.st_appearance_hint)
                 Group { note ->
@@ -832,7 +853,7 @@ fun WallpaperSheet(
                     )
                 }
                 }
-                if (section == SheetSection.Home) {
+                if (page == SheetSection.Home) {
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.st_home_layout)
                 // What is on Home and where; then the clock; then how the remote feels.
@@ -950,7 +971,7 @@ fun WallpaperSheet(
                     )
                 }
                 }
-                if (section == SheetSection.Family) {
+                if (page == SheetSection.Family) {
                 // The PIN, the modes that keep others out, and the apps taken off Home: what the
                 // family, rather than the owner, decides.
                 Spacer(Modifier.height(22.dp))
@@ -982,7 +1003,7 @@ fun WallpaperSheet(
                     }
                 }
                 }
-                if (section == SheetSection.System) {
+                if (page == SheetSection.System) {
                 // About Aerial, last (issue #1606): Control Center shows only a new version.
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.st_section_system)
@@ -1002,7 +1023,7 @@ fun WallpaperSheet(
                     val latest = Updates.available
                     SettingRow(R.string.cc_about_update, null, note, first = true) {
                         // Now the last row that takes focus: bring the note under it into view too.
-                        Box(Modifier.onFocusChanged { if (it.hasFocus) scope.launch { scroll.animateScrollTo(scroll.maxValue) } }) {
+                        Box(Modifier.onFocusChanged { if (it.hasFocus) scope.launch { pageScroll.animateScrollTo(pageScroll.maxValue) } }) {
                             ActionChip(
                                 latest?.let { stringResource(R.string.cc_update_to, it) } ?: stringResource(R.string.cc_about_latest),
                                 Glyph.ChevronRight,
@@ -1026,7 +1047,7 @@ fun WallpaperSheet(
                 }
                 // The phone page answers what the remote cannot: pictures, icons, the weather's
                 // city. A page of its own, at the end of the rail.
-                if (section == SheetSection.Phone) {
+                if (page == SheetSection.Phone) {
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.st_section_phone)
                 Spacer(Modifier.height(4.dp))
@@ -1034,6 +1055,8 @@ fun WallpaperSheet(
                 }
                 // Room under the last row of any page, now that a page ends where it ends.
                 Spacer(Modifier.height(24.dp))
+                }
+                }
             }
             }
         }
@@ -1372,6 +1395,9 @@ private fun SheetRail(
     pageFirst: FocusRequester,
 ) {
     val light = style == AerialSettings.UI_SIDEBAR
+    // Which row owns the rail's focus, so the page's old pale marker can disappear
+    // the moment the focus moves to another row, instead of lingering beside it.
+    var railFocusPage by remember { mutableStateOf<SheetSection?>(null) }
     Column(
         Modifier
             .width(if (light) 238.dp else 204.dp)
@@ -1415,13 +1441,22 @@ private fun SheetRail(
                 val itemFocus = remember(page) { FocusRequester() }
                 SideEffect { railFocuses[page] = itemFocus }
                 RailItem(
-                    page.title,
-                    page.glyph,
+                    section = page,
+                    railFocusPage = railFocusPage,
+                    title = page.title,
+                    glyph = page.glyph,
                     selected = section == page,
                     onArrive = { onPick(page) },
                     focusRequester = itemFocus,
                     rightFocus = if (section == page && page in PAGE_FIRST_SECTIONS) pageFirst else null,
                     light = light,
+                    onRailFocus = { hasFocus ->
+                        railFocusPage = when {
+                            hasFocus -> page
+                            railFocusPage == page -> null
+                            else -> railFocusPage
+                        }
+                    },
                 )
                 Spacer(Modifier.height(if (light) 6.dp else 2.dp))
             }
@@ -1544,6 +1579,8 @@ private fun BrandMark(size: Dp) {
 
 @Composable
 private fun RailItem(
+    section: SheetSection,
+    railFocusPage: SheetSection?,
     title: Int,
     glyph: Glyph,
     selected: Boolean,
@@ -1551,7 +1588,12 @@ private fun RailItem(
     focusRequester: FocusRequester? = null,
     rightFocus: FocusRequester? = null,
     light: Boolean = false,
+    onRailFocus: (Boolean) -> Unit,
 ) {
+    // The page keeps its pale marker only while the rail itself is idle. The instant a
+    // different row takes the focus, that marker goes away: the focused row is already
+    // showing the new page's colour, even before the debounced page turn lands.
+    val showSelected = selected && (railFocusPage == null || railFocusPage == section)
     var focused by remember { mutableStateOf(false) }
     // Keep the item geometry fixed. The light rail uses the same short, eased fade as the Home
     // tiles, without the old black arrival shade that looked like a trailing shadow.
@@ -1560,9 +1602,9 @@ private fun RailItem(
             // Focus owns the deep filled pill. The current page keeps only a pale marker after
             // focus returns to the settings, so crossing left/right is obvious without movement.
             light && focused -> Palette.Accent
-            light && selected -> Palette.AccentDim
+            light && showSelected -> Palette.AccentDim
             focused -> Palette.CardFocused.copy(alpha = 0.72f)
-            selected -> Palette.AccentDim.copy(alpha = 0.52f)
+            showSelected -> Palette.AccentDim.copy(alpha = 0.52f)
             // Transparent black interpolates through grey and was the dark flash in the rail.
             // Keep the accent's RGB while its alpha fades, and remove the old item immediately.
             light -> Palette.Accent.copy(alpha = 0f)
@@ -1575,12 +1617,12 @@ private fun RailItem(
         },
         label = "rail-background",
     )
-    val rainbowRail = Palette.accentIsRainbow && selected
+    val rainbowRail = Palette.accentIsRainbow && (showSelected || focused)
     val edge by animateColorAsState(
         targetValue = if (focused) {
             when {
                 rainbowRail && light -> Color(0x9917251C)
-                light && selected -> Palette.Ink.copy(alpha = 0.72f)
+                light && showSelected -> Palette.Ink.copy(alpha = 0.72f)
                 else -> Palette.Accent
             }
         } else if (light) {
@@ -1617,7 +1659,7 @@ private fun RailItem(
             )
             .smoothBorder(if (focused) 2.dp else 0.dp, edge, if (light) 16.dp else 8.dp)
             .drawBehind {
-                if (selected && !light) {
+                if (showSelected && !light) {
                     val stripeHeight = 22.dp.toPx()
                     val stripeTop = (size.height - stripeHeight) / 2f
                     val stripeSize = Size(3.dp.toPx(), stripeHeight)
@@ -1631,6 +1673,7 @@ private fun RailItem(
             }
             .onFocusChanged {
                 focused = it.isFocused
+                onRailFocus(it.isFocused)
                 if (it.isFocused) onArrive()
             }
             .focusable(LocalSheetFocusable.current)
@@ -1646,8 +1689,8 @@ private fun RailItem(
             rainbowRail && light -> Color(0xFF17251C)
             rainbowRail -> Palette.Label
             light && focused -> Palette.Ink
-            light && selected -> Palette.Accent
-            selected || focused -> Palette.Accent
+            light && showSelected -> Palette.Accent
+            showSelected || focused -> Palette.Accent
             else -> Palette.SecondaryLabel
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1660,7 +1703,7 @@ private fun RailItem(
                 modifier = Modifier.weight(1f),
             )
             // The current page carries a chevron at the end of its pill, as the reference does.
-            if (light && selected) GlyphIcon(Glyph.ChevronRight, contentColor, 16.dp)
+            if (light && showSelected) GlyphIcon(Glyph.ChevronRight, contentColor, 16.dp)
         }
     }
 }
@@ -2183,3 +2226,35 @@ private val SheetCorner = 0.dp
 val SheetCovers = SheetHeight - SheetCorner
 
 
+
+
+/**
+ * One page at a time, but every page a person has visited stays composed.
+ *
+ * The old sheet put the six pages in one scrolling Column behind six `if (section == ...)`
+ * branches: turning the rail towards another page tore the old page down and composed the new
+ * one from scratch, then did it again on the way back. Here each visited page keeps its own
+ * subcomposition (and its own scroll position); only the current page is measured and placed.
+ * A page is still built once the first time it is reached, but never again after that.
+ */
+@Composable
+private fun RetainedSectionHost(
+    current: SheetSection,
+    modifier: Modifier = Modifier,
+    content: @Composable (SheetSection, Boolean) -> Unit,
+) {
+    val visited = remember { mutableSetOf<SheetSection>() }
+    visited.add(current)
+    SubcomposeLayout(modifier) { constraints ->
+        var currentPlaceable: Placeable? = null
+        visited.forEach { page ->
+            val placeable = subcompose(page) { content(page, page == current) }.first()
+            // Keep the hidden pages composed, but do not measure or place them: their layout
+            // costs nothing until they are current again.
+            if (page == current) currentPlaceable = placeable.measure(constraints)
+        }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            currentPlaceable?.place(0, 0)
+        }
+    }
+}
