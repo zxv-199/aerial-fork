@@ -409,7 +409,7 @@ object AerialSettings {
     const val PLATE_BORDER_METAL = 3
     const val PLATE_BORDER_GOLD = 4
     const val PLATE_BORDER_ORBIT = 5
-    // Fourteen plate styles: the original twelve plus Petal Tide and Firefly Grove.
+    // Persisted IDs: keep gaps left by retired outlines.
     const val PLATE_BORDER_CANOPY = 23
     const val PLATE_BORDER_PHOTON = 24
     const val PLATE_BORDER_CROWN = 25
@@ -423,11 +423,12 @@ object AerialSettings {
     const val PLATE_BORDER_NEXUS = 33
     const val PLATE_BORDER_TIDE = 38
     const val PLATE_BORDER_FIREFLY = 39
+    const val PLATE_BORDER_CRYSTAL_WINGS = 40
     val plateBorders = listOf(
         PLATE_BORDER_NONE, PLATE_BORDER_CANOPY, PLATE_BORDER_PHOTON, PLATE_BORDER_CROWN,
         PLATE_BORDER_MIRAGE, PLATE_BORDER_RIPPLE, PLATE_BORDER_ORIGAMI, PLATE_BORDER_HALO,
         PLATE_BORDER_LOTUS, PLATE_BORDER_PRISM, PLATE_BORDER_AURA, PLATE_BORDER_NEXUS,
-        PLATE_BORDER_TIDE, PLATE_BORDER_FIREFLY,
+        PLATE_BORDER_TIDE, PLATE_BORDER_FIREFLY, PLATE_BORDER_CRYSTAL_WINGS,
     )
     var plateBorder by mutableIntStateOf(PLATE_BORDER_NONE); private set
 

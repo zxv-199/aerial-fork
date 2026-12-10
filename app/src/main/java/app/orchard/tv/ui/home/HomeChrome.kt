@@ -490,6 +490,8 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
     // opening. A glass not baked yet is not drawn; until then the one before it stays.
     val density = LocalDensity.current
     var screen by remember { mutableStateOf(Size.Zero) }
+    val plateBorder = AerialSettings.plateBorder
+    val corner = if (plateBorder == AerialSettings.PLATE_BORDER_CRYSTAL_WINGS) 9.dp else PlateCorner
     // The glass is baked for one rect (the bar at rest) and stretched over the bar wherever it
     // goes. Baked for the bar itself, a bar that moved with every frame was a new plate-wide
     // bitmap on every frame of the scroll, and on the TV that read as a stutter; the same glass
@@ -502,18 +504,18 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
         return withContext(Dispatchers.Default) {
             bakePlate(
                 plateTinted(glass, crystal), size, r,
-                with(density) { PlateCorner.toPx() },
+                with(density) { corner.toPx() },
                 with(density) { (if (crystal) 1.9.dp else 1.2.dp).toPx() },
             )
         }
     }
-    val top by produceState<ImageBitmap?>(null, shown, bakeRect, screen, crystal) { value = baked(shown) }
-    val bottom by produceState<ImageBitmap?>(null, under, bakeRect, screen, crystal) { value = baked(under) }
+    val top by produceState<ImageBitmap?>(null, shown, bakeRect, screen, crystal, corner) { value = baked(shown) }
+    val bottom by produceState<ImageBitmap?>(null, under, bakeRect, screen, crystal, corner) { value = baked(under) }
     var filmTop by remember { mutableStateOf<ImageBitmap?>(null) }
     var filmBottom by remember { mutableStateOf<ImageBitmap?>(null) }
     var smoke by remember { mutableStateOf<ImageBitmap?>(null) }
     val filmSwap = remember { Animatable(1f) }
-    LaunchedEffect(bakeRect, screen, deepSmoke, crystal) {
+    LaunchedEffect(bakeRect, screen, deepSmoke, crystal, corner) {
         val r = bakeRect ?: return@LaunchedEffect
         if (screen == Size.Zero) return@LaunchedEffect
         // Crystal over a moving film: a white wash light enough to leave the film's colour, not the
@@ -523,16 +525,16 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
             deepSmoke -> FILM_SMOKE_ALONE
             else -> FILM_SMOKE
         }
-        smoke = withContext(Dispatchers.Default) { bakePlate(smokeGlass(fill), screen, r, with(density) { PlateCorner.toPx() }, with(density) { 1.2.dp.toPx() }) }
+        smoke = withContext(Dispatchers.Default) { bakePlate(smokeGlass(fill), screen, r, with(density) { corner.toPx() }, with(density) { 1.2.dp.toPx() }) }
     }
-    LaunchedEffect(film, bakeRect, screen) {
+    LaunchedEffect(film, bakeRect, screen, corner) {
         val r = bakeRect
         if (film == null || r == null || screen == Size.Zero) {
             filmTop = null
             filmBottom = null
             return@LaunchedEffect
         }
-        val baked = withContext(Dispatchers.Default) { bakePlate(plateTinted(film), screen, r, with(density) { PlateCorner.toPx() }, 0f, edge = false) }
+        val baked = withContext(Dispatchers.Default) { bakePlate(plateTinted(film), screen, r, with(density) { corner.toPx() }, 0f, edge = false) }
         // Not on screen: the new frame simply takes over.
         if (filmTop == null || cover() < 0.01f) {
             filmTop = baked
@@ -552,14 +554,14 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
     // TV's GPU measured 18 ms of a 26 ms frame (tools/perf.py with skip_layers=plate); the plate
     // itself is one draw either way, so nothing about it changes but the cost.
     val plateStyle = AerialSettings.plateStyle
-    val plateBorder = AerialSettings.plateBorder
+    val wings = if (plateBorder == AerialSettings.PLATE_BORDER_CRYSTAL_WINGS) rememberCrystalWingFrame() else null
     // Full keeps the two shaders a frame; Lite bakes them (AerialSettings.plateBaked). The picture
     // is the same one either way, so the switch changes only the cost.
     val baked = AerialSettings.plateBaked
     val chrome by produceState<Chrome?>(null, bakeRect, crystal, tint, plateStyle, plateBorder, baked) {
         val at = bakeRect
         value = if (!baked || at == null || at.width < 1f || at.height < 1f) null else withContext(Dispatchers.Default) {
-            bakeChrome(at, crystal, tint, plateBorder, density)
+            bakeChrome(at, crystal, tint, plateBorder, plateStyle, density, with(density) { corner.toPx() })
         }
     }
 
@@ -613,9 +615,14 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
         // over the first half of the scroll, swelling a little as if lifting off, and settles
         // back the same way when focus returns to the top row. Kept small on purpose: the
         // whole screen shrinking back into the plate read as too much.
-        if (alpha < 0.01f) return@Canvas
+        if (base < 0.01f || (alpha < 0.01f && wings == null)) return@Canvas
         val grow = PlateSwell.toPx() * (1f - rest)
         val r = plate.translate(0f, -scroll() - lift()).inflate(grow)
+        // A moving film can supply the whole pane. Its physical frame still follows the shelf.
+        if (alpha < 0.01f) {
+            wings?.draw(this, r, base)
+            return@Canvas
+        }
         val sculpted = sculptedPlate(AerialSettings.plateBorder, r)
         // A pane of glass rather than a picture: a soft shadow under it on the wallpaper, so the
         // row sits above Home instead of lying in it. Sculpted plates cast their own silhouette.
@@ -627,7 +634,7 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
                     }
                 }
             } else {
-                val corner = PlateCorner.toPx()
+                val radius = corner.toPx()
                 val drop = CrystalDrop.toPx()
                 drawRoundRect(
                     brush = Brush.verticalGradient(
@@ -637,9 +644,9 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
                         startY = r.bottom,
                         endY = r.bottom + drop,
                     ),
-                    topLeft = Offset(r.left + corner * 0.7f, r.bottom),
-                    size = Size(r.width - corner * 1.4f, drop),
-                    cornerRadius = CornerRadius(corner * 0.5f),
+                    topLeft = Offset(r.left + radius * 0.7f, r.bottom),
+                    size = Size(r.width - radius * 1.4f, drop),
+                    cornerRadius = CornerRadius(radius * 0.5f),
                 )
             }
         }
@@ -654,10 +661,14 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
             chromeImage.draw(this, r, alpha)
         } else {
             // The pane's fill and its sheen, one picture wherever it has landed (plateChrome).
-            plateChrome(r, alpha, crystal, tint, AerialSettings.plateStyle, sculpted)
+            plateChrome(r, alpha, crystal, tint, plateStyle, plateBorder, corner.toPx(), sculpted)
         }
 
         // A separate light outline: it rides and fades with the plate and costs only vector draws.
+        if (wings != null) {
+            wings.draw(this, r, base)
+            return@Canvas
+        }
         val border = AerialSettings.plateBorder
         if (border != AerialSettings.PLATE_BORDER_NONE && r.width > 12f && r.height > 12f) {
             val corner = PlateCorner.toPx()
@@ -745,6 +756,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.plateChrome(
     crystal: Boolean,
     tint: Int?,
     plateStyle: Int,
+    border: Int,
+    radius: Float,
     sculpted: List<SculptedLayer>?,
 ) {
     val pane = tint?.let { Color(it) }
@@ -763,7 +776,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.plateChrome(
                 brush = material,
                 topLeft = Offset(r.left, r.top),
                 size = Size(r.width, r.height),
-                cornerRadius = CornerRadius(PlateCorner.toPx()),
+                cornerRadius = CornerRadius(radius),
                 alpha = alpha,
             )
         }
@@ -780,7 +793,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.plateChrome(
                 color = pane.copy(alpha = pane.alpha * alpha),
                 topLeft = Offset(r.left, r.top),
                 size = Size(r.width, r.height),
-                cornerRadius = CornerRadius(PlateCorner.toPx()),
+                cornerRadius = CornerRadius(radius),
             )
         }
     }
@@ -799,13 +812,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.plateChrome(
             sculpted.filter { it.sheen }.forEach { layer ->
                 drawPath(layer.path, light, alpha = layer.opacity)
             }
-            sculptedPlateAccents(AerialSettings.plateBorder, r, sculpted, alpha)
+            sculptedPlateAccents(border, r, sculpted, alpha)
         } else {
             drawRoundRect(
                 brush = light,
                 topLeft = Offset(r.left, r.top),
                 size = Size(r.width, r.height),
-                cornerRadius = CornerRadius(PlateCorner.toPx()),
+                cornerRadius = CornerRadius(radius),
             )
         }
     }
@@ -833,7 +846,7 @@ private class Chrome(val image: ImageBitmap, val pad: Float) {
     }
 }
 
-private fun bakeChrome(plate: Rect, crystal: Boolean, tint: Int?, border: Int, density: Density): Chrome? {
+private fun bakeChrome(plate: Rect, crystal: Boolean, tint: Int?, border: Int, plateStyle: Int, density: Density, radius: Float): Chrome? {
     val w = plate.width.roundToInt().coerceAtLeast(1)
     val h = plate.height.roundToInt().coerceAtLeast(1)
     val flat = Rect(0f, 0f, w.toFloat(), h.toFloat())
@@ -862,7 +875,7 @@ private fun bakeChrome(plate: Rect, crystal: Boolean, tint: Int?, border: Int, d
     val sculpted = if (shapes == null) null else sculptedPlate(border, inside)
     val full = Size((w + size * 2).toFloat(), (h + size * 2).toFloat())
     CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(out), full) {
-        plateChrome(inside, 1f, crystal, tint, AerialSettings.plateStyle, sculpted)
+        plateChrome(inside, 1f, crystal, tint, plateStyle, border, radius, sculpted)
     }
     return Chrome(out, pad)
 }

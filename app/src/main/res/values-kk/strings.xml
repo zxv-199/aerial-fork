@@ -334,4 +334,6 @@
     <string name="ss_sleep">Ұйқы</string>
     <string name="ss_sleep_hint">Экран сақтағышсыз: уақыт келгенде теледидар қуат түймесін басқандай күту режиміне өтеді. Көп теледидар кейін тек қуат түймесімен қосылады.</string>
     <string name="cc_update_to">%1$s нұсқасына жаңарту</string>
+    <string name="st_plate_border_crystal_wings">Хрусталь қанаттар</string>
+    <string name="st_plate_border_crystal_wings_hint">Күмістей хрусталь қанаттардың қырлары кемпірқосақ түстерімен сәл құбылады. Тұғырдың ортасы таңдалған материалдың түсін алады.</string>
 </resources>

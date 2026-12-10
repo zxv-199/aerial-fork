@@ -732,6 +732,7 @@ fun WallpaperSheet(
                             AerialSettings.PLATE_BORDER_NEXUS to R.string.st_plate_border_nexus,
                             AerialSettings.PLATE_BORDER_TIDE to R.string.st_plate_border_tide,
                             AerialSettings.PLATE_BORDER_FIREFLY to R.string.st_plate_border_firefly,
+                            AerialSettings.PLATE_BORDER_CRYSTAL_WINGS to R.string.st_plate_border_crystal_wings,
                         ),
                         AerialSettings.plateBorder, AerialSettings::choosePlateBorder,
                         compact = true, perLine = 4,
@@ -751,6 +752,7 @@ fun WallpaperSheet(
                                     AerialSettings.PLATE_BORDER_NEXUS -> R.string.st_plate_border_nexus_hint
                                     AerialSettings.PLATE_BORDER_TIDE -> R.string.st_plate_border_tide_hint
                                     AerialSettings.PLATE_BORDER_FIREFLY -> R.string.st_plate_border_firefly_hint
+                                    AerialSettings.PLATE_BORDER_CRYSTAL_WINGS -> R.string.st_plate_border_crystal_wings_hint
                                     else -> R.string.st_plate_border_hint
                                 },
                             )
