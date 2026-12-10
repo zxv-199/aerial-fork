@@ -92,6 +92,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextAlign
@@ -389,10 +390,13 @@ fun AppTile(
         Box(
             Modifier
                 .size(visualWidth, height)
-                .onGloballyPositioned {
-                    bounds.coordinates = it
-                    if (focusStyle == FocusStyle.Crystal) crystalBounds = it.boundsInWindow()
-                }
+                .onPlaced { bounds.coordinates = it }
+                .then(
+                    if (showFrame && focusStyle == FocusStyle.Crystal && crystalScene != null &&
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !AerialSettings.lite
+                    ) Modifier.onGloballyPositioned { crystalBounds = it.boundsInWindow() }
+                    else Modifier,
+                )
                 .graphicsLayer {
                     alpha = opacity()
                     // Fading into the screensaver, without an offscreen buffer per tile: every tile
@@ -858,7 +862,7 @@ fun AppTile(
                     FocusStyle.Voltage -> voltageFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
                     FocusStyle.Bloom -> bloomFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
                     FocusStyle.Spectrum -> spectrumFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
-                    FocusStyle.Holo -> holoFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f)
+                    FocusStyle.Holo -> holoFocus(ink, spectrum, tileCorner(AerialSettings.iconStyle).toPx(), scan?.value ?: 0f, resizing)
                 }
             }
         }
@@ -1454,6 +1458,11 @@ private object HoloArt {
         val bitmap = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bitmap)
         canvas.translate(pad, pad)
+        drawArtwork(canvas, w, h, corner, density, top)
+        return bitmap.frozen().asImageBitmap()
+    }
+
+    fun drawArtwork(canvas: android.graphics.Canvas, w: Float, h: Float, corner: Float, density: Float, top: Boolean) {
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         val rim = android.graphics.Path().apply {
             addRoundRect(
@@ -1498,11 +1507,10 @@ private object HoloArt {
             paint.color = Color.White.copy(alpha = 0.92f).toArgb()
             for ((x, y, _) in spots) canvas.drawCircle(x, y, 2f * density, paint)
         }
-        return bitmap.asImageBitmap()
     }
 }
 
-private fun DrawScope.holoFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float) {
+private fun DrawScope.holoFocus(ink: Color, spectrum: List<Color>, corner: Float, phase: Float, resizing: Boolean) {
     val w = size.width
     val h = size.height
     val colours = if (spectrum.size == 1) listOf(spectrum[0], ink) else spectrum
@@ -1515,7 +1523,19 @@ private fun DrawScope.holoFocus(ink: Color, spectrum: List<Color>, corner: Float
 
     val pad = HoloArt.pad(density)
     val padInt = pad.roundToInt()
-    drawImage(HoloArt.base(w, h, corner, density), dstOffset = IntOffset(-padInt, -padInt))
+    fun drawArtwork(top: Boolean) {
+        if (resizing) {
+            // The cached picture's padding is rounded only at placement. Preserve its
+            // fractional offset while the shelf travels, without caching a picture per size.
+            translate(pad - padInt, pad - padInt) {
+                HoloArt.drawArtwork(drawContext.canvas.nativeCanvas, w, h, corner, density, top)
+            }
+        } else {
+            val image = if (top) HoloArt.top(w, h, corner, density) else HoloArt.base(w, h, corner, density)
+            drawImage(image, dstOffset = IntOffset(-padInt, -padInt))
+        }
+    }
+    drawArtwork(top = false)
     // The sweeps live inside the tile; a rect clip is far cheaper than a rounded clip each frame.
     clipRect(0f, 0f, w, h) {
         val row = h / 5f
@@ -1555,7 +1575,7 @@ private fun DrawScope.holoFocus(ink: Color, spectrum: List<Color>, corner: Float
         drawLine(colour, at, along, 3.2.dp.toPx(), StrokeCap.Round)
         drawLine(colour, at, down, 3.2.dp.toPx(), StrokeCap.Round)
     }
-    drawImage(HoloArt.top(w, h, corner, density), dstOffset = IntOffset(-padInt, -padInt))
+    drawArtwork(top = true)
 }
 
 private fun GraphicsLayerScope.zoom(scale: Float) {

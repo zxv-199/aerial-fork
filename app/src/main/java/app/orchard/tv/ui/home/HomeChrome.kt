@@ -51,6 +51,7 @@ import app.orchard.tv.ui.components.glassPill
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -362,12 +363,16 @@ private fun Pictures(
     // screensaver over it is see-through, and the film showed frosted under it.
     // "Wallpaper: sharp" (AerialSettings.sharpBackdrop) keeps the picture itself in the grid: no
     // milky glass at all, only the plated top row stays glass.
-    fun gridGlass(): Float = if (AerialSettings.sharpBackdrop) 0f
-    else (((scroll() / collapse).coerceIn(0f, 1f) - 0.3f) / 0.4f).coerceIn(0f, 1f) * (1f - toSaver())
+    val gridGlass by remember(scroll, collapse, toSaver) {
+        derivedStateOf {
+            if (AerialSettings.sharpBackdrop) 0f
+            else (((scroll() / collapse).coerceIn(0f, 1f) - 0.3f) / 0.4f).coerceIn(0f, 1f) * (1f - toSaver())
+        }
+    }
     fun moving(): Boolean = filmGlass != null && cover() > 0.01f && filmStopped() < 0.99f
     var held by remember { mutableStateOf(frosted to wallpaper) }
     LaunchedEffect(frosted, wallpaper) {
-        if (wallpaper == held.second) snapshotFlow { gridGlass() < 0.01f || moving() }.first { it }
+        if (wallpaper == held.second) snapshotFlow { gridGlass < 0.01f || moving() }.first { it }
         held = frosted to wallpaper
     }
     Dissolve(
@@ -411,7 +416,7 @@ private fun Pictures(
             val full = IntSize(size.width.roundToInt(), size.height.roundToInt())
             // The sharp picture and the grid's glass cross only through the middle of the
             // scroll; each end is one full-screen draw.
-            val g = gridGlass()
+            val g = gridGlass
             if (g < 0.99f && film < 0.99f) drawImage(bmp, dstSize = full, filterQuality = FilterQuality.Low, alpha = 1f - film)
             if (own != null && g > 0.01f) drawImage(own, dstSize = full, filterQuality = FilterQuality.Low, alpha = g)
         }
@@ -430,7 +435,7 @@ private fun Pictures(
         val glass = remember(frost) { frost?.let(::plateTinted) }
         val moved = remember(filmGlass) { filmGlass?.let(::plateTinted) }
         Canvas(Modifier.fillMaxSize()) {
-            val g = gridGlass()
+            val g = gridGlass
             if (g < 0.01f) return@Canvas
             val src = (if (moving()) moved else null) ?: glass ?: return@Canvas
             drawImage(src, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Low, alpha = g)
@@ -456,8 +461,10 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
     var shown by remember { mutableStateOf(glass) }
     var under by remember { mutableStateOf<ImageBitmap?>(null) }
     val swap = remember { Animatable(1f) }
+    val rest by remember(scroll, collapse) {
+        derivedStateOf { 1f - smooth(((scroll() / collapse).coerceIn(0f, 1f) / 0.55f).coerceIn(0f, 1f)) }
+    }
     fun visibility(): Float {
-        val rest = 1f - smooth(((scroll() / collapse).coerceIn(0f, 1f) / 0.55f).coerceIn(0f, 1f))
         // [stillOverFilm]: the still plate over the film too, moving or not.
         return rest * (if (stillOverFilm) 1f else 1f - cover() * (1f - filmStopped())) * (1f - toSaver())
     }
@@ -559,14 +566,20 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
     Canvas(Modifier.fillMaxSize().onSizeChanged { screen = Size(it.width.toFloat(), it.height.toFloat()) }) {
         val shelf = bakeRect ?: return@Canvas
         val grid = expanded ?: shelf
-        val plate = if (shelf == grid) shelf else androidx.compose.ui.geometry.lerp(shelf, grid, progress())
+        if (rest == 0f) return@Canvas
+        val k = if (shelf == grid) 0f else progress()
+        val plate = when {
+            k <= 0f -> shelf
+            k >= 1f -> grid
+            else -> androidx.compose.ui.geometry.lerp(shelf, grid, k)
+        }
         // A film's plate stays the film's, moving or stopped: switched to the still glass as the
         // film stopped (a menu, Control Center, the grid), it turned from see-through to frosted
         // all over, another colour (the owner, Xiaomi MiTV-MFTR0).
         // The film's plate, while the film shows and the plate over a picture does not hide it.
         // With no frame to frost (an input's picture, which cannot be copied) it is the smoke and
         // the lit edge alone, so the top row keeps a plate over anything.
-        val base = (1f - smooth(((scroll() / collapse).coerceIn(0f, 1f) / 0.55f).coerceIn(0f, 1f))) * (1f - toSaver())
+        val base = rest * (1f - toSaver())
         // A "Plate style" pane (white, black or one of the half-way ones) is not a picture of the
         // wallpaper: it stands over a film as the film's own plate does, and keeps to [base] rather
         // than [visibility], which hides a picture's plate under the film (the owner, 2026-12-02:
@@ -600,8 +613,6 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
         // over the first half of the scroll, swelling a little as if lifting off, and settles
         // back the same way when focus returns to the top row. Kept small on purpose: the
         // whole screen shrinking back into the plate read as too much.
-        val p = (scroll() / collapse).coerceIn(0f, 1f)
-        val rest = 1f - smooth((p / 0.55f).coerceIn(0f, 1f))
         if (alpha < 0.01f) return@Canvas
         val grow = PlateSwell.toPx() * (1f - rest)
         val r = plate.translate(0f, -scroll() - lift()).inflate(grow)

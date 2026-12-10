@@ -775,6 +775,9 @@ fun HomeScreen(
         )
         val maxScroll = with(density) { metrics.scrollFor(rows - 1, rows).toPx() }.coerceAtLeast(0f)
         LaunchedEffect(maxScroll) { scroll.updateBounds(0f, maxScroll) }
+        val gridOpacity by remember(collapsePx) {
+            derivedStateOf { (scroll.value / collapsePx * 2.5f).coerceIn(0f, 1f) }
+        }
         val pastShelf by remember(collapsePx) { derivedStateOf { scroll.value > collapsePx / 2 } }
         val decay = rememberSplineBasedDecay<Float>()
         LaunchedEffect(target, dragged) {
@@ -1136,7 +1139,7 @@ fun HomeScreen(
                                     }
                                     .then(
                                         if (index >= hiddenFrom) Modifier.graphicsLayer {
-                                            alpha = (scroll.value / collapsePx * 2.5f).coerceIn(0f, 1f)
+                                            alpha = gridOpacity
                                             // No offscreen buffer: it would clip the focus frame to the tile.
                                             compositingStrategy = CompositingStrategy.ModulateAlpha
                                         } else Modifier,
