@@ -240,8 +240,8 @@ fun HomeBackground(
     backdrop: ImageBitmap?,
     frosted: ImageBitmap?,
     plate: Rect?,
-    /** The rect the plate's glass is baked for: one, so a plate that moves does not rebake every frame. */
-    plateBake: Rect? = plate,
+    expandedPlate: Rect? = plate,
+    plateProgress: () -> Float = { 1f },
     scroll: () -> Float,
     collapse: Float,
     /** How far the aerial wallpaper's film shows through (LiveWallpaper): picture and plate give way to it. */
@@ -328,7 +328,8 @@ fun HomeBackground(
                 film, film != null, Wallpapers.filmGlassless, plate, scroll, collapse, cover, filmStopped, toSaver, lift, still,
                 crystal,
                 plateTint,
-                bake = plateBake,
+                expanded = expandedPlate,
+                progress = plateProgress,
             )
         }
     }
@@ -451,7 +452,7 @@ private fun Pictures(
  * moves or a new frame fades in, every [GLASS_EVERY_MS]: the film plays with Compose all but still.
  */
 @Composable
-private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, deepSmoke: Boolean, plate: Rect?, scroll: () -> Float, collapse: Float, cover: () -> Float, filmStopped: () -> Float, toSaver: () -> Float, lift: () -> Float, stillOverFilm: Boolean = false, crystal: Boolean = false, tint: Int? = null, bake: Rect? = plate) {
+private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, deepSmoke: Boolean, bakeRect: Rect?, scroll: () -> Float, collapse: Float, cover: () -> Float, filmStopped: () -> Float, toSaver: () -> Float, lift: () -> Float, stillOverFilm: Boolean = false, crystal: Boolean = false, tint: Int? = null, expanded: Rect?, progress: () -> Float) {
     var shown by remember { mutableStateOf(glass) }
     var under by remember { mutableStateOf<ImageBitmap?>(null) }
     val swap = remember { Animatable(1f) }
@@ -486,7 +487,6 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
     // goes. Baked for the bar itself, a bar that moved with every frame was a new plate-wide
     // bitmap on every frame of the scroll, and on the TV that read as a stutter; the same glass
     // stretched by a few percent under a fading pane is not a difference the eye can find.
-    val bakeRect = bake ?: plate
     suspend fun baked(glass: ImageBitmap?): ImageBitmap? {
         // A film's plate is never the still glass (below): nothing to bake.
         val r = bakeRect ?: return null
@@ -557,7 +557,9 @@ private fun Plate(glass: ImageBitmap?, film: ImageBitmap?, filmPlate: Boolean, d
     }
 
     Canvas(Modifier.fillMaxSize().onSizeChanged { screen = Size(it.width.toFloat(), it.height.toFloat()) }) {
-        if (plate == null) return@Canvas
+        val shelf = bakeRect ?: return@Canvas
+        val grid = expanded ?: shelf
+        val plate = if (shelf == grid) shelf else androidx.compose.ui.geometry.lerp(shelf, grid, progress())
         // A film's plate stays the film's, moving or stopped: switched to the still glass as the
         // film stopped (a menu, Control Center, the grid), it turned from see-through to frosted
         // all over, another colour (the owner, Xiaomi MiTV-MFTR0).

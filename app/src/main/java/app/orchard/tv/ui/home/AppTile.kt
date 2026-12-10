@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
@@ -88,6 +89,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -191,7 +193,8 @@ private fun crystalPalette(tint: Color, key: String): Triple<Color, Color, Color
 }
 
 private class TileBounds {
-    var value: Rect? = null
+    var coordinates: LayoutCoordinates? = null
+    val value: Rect? get() = coordinates?.takeIf { it.isAttached }?.boundsInWindow()
 }
 
 private val ScanFocusStyles = setOf(
@@ -236,6 +239,8 @@ fun AppTile(
     showName: Boolean = true,
     /** The name sits on the glass plate, which ends just under it: it does not step down past the focus frame. */
     nameOnPlate: Boolean = false,
+    /** The shelf is between its two resting sizes. */
+    resizing: Boolean = false,
 ) {
     val reduced = LocalReducedMotion.current
     val focusStyle = AerialSettings.focusStyle
@@ -283,12 +288,6 @@ fun AppTile(
         label = "tile-lift",
     )
     val lift by liftState
-    val ringState = animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = tween(200, easing = Motion.EaseOut),
-        label = "tile-ring",
-    )
-    val ring by ringState
     // The frame comes on quickly with the zoom and goes off faster still, so moving along a row
     // never shows two frames at once. It grows out from the tile's edge to its place.
     val ringInState = animateFloatAsState(
@@ -303,7 +302,7 @@ fun AppTile(
     val showShadow by remember { derivedStateOf { liftState.value > 0.01f } }
     // Each style is a small light mark on this tile, not a frame shared by the row.
     val showFrame by remember {
-        derivedStateOf { ringState.value > 0.01f && ringInState.value > 0.01f }
+        derivedStateOf { ringInState.value > 0.01f }
     }
 
     // tvOS "jiggle" while the app is being moved.
@@ -391,9 +390,8 @@ fun AppTile(
             Modifier
                 .size(visualWidth, height)
                 .onGloballyPositioned {
-                    val at = it.boundsInWindow()
-                    bounds.value = at
-                    if (focusStyle == FocusStyle.Crystal) crystalBounds = at
+                    bounds.coordinates = it
+                    if (focusStyle == FocusStyle.Crystal) crystalBounds = it.boundsInWindow()
                 }
                 .graphicsLayer {
                     alpha = opacity()
@@ -554,11 +552,18 @@ fun AppTile(
                 // as it is, inside the layer's rounded clip: nearly the same picture, and the tiles
                 // show at once instead of waiting for the faces.
                 fun face(fw: Int, fh: Int): ImageBitmap? = TileFaces.ready(art.back, fw, fh)
-                    ?: if (TileFaces.background) null
+                    ?: if (TileFaces.background || resizing) null
                     else TileFaces.face(art.back, fw, fh, Corner.toPx() * fw / w, 0.5.dp.toPx() * fw / w)
-                val shape = BitmapShader(smoothMask(w, h, iconCorner.toPx()), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-                    .apply { setLocalMatrix(Matrix().apply { setScale(size.width / w, size.height / h) }) }
-                val rim = tileRim(w, h, iconCorner.toPx(), 0.5.dp.toPx())
+                val shape by lazy(LazyThreadSafetyMode.NONE) {
+                    BitmapShader(smoothMask(w, h, iconCorner.toPx()), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+                        .apply { setLocalMatrix(Matrix().apply { setScale(size.width / w, size.height / h) }) }
+                }
+                val rim by lazy(LazyThreadSafetyMode.NONE) { tileRim(w, h, iconCorner.toPx(), 0.5.dp.toPx()) }
+                fun liveFace(width: Int, height: Int) = TileFaceDrawing(
+                    art.back, width, height, Corner.toPx() * width / w, 0.5.dp.toPx() * width / w,
+                )
+                val liveRest by lazy(LazyThreadSafetyMode.NONE) { liveFace(w, h) }
+                val liveLifted by lazy(LazyThreadSafetyMode.NONE) { liveFace(fw, fh) }
                 onDrawBehind {
                     // Plate and logo are placed in the face's pixels; at focus the zoom undoes the scale.
                     val lifted = scale > (1f + FOCUSED_SCALE) / 2f
@@ -593,7 +598,11 @@ fun AppTile(
                         // Keeping the app's own colours and logo is what makes it recognizable.
                         val made = if (iconStyle == AerialSettings.ICON_CRYSTAL) null else face(pw, ph)
                         if (made != null) drawImage(made)
-                        else {
+                        else if (resizing && !TileFaces.background && iconStyle != AerialSettings.ICON_CRYSTAL) {
+                            // Intermediate sizes last a frame. Issue the same artwork and rim draws
+                            // directly instead of uploading and retaining a new bitmap for each app.
+                            (if (lifted) liveLifted else liveRest).draw(drawContext.canvas.nativeCanvas)
+                        } else {
                             if (!rawLogged[0] && iconStyle != AerialSettings.ICON_CRYSTAL && (focused || lift > 0.01f)) { rawLogged[0] = true; DiagLog.i("tile ${app.label} drawn before its face, ${pw}x$ph") }
                             clipPath(smoothRectPath(Rect(0f, 0f, pw.toFloat(), ph.toFloat()), (if (iconStyle == AerialSettings.ICON_CRYSTAL) iconCorner else Corner).toPx() * pw / size.width)) {
                                 drawImage(art.back, dstSize = IntSize(pw, ph), filterQuality = if (iconStyle == AerialSettings.ICON_CRYSTAL) FilterQuality.High else FilterQuality.Medium)
@@ -731,14 +740,15 @@ fun AppTile(
             })
         }
 
-        val glScene = crystalScene?.frame
-        val openGlCrystal = showFrame && focusStyle == FocusStyle.Crystal && glScene != null &&
+        val glScene = if (showFrame && focusStyle == FocusStyle.Crystal &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !AerialSettings.lite
+        ) crystalScene?.frame else null
+        val openGlCrystal = glScene != null
         // Ordinary focus marks never consume window bounds. Do not subscribe them to this state:
         // every scrolling tile would otherwise recompose whenever its bounds changed. The OpenGL
         // crystal material still reads the live bounds below and updates exactly as before.
         val glassBounds = if (openGlCrystal) crystalBounds else null
-        if (openGlCrystal && glassBounds != null && glScene != null) {
+        if (glScene != null && glassBounds != null) {
             val outerPad = 26.dp
             val gap = 2.5.dp
             val sourcePad = with(composeDensity) { outerPad.toPx() } * scale
@@ -770,7 +780,7 @@ fun AppTile(
                         translationX = push.value.x
                         translationY = push.value.y
                         cameraDistance = 14f * density
-                        alpha = ring * ringIn * opacity()
+                        alpha = ringIn * opacity()
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     },
             )
@@ -793,7 +803,7 @@ fun AppTile(
                         translationX = push.value.x
                         translationY = push.value.y
                         cameraDistance = 14f * density
-                        alpha = ring * ringIn * opacity()
+                        alpha = ringIn * opacity()
                         // No offscreen buffer while fading: it would be only tile-sized and clip the
                         // frame down to the four corner arcs that reach inside the tile's bounds.
                         compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -875,7 +885,7 @@ fun AppTile(
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                     // Sits just under the lifted tile, and rises into place as it appears.
                     translationY = height.toPx() * (scale - 1f) / 2f - (1f - lift) * 6.dp.toPx() +
-                        if (nameOnPlate) 0f else ring * ringIn * 4.dp.toPx() * scale
+                        if (nameOnPlate) 0f else ringIn * 4.dp.toPx() * scale
                 },
         )
     }
@@ -1636,17 +1646,28 @@ object TileFaces {
     private const val BATCH = 5
 }
 
-private fun tileFace(back: ImageBitmap, w: Int, h: Int, radius: Float, rimWidth: Float): ImageBitmap {
-    val src = back.asAndroidBitmap()
-    val bitmap = createBitmap(w, h)
-    android.graphics.Canvas(bitmap).apply {
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            shader = BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-                .apply { setLocalMatrix(Matrix().apply { setScale(w.toFloat() / src.width, h.toFloat() / src.height) }) }
+private class TileFaceDrawing(back: ImageBitmap, w: Int, h: Int, radius: Float, rimWidth: Float) {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        val src = back.asAndroidBitmap()
+        shader = BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+            setLocalMatrix(Matrix().apply { setScale(w.toFloat() / src.width, h.toFloat() / src.height) })
         }
-        drawPath(smoothRectPath(Rect(0f, 0f, w.toFloat(), h.toFloat()), radius).asAndroidPath(), fill)
-        drawBitmap(tileRim(w, h, radius, rimWidth, RIM_AT_REST).asAndroidBitmap(), 0f, 0f, null)
     }
+    private val path = smoothRectPath(Rect(0f, 0f, w.toFloat(), h.toFloat()), radius).asAndroidPath()
+    private val rim = tileRim(w, h, radius, rimWidth, RIM_AT_REST).asAndroidBitmap()
+
+    fun draw(canvas: android.graphics.Canvas) {
+        canvas.drawPath(path, fill)
+        // Explicit destination pixels: a window canvas can have a different density from the bitmap.
+        canvas.drawBitmap(rim, null, bounds, null)
+    }
+
+    private val bounds = android.graphics.Rect(0, 0, w, h)
+}
+
+private fun tileFace(back: ImageBitmap, w: Int, h: Int, radius: Float, rimWidth: Float): ImageBitmap {
+    val bitmap = createBitmap(w, h)
+    TileFaceDrawing(back, w, h, radius, rimWidth).draw(android.graphics.Canvas(bitmap))
     return bitmap.frozen().asImageBitmap()
 }
 

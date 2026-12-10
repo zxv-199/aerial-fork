@@ -263,7 +263,7 @@ object Gradients {
         }
         val px = IntArray(sw * sh)
         small.getPixels(px, 0, sw, 0, 0, sw, sh)
-        repeat(4) { Images.boxBlur(px, sw, sh, 12) }
+        boxBlur(px, sw, sh, radius = 12, passes = 4)
         small.setPixels(px, 0, sw, 0, 0, sw, sh)
         drawBitmap(small, null, RectF(0f, 0f, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
         small.recycle()

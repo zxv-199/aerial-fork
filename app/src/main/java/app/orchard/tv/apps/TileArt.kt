@@ -31,7 +31,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import app.orchard.tv.ui.components.smoothRectPath
-import app.orchard.tv.wallpaper.Images
+import app.orchard.tv.wallpaper.boxBlur
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -932,7 +932,7 @@ object TileArtFactory {
         val small = src.scale(w, h)
         val px = IntArray(w * h)
         small.getPixels(px, 0, w, 0, 0, w, h)
-        repeat(3) { Images.boxBlur(px, w, h, 4) }
+        boxBlur(px, w, h, radius = 4, passes = 3)
         val blurred = createBitmap(w, h)
         blurred.setPixels(px, 0, w, 0, 0, w, h)
         // Lift saturation and pull brightness down: ambient light, not a picture. Pale artwork

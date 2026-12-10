@@ -114,8 +114,12 @@ object Images {
         val small = Bitmap.createScaledBitmap(b, w, h, true)
         val px = IntArray(w * h)
         small.getPixels(px, 0, w, 0, 0, w, h)
-        repeat(3) { boxBlur(px, w, h, 7) }
-        val out = small.copy(Bitmap.Config.ARGB_8888, true).also { if (it !== small) small.recycle() }
+        boxBlur(px, w, h, radius = 7, passes = 3)
+        val out = if (small !== b && small.isMutable && small.config == Bitmap.Config.ARGB_8888) {
+            small
+        } else {
+            small.copy(Bitmap.Config.ARGB_8888, true).also { if (small !== b && it !== small) small.recycle() }
+        }
         out.setPixels(px, 0, w, 0, 0, w, h)
         return out
     }
@@ -155,29 +159,6 @@ object Images {
     }
 
     private fun clamp(v: Int) = if (v < 0) 0 else if (v > 255) 255 else v
-
-    fun boxBlur(px: IntArray, w: Int, h: Int, r: Int) {
-        val tmp = IntArray(px.size)
-        pass(px, tmp, w, h, r, horizontal = true)
-        pass(tmp, px, w, h, r, horizontal = false)
-    }
-
-    private fun pass(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int, horizontal: Boolean) {
-        val lines = if (horizontal) h else w
-        val len = if (horizontal) w else h
-        for (l in 0 until lines) {
-            for (i in 0 until len) {
-                var a = 0; var rr = 0; var g = 0; var b = 0; var n = 0
-                for (k in -r..r) {
-                    val j = (i + k).coerceIn(0, len - 1)
-                    val c = if (horizontal) src[l * w + j] else src[j * w + l]
-                    a += c ushr 24; rr += (c shr 16) and 0xFF; g += (c shr 8) and 0xFF; b += c and 0xFF; n++
-                }
-                val idx = if (horizontal) l * w + i else i * w + l
-                dst[idx] = ((a / n) shl 24) or ((rr / n) shl 16) or ((g / n) shl 8) or (b / n)
-            }
-        }
-    }
 
     private fun black(alpha: Float) = android.graphics.Color.argb((alpha * 255).roundToInt(), 0, 0, 0)
 }

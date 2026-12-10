@@ -355,6 +355,33 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
     }
 }
 
+/** Only shelf tiles need new dimensions while the shelf changes width. */
+@Composable
+private fun GridTileSlot(
+    metrics: GridMetrics,
+    index: Int,
+    inGrid: Boolean,
+    shelfFraction: () -> Float,
+    content: @Composable (Dp, Dp, Boolean, () -> IntOffset) -> Unit,
+) {
+    val density = LocalDensity.current
+    if (metrics.narrowPlate && index < metrics.columns) {
+        val k = shelfFraction()
+        val shelf = metrics.shelfSlot(index)
+        val grid = metrics.slot(index, onTop = false)
+        val at = with(density) {
+            IntOffset(lerp(shelf.x, grid.x, k).roundToPx(), lerp(shelf.y, grid.y, k).roundToPx())
+        }
+        content(lerp(metrics.shelfTileW, metrics.tileW, k), lerp(metrics.shelfTileH, metrics.tileH, k),
+            k > 0f && k < 1f && metrics.shelfTileW != metrics.tileW) { at }
+    } else {
+        val slot = metrics.slot(index, onTop = !inGrid)
+        val target = with(density) { IntOffset(slot.x.roundToPx(), slot.y.roundToPx()) }
+        val at = animateIntOffsetAsState(target, spring(dampingRatio = 1f, stiffness = 190f), label = "slot")
+        content(metrics.tileW, metrics.tileH, false) { at.value }
+    }
+}
+
 /** How long the screensaver waits for the wallpaper's film to move before playing its own. */
 private const val FILM_SAVER_WAIT_MS = 10_000L
 
@@ -944,46 +971,26 @@ fun HomeScreen(
             // there are, which sit at its left: sized to three apps it read as a stray panel (#284).
             // In two rows it holds both: under the top row alone, the second sat beside it on the
             // bare wallpaper, as if left off the shelf.
-            var plateBake: Rect? = null
-            val plate = if (apps.isEmpty() || !AerialSettings.homePlate) null else {
-                val second = if (metrics.shelfRows > 1) metrics.shelfSecond else 0.dp
-                // "First row plate: centred": the plate keeps the row less a column at each end and
-                // the top row shrinks onto it. The bar travels between its two widths rather than
-                // jumping: the tiles spring to their new size over the same beat, and a plate that
-                // snapped made the shelf look like it stuttered as the apps shrank.
-                val midY = metrics.topRowY + metrics.tileH / 2
-                val half = metrics.shelfTileH / 2
+            val (plate, expandedPlate) = remember(metrics, density, hasPlate, apps.isEmpty()) {
+                if (!hasPlate || apps.isEmpty()) return@remember null to null
                 with(density) {
-                    val shelfEdge = Rect(
-                        (metrics.shelfStartX - metrics.shelfPadH).toPx(),
-                        (midY - half - metrics.shelfPadV - metrics.shelfExtraV).toPx(),
-                        (metrics.shelfStartX + metrics.shelfRowW + metrics.shelfPadH).toPx(),
-                        (midY + half + metrics.shelfPadV + metrics.shelfExtraV + metrics.firstGap).toPx(),
-                    )
-                    val gridEdge = Rect(
+                    val second = if (metrics.shelfRows > 1) metrics.shelfSecond else 0.dp
+                    val grid = Rect(
                         (metrics.margin - PlatePadH).toPx(),
                         (metrics.topRowY - PlatePadV).toPx(),
                         (metrics.margin + metrics.pitchX * (columns - 1) + metrics.tileW + PlatePadH).toPx(),
                         (metrics.topRowY + metrics.tileH + PlatePadV + metrics.firstGap + second).toPx(),
                     )
-                    // The bar travels between its two widths frame by frame, as far as the picture
-                    // has travelled, as the tiles do. Read from the scroll rather than sprung to a
-                    // new size, the bar and the row cannot land apart, and a drag that turns back
-                    // mid-way turns them back with it instead of restarting an animation.
-                    // The glass is baked for one rect and stretched over the bar as it shrinks.
-                    // Keyed on the bar itself it was a new plate-wide bitmap every frame of the
-                    // scroll (gfxinfo: 63% janky, 99th 65 ms, against 16% moving focus).
-                    plateBake = if (metrics.narrowPlate) shelfEdge else gridEdge
-                    when {
-                        !metrics.narrowPlate || shelfK >= 1f -> gridEdge
-                        shelfK <= 0f -> shelfEdge
-                        else -> Rect(
-                            lerp(shelfEdge.left, gridEdge.left, shelfK),
-                            lerp(shelfEdge.top, gridEdge.top, shelfK),
-                            lerp(shelfEdge.right, gridEdge.right, shelfK),
-                            lerp(shelfEdge.bottom, gridEdge.bottom, shelfK),
-                        )
-                    }
+                    if (!metrics.narrowPlate) return@with grid to grid
+                    val midY = metrics.topRowY + metrics.tileH / 2
+                    val half = metrics.shelfTileH / 2
+                    val shelf = Rect(
+                        (metrics.shelfStartX - metrics.shelfPadH).toPx(),
+                        (midY - half - metrics.shelfPadV - metrics.shelfExtraV).toPx(),
+                        (metrics.shelfStartX + metrics.shelfRowW + metrics.shelfPadH).toPx(),
+                        (midY + half + metrics.shelfPadV + metrics.shelfExtraV + metrics.firstGap).toPx(),
+                    )
+                    shelf to grid
                 }
             }
             // Another wallpaper chosen: nothing shows through until the new one has a frame.
@@ -999,7 +1006,8 @@ fun HomeScreen(
                 backdrop = Wallpapers.backdrop ?: ambientApp?.art?.backdrop,
                 frosted = Wallpapers.frosted.takeIf { Wallpapers.backdrop != null },
                 plate = plate,
-                plateBake = plateBake,
+                expandedPlate = expandedPlate,
+                plateProgress = { shelfK },
                 scroll = { scroll.value },
                 collapse = collapsePx,
                 cover = { filmCover.value },
@@ -1075,104 +1083,76 @@ fun HomeScreen(
                 }
                 apps.forEachIndexed { index, app ->
                     key(app.key) {
-                        // On the narrower plate the top row shrinks with it, so no app hangs over
-                        // its edge; down in the grid every row is the grid's own width again. The
-                        // size and the slot are read off the scroll between the two, at the same
-                        // fraction as the plate, so the row shrinks and grows under the finger:
-                        // there is no spring left to arrive after the picture has stopped.
-                        val onShelfRow = metrics.narrowPlate && index < columns
-                        val k = if (onShelfRow) shelfK else 0f
-                        val tileW = if (onShelfRow) lerp(metrics.shelfTileW, metrics.tileW, k) else metrics.tileW
-                        val tileH = if (onShelfRow) lerp(metrics.shelfTileH, metrics.tileH, k) else metrics.tileH
-                        val shelfXY = if (onShelfRow) metrics.shelfSlot(index) else metrics.slot(index, onTop = !inGrid)
-                        // Keep each tile's own interruptible spring and its exact trajectory, but read
-                        // its animated value from the offset modifier. Reading it in composition used
-                        // to recompose every tile on every slot-animation frame; now only placement
-                        // changes. The shelf's resize still composes because its width/height change.
-                        val placeTile: () -> IntOffset = if (onShelfRow) {
-                            val grid = metrics.slot(index, onTop = false)
-                            val at = with(density) {
-                                IntOffset(
-                                    lerp(shelfXY.x, grid.x, k).roundToPx(),
-                                    lerp(shelfXY.y, grid.y, k).roundToPx(),
-                                )
-                            };
-                            { at }
-                        } else {
-                            // Every other tile walks between rows with the focus: a spring there
-                            // still reads better than a step.
-                            val from = with(density) { IntOffset(shelfXY.x.roundToPx(), shelfXY.y.roundToPx()) }
-                            val at = animateIntOffsetAsState(from, spring(dampingRatio = 1f, stiffness = 190f), label = "slot");
-                            { at.value }
-                        }
-                        val saverFade = { ((toSaver.value - 0.05f * (index % columns)) / 0.6f).coerceIn(0f, 1f) }
-                        AppTile(
-                            app = app,
-                            width = tileW,
-                            height = tileH,
-                            focusRequester = requester(app.key),
-                            enabled = gridEnabled,
-                            moving = moving == app.key,
-                            opacity = { 1f - saverFade() },
-                            onFocused = {
-                                focusedKey = app.key
-                                lastFocusedIndex = index
-                                pillFocused = false
-                            },
-                            onClick = { bounds ->
-                                val mover = moving
-                                if (mover == null) {
-                                    val folder = app.folder
-                                    if (folder == null) onLaunch(app, bounds)
+                        GridTileSlot(metrics, index, inGrid, { shelfK }) { tileW, tileH, resizing, placeTile ->
+                            val saverFade = { ((toSaver.value - 0.05f * (index % columns)) / 0.6f).coerceIn(0f, 1f) }
+                            AppTile(
+                                app = app,
+                                resizing = resizing,
+                                width = tileW,
+                                height = tileH,
+                                focusRequester = requester(app.key),
+                                enabled = gridEnabled,
+                                moving = moving == app.key,
+                                opacity = { 1f - saverFade() },
+                                onFocused = {
+                                    focusedKey = app.key
+                                    lastFocusedIndex = index
+                                    pillFocused = false
+                                },
+                                onClick = { bounds ->
+                                    val mover = moving
+                                    if (mover == null) {
+                                        val folder = app.folder
+                                        if (folder == null) onLaunch(app, bounds)
+                                        else {
+                                            // Closing the folder comes back to its tile.
+                                            focusAfterOverlay = app.key
+                                            indexAfterOverlay = index
+                                            vm.overlay = Overlay.Folder(folder.id)
+                                        }
+                                    }
+                                    // While moving, tapping a tile puts the app there; tapping the app
+                                    // itself is done.
+                                    else if (mover == app.key) vm.endMove()
                                     else {
-                                        // Closing the folder comes back to its tile.
+                                        vm.moveBy(index - apps.indexOfFirst { it.key == mover })
+                                        runCatching { requester(mover).requestFocus() }
+                                    }
+                                },
+                                onLongPress = { bounds ->
+                                    // Nothing to rearrange in Kids and Elders mode (#1013), nor on a locked Home.
+                                    if (moving == null && !Restricted.active && !vm.noteHomeLocked()) {
                                         focusAfterOverlay = app.key
                                         indexAfterOverlay = index
-                                        vm.overlay = Overlay.Folder(folder.id)
+                                        vm.overlay = Overlay.AppMenu(app.key, bounds ?: Rect.Zero)
                                     }
-                                }
-                                // While moving, tapping a tile puts the app there; tapping the app
-                                // itself is done.
-                                else if (mover == app.key) vm.endMove()
-                                else {
-                                    vm.moveBy(index - apps.indexOfFirst { it.key == mover })
-                                    runCatching { requester(mover).requestFocus() }
-                                }
-                            },
-                            onLongPress = { bounds ->
-                                // Nothing to rearrange in Kids and Elders mode (#1013), nor on a locked Home.
-                                if (moving == null && !Restricted.active && !vm.noteHomeLocked()) {
-                                    focusAfterOverlay = app.key
-                                    indexAfterOverlay = index
-                                    vm.overlay = Overlay.AppMenu(app.key, bounds ?: Rect.Zero)
-                                }
-                            },
-                            modifier = Modifier
-                                .diagLayer("tiles")
-                                // Lifted on the shelf with the plate; the clock above stays put.
-                                .offset { placeTile() - IntOffset(0, lift.roundToInt()) }
-                                // Into the screensaver, the apps go left to right, sinking a little.
-                                // Opacity lives in the tile's own layers: another layer around it dropped
-                                // the focus zoom and rounded clip on Android 9 (issue #725).
-                                .offset { IntOffset(0, (saverFade() * 18.dp.toPx()).roundToInt()) }
-                                .then(
-                                    if (index >= hiddenFrom) Modifier.graphicsLayer {
-                                        alpha = (scroll.value / collapsePx * 2.5f).coerceIn(0f, 1f)
-                                        // No offscreen buffer: it would clip the focus frame to the tile.
-                                        compositingStrategy = CompositingStrategy.ModulateAlpha
-                                    } else Modifier,
-                                ),
-                            rowEnd = index % columns == columns - 1 || index == apps.lastIndex,
-                            rightWrap = requester(apps[(index / columns) * columns].key),
-                            leftWrap = if (index % columns == 0) {
-                                val end = minOf((index / columns + 1) * columns, apps.size) - 1
-                                if (end > index) requester(apps[end].key) else null
-                            } else null,
-                            // On the glass plate only with every name shown (an earlier build showed
-                            // the focused one alone there, but it sat oddly on the glass).
-                            showName = AerialSettings.showAppNames && (plate == null || index >= columns * metrics.shelfRows || plateNames),
-                            nameOnPlate = plate != null && index < columns * metrics.shelfRows,
-                        )
+                                },
+                                modifier = Modifier
+                                    .diagLayer("tiles")
+                                    // Lifted on the shelf with the plate; the clock above stays put.
+                                    .offset {
+                                        val sink = (saverFade() * 18.dp.toPx()).roundToInt()
+                                        placeTile() + IntOffset(0, sink - lift.roundToInt())
+                                    }
+                                    .then(
+                                        if (index >= hiddenFrom) Modifier.graphicsLayer {
+                                            alpha = (scroll.value / collapsePx * 2.5f).coerceIn(0f, 1f)
+                                            // No offscreen buffer: it would clip the focus frame to the tile.
+                                            compositingStrategy = CompositingStrategy.ModulateAlpha
+                                        } else Modifier,
+                                    ),
+                                rowEnd = index % columns == columns - 1 || index == apps.lastIndex,
+                                rightWrap = requester(apps[(index / columns) * columns].key),
+                                leftWrap = if (index % columns == 0) {
+                                    val end = minOf((index / columns + 1) * columns, apps.size) - 1
+                                    if (end > index) requester(apps[end].key) else null
+                                } else null,
+                                // On the glass plate only with every name shown (an earlier build showed
+                                // the focused one alone there, but it sat oddly on the glass).
+                                showName = AerialSettings.showAppNames && (plate == null || index >= columns * metrics.shelfRows || plateNames),
+                                nameOnPlate = plate != null && index < columns * metrics.shelfRows,
+                            )
+                        }
                     }
                 }
                 }
