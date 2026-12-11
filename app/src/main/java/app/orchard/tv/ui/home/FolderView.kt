@@ -150,6 +150,7 @@ fun FolderView(
                                 app = app,
                                 width = tileW,
                                 height = tileH,
+                                gap = gap,
                                 focusRequester = requester(app.key),
                                 enabled = enabled,
                                 moving = app.key == movingKey,

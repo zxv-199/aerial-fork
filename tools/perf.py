@@ -12,8 +12,8 @@ Android 9+). A frame budget at 60 Hz is 16.7 ms; on a weak TV GPU the gpu column
 
 Before measuring: a release build, compiled (`cmd package compile -m speed -f app.fasttv.launcher`
 after Aerial has started once), and Home in front. `wallpaper` reaches Personalize as Control
-Center lays out on Xiaomi MiTV-MFTR0 (three rows down from Inputs: volume, brightness,
-Personalize); check with a screenshot on other TVs. It only moves focus over the wallpaper cards,
+Center lays out on Xiaomi MiTV-MFTR0 (four rows down from Inputs: brightness, app icon size,
+dock size, Personalize); check with a screenshot when the dock is hidden or on other TVs. It only moves focus over the wallpaper cards,
 never presses OK on them. Each `input keyevent` starts a Java process on the TV, which a 2-core
 box feels; compare runs on the same TV only.
 """
@@ -98,10 +98,10 @@ SCENARIOS = {
     # Fast repeated Down to the bottom, then Up to the top, including animation retargeting.
     "grid_hold": lambda: keys(["burst:20x6", "burst:19x6"], gap=0.5),
     # Control Center from the status pill: along its top buttons and down; never left or right on
-    # the sliders, which would change the volume.
+    # the sliders, which would change their settings.
     "cc": lambda: keys([U, C, ("sleep", 1.5), R, R, L, L, D, D, D, U, U, U, B, ("sleep", 1)], gap=0.4),
     # Personalize, opened from Control Center: along the wallpaper cards, down and back, closed.
-    "wallpaper": lambda: keys([U, C, ("sleep", 1.5), D, D, D, C, ("sleep", 2), R, R, R, L, L, L, D, D, U, U,
+    "wallpaper": lambda: keys([U, C, ("sleep", 1.5), D, D, D, D, C, ("sleep", 2), R, R, R, L, L, L, D, D, U, U,
                                B, ("sleep", 1), B, ("sleep", 1)], gap=0.4),
     # The focused app's menu (Menu key), down and back, closed.
     "menu": lambda: keys([M, ("sleep", 1.2), D, D, U, U, B, ("sleep", 1)], gap=0.4),

@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.unit.IntOffset
@@ -186,7 +187,7 @@ internal fun gridGap(columns: Int): Dp = when (columns) {
 internal fun restTileWidth(screenW: Dp, columns: Int): Dp = (screenW - GridMargin * 2 - gridGap(columns) * (columns - 1)) / columns
 
 /** Grid geometry for the screen at hand. On a 1080p TV this is a 960×540 dp canvas. */
-private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Boolean, plateNames: Boolean, peek: Boolean, plate: Boolean, mode: Int, largeClock: Boolean, clockRight: Boolean, topApps: Int = 0) {
+private class GridMetrics(private val screenW: Dp, screenH: Dp, val columns: Int, oneRow: Boolean, plateNames: Boolean, peek: Boolean, plate: Boolean, private val mode: Int, private val largeClock: Boolean, clockRight: Boolean, topApps: Int = 0) {
     val margin = GridMargin
     val gap = gridGap(columns)
     val tileW = restTileWidth(screenW, columns)
@@ -325,6 +326,33 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
     /** The rows on the shelf, over the plate: the top row, and in two-row mode the second too. */
     val shelfRows = if (oneRow) 1 else 2
 
+    val gridPlate = DpRect(
+        margin - PlatePadH,
+        topRowY - PlatePadV,
+        margin + rowFull + PlatePadH,
+        topRowY + tileH + PlatePadV + firstGap + if (shelfRows > 1) shelfSecond else 0.dp,
+    )
+    val shelfPlate = if (narrowPlate) {
+        val midY = topRowY + tileH / 2
+        val extent = shelfTileH / 2 + shelfPadV + shelfExtraV
+        DpRect(shelfStartX - shelfPadH, midY - extent, shelfStartX + shelfRowW + shelfPadH, midY + extent + firstGap)
+    } else gridPlate
+
+    fun shelfZoom(percent: Int): ShelfZoom {
+        val anchorX = when {
+            narrowPlate && mode == AerialSettings.PLATE_LEFT -> shelfPlate.left
+            narrowPlate && mode == AerialSettings.PLATE_RIGHT -> shelfPlate.right
+            else -> (shelfPlate.left + shelfPlate.right) / 2
+        }
+        val leftLimit = if (anchorX > shelfPlate.left) (anchorX - 10.dp) / (anchorX - shelfPlate.left) else Float.POSITIVE_INFINITY
+        val rightLimit = if (anchorX < shelfPlate.right) (screenW - 10.dp - anchorX) / (shelfPlate.right - anchorX) else Float.POSITIVE_INFINITY
+        val topLimit = if (largeClock && shelfRows > 1) clockY + LargeClockHeight else 0.dp
+        val heightLimit = (shelfPlate.bottom - topLimit) / (shelfPlate.bottom - shelfPlate.top)
+        val requested = percent.toFloat() / AerialSettings.DEFAULT_SCALE_PERCENT
+        val scale = minOf(requested, minOf(leftLimit, rightLimit, heightLimit).coerceAtLeast(1f))
+        return ShelfZoom(scale, DpOffset(anchorX, shelfPlate.bottom))
+    }
+
     /** Dp and not a Pair: called for every tile on every frame of a scroll, and a Pair boxes three
      * objects each call, where a DpOffset is a value class and allocates nothing. */
     fun slot(index: Int, onTop: Boolean): DpOffset {
@@ -363,29 +391,40 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
     }
 }
 
+private class ShelfZoom(val scale: Float, private val anchor: DpOffset) {
+    fun x(x: Dp) = lerp(anchor.x, x, scale)
+    fun y(y: Dp) = lerp(anchor.y, y, scale)
+}
+
 /** Only shelf tiles need new dimensions while the shelf changes width. */
 @Composable
 private fun GridTileSlot(
     metrics: GridMetrics,
     index: Int,
     inGrid: Boolean,
+    zoom: ShelfZoom,
     shelfFraction: () -> Float,
-    content: @Composable (Dp, Dp, () -> IntOffset) -> Unit,
+    content: @Composable (Dp, Dp, Dp, Float, () -> IntOffset) -> Unit,
 ) {
     val density = LocalDensity.current
-    if (metrics.narrowPlate && index < metrics.columns) {
+    if ((metrics.narrowPlate || zoom.scale != 1f) && index < metrics.columns * metrics.shelfRows) {
         val k = shelfFraction()
-        val shelf = metrics.shelfSlot(index)
+        val shelf = if (metrics.narrowPlate) metrics.shelfSlot(index) else metrics.slot(index, onTop = true)
         val grid = metrics.slot(index, onTop = false)
+        val width = lerp(metrics.shelfTileW, metrics.tileW, k)
+        val height = lerp(metrics.shelfTileH, metrics.tileH, k)
+        val x = lerp(zoom.x(shelf.x + metrics.shelfTileW / 2), grid.x + metrics.tileW / 2, k) - width / 2
+        val y = lerp(zoom.y(shelf.y + metrics.shelfTileH / 2), grid.y + metrics.tileH / 2, k) - height / 2
+        val scale = lerp(metrics.shelfTileW * zoom.scale, metrics.tileW, k) / width
         val at = with(density) {
-            IntOffset(lerp(shelf.x, grid.x, k).roundToPx(), lerp(shelf.y, grid.y, k).roundToPx())
+            IntOffset(x.roundToPx(), y.roundToPx())
         }
-        content(lerp(metrics.shelfTileW, metrics.tileW, k), lerp(metrics.shelfTileH, metrics.tileH, k)) { at }
+        content(width, height, lerp(metrics.shelfGap, metrics.gap, k), scale) { at }
     } else {
         val slot = metrics.slot(index, onTop = !inGrid)
         val target = with(density) { IntOffset(slot.x.roundToPx(), slot.y.roundToPx()) }
         val at = animateIntOffsetAsState(target, spring(dampingRatio = 1f, stiffness = 190f), label = "slot")
-        content(metrics.tileW, metrics.tileH) { at.value }
+        content(metrics.tileW, metrics.tileH, metrics.gap, 1f) { at.value }
     }
 }
 
@@ -751,9 +790,12 @@ fun HomeScreen(
         val largeClock = AerialSettings.largeClock
         val clockRightNow = AerialSettings.clockRight
         val plateLayout = AerialSettings.plateMode
+        val iconSize = AerialSettings.iconSizePercent
+        val shelfSize = if (hasPlate) AerialSettings.shelfSizePercent else AerialSettings.DEFAULT_SCALE_PERCENT
         val metrics = remember(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, plateLayout, largeClock, clockRightNow, apps.size) {
             GridMetrics(maxWidth, maxHeight, columns, oneRow, plateNames, peek, hasPlate, plateLayout, largeClock, clockRightNow, apps.size)
         }
+        val shelfZoom = remember(metrics, shelfSize) { metrics.shelfZoom(shelfSize) }
         val collapsePx = with(density) { metrics.collapse.toPx() }
         // The shelf gives way as the picture travels, not when a threshold is crossed: the top row
         // shrinks onto the plate by as much as the scroll has moved. A boolean at 55% flipped a
@@ -867,12 +909,13 @@ fun HomeScreen(
         // issue #466: the reporter rebuilt the same steps in a small app and got the same 16 frames).
         val homeLayer = rememberGraphicsLayer()
         var homeShot by remember { mutableStateOf<ImageBitmap?>(null) }
-        LaunchedEffect(ccOpen, wallpaperOpen) {
+        LaunchedEffect(ccOpen, wallpaperOpen, iconSize, shelfSize) {
             // The snapshot is a Control Center optimisation only. Personalize must show live Home:
             // keeping its old pixels after the hand-off made colours, plate shapes and materials
             // look as if they applied only after closing the sheet. Clearing it here keeps the
             // Control Center fast while every Personalize choice recomposes the real Home at once.
-            if (!ccOpen) homeShot = null
+            // Refresh the cached view after resizing an app icon from the panel.
+            homeShot = null
             if (!ccOpen || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return@LaunchedEffect
             delay(HOME_SHOT_AFTER_MS)
             while (true) {
@@ -974,26 +1017,17 @@ fun HomeScreen(
             // there are, which sit at its left: sized to three apps it read as a stray panel (#284).
             // In two rows it holds both: under the top row alone, the second sat beside it on the
             // bare wallpaper, as if left off the shelf.
-            val (plate, expandedPlate) = remember(metrics, density, hasPlate, apps.isEmpty()) {
-                if (!hasPlate || apps.isEmpty()) return@remember null to null
+            val (plate, referencePlate, expandedPlate) = remember(metrics, shelfZoom, density, hasPlate, apps.isEmpty()) {
+                if (!hasPlate || apps.isEmpty()) return@remember Triple(null, null, null)
                 with(density) {
-                    val second = if (metrics.shelfRows > 1) metrics.shelfSecond else 0.dp
-                    val grid = Rect(
-                        (metrics.margin - PlatePadH).toPx(),
-                        (metrics.topRowY - PlatePadV).toPx(),
-                        (metrics.margin + metrics.pitchX * (columns - 1) + metrics.tileW + PlatePadH).toPx(),
-                        (metrics.topRowY + metrics.tileH + PlatePadV + metrics.firstGap + second).toPx(),
+                    val grid = metrics.gridPlate
+                    val shelf = metrics.shelfPlate
+                    Triple(
+                        Rect(shelfZoom.x(shelf.left).toPx(), shelfZoom.y(shelf.top).toPx(),
+                            shelfZoom.x(shelf.right).toPx(), shelfZoom.y(shelf.bottom).toPx()),
+                        Rect(shelf.left.toPx(), shelf.top.toPx(), shelf.right.toPx(), shelf.bottom.toPx()),
+                        Rect(grid.left.toPx(), grid.top.toPx(), grid.right.toPx(), grid.bottom.toPx()),
                     )
-                    if (!metrics.narrowPlate) return@with grid to grid
-                    val midY = metrics.topRowY + metrics.tileH / 2
-                    val half = metrics.shelfTileH / 2
-                    val shelf = Rect(
-                        (metrics.shelfStartX - metrics.shelfPadH).toPx(),
-                        (midY - half - metrics.shelfPadV - metrics.shelfExtraV).toPx(),
-                        (metrics.shelfStartX + metrics.shelfRowW + metrics.shelfPadH).toPx(),
-                        (midY + half + metrics.shelfPadV + metrics.shelfExtraV + metrics.firstGap).toPx(),
-                    )
-                    shelf to grid
                 }
             }
             // Another wallpaper chosen: nothing shows through until the new one has a frame.
@@ -1009,6 +1043,7 @@ fun HomeScreen(
                 backdrop = Wallpapers.backdrop ?: ambientApp?.art?.backdrop,
                 frosted = Wallpapers.frosted.takeIf { Wallpapers.backdrop != null },
                 plate = plate,
+                referencePlate = referencePlate,
                 expandedPlate = expandedPlate,
                 plateProgress = { shelfK },
                 scroll = { scroll.value },
@@ -1094,7 +1129,7 @@ fun HomeScreen(
                 }
                 apps.forEachIndexed { index, app ->
                     key(app.key) {
-                        GridTileSlot(metrics, index, inGrid, { shelfK }) { tileW, tileH, placeTile ->
+                        GridTileSlot(metrics, index, inGrid, shelfZoom, { shelfK }) { tileW, tileH, tileGap, tileScale, placeTile ->
                             val row = index / columns
                             val drawTile by remember(nearbyRows, row) {
                                 derivedStateOf { row in nearbyRows.value }
@@ -1104,6 +1139,8 @@ fun HomeScreen(
                                 app = app,
                                 width = tileW,
                                 height = tileH,
+                                gap = tileGap,
+                                shelfScale = tileScale,
                                 focusRequester = requester(app.key),
                                 enabled = gridEnabled,
                                 moving = moving == app.key,

@@ -69,7 +69,6 @@ import app.orchard.tv.ui.home.HomeScreen
 import app.orchard.tv.ui.home.AerialStart
 import app.orchard.tv.ui.home.LiveFilm
 import app.orchard.tv.ui.home.saverCarriesWallpaper
-import app.orchard.tv.ui.home.asFocusedTile
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.home.TileFaces
@@ -128,10 +127,6 @@ class MainActivity : ComponentActivity() {
             DiagLog.i("${intent.action?.substringAfterLast('.')}: ${pkgs?.size ?: 0} apps")
             vm.reload()
         }
-    }
-
-    private val volumeReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = vm.refreshVolume()
     }
 
     /** Midnight, or the clock set at boot: a new daily photo, and the next of the rotating ones. */
@@ -1080,15 +1075,6 @@ class MainActivity : ComponentActivity() {
             ContextCompat.RECEIVER_EXPORTED,
         )
         ContextCompat.registerReceiver(
-            this, volumeReceiver,
-            // Mute changes too: Sony BRAVIA VH21 (Android 12) mutes music at power-on and its
-            // audio output service unmutes it a while later with no volume change, and Control
-            // Center went on showing muted with sound playing (issue #1530: ADJUST_MUTE, then
-            // ADJUST_UNMUTE 19 min later, both from com.sony.dtv.audiooutput).
-            IntentFilter("android.media.VOLUME_CHANGED_ACTION").apply { addAction("android.media.STREAM_MUTE_CHANGED_ACTION") },
-            ContextCompat.RECEIVER_EXPORTED,
-        )
-        ContextCompat.registerReceiver(
             this, dayReceiver,
             IntentFilter().apply {
                 addAction(Intent.ACTION_DATE_CHANGED)
@@ -1235,7 +1221,6 @@ class MainActivity : ComponentActivity() {
         // An app, the screensaver or standby in front: the PIN is asked again, as in Lite (#718).
         AerialSettings.relock()
         unregisterReceiver(packageReceiver)
-        unregisterReceiver(volumeReceiver)
         unregisterReceiver(dayReceiver)
         runCatching { getSystemService<ConnectivityManager>()?.unregisterNetworkCallback(networkCallback) }
     }
@@ -1262,7 +1247,7 @@ class MainActivity : ComponentActivity() {
         if (HomeGuardService.isStockHome(app.packageName) &&
             HomeGuardService.openStockLauncher(app.packageName) { startStockLauncher(app) }
         ) return
-        val options = bounds?.asFocusedTile()?.let {
+        val options = bounds?.let {
             ActivityOptions.makeScaleUpAnimation(
                 window.decorView, it.left.toInt(), it.top.toInt(), it.width.toInt(), it.height.toInt(),
             ).toBundle().apply {

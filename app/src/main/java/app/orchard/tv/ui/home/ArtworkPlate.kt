@@ -41,6 +41,7 @@ internal fun ArtworkPlate(
     outline: PlateOutline,
     material: PlateMaterial,
     shelf: Rect,
+    referenceShelf: Rect,
     expanded: Rect,
     tileClearance: PlateClearance,
     wallpaperSample: ImageBitmap?,
@@ -55,24 +56,28 @@ internal fun ArtworkPlate(
     var screen by remember { mutableStateOf(IntSize.Zero) }
     val artwork = outline.artwork
     val isCrystal = outline == PlateOutline.CrystalWings
-    val available = minOf(shelf.left, screen.width - shelf.right)
-    val side = if (artwork == null) 0f else minOf(56f * density, (available - 2f * density).coerceAtLeast(0f))
+    // Reuse the raster while resizing. Only wallpaper-backed glass samples the new position.
+    val sourceShelf = if (wallpaperSample == null) referenceShelf else shelf
+    val sourceScale = sourceShelf.width / referenceShelf.width
+    val available = (minOf(referenceShelf.left, screen.width - referenceShelf.right) - 2f * density).coerceAtLeast(0f)
+    val side = if (artwork == null) 0f else minOf(56f * density, available) * sourceScale
     val topLimit = if (artwork?.compactRim == true) 7f else 27f
     val bottomLimit = if (artwork?.compactRim == true) 8f else 16f
-    val top = artwork?.let { minOf(topLimit * density, shelf.height * it.top / (it.bottom - it.top)) } ?: 0f
-    val bottom = artwork?.let { minOf(bottomLimit * density, shelf.height * (1f - it.bottom) / (it.bottom - it.top)) } ?: 0f
-    val frame by produceState<PlateRaster?>(null, resources, outline, material, shelf, tileClearance, density, screen, wallpaperSample) {
-        if (screen.width <= 0 || screen.height <= 0 || shelf.width <= 0f || shelf.height <= 0f) return@produceState
+    val top = artwork?.let { minOf(topLimit * density * sourceScale, sourceShelf.height * it.top / (it.bottom - it.top)) } ?: 0f
+    val bottom = artwork?.let { minOf(bottomLimit * density * sourceScale, sourceShelf.height * (1f - it.bottom) / (it.bottom - it.top)) } ?: 0f
+    val clearance = PlateClearance(tileClearance.horizontal * sourceScale, tileClearance.vertical * sourceScale)
+    val frame by produceState<PlateRaster?>(null, resources, outline, material, sourceShelf, clearance, density, screen, wallpaperSample) {
+        if (screen.width <= 0 || screen.height <= 0 || sourceShelf.width <= 0f || sourceShelf.height <= 0f) return@produceState
         value = withContext(Dispatchers.Default) {
             val sample = wallpaperSample?.asAndroidBitmap()?.takeUnless {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && it.config == Bitmap.Config.HARDWARE
-            }?.let { PlateSample(it, screen, shelf) }
+            }?.let { PlateSample(it, screen, sourceShelf) }
             val image = if (artwork == null) {
-                bakeContourFill(resources, outline, material, shelf, density, sample)
+                bakeContourFill(resources, outline, material, sourceShelf, density * sourceScale, sample)
             } else {
-                bakePlateArtwork(resources, artwork, material, shelf, tileClearance, side, top, bottom, sample)
+                bakePlateArtwork(resources, artwork, material, sourceShelf, clearance, side, top, bottom, sample)
             }
-            PlateRaster(image, side, top, bottom, isCrystal)
+            PlateRaster(image, sourceShelf.width, sourceShelf.height, side, top, bottom, isCrystal)
         }
     }
     val crystal = if (isCrystal || frame?.crystal == true) rememberCrystalWingFrame() else null
@@ -85,8 +90,8 @@ internal fun ArtworkPlate(
         if (alpha < .01f) return@Canvas
         val rect = if (shelf == expanded) shelf else lerp(shelf, expanded, progress().coerceIn(0f, 1f))
         val body = rect.translate(0f, -distance - lift()).inflate(14f * density * fade)
-        val xScale = body.width / shelf.width
-        val yScale = body.height / shelf.height
+        val xScale = body.width / raster.width
+        val yScale = body.height / raster.height
         val outerSide = minOf(raster.side * xScale, body.left, size.width - body.right).coerceAtLeast(0f)
         drawImage(
             raster.image,
@@ -94,12 +99,16 @@ internal fun ArtworkPlate(
             dstSize = IntSize((body.width + 2f * outerSide).roundToInt(), (body.height + (raster.top + raster.bottom) * yScale).roundToInt()),
             alpha = alpha, filterQuality = FilterQuality.Low,
         )
-        if (raster.crystal) crystal?.draw(this, body, alpha)
+        if (raster.crystal) {
+            val zoom = rect.width / referenceShelf.width
+            crystal?.draw(this, body, alpha, zoom, available)
+        }
     }
 }
 
 private data class PlateRaster(
-    val image: ImageBitmap, val side: Float, val top: Float, val bottom: Float, val crystal: Boolean,
+    val image: ImageBitmap, val width: Float, val height: Float,
+    val side: Float, val top: Float, val bottom: Float, val crystal: Boolean,
 )
 
 /** Space already reserved by the layout outside the enlarged app tiles and their focus ring. */

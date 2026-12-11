@@ -85,6 +85,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -210,7 +212,7 @@ fun ControlCenter(
             CompositionLocalProvider(LocalControlsFocusable provides visible) {
             Column(
                 Modifier
-                    .width(420.dp)
+                    .width(372.dp)
                     .consumeTaps()
                     .clip(RoundedCornerShape(18.dp))
                     .background(Palette.Ink.copy(alpha = AerialSettings.panelAlpha))
@@ -229,7 +231,7 @@ fun ControlCenter(
                     label = "cc-page",
                 ) { p ->
                     // Keep room for focused rows inside the fade layer so their scaled edges are not clipped.
-                    Box(Modifier.padding(18.dp)) {
+                    Box(Modifier.padding(14.dp)) {
                         // Closing sets the page back to Main while the panel fades out; that page must
                         // not take focus from the tile Home has just put it back on.
                         when (p) {
@@ -252,7 +254,7 @@ fun ControlCenter(
 }
 
 /**
- * Control Center in Kids and Elders mode (Restricted): the time, volume and brightness, the day's
+ * Control Center in Kids and Elders mode (Restricted): the time, brightness, the day's
  * time left, and leaving the mode with the PIN. No inputs, network, settings or Personalize.
  */
 @Composable
@@ -260,7 +262,6 @@ private fun KidsPage(vm: HomeViewModel, now: LocalDateTime, takeFocus: Boolean) 
     val first = remember { FocusRequester() }
     val context = LocalContext.current
     val laser = remember { HisenseLaserPanel.usable(context) }
-    val showsVolume = remember { OutputDevice.showsVolume(context) }
     val showsBrightness = remember { OutputDevice.showsBrightness() && !SystemProbe.hidesBrightness(context) }
     PollBrightness(vm, laser, enabled = takeFocus)
     LaunchedEffect(Unit) {
@@ -276,11 +277,6 @@ private fun KidsPage(vm: HomeViewModel, now: LocalDateTime, takeFocus: Boolean) 
             BasicText(it, style = Type.Callout.copy(color = Palette.SecondaryLabel))
         }
         Spacer(Modifier.height(12.dp))
-        // A box or stick has neither a panel nor, with its volume fixed, a sound level of its own (#1307).
-        if (showsVolume) {
-            VolumeRow(vm, first)
-            Spacer(Modifier.height(6.dp))
-        }
         if (showsBrightness) BrightnessRow(vm, laser)
         Spacer(Modifier.height(6.dp))
         MenuRow(
@@ -304,15 +300,10 @@ private fun MainPage(
 ) {
     val context = LocalContext.current
     val laser = remember { HisenseLaserPanel.usable(context) }
-    val showsVolume = remember { OutputDevice.showsVolume(context) }
     val showsBrightness = remember { OutputDevice.showsBrightness() && !SystemProbe.hidesBrightness(context) }
     PollBrightness(vm, laser, poll)
     val first = remember { FocusRequester() }
     val personalizeFocus = remember { FocusRequester() }
-    val networkFocus = remember { FocusRequester() }
-    val settingsFocus = remember { FocusRequester() }
-    val cleanFocus = remember { FocusRequester() }
-    var cameFrom by remember { mutableStateOf(first) }
     LaunchedEffect(Unit) {
         vm.refreshSources(again = true)
         while (vm.sources.isEmpty()) {
@@ -355,7 +346,7 @@ private fun MainPage(
         else -> stringResource(R.string.cc_mem_free, if (memTotal > 0) (memAvail * 100 / memTotal).toInt() else 0)
     }
 
-    Column {
+    Column(Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BasicText(stringResource(R.string.cc_title), style = Type.Title)
             Spacer(Modifier.weight(1f))
@@ -377,19 +368,18 @@ private fun MainPage(
             if (net.vpn) { Spacer(Modifier.width(6.dp)); VpnBadge(Palette.SecondaryLabel, fontSize = 9.sp) }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TileButton(
                 Glyph.Input, stringResource(R.string.cc_inputs), focusRequester = first,
-                modifier = Modifier.weight(1f).onFocusChanged { if (it.isFocused) cameFrom = first },
+                modifier = Modifier.weight(1f),
             ) {
                 vm.overlay = if (vm.sources.isEmpty() && SystemProbe.openInputPicker(context)) Overlay.None
                 else Overlay.ControlCenter(CcPage.Inputs)
             }
             TileButton(
                 when (vm.network.kind) { NetKind.Ethernet -> Glyph.Ethernet; NetKind.Offline -> Glyph.Offline; else -> Glyph.Wifi },
-                stringResource(R.string.cc_network), focusRequester = networkFocus,
-                modifier = Modifier.weight(1f).onFocusChanged { if (it.isFocused) cameFrom = networkFocus },
+                stringResource(R.string.cc_network), modifier = Modifier.weight(1f),
             ) {
                 vm.whenUnlocked {
                     val pages = SystemProbe.networkSettingsIntents(context, ethernet = vm.network.kind == NetKind.Ethernet)
@@ -398,8 +388,7 @@ private fun MainPage(
                 }
             }
             TileButton(
-                Glyph.Gear, stringResource(R.string.cc_settings), focusRequester = settingsFocus,
-                modifier = Modifier.weight(1f).onFocusChanged { if (it.isFocused) cameFrom = settingsFocus },
+                Glyph.Gear, stringResource(R.string.cc_settings), modifier = Modifier.weight(1f),
             ) {
                 vm.whenUnlocked {
                     LaunchFallback.arm(SystemProbe.settingsFallbacks(context))
@@ -407,8 +396,7 @@ private fun MainPage(
                 }
             }
             TileButton(
-                Glyph.Trash, stringResource(R.string.cc_clean), focusRequester = cleanFocus,
-                modifier = Modifier.weight(1f).onFocusChanged { if (it.isFocused) cameFrom = cleanFocus },
+                Glyph.Trash, stringResource(R.string.cc_clean), modifier = Modifier.weight(1f),
             ) {
                 if (!memBusy) {
                     memBusy = true
@@ -434,13 +422,13 @@ private fun MainPage(
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(8.dp))
         Column(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(Palette.Card.copy(alpha = AerialSettings.panelAlpha * 0.73f))
-                .padding(horizontal = 14.dp, vertical = 11.dp),
+                .padding(horizontal = 11.dp, vertical = 7.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(
@@ -457,7 +445,7 @@ private fun MainPage(
                 }
             }
             if (memTotal > 0) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Canvas(Modifier.fillMaxWidth().height(5.dp)) {
                     val r = CornerRadius(size.height / 2)
                     drawRoundRect(Palette.Label.copy(alpha = 0.12f), cornerRadius = r)
@@ -471,14 +459,30 @@ private fun MainPage(
             }
         }
 
-        Spacer(Modifier.height(14.dp))
-        if (showsVolume) {
-            VolumeRow(vm, cameFrom)
-            if (showsBrightness) Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(8.dp))
+        if (showsBrightness) {
+            BrightnessRow(vm, laser)
+            Spacer(Modifier.height(6.dp))
         }
-        if (showsBrightness) BrightnessRow(vm, laser)
+        ScaleRow(
+            glyph = Glyph.Move,
+            label = stringResource(R.string.cc_icon_size),
+            range = AerialSettings.APP_ICON_SIZE_MIN..AerialSettings.APP_ICON_SIZE_MAX,
+            readSize = { AerialSettings.iconSizePercent },
+            chooseSize = AerialSettings::chooseIconSize,
+        )
+        if (AerialSettings.homePlate) {
+            Spacer(Modifier.height(6.dp))
+            ScaleRow(
+                glyph = Glyph.ShelfSize,
+                label = stringResource(R.string.cc_shelf_size),
+                range = AerialSettings.SHELF_SIZE_MIN..AerialSettings.SHELF_SIZE_MAX,
+                readSize = { AerialSettings.shelfSizePercent },
+                chooseSize = AerialSettings::chooseShelfSize,
+            )
+        }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PanelAction(
                 Glyph.Photo, stringResource(R.string.cc_personalize),
@@ -730,7 +734,7 @@ private fun TileButton(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(78.dp)
+                .height(64.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(if (state.focused) Palette.CardFocused.copy(alpha = (AerialSettings.panelAlpha + 0.04f).coerceAtMost(0.96f)) else Palette.Card.copy(alpha = AerialSettings.panelAlpha * 0.73f))
                 .then(
@@ -740,12 +744,12 @@ private fun TileButton(
                         Modifier.smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) Palette.Accent else Palette.Hairline, 12.dp)
                     },
                 )
-                .padding(horizontal = 5.dp, vertical = 10.dp),
+                .padding(horizontal = 5.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 GlyphIcon(glyph, fg, 20.dp)
-                Spacer(Modifier.height(7.dp))
+                Spacer(Modifier.height(5.dp))
                 BasicText(
                     label, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = Type.Callout.copy(color = fg, textAlign = TextAlign.Center, fontSize = 12.sp),
@@ -779,7 +783,7 @@ private fun PanelAction(
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(46.dp)
+                .height(40.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(if (state.focused) Palette.CardFocused.copy(alpha = (AerialSettings.panelAlpha + 0.04f).coerceAtMost(0.96f)) else Palette.Card.copy(alpha = AerialSettings.panelAlpha * 0.73f))
                 .then(
@@ -801,19 +805,20 @@ private fun PanelAction(
 
 /**
  * A Control Center slider: focus it, then Left and Right change the level, OK does [onClick].
- * Shared by volume and brightness so both feel identical. On a touch screen a tap does [onClick]
+ * Shared by the panel's controls. On a touch screen a tap does [onClick]
  * and a sideways drag steps the level, [steps] steps across the width of the row.
  */
 @Composable
 private fun SliderRow(
     glyph: Glyph,
-    /** For a screen reader, which shows no glyph: "Volume", "Brightness". */
+    /** A spoken name for rows represented by a glyph. */
     label: String,
     level: Float,
     value: String,
     steps: Int,
     onStep: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    showLabel: Boolean = false,
     onClick: () -> Unit,
 ) {
     // Each step ticks, as focus does; a step past either end bumps instead. Read through state:
@@ -837,7 +842,6 @@ private fun SliderRow(
             true
         },
     ) { state ->
-        val focus by animateFloatAsState(if (state.focused) 1f else 0f, tween(140, easing = Motion.EaseOut), label = "slider-focus")
         val fg = if (state.focused) Palette.Accent else Palette.Label
         val fraction by animateFloatAsState(level, spring(dampingRatio = 1f, stiffness = 700f), label = "slider-level")
         Row(
@@ -864,11 +868,17 @@ private fun SliderRow(
                         Modifier.smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) Palette.Accent else Palette.Hairline, 12.dp)
                     },
                 )
-                .height(48.dp).padding(horizontal = 14.dp),
+                .height(42.dp).padding(horizontal = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             GlyphIcon(glyph, fg, 18.dp, level = level)
+            if (showLabel) {
+                BasicText(
+                    label, style = Type.Callout.copy(color = fg), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 142.dp),
+                )
+            }
             Canvas(Modifier.weight(1f).height(6.dp)) {
                 val r = CornerRadius(size.height / 2)
                 drawRoundRect(Palette.Label.copy(alpha = 0.12f), cornerRadius = r)
@@ -877,6 +887,10 @@ private fun SliderRow(
                     drawRoundRect(Brush.horizontalGradient(Palette.Rainbow, startX = 0f, endX = levelSize.width.coerceAtLeast(1f)), size = levelSize, cornerRadius = r)
                 } else {
                     drawRoundRect(Palette.Accent, size = levelSize, cornerRadius = r)
+                }
+                if (showLabel) {
+                    drawCircle(Palette.Label.copy(alpha = .5f), radius = 1.dp.toPx(), center = center)
+                    drawCircle(fg, radius = 3.5.dp.toPx(), center = Offset(levelSize.width, center.y))
                 }
             }
             BasicText(
@@ -889,23 +903,29 @@ private fun SliderRow(
 }
 
 @Composable
-private fun VolumeRow(vm: HomeViewModel, returnTo: FocusRequester) {
-    val volume = vm.volume
-    // A sound system over HDMI-CEC holds the volume; the TV's own level stands still, so neither
-    // it nor its mute is shown, and the steps still go to the sound system (issue #1562).
+private fun ScaleRow(
+    glyph: Glyph,
+    label: String,
+    range: IntRange,
+    readSize: () -> Int,
+    chooseSize: (Int) -> Unit,
+) {
+    val size = readSize()
+    val normal = AerialSettings.DEFAULT_SCALE_PERCENT
+    val step = 2
+    // Keep the reference size centred even when the two sides have different ranges.
+    val span = if (size < normal) normal - range.first else range.last - normal
+    val value = stringResource(R.string.cc_scale_value, size)
     SliderRow(
-        label = stringResource(R.string.cc_volume),
-        glyph = if (volume.muted && !volume.external) Glyph.SpeakerMuted else Glyph.Speaker,
-        level = if (volume.muted || volume.external) 0f else volume.fraction,
-        value = when {
-            volume.external -> stringResource(R.string.cc_volume_external)
-            volume.muted -> stringResource(R.string.cc_muted)
-            else -> volume.level.toString()
-        },
-        steps = volume.max,
-        onStep = vm::adjustVolume,
-        modifier = Modifier.focusProperties { up = returnTo },
-        onClick = vm::toggleMute,
+        glyph = glyph,
+        label = label,
+        level = 0.5f + (size - normal).toFloat() / (2 * span),
+        value = value,
+        steps = (range.last - range.first) / step,
+        onStep = { direction -> chooseSize(readSize() + direction * step) },
+        modifier = Modifier.semantics { stateDescription = value },
+        showLabel = true,
+        onClick = { chooseSize(normal) },
     )
 }
 

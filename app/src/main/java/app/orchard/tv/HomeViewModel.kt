@@ -35,7 +35,6 @@ import app.orchard.tv.system.NetworkStatus
 import app.orchard.tv.system.SourceKind
 import app.orchard.tv.system.SystemProbe
 import app.orchard.tv.system.TvSource
-import app.orchard.tv.system.VolumeStatus
 import app.orchard.tv.ui.home.PinMode
 import app.orchard.tv.ui.home.ScreensaverSkips
 import app.orchard.tv.ui.home.TileFaces
@@ -115,7 +114,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     var movingInFolder by mutableStateOf<String?>(null); private set
 
     var network by mutableStateOf(NetworkStatus()); private set
-    var volume by mutableStateOf(VolumeStatus()); private set
     var sources by mutableStateOf<List<TvSource>>(emptyList()); private set
     /** [sources] without the ones the owner took out of the list (AerialSettings.hiddenSources). */
     val shownSources: List<TvSource> get() = sources.filter { it.id !in AerialSettings.hiddenSources }
@@ -577,14 +575,14 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             val ctx = context
             // Brightness off the main thread too: on MiTV without picture_backlight its first read
             // probes the panel over binder (MitvPanel.usable).
-            val (n, v, s) = withContext(Dispatchers.Default) {
-                Triple(SystemProbe.network(ctx), SystemProbe.volume(ctx), SystemProbe.sources(ctx))
+            val (n, s) = withContext(Dispatchers.Default) {
+                SystemProbe.network(ctx) to SystemProbe.sources(ctx)
             }
             // Home status before the brightness, apart from it: a brightness read that waits on a
             // vendor binder must not keep the panel saying "not the default home" (issue #892).
             homeStatus = withContext(Dispatchers.Default) { SystemProbe.homeStatus(ctx) }
             val level = withContext(Dispatchers.Default) { Brightness.level(ctx) }
-            network = n; volume = v
+            network = n
             // TvSource holds an Intent, which has no value equality; compare what a tile shows.
             // The route too: a corrected Xiaomi source id changes nothing a tile shows.
             fun shown(list: List<TvSource>) = list.map { listOf(it.id, it.label, it.deviceName, it.intent.toUri(0)) }
@@ -597,7 +595,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
      * What Control Center shows that changes while it is open with nothing to tell us: whether Home
      * Guard is bound (it binds a few seconds after Aerial starts, and the panel kept showing "not the
      * default home screen" until it was opened again) and the brightness, if something else sets it.
-     * The volume and the network have broadcasts of their own (refreshSystem, refreshNetwork), and the
+     * The network has a callback of its own (refreshNetwork), and the
      * input list is not rebuilt here. Assigning equal values redraws nothing.
      */
     /**
@@ -647,18 +645,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshNetwork() { network = SystemProbe.network(context) }
 
-    /**
-     * For the volume broadcast, one per step. It used to run refreshSystem, which read the level,
-     * then the inputs and brightness, and only then showed that level: holding a key on the slider,
-     * the steps outran those reads, and it jumped back to older levels (issue #445).
-     */
-    fun refreshVolume() { volume = SystemProbe.volume(context) }
-
-    fun adjustVolume(direction: Int) {
-        SystemProbe.adjustVolume(context, direction)
-        volume = SystemProbe.volume(context)
-    }
-
     fun adjustBrightness(direction: Int) {
         val current = brightness
         if (xgimiBrightness && current != null) {
@@ -674,11 +660,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         brightness = Brightness.adjust(context, direction)
-    }
-
-    fun toggleMute() {
-        SystemProbe.toggleMute(context)
-        volume = SystemProbe.volume(context)
     }
 
     /** Runs [action] at once, or after the parental PIN when one is set (issue #10). */

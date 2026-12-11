@@ -32,10 +32,11 @@ internal class CrystalWingFrame(private val wing: Painter, private val clasp: Pa
         .78f to Color.Transparent, .89f to Color.White, 1f to Color.Transparent,
     )
 
-    fun draw(scope: DrawScope, r: Rect, alpha: Float) = with(scope) {
+    fun draw(scope: DrawScope, r: Rect, alpha: Float, zoom: Float, referenceClearance: Float) = with(scope) {
         // A two-row shelf extends its side posts; its jewels keep their single-row proportions.
-        val unit = minOf(r.height / 392f, 120.dp.toPx() / 392f, r.width / 1000f)
-        val clearance = minOf(r.left, size.width - r.right) - 2.dp.toPx()
+        val unit = minOf(r.height / 392f, 120.dp.toPx() * zoom / 392f, r.width / 1000f)
+        val room = minOf(r.left, size.width - r.right) - 2.dp.toPx()
+        val clearance = if (zoom < 1f) minOf(room, referenceClearance * zoom) else room
         val featherScale = minOf(unit, (clearance / 259f).coerceAtLeast(0f))
         if (unit <= 0f) return@with
         fun rail(y: Float) {

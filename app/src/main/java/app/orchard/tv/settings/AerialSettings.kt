@@ -110,6 +110,16 @@ object AerialSettings {
     /** The number chosen; [Restricted.COLUMNS] in Kids and Elders mode, for bigger tiles from the sofa. */
     val homeColumns: Int get() = if (Restricted.active) Restricted.COLUMNS else chosenColumns
 
+    const val DEFAULT_SCALE_PERCENT = 100
+    const val APP_ICON_SIZE_MIN = 60
+    const val APP_ICON_SIZE_MAX = 108
+    const val SHELF_SIZE_MIN = 70
+    const val SHELF_SIZE_MAX = 104
+    private var chosenIconSize by mutableIntStateOf(DEFAULT_SCALE_PERCENT)
+    val iconSizePercent: Int get() = if (Restricted.active) DEFAULT_SCALE_PERCENT else chosenIconSize
+    private var chosenShelfSize by mutableIntStateOf(DEFAULT_SCALE_PERCENT)
+    val shelfSizePercent: Int get() = if (Restricted.active) DEFAULT_SCALE_PERCENT else chosenShelfSize
+
     /**
      * Home shows only its first this many tiles, for trying a nearly empty Home on a TV that has
      * many apps (ConfigReceiver preview_apps). Kept in memory only: nothing is hidden or moved,
@@ -451,6 +461,10 @@ object AerialSettings {
         oneRowHome = prefs.getBoolean("one_row_home", true)
         peekNextRow = prefs.getBoolean("peek_next_row", true)
         chosenColumns = prefs.getInt("home_columns", DEFAULT_HOME_COLUMNS).takeIf { it in HOME_COLUMNS } ?: DEFAULT_HOME_COLUMNS
+        chosenIconSize = prefs.getInt("home_icon_size", DEFAULT_SCALE_PERCENT)
+            .coerceIn(APP_ICON_SIZE_MIN, APP_ICON_SIZE_MAX)
+        chosenShelfSize = prefs.getInt("home_shelf_size", DEFAULT_SCALE_PERCENT)
+            .coerceIn(SHELF_SIZE_MIN, SHELF_SIZE_MAX)
         clockSide = prefs.getInt(
             "clock_side",
             if (prefs.getBoolean("clock_right", false)) CLOCK_RIGHT else CLOCK_LEFT,
@@ -573,6 +587,20 @@ object AerialSettings {
         if (columns !in HOME_COLUMNS) return
         chosenColumns = columns
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("home_columns", columns) }
+    }
+
+    fun chooseIconSize(percent: Int) {
+        val size = percent.coerceIn(APP_ICON_SIZE_MIN, APP_ICON_SIZE_MAX)
+        if (size == chosenIconSize) return
+        chosenIconSize = size
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("home_icon_size", size) }
+    }
+
+    fun chooseShelfSize(percent: Int) {
+        val size = percent.coerceIn(SHELF_SIZE_MIN, SHELF_SIZE_MAX)
+        if (size == chosenShelfSize) return
+        chosenShelfSize = size
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("home_shelf_size", size) }
     }
 
     fun choosePeekNextRow(on: Boolean) {

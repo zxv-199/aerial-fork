@@ -12,9 +12,6 @@
     <string name="cc_inputs">Inputs</string>
     <string name="cc_network">Network</string>
     <string name="cc_settings">Settings</string>
-    <string name="cc_volume">Volume</string>
-    <string name="cc_muted">Muted</string>
-    <string name="cc_volume_external">On the sound system</string>
     <string name="cc_home_default">Set as Home Screen</string>
     <string name="cc_home_guarded">Home Guard is on</string>
     <string name="cc_home_not_default">Not the default home screen</string>
@@ -72,6 +69,9 @@
     <string name="launch_failed">Couldn\'t open %1$s</string>
     <string name="unavailable">Not available on this TV</string>
     <string name="cc_brightness">Brightness</string>
+    <string name="cc_icon_size">App icon size</string>
+    <string name="cc_shelf_size">Dock size</string>
+    <string name="cc_scale_value">%1$d%%</string>
     <string name="cc_brightness_in_settings">Picture Settings</string>
     <string name="cc_personalize">Personalize</string>
     <string name="cc_mem">Free Up Memory</string>

@@ -50,7 +50,9 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -99,14 +101,11 @@ import kotlin.math.roundToInt
 // D-pad remotes give no tilt to follow, so the lift itself has to read from across the room.
 internal const val FOCUSED_SCALE = 1.15f
 private const val PRESSED_SCALE = 1.05f
+private val FocusFrameOutset = 7.dp
 
-/**
- * A tile's rest bounds grown about their middle to its size when focused: where the launch
- * animation starts, since the focused tile is what the viewer sees.
- */
-fun Rect.asFocusedTile(): Rect {
-    val dx = width * (FOCUSED_SCALE - 1f) / 2f
-    val dy = height * (FOCUSED_SCALE - 1f) / 2f
+private fun Rect.scaledAboutCenter(scale: Float): Rect {
+    val dx = width * (scale - 1f) / 2f
+    val dy = height * (scale - 1f) / 2f
     return Rect(left - dx, top - dy, right + dx, bottom + dy)
 }
 
@@ -114,7 +113,8 @@ fun Rect.asFocusedTile(): Rect {
 private val SineEasing = Easing { t -> (1f - cos(PI * t).toFloat()) / 2f }
 private class TileBounds {
     var coordinates: LayoutCoordinates? = null
-    val value: Rect? get() = coordinates?.takeIf { it.isAttached }?.boundsInWindow()
+    fun scaled(scale: Float): Rect? =
+        coordinates?.takeIf { it.isAttached }?.boundsInWindow()?.scaledAboutCenter(scale)
 }
 
 private val ShadowBlur = 14.dp
@@ -131,6 +131,7 @@ fun AppTile(
     app: AppEntry,
     width: Dp,
     height: Dp,
+    gap: Dp,
     focusRequester: FocusRequester,
     enabled: Boolean,
     moving: Boolean,
@@ -152,10 +153,21 @@ fun AppTile(
     nameOnPlate: Boolean = false,
     /** Keep the focus target attached even when a distant tile has no display list. */
     drawTile: Boolean = true,
+    /** The shelf scales the art, state effects and name together. */
+    shelfScale: Float = 1f,
 ) {
     val reduced = LocalReducedMotion.current
     val focusStyle = AerialSettings.focusStyle
     val iconStyle = AerialSettings.iconStyle
+    val requestedScale = AerialSettings.iconSizePercent.toFloat() / AerialSettings.DEFAULT_SCALE_PERCENT
+    val iconScale = shelfScale * requestedScale
+    val maxIconScale = AerialSettings.APP_ICON_SIZE_MAX.toFloat() / AerialSettings.DEFAULT_SCALE_PERCENT
+    // Use one focus lift throughout the slider range. Every step then changes the resting
+    // and focused tile by the same proportion, even with a narrow dock.
+    val pitch = width + gap
+    val focusRoom = pitch * (2f / maxIconScale) - width
+    val focusZoom = (focusRoom / (width + FocusFrameOutset * 2)).coerceIn(1f, FOCUSED_SCALE)
+    val frameMargin = ((pitch / requestedScale - width / 2) / focusZoom - width / 2).coerceAtLeast(0.dp)
     val faceClip = remember(iconStyle) {
         RoundedCornerShape(if (iconStyle == IconStyle.Obsidian) 0.dp else iconStyle.cornerDp.dp)
     }
@@ -167,6 +179,10 @@ fun AppTile(
     var pressed by remember { mutableStateOf(false) }
     // Click and long-press callbacks need the latest bounds, but they do not need Compose state.
     val bounds = remember { TileBounds() }
+    val currentIconScale by rememberUpdatedState(iconScale)
+    val currentLaunchScale by rememberUpdatedState(iconScale * if (reduced) 1f else focusZoom)
+    fun tileBounds() = bounds.scaled(currentIconScale)
+    fun launchBounds() = bounds.scaled(currentLaunchScale)
     var longPressJob by remember { mutableStateOf<Job?>(null) }
     var longFired by remember { mutableStateOf(false) }
     var menuPressed by remember { mutableStateOf(false) }
@@ -181,19 +197,19 @@ fun AppTile(
     val scale by animateFloatAsState(
         targetValue = when {
             reduced -> 1f
-            pressed -> PRESSED_SCALE
-            focused || moving -> FOCUSED_SCALE
+            pressed -> minOf(PRESSED_SCALE, focusZoom)
+            focused || moving -> focusZoom
             else -> 1f
         },
-        // Press answers immediately. Focus keeps the full 15% lift, but travels through it more
-        // slowly: both arrival and departure use the same gentle curve, including Up/Down reversals.
+        // Press answers immediately. Focus uses the same gentle curve arriving and departing,
+        // including Up/Down reversals.
         // The value is consumed by the drawing layers below, not used to rebuild ordinary tiles.
         animationSpec = if (pressed) tween(110, easing = Motion.EaseOut) else tween(520, easing = Motion.Glide),
         label = "tile-scale",
     )
     // Let the render node animate the scale. Re-record the face only at the point where its
     // source resolution changes, rather than at every intermediate zoom value.
-    val enlarged by remember { derivedStateOf { scale > (1f + FOCUSED_SCALE) / 2f } }
+    val enlarged by remember(iconScale) { derivedStateOf { scale * iconScale > (1f + FOCUSED_SCALE) / 2f } }
     val liftState = animateFloatAsState(
         targetValue = if (focused || moving) 1f else 0f,
         animationSpec = spring(dampingRatio = 1f, stiffness = 180f),
@@ -257,7 +273,7 @@ fun AppTile(
                 Modifier
                     .size(visualWidth, height)
                     .graphicsLayer {
-                        zoom(scale)
+                        zoom(scale, iconScale)
                         rotationY = leanY.value
                         rotationX = leanX.value
                         rotationZ = wobble?.value ?: 0f
@@ -285,7 +301,7 @@ fun AppTile(
                     // screensaver entries: 49 janky frames with the buffers, 27 without). The logo
                     // over the plate lets a little of it through meanwhile, unseen in a fade that short.
                     compositingStrategy = CompositingStrategy.ModulateAlpha
-                    zoom(scale)
+                    zoom(scale, iconScale)
                     rotationY = leanY.value
                     rotationX = leanX.value
                     rotationZ = wobble?.value ?: 0f
@@ -338,7 +354,7 @@ fun AppTile(
                         else if (e.type == KeyEventType.KeyUp && menuPressed) {
                             menuPressed = false
                             Sounds.select()
-                            onLongPress(bounds.value)
+                            onLongPress(tileBounds())
                         }
                         return@onKeyEvent true
                     }
@@ -350,7 +366,7 @@ fun AppTile(
                             longFired = true
                             pressed = false
                             Sounds.select()
-                            onLongPress(bounds.value)
+                            onLongPress(tileBounds())
                         } else if (e.nativeKeyEvent.repeatCount == 0) {
                             pressed = true
                             longFired = false
@@ -361,7 +377,7 @@ fun AppTile(
                                     longFired = true
                                     pressed = false
                                     Sounds.select()
-                                    onLongPress(bounds.value)
+                                    onLongPress(tileBounds())
                                 }
                             }
                         }
@@ -369,7 +385,7 @@ fun AppTile(
                         longPressJob?.cancel()
                         if (pressed && !longFired) {
                             Sounds.select()
-                            onClick(bounds.value)
+                            onClick(launchBounds())
                         }
                         pressed = false
                     }
@@ -390,13 +406,13 @@ fun AppTile(
                         onTap = {
                             runCatching { focusRequester.requestFocus() }
                             Sounds.select()
-                            click(bounds.value)
+                            click(launchBounds())
                         },
                         onLongPress = {
                             pressed = false
                             runCatching { focusRequester.requestFocus() }
                             Sounds.select()
-                            longPress(bounds.value)
+                            longPress(tileBounds())
                         },
                     )
                 }
@@ -411,8 +427,8 @@ fun AppTile(
                 .semantics {
                     contentDescription = app.label
                     role = Role.Button
-                    onClick { Sounds.select(); click(bounds.value); true }
-                    onLongClick { Sounds.select(); longPress(bounds.value); true }
+                    onClick { Sounds.select(); click(launchBounds()); true }
+                    onLongClick { Sounds.select(); longPress(tileBounds()); true }
                 }
                 .focusable(enabled),
         ) {
@@ -458,7 +474,7 @@ fun AppTile(
                 Modifier
                     .size(visualWidth, height)
                     .graphicsLayer {
-                        zoom(scale)
+                        zoom(scale, iconScale)
                         rotationY = leanY.value
                         rotationX = leanX.value
                         rotationZ = wobble?.value ?: 0f
@@ -470,8 +486,15 @@ fun AppTile(
                     }
                     .drawWithCache {
                         val drawing = TileFocus(focusStyle, iconStyle, Rect(Offset.Zero, size), density, AerialSettings.focusAccent)
+                        val extra = frameMargin.toPx()
+                        val limitFrame = frameMargin < FocusFrameOutset
                         onDrawBehind {
-                            drawing.draw(this, focusPhase?.value ?: .4f)
+                            val phase = focusPhase?.value ?: .4f
+                            if (limitFrame) {
+                                clipRect(-extra, -size.height, size.width + extra, size.height * 2f) {
+                                    drawing.draw(this, phase)
+                                }
+                            } else drawing.draw(this, phase)
                         }
                     },
             )
@@ -497,9 +520,13 @@ fun AppTile(
                     alpha = (if (AerialSettings.showAllNames) 0.7f + 0.3f * lift else lift) * opacity()
                     // Keep the shadow outside the text bounds when the name is dimmed or fading.
                     compositingStrategy = CompositingStrategy.ModulateAlpha
+                    scaleX = shelfScale
+                    scaleY = shelfScale
+                    transformOrigin = TransformOrigin(0.5f, 0f)
                     // Sits just under the lifted tile, and rises into place as it appears.
-                    translationY = height.toPx() * (scale - 1f) / 2f - (1f - lift) * 6.dp.toPx() +
-                        if (nameOnPlate) 0f else ringIn * 4.dp.toPx() * scale
+                    translationY = height.toPx() * (scale * iconScale - 1f) / 2f +
+                        (shelfScale - 1f) * 10.dp.toPx() - (1f - lift) * 6.dp.toPx() * shelfScale +
+                        if (nameOnPlate) 0f else ringIn * 4.dp.toPx() * scale * shelfScale
                 },
         )
     }
@@ -521,11 +548,11 @@ internal fun focusedPx(px: Float): Int {
     return r + 2 * (r * (FOCUSED_SCALE - 1f) / 2f).roundToInt()
 }
 
-/** The tile's zoom for [scale], per axis, so that at [FOCUSED_SCALE] each side is exactly [focusedPx]. */
-private fun GraphicsLayerScope.zoom(scale: Float) {
+/** Apply the user's size over the pixel-aligned focus zoom. This layer leaves the slot fixed. */
+private fun GraphicsLayerScope.zoom(scale: Float, iconScale: Float) {
     val t = (scale - 1f) / (FOCUSED_SCALE - 1f)
-    scaleX = 1f + t * (focusedPx(size.width) / size.width - 1f)
-    scaleY = 1f + t * (focusedPx(size.height) / size.height - 1f)
+    scaleX = iconScale * (1f + t * (focusedPx(size.width) / size.width - 1f))
+    scaleY = iconScale * (1f + t * (focusedPx(size.height) / size.height - 1f))
 }
 
 /** A tile's shadow, soft black under its continuous outline; [ext] px of it lie outside the tile on each side. */

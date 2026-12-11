@@ -225,6 +225,7 @@ internal fun HomeBackground(
     backdrop: ImageBitmap?,
     frosted: ImageBitmap?,
     plate: Rect?,
+    referencePlate: Rect? = plate,
     expandedPlate: Rect? = plate,
     plateProgress: () -> Float = { 1f },
     scroll: () -> Float,
@@ -297,7 +298,7 @@ internal fun HomeBackground(
                 }
                 ArtworkPlate(
                     AerialSettings.plateBorder, material,
-                    plate, expandedPlate ?: plate, plateClearance, sample,
+                    plate, referencePlate ?: plate, expandedPlate ?: plate, plateClearance, sample,
                     plateProgress, scroll, collapse, lift, toSaver,
                 )
             }

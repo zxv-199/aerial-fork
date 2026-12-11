@@ -10,9 +10,6 @@
     <string name="cc_inputs">Джерела</string>
     <string name="cc_network">Мережа</string>
     <string name="cc_settings">Налаштування</string>
-    <string name="cc_volume">Гучність</string>
-    <string name="cc_muted">Звук вимкнено</string>
-    <string name="cc_volume_external">На аудіосистемі</string>
     <string name="cc_home_default">fastTv — ваш головний екран</string>
     <string name="cc_home_guarded">Home Guard увімкнено</string>
     <string name="cc_home_not_default">Не головний екран за замовчуванням</string>
@@ -65,6 +62,9 @@
     <string name="launch_failed">Не вдалося відкрити %1$s</string>
     <string name="unavailable">Недоступно на цьому телевізорі</string>
     <string name="cc_brightness">Яскравість</string>
+    <string name="cc_icon_size">Розмір значків</string>
+    <string name="cc_shelf_size">Розмір панелі</string>
+    <string name="cc_scale_value">%1$d%%</string>
     <string name="cc_brightness_in_settings">Налаштування зображення</string>
     <string name="cc_personalize">Персоналізація</string>
     <string name="wp_title">Персоналізація</string>
