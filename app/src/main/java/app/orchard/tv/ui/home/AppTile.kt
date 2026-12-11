@@ -14,7 +14,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -151,12 +150,15 @@ fun AppTile(
     showName: Boolean = true,
     /** The name sits on the glass plate, which ends just under it: it does not step down past the focus frame. */
     nameOnPlate: Boolean = false,
-    /** The shelf is between its two resting sizes. */
-    resizing: Boolean = false,
+    /** Keep the focus target attached even when a distant tile has no display list. */
+    drawTile: Boolean = true,
 ) {
     val reduced = LocalReducedMotion.current
     val focusStyle = AerialSettings.focusStyle
     val iconStyle = AerialSettings.iconStyle
+    val faceClip = remember(iconStyle) {
+        RoundedCornerShape(if (iconStyle == IconStyle.Obsidian) 0.dp else iconStyle.cornerDp.dp)
+    }
     val visualWidth = width
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -189,6 +191,9 @@ fun AppTile(
         animationSpec = if (pressed) tween(110, easing = Motion.EaseOut) else tween(520, easing = Motion.Glide),
         label = "tile-scale",
     )
+    // Let the render node animate the scale. Re-record the face only at the point where its
+    // source resolution changes, rather than at every intermediate zoom value.
+    val enlarged by remember { derivedStateOf { scale > (1f + FOCUSED_SCALE) / 2f } }
     val liftState = animateFloatAsState(
         targetValue = if (focused || moving) 1f else 0f,
         animationSpec = spring(dampingRatio = 1f, stiffness = 180f),
@@ -244,11 +249,11 @@ fun AppTile(
     }
 
     Box(modifier.size(width, height), contentAlignment = Alignment.Center) {
-        if (showShadow && !AerialSettings.lite && DiagLayers.shows("shadow")) {
+        if (drawTile && showShadow && !AerialSettings.lite && DiagLayers.shows("shadow")) {
             // A lifted tile casts a soft shadow below it, as cards do on tvOS. The system's
             // elevation shadow is too faint to read on a TV; this one is baked, so it costs one
             // image draw while a tile is lifted.
-            Canvas(
+            Spacer(
                 Modifier
                     .size(visualWidth, height)
                     .graphicsLayer {
@@ -261,11 +266,13 @@ fun AppTile(
                         cameraDistance = 14f * density
                         alpha = lift * opacity()
                         compositingStrategy = CompositingStrategy.ModulateAlpha
+                    }
+                    .drawWithCache {
+                        val shadow = tileShadow(size.width.roundToInt(), size.height.roundToInt(),
+                            iconStyle, density, ShadowBlur.toPx())
+                        onDrawBehind { translate(-shadow.ext, -shadow.ext) { drawImage(shadow.image) } }
                     },
-            ) {
-                val shadow = tileShadow(size.width.roundToInt(), size.height.roundToInt(), iconStyle, density, ShadowBlur.toPx())
-                translate(-shadow.ext, -shadow.ext) { drawImage(shadow.image) }
-            }
+            )
         }
         Box(
             Modifier
@@ -287,7 +294,7 @@ fun AppTile(
                     cameraDistance = 14f * density
                     // The plain rounded rect holds the continuous outline the tile draws itself,
                     // and the hardware clips to it for free.
-                    shape = RoundedCornerShape(if (iconStyle == IconStyle.Obsidian) 0.dp else iconStyle.cornerDp.dp)
+                    shape = faceClip
                     clip = true
                 }
                 .focusRequester(focusRequester)
@@ -409,7 +416,7 @@ fun AppTile(
                 }
                 .focusable(enabled),
         ) {
-            Spacer(Modifier.fillMaxSize().drawWithCache {
+            if (drawTile) Spacer(Modifier.fillMaxSize().drawWithCache {
                 val art = app.art
                 val w = size.width.roundToInt().coerceAtLeast(1)
                 val h = size.height.roundToInt().coerceAtLeast(1)
@@ -420,13 +427,14 @@ fun AppTile(
                 val restPainter by lazy(LazyThreadSafetyMode.NONE) { painter(w, h) }
                 val focusPainter by lazy(LazyThreadSafetyMode.NONE) { painter(fw, fh) }
                 onDrawBehind {
-                    val enlarged = scale > (1f + FOCUSED_SCALE) / 2f
                     val pw = if (enlarged) fw else w
                     val ph = if (enlarged) fh else h
-                    TileFaces.version
-                    val prepared = TileFaces.ready(art, pw, ph, iconStyle) ?: if (!TileFaces.background && !resizing) {
-                        TileFaces.face(art, pw, ph, iconStyle, scaleUnit * pw / w)
-                    } else null
+                    val prepared = TileFaces.ready(art, pw, ph, iconStyle)
+                    if (prepared == null) {
+                        // Redraw if this face becomes available. Cold sizes use the same
+                        // artwork and shaders directly without making bitmaps on the UI thread.
+                        TileFaces.version
+                    }
                     scale(size.width / pw, size.height / ph, pivot = Offset.Zero) {
                         if (prepared != null) drawImage(prepared) else {
                             (if (enlarged) focusPainter else restPainter).draw(drawContext.canvas.nativeCanvas)
@@ -445,7 +453,7 @@ fun AppTile(
             })
         }
 
-        if (showFrame) {
+        if (drawTile && showFrame) {
             Spacer(
                 Modifier
                     .size(visualWidth, height)
@@ -469,7 +477,7 @@ fun AppTile(
             )
         }
 
-        if (showName && DiagLayers.shows("names")) BasicText(
+        if (drawTile && showName && DiagLayers.shows("names")) BasicText(
             text = app.label,
             style = Type.Headline.copy(
                 color = Color.White,

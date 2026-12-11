@@ -6,6 +6,7 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
+import android.util.LruCache
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -29,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -156,35 +158,42 @@ internal class TileFaceDrawing(art: TileArt, w: Int, h: Int, val style: IconStyl
     }
 }
 
-/** Keep only the active appearance in the prewarmed tile cache. */
+/** A bounded cache of pre-rendered faces. The original tile artwork is owned by the catalog. */
 object TileFaces {
+    private const val CACHE_BYTES = 8 * 1024 * 1024
     private data class FaceSize(val w: Int, val h: Int, val style: IconStyle)
-    private val made = java.util.WeakHashMap<TileArt, HashMap<FaceSize, ImageBitmap>>()
+    private data class FaceKey(val art: TileArt, val size: FaceSize)
+    private val made = object : LruCache<FaceKey, ImageBitmap>(CACHE_BYTES) {
+        override fun sizeOf(key: FaceKey, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
+    }
     private var rest: FaceSize? = null
+    private var generation = 0
     var version by mutableIntStateOf(0); private set
-    @Volatile var background = false; private set
 
     fun trimMemory() = synchronized(made) {
-        for (sizes in made.values) sizes.keys.removeAll { it != rest }
+        generation++
+        // A display list may still refer to an evicted bitmap.
+        made.evictAll()
     }
 
     internal fun ready(art: TileArt, w: Int, h: Int, style: IconStyle): ImageBitmap? =
-        synchronized(made) { made[art]?.get(FaceSize(w, h, style)) }
+        made.get(FaceKey(art, FaceSize(w, h, style)))
 
-    internal fun face(art: TileArt, w: Int, h: Int, style: IconStyle, unit: Float): ImageBitmap {
-        val key = FaceSize(w, h, style)
-        synchronized(made) { made[art]?.get(key) }?.let { return it }
-        val bitmap = createBitmap(w, h)
-        TileFaceDrawing(art, w, h, style, unit).draw(Canvas(bitmap))
+    private fun bake(key: FaceKey, unit: Float, requestedGeneration: Int): Boolean {
+        if (made.get(key) != null) return false
+        val size = key.size
+        val bitmap = createBitmap(size.w, size.h)
+        TileFaceDrawing(key.art, size.w, size.h, size.style, unit).draw(Canvas(bitmap))
         val result = bitmap.frozen().asImageBitmap()
-        synchronized(made) {
-            if (AerialSettings.iconStyle == style) {
-                val sizes = made.getOrPut(art) { HashMap(2) }
-                sizes.keys.removeAll { it.style != style }
-                sizes[key] = result
+        return synchronized(made) {
+            if (generation != requestedGeneration || made.get(key) != null) {
+                result.asAndroidBitmap().recycle()
+                false
+            } else {
+                made.put(key, result)
+                true
             }
         }
-        return result
     }
 
     suspend fun prepare(arts: List<TileArt>, screenW: Int, density: Float, focused: Boolean = false) = coroutineScope {
@@ -195,24 +204,25 @@ object TileFaces {
         val fw = if (focused) focusedPx(tileW) else w
         val fh = if (focused) focusedPx(tileH) else h
         val style = AerialSettings.iconStyle
+        val size = FaceSize(fw, fh, style)
         val unit = density * fw / w
-        if (!focused) synchronized(made) {
+        val requestedGeneration = synchronized(made) {
             val next = FaceSize(w, h, style)
-            if (rest != next) {
+            if (!focused && rest != next) {
                 rest = next
                 trimMemory()
             }
+            if (rest != next) return@coroutineScope
+            generation
         }
-        val todo = arts.distinct().filter { ready(it, fw, fh, style) == null }
-        if (todo.isEmpty()) return@coroutineScope
-        if (!focused) background = true
-        try {
-            for (batch in todo.chunked(5)) {
-                batch.map { art -> async { runCatching { face(art, fw, fh, style, unit) } } }.awaitAll()
-                if (!focused) withContext(Dispatchers.Main) { version++ }
-            }
-        } finally {
-            if (!focused) background = false
+        val todo = arts.distinct().map { FaceKey(it, size) }.filter { made.get(it) == null }
+        for (batch in todo.chunked(3)) {
+            if (synchronized(made) { generation != requestedGeneration }) break
+            val prepared = batch.map { key -> async {
+                ensureActive()
+                runCatching { bake(key, unit, requestedGeneration) }.getOrDefault(false)
+            } }.awaitAll()
+            if (prepared.any { it }) withContext(Dispatchers.Main) { version++ }
         }
     }
 }

@@ -478,8 +478,7 @@ class MainActivity : ComponentActivity() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         // Memory running low, or Aerial in the background on the system's list to kill. Not merely
-        // Home out of sight (UI_HIDDEN, every time an app opens): coming back, the first moves along
-        // the row would make the focused faces again on the main thread.
+        // Home out of sight (UI_HIDDEN, every time an app opens): keep the shelf cache for the return.
         if (level < TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_UI_HIDDEN) return
         DiagLog.i("trim memory, level $level")
         Wallpapers.trimMemory()

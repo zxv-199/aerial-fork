@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
+import app.orchard.tv.ui.components.frozen
 import app.orchard.tv.ui.components.smoothRectPath
 import app.orchard.tv.wallpaper.boxBlur
 import kotlin.math.max
@@ -852,13 +853,18 @@ object TileArtFactory {
             for (y in 0 until H) for (x in 0 until W) if (px[y * W + x] ushr 24 != 0) {
                 l = minOf(l, x); r = maxOf(r, x); t = minOf(t, y); b = maxOf(b, y)
             }
-            if (r < 0) return@let null
+            if (r < 0) {
+                layer.recycle()
+                return@let null
+            }
             foreAt = androidx.compose.ui.geometry.Rect(l / W.toFloat(), t / H.toFloat(), (r + 1) / W.toFloat(), (b + 1) / H.toFloat())
             Bitmap.createBitmap(layer, l, t, r - l + 1, b - t + 1).also { if (it !== layer) layer.recycle() }
         }
         return TileArt(
-            back = back.asImageBitmap(),
-            fore = trimmed?.asImageBitmap(),
+            // The tile can be drawn directly from its source shader on a cache miss. An
+            // immutable source lets HWUI share the texture across those recordings.
+            back = (if (back.isMutable) back.frozen() else back).asImageBitmap(),
+            fore = trimmed?.let { (if (it.isMutable) it.frozen() else it).asImageBitmap() },
             foreAt = foreAt,
             tint = Color(tint),
             backdrop = backdrop.asImageBitmap(),

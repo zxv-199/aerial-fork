@@ -345,23 +345,26 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     private var facesJob: Job? = null
 
-    /**
-     * The tiles' faces, in the background: made on each tile's first draw, the whole grid's held up
-     * the main thread at once (see TileFaces). Then make their focused faces too, not just the top
-     * row's. A fast trip down the grid otherwise makes every newly focused row's full-resolution
-     * face synchronously on its input frame. Focused faces were already retained after the first
-     * visit and are still released by trimMemory(); this only does the same work before it is urgent.
-     */
+    /** Called by Home after scrolling settles, with the requested rows in grid order. */
+    suspend fun prepareGridFaces(from: Int, until: Int) {
+        val current = apps
+        if (from >= current.size) return
+        prepareFaces(current.subList(from, until.coerceAtMost(current.size)))
+    }
+
+    /** Warm the shelf and the grid it opens onto without baking faces for the whole catalog. */
     private fun prepareFaces() {
-        val shown = apps + folderApps.values.flatten()
+        val columns = AerialSettings.homeColumns
+        val shelf = apps.take(columns)
+        val leading = apps.take(5 * columns)
         facesJob?.cancel()
         facesJob = viewModelScope.launch {
             val started = SystemClock.uptimeMillis()
-            prepareFaces(shown)
-            DiagLog.i("tile faces in ${SystemClock.uptimeMillis() - started} ms")
+            prepareFaces(leading)
+            DiagLog.i("leading tile faces in ${SystemClock.uptimeMillis() - started} ms")
             delay(1_000)
-            prepareFaces(shown, focused = true)
-            DiagLog.i("focused tile faces ready in ${SystemClock.uptimeMillis() - started} ms")
+            prepareFaces(shelf, focused = true)
+            DiagLog.i("focused shelf faces ready in ${SystemClock.uptimeMillis() - started} ms")
         }
     }
 

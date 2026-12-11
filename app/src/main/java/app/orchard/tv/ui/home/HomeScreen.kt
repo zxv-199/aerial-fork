@@ -121,6 +121,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** The plate's distance from the bottom edge with no second row peeking: as from the sides. */
@@ -351,6 +353,14 @@ private class GridMetrics(screenW: Dp, screenH: Dp, val columns: Int, oneRow: Bo
         val bottom = topRowY + pitchY * rows + 36.dp - screenH
         return minOf(wanted, maxOf(bottom, topRowY + pitchY - restY))
     }
+
+    /** The grid rows on screen and one adjacent row on either side. */
+    fun nearbyRows(scroll: Dp, rows: Int): IntRange {
+        val position = (scroll - topRowY) / pitchY
+        val first = (floor(position).toInt() - 1).coerceAtLeast(0)
+        val last = (ceil(position + screenH / pitchY).toInt()).coerceAtMost(rows - 1)
+        return first..last
+    }
 }
 
 /** Only shelf tiles need new dimensions while the shelf changes width. */
@@ -360,7 +370,7 @@ private fun GridTileSlot(
     index: Int,
     inGrid: Boolean,
     shelfFraction: () -> Float,
-    content: @Composable (Dp, Dp, Boolean, () -> IntOffset) -> Unit,
+    content: @Composable (Dp, Dp, () -> IntOffset) -> Unit,
 ) {
     val density = LocalDensity.current
     if (metrics.narrowPlate && index < metrics.columns) {
@@ -370,13 +380,12 @@ private fun GridTileSlot(
         val at = with(density) {
             IntOffset(lerp(shelf.x, grid.x, k).roundToPx(), lerp(shelf.y, grid.y, k).roundToPx())
         }
-        content(lerp(metrics.shelfTileW, metrics.tileW, k), lerp(metrics.shelfTileH, metrics.tileH, k),
-            k > 0f && k < 1f && metrics.shelfTileW != metrics.tileW) { at }
+        content(lerp(metrics.shelfTileW, metrics.tileW, k), lerp(metrics.shelfTileH, metrics.tileH, k)) { at }
     } else {
         val slot = metrics.slot(index, onTop = !inGrid)
         val target = with(density) { IntOffset(slot.x.roundToPx(), slot.y.roundToPx()) }
         val at = animateIntOffsetAsState(target, spring(dampingRatio = 1f, stiffness = 190f), label = "slot")
-        content(metrics.tileW, metrics.tileH, false) { at.value }
+        content(metrics.tileW, metrics.tileH) { at.value }
     }
 }
 
@@ -771,6 +780,11 @@ fun HomeScreen(
             with(density) { if (focusedRow > 0 && !inGrid) metrics.shelfLift.toPx() else 0f },
             if (reduced) snap() else spring(dampingRatio = 1f, stiffness = 150f), label = "shelf-lift",
         )
+        // Share the row boundaries so a pixel of scroll does not update a visibility observer
+        // for every tile. One extra row absorbs the shelf's shift and the tile effects.
+        val nearbyRows = remember(metrics, density, rows) {
+            derivedStateOf { metrics.nearbyRows(with(density) { (scroll.value + lift).toDp() }, rows) }
+        }
         val maxScroll = with(density) { metrics.scrollFor(rows - 1, rows).toPx() }.coerceAtLeast(0f)
         LaunchedEffect(maxScroll) { scroll.updateBounds(0f, maxScroll) }
         val gridOpacity by remember(collapsePx) {
@@ -784,6 +798,18 @@ fun HomeScreen(
             // Keep 0.61's responsive, critically damped travel and velocity-preserving retargeting.
             // Only the resize mapping is softened: slower scrolling would draw more frames, not glide better.
             else scroll.animateTo(target, spring(dampingRatio = 1f, stiffness = 150f))
+        }
+        LaunchedEffect(inGrid, target, dragged, apps, metrics, density, gridEnabled, AerialSettings.iconStyle) {
+            if (!inGrid || dragged || !gridEnabled) return@LaunchedEffect
+            // During a burst of keys the visible faces can be drawn directly. Once focus rests,
+            // prepare only the nearby rows and let further navigation cancel pending work.
+            snapshotFlow { scroll.isRunning }.collectLatest { scrolling ->
+                if (!scrolling) {
+                    delay(150)
+                    val nearby = nearbyRows.value
+                    if (!nearby.isEmpty()) vm.prepareGridFaces(nearby.first * columns, (nearby.last + 1) * columns)
+                }
+            }
         }
 
         // A finger that left the picture somewhere else: once it stops, focus goes to the row it
@@ -1027,7 +1053,9 @@ fun HomeScreen(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .offset { IntOffset(0, -scroll.value.roundToInt()) },
+                    // Scroll the recorded grid as a unit. The coordinate transform still
+                    // follows the tiles for focus search, touch, and launch bounds.
+                    .graphicsLayer { translationY = -scroll.value.roundToInt().toFloat() },
             ) {
                 CompositionLocalProvider(LocalFocusRingState provides focusRing) {
                 // Parked with the sheet: nothing above the tiles while no state is provided.
@@ -1066,16 +1094,20 @@ fun HomeScreen(
                 }
                 apps.forEachIndexed { index, app ->
                     key(app.key) {
-                        GridTileSlot(metrics, index, inGrid, { shelfK }) { tileW, tileH, resizing, placeTile ->
+                        GridTileSlot(metrics, index, inGrid, { shelfK }) { tileW, tileH, placeTile ->
+                            val row = index / columns
+                            val drawTile by remember(nearbyRows, row) {
+                                derivedStateOf { row in nearbyRows.value }
+                            }
                             val saverFade = { ((toSaver.value - 0.05f * (index % columns)) / 0.6f).coerceIn(0f, 1f) }
                             AppTile(
                                 app = app,
-                                resizing = resizing,
                                 width = tileW,
                                 height = tileH,
                                 focusRequester = requester(app.key),
                                 enabled = gridEnabled,
                                 moving = moving == app.key,
+                                drawTile = drawTile || moving != null,
                                 opacity = { 1f - saverFade() },
                                 onFocused = {
                                     focusedKey = app.key

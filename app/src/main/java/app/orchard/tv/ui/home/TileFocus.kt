@@ -64,10 +64,14 @@ internal class TileFocus(
     private val ticks by lazy(LazyThreadSafetyMode.NONE) { tickPath() }
     private val frost by lazy(LazyThreadSafetyMode.NONE) { frostPaths() }
     private val meanders by lazy(LazyThreadSafetyMode.NONE) { cornerMeanders().map(::Track) }
+    private val crystalSegments by lazy(LazyThreadSafetyMode.NONE) {
+        List(8) { index -> Path().also { track.section(it, index / 8f + .005f, .115f) } }
+    }
     private val silkPoints by lazy(LazyThreadSafetyMode.NONE) {
         Array(112) { index ->
             track.point(index / 112f, position, tangent)
-            floatArrayOf(position[0], position[1], tangent[1], -tangent[0])
+            val angle = index / 112f * (8 * PI)
+            SilkPoint(position[0], position[1], tangent[1], -tangent[0], sin(angle), cos(angle))
         }
     }
     private val lensBrushes by lazy(LazyThreadSafetyMode.NONE) {
@@ -82,17 +86,23 @@ internal class TileFocus(
 
     private class Track(val path: Path) {
         val measure = PathMeasure(path.asAndroidPath(), false)
+        val length = measure.length
         fun point(fraction: Float, xy: FloatArray, tangent: FloatArray? = null) =
-            measure.getPosTan(((fraction % 1f + 1f) % 1f) * measure.length, xy, tangent)
-        fun section(out: Path, start: Float, length: Float) {
-            out.reset()
-            val begin = ((start % 1f + 1f) % 1f) * measure.length
-            val end = begin + length * measure.length
+            measure.getPosTan(((fraction % 1f + 1f) % 1f) * length, xy, tangent)
+        fun section(out: Path, start: Float, span: Float) {
+            val begin = ((start % 1f + 1f) % 1f) * length
+            val end = begin + span * length
             val native = out.asAndroidPath()
-            measure.getSegment(begin, minOf(end, measure.length), native, true)
-            if (end > measure.length) measure.getSegment(0f, end - measure.length, native, false)
+            native.rewind()
+            measure.getSegment(begin, minOf(end, length), native, true)
+            if (end > length) measure.getSegment(0f, end - length, native, false)
         }
     }
+
+    private class SilkPoint(
+        val x: Float, val y: Float, val normalX: Float, val normalY: Float,
+        val sine: Double, val cosine: Double,
+    )
 
     fun draw(scope: DrawScope, phase: Float) = with(scope) {
         val movingPoint = .11f + phase
@@ -148,10 +158,10 @@ internal class TileFocus(
             FocusStyle.CrystalLoop -> {
                 rim(2.25f, .97f)
                 drawPath(inner, band, alpha = .69f, style = Stroke(.75f * unit))
-                repeat(8) { index ->
+                crystalSegments.forEachIndexed { index, path ->
                     val p = index / 8f
                     val light = .45f + .55f * wave(phase - p + .5f)
-                    trace(track, p + .005f, .115f, colors[index % colors.size].copy(alpha = light),
+                    trace(path, colors[index % colors.size].copy(alpha = light),
                         if (index % 2 == 0) 2.0f else 1.4f)
                 }
                 sparkle(track, movingPoint, third, 1.25f)
@@ -164,14 +174,17 @@ internal class TileFocus(
             }
             FocusStyle.SilkLoop -> {
                 rim(1.10f, .80f)
+                val angle = movingPoint * (8 * PI)
+                val sine = sin(angle)
+                val cosine = cos(angle)
                 for (direction in -1..1 step 2) {
-                    strand.reset()
+                    strand.asAndroidPath().rewind()
                     for (i in silkPoints.indices) {
-                        val p = i.toFloat() / silkPoints.size
                         val point = silkPoints[i]
-                        val sway = direction * sin((p - movingPoint) * (8 * PI)).toFloat() * 1.25f * unit - .5f * unit
-                        val px = point[0] + point[2] * sway
-                        val py = point[1] + point[3] * sway
+                        val wave = (point.sine * cosine - point.cosine * sine).toFloat()
+                        val sway = direction * wave * 1.25f * unit - .5f * unit
+                        val px = point.x + point.normalX * sway
+                        val py = point.y + point.normalY * sway
                         if (i == 0) strand.moveTo(px, py) else strand.lineTo(px, py)
                     }
                     strand.close()
@@ -228,8 +241,12 @@ internal class TileFocus(
 
     private fun DrawScope.trace(path: Track, start: Float, span: Float, color: Color, width: Float) {
         path.section(segment, start, span)
-        drawPath(segment, color, alpha = .30f, style = Stroke((width + 2.3f) * unit, cap = StrokeCap.Round))
-        drawPath(segment, color, style = Stroke(width * unit, cap = StrokeCap.Round))
+        trace(segment, color, width)
+    }
+
+    private fun DrawScope.trace(path: Path, color: Color, width: Float) {
+        drawPath(path, color, alpha = .30f, style = Stroke((width + 2.3f) * unit, cap = StrokeCap.Round))
+        drawPath(path, color, style = Stroke(width * unit, cap = StrokeCap.Round))
     }
 
     private fun DrawScope.sparkle(path: Track, point: Float, color: Color, radius: Float = 1.6f) {

@@ -119,7 +119,11 @@ object Wallpapers {
     /** TV inputs that can play behind Home, by TvInputInfo id and name; set as Home lists inputs. */
     private var sources: List<Pair<String, String>> = emptyList()
     private val bakedDir by lazy { File(app.filesDir, "backdrop").apply { mkdirs() } }
-    private val thumbs = HashMap<String, Bitmap>()
+    // The gallery may contain hundreds of photos. Retain a few screens of full-quality cards;
+    // an evicted bitmap may still belong to a visible card, so let its last owner release it.
+    private val thumbs = object : LinkedHashMap<String, Bitmap>(32, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?) = size > 32
+    }
 
     var items by mutableStateOf<List<Wallpaper>>(emptyList()); private set
     var selectedId by mutableStateOf(LATEST_DAILY); private set
@@ -385,7 +389,12 @@ object Wallpapers {
         if (poster.exists()) return
         val part = File(poster.path + ".part")
         runCatching {
-            part.outputStream().use { Images.cover(frame, POSTER_W, POSTER_H).compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            val cover = Images.cover(frame, POSTER_W, POSTER_H)
+            try {
+                part.outputStream().use { cover.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            } finally {
+                if (cover !== frame) cover.recycle()
+            }
             check(part.renameTo(poster))
         }.onFailure { part.delete(); Log.w(TAG, "could not keep a video's poster", it) }
     }
@@ -405,8 +414,13 @@ object Wallpapers {
         return try {
             mmr.setDataSource(film.file.path)
             val frame = mmr.getFrameAtTime(0) ?: return null.also { DiagLog.i("video poster: no frame of ${film.id}") }
-            keepPoster(film, frame)
-            Images.cover(frame, w, h)
+            try {
+                keepPoster(film, frame)
+                Images.cover(frame, w, h).also { if (it !== frame) frame.recycle() }
+            } catch (e: Exception) {
+                frame.recycle()
+                throw e
+            }
         } catch (e: Exception) {
             DiagLog.i("video poster: ${film.id} not read (${e.javaClass.simpleName})")
             null
