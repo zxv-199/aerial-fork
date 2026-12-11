@@ -16,25 +16,6 @@ import app.orchard.tv.wallpaper.Wallpapers
 import java.security.MessageDigest
 
 /**
- * How the focused app shows itself. D-pad remotes need a clear mark that survives every wallpaper.
- * Crystal and Particles are real procedural drawings, not image overlays.
- */
-enum class FocusStyle(val key: String) {
-    Underline("underline"), Sweep("sweep"), Crystal("crystal"), Particles("particles"),
-    Neon("neon"), Aurora("aurora"), Pulse("pulse"), Corners("corners"),
-    Comet("comet"), Ripple("ripple"), Prism("prism"), Wave("wave"),
-    Nebula("nebula"), Halo("halo"), Sparkle("sparkle"), Voltage("voltage"),
-    Bloom("bloom"), Spectrum("spectrum"), Holo("holo");
-
-    companion object {
-        // Sweep and Crystal were retired in 0.58; migrate their saved keys instead of leaving an
-        // invisible selected row. Older white frames also fall back to the bright bottom bar.
-        fun of(key: String?) = if (key == "sweep" || key == "crystal") Underline
-        else entries.firstOrNull { it.key == key } ?: Underline
-    }
-}
-
-/**
  * Where interface sounds come from. The TV's own are silent wherever its key sound setting is off,
  * which many TVs ship with (Sony, issue #160; #169), so that is not the default there.
  */
@@ -362,17 +343,7 @@ object AerialSettings {
 
     var plateBorder by mutableStateOf(PlateOutline.CrystalWings); private set
 
-    /** The silhouette and finish of every app tile, without changing the app's own artwork. */
-    const val ICON_NATIVE = 0
-    const val ICON_ROUNDED = 1
-    const val ICON_GLASS = 2
-    const val ICON_NEON = 3
-    const val ICON_PORCELAIN = 4
-    const val ICON_CARBON = 5
-    const val ICON_CRYSTAL = 6
-    const val ICON_FLOAT = 7
-    val iconStyles = listOf(ICON_NATIVE, ICON_ROUNDED, ICON_NEON, ICON_PORCELAIN, ICON_CRYSTAL, ICON_FLOAT)
-    var iconStyle by mutableIntStateOf(ICON_NATIVE); private set
+    var iconStyle by mutableStateOf(IconStyle.Rounded); private set
 
     /** Compact status icons by default; Detailed brings back names, place and free memory. */
     var statusDetailed by mutableStateOf(false); private set
@@ -531,7 +502,7 @@ object AerialSettings {
                 putInt("look_style", lookStyle)
             }
         }
-        iconStyle = prefs.getInt("icon_style", ICON_NATIVE).takeIf { it in iconStyles } ?: ICON_NATIVE
+        iconStyle = IconStyle.of(prefs.getInt("icon_style", IconStyle.Rounded.id))
         statusDetailed = prefs.getBoolean("status_detailed_v2", true)
         screensaverClock = prefs.getBoolean("screensaver_clock", true)
         screensaverCaption = prefs.getBoolean("screensaver_caption", true)
@@ -789,10 +760,9 @@ object AerialSettings {
         }
     }
 
-    fun chooseIconStyle(style: Int) {
-        val chosen = style.takeIf { it in iconStyles } ?: ICON_NATIVE
-        iconStyle = chosen
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("icon_style", chosen) }
+    fun chooseIconStyle(style: IconStyle) {
+        iconStyle = style
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("icon_style", style.id) }
     }
 
     fun chooseStatusDetailed(on: Boolean) {
@@ -848,9 +818,8 @@ object AerialSettings {
     }
 
     fun chooseFocusStyle(style: FocusStyle) {
-        val chosen = if (style == FocusStyle.Sweep || style == FocusStyle.Crystal) FocusStyle.Underline else style
-        chosenFocusStyle = chosen
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("focus_style", chosen.key) }
+        chosenFocusStyle = style
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("focus_style", style.key) }
     }
 
 }

@@ -160,15 +160,9 @@
     <string name="home_locked_notice">Екран закріплено. Щоб упорядкувати програми, вимкніть «Закріпити екран» у розділі «Персоналізація».</string>
     <string name="st_hidden_none">Немає</string>
     <string name="st_hidden_count">%d</string>
-    <string name="st_focus_high">Високий контраст</string>
-    <string name="st_focus_standard">Стандартний</string>
-    <string name="st_focus_high_hint">Біла рамка навколо вибраного застосунку, добре помітна з іншого кінця кімнати.</string>
-    <string name="st_focus_standard_hint">Як на Apple TV з коробки: вибраний застосунок лише трохи підіймається.</string>
     <string name="st_accent_rainbow">Веселка</string>
     <string name="st_focus_underline">Нижня смуга</string>
     <string name="st_focus_underline_hint">М’яка світлова смуга під вибраним застосунком.</string>
-    <string name="st_focus_sweep">Сканувальна смуга</string>
-    <string name="st_focus_sweep_hint">Яскравий сегмент рухається зліва направо нижньою смугою.</string>
     <string name="st_effects">Ефекти</string>
     <string name="st_effects_auto">Авто</string>
     <string name="st_effects_full">Повні</string>

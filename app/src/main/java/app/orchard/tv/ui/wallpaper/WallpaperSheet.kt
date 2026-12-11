@@ -118,6 +118,7 @@ import app.orchard.tv.settings.ClockHours
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
 import app.orchard.tv.settings.FocusStyle
+import app.orchard.tv.settings.IconStyle
 import app.orchard.tv.settings.UiSounds
 import app.orchard.tv.settings.Effects
 import app.orchard.tv.system.Sounds
@@ -568,16 +569,9 @@ fun WallpaperSheet(
                     )
                     Choices(
                         R.string.st_icon_style, stringResource(R.string.st_icon_style_hint), note,
-                        listOf(
-                            AerialSettings.ICON_NATIVE to R.string.st_icon_native,
-                            AerialSettings.ICON_ROUNDED to R.string.st_icon_rounded,
-                            AerialSettings.ICON_NEON to R.string.st_icon_neon,
-                            AerialSettings.ICON_PORCELAIN to R.string.st_icon_porcelain,
-                            AerialSettings.ICON_CRYSTAL to R.string.st_icon_crystal,
-                            AerialSettings.ICON_FLOAT to R.string.st_icon_float,
-                        ),
+                        remember { IconStyle.entries.map { it to it.label } },
                         AerialSettings.iconStyle, AerialSettings::chooseIconStyle,
-                        compact = true, perLine = 6,
+                        compact = true, perLine = 4,
                     )
                 }
 
@@ -585,50 +579,10 @@ fun WallpaperSheet(
                 Group { note ->
                     Choices(
                         R.string.st_focus_style, null, note,
-                        listOf(
-                            FocusStyle.Underline to R.string.st_focus_underline,
-                            FocusStyle.Particles to R.string.st_focus_particles,
-                            FocusStyle.Neon to R.string.st_focus_neon,
-                            FocusStyle.Aurora to R.string.st_focus_aurora,
-                            FocusStyle.Pulse to R.string.st_focus_pulse,
-                            FocusStyle.Corners to R.string.st_focus_corners,
-                            FocusStyle.Comet to R.string.st_focus_comet,
-                            FocusStyle.Ripple to R.string.st_focus_ripple,
-                            FocusStyle.Prism to R.string.st_focus_prism,
-                            FocusStyle.Wave to R.string.st_focus_wave,
-                            FocusStyle.Nebula to R.string.st_focus_nebula,
-                            FocusStyle.Halo to R.string.st_focus_halo,
-                            FocusStyle.Sparkle to R.string.st_focus_sparkle,
-                            FocusStyle.Voltage to R.string.st_focus_voltage,
-                            FocusStyle.Bloom to R.string.st_focus_bloom,
-                            FocusStyle.Spectrum to R.string.st_focus_spectrum,
-                            FocusStyle.Holo to R.string.st_focus_holo,
-                        ),
+                        remember { FocusStyle.entries.map { it to it.label } },
                         AerialSettings.focusStyle, AerialSettings::chooseFocusStyle, first = true,
                         compact = true, perLine = 4,
-                        hintOf = {
-                            stringResource(
-                                when (it) {
-                                    FocusStyle.Particles -> R.string.st_focus_particles_hint
-                                    FocusStyle.Neon -> R.string.st_focus_neon_hint
-                                    FocusStyle.Aurora -> R.string.st_focus_aurora_hint
-                                    FocusStyle.Pulse -> R.string.st_focus_pulse_hint
-                                    FocusStyle.Corners -> R.string.st_focus_corners_hint
-                                    FocusStyle.Comet -> R.string.st_focus_comet_hint
-                                    FocusStyle.Ripple -> R.string.st_focus_ripple_hint
-                                    FocusStyle.Prism -> R.string.st_focus_prism_hint
-                                    FocusStyle.Wave -> R.string.st_focus_wave_hint
-                                    FocusStyle.Nebula -> R.string.st_focus_nebula_hint
-                                    FocusStyle.Halo -> R.string.st_focus_halo_hint
-                                    FocusStyle.Sparkle -> R.string.st_focus_sparkle_hint
-                                    FocusStyle.Voltage -> R.string.st_focus_voltage_hint
-                                    FocusStyle.Bloom -> R.string.st_focus_bloom_hint
-                                    FocusStyle.Spectrum -> R.string.st_focus_spectrum_hint
-                                    FocusStyle.Holo -> R.string.st_focus_holo_hint
-                                    else -> R.string.st_focus_underline_hint
-                                },
-                            )
-                        },
+                        hintOf = { stringResource(it.hint) },
                     )
                     Choices(
                         R.string.st_focus_accent, stringResource(R.string.st_focus_accent_hint), note,

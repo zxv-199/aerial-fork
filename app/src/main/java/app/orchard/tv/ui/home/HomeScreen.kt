@@ -85,7 +85,6 @@ import app.orchard.tv.Overlay
 import app.orchard.tv.WallpaperFocus
 import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings
-import app.orchard.tv.settings.FocusStyle
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.guard.KidsWatch
 import app.orchard.tv.apps.AppEntry
@@ -96,7 +95,6 @@ import app.orchard.tv.wallpaper.ScreensaverMode
 import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.ui.components.UhdCanvas
 import app.orchard.tv.ui.components.liquidGlass
-import app.orchard.tv.ui.components.LocalGlassBackdrop
 import app.orchard.tv.ui.components.rememberGlassSource
 import com.kyant.backdrop.backdrops.layerBackdrop
 import app.orchard.tv.ui.theme.LocalReducedMotion
@@ -843,30 +841,6 @@ fun HomeScreen(
         // issue #466: the reporter rebuilt the same steps in a small app and got the same 16 frames).
         val homeLayer = rememberGraphicsLayer()
         var homeShot by remember { mutableStateOf<ImageBitmap?>(null) }
-        val crystalSceneState = remember { CrystalSceneState() }
-        val openGlCrystal = vm.resumed && !vm.screenOff && !vm.screensaverVisible &&
-            AerialSettings.focusStyle == FocusStyle.Crystal && focusedKey != null &&
-            overlay == Overlay.None && !AerialSettings.lite && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-        LaunchedEffect(openGlCrystal, focusedKey, apps, Wallpapers.backdrop) {
-            crystalSceneState.frame = null
-            if (!openGlCrystal) return@LaunchedEffect
-            // Capture Home without its native TextureView, then let the shader refract those pixels.
-            // A full-screen readback at 1080p produces about 8 MB per frame. Capture the focus
-            // transition and actual scrolling, not an unchanged screen forever at 25 fps.
-            var transitionFrames = 8
-            var lastScrollOffset = -1f
-            while (true) {
-                val offset = scroll.value
-                val scrolled = offset != lastScrollOffset
-                if (transitionFrames > 0 || scrolled) {
-                    withFrameNanos { }
-                    crystalSceneState.frame = runCatching { homeLayer.toImageBitmap() }.getOrNull()
-                    if (transitionFrames > 0) transitionFrames--
-                    lastScrollOffset = offset
-                }
-                delay(if (transitionFrames > 0 || scroll.isRunning || dragged) 48 else 120)
-            }
-        }
         LaunchedEffect(ccOpen, wallpaperOpen) {
             // The snapshot is a Control Center optimisation only. Personalize must show live Home:
             // keeping its old pixels after the hand-off made colours, plate shapes and materials
@@ -964,7 +938,7 @@ fun HomeScreen(
                 }
                 // Recorded while Control Center is open, for the picture that stands in for Home.
                 .drawWithContent {
-                    if ((ccOpen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) || openGlCrystal) {
+                    if (ccOpen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                         homeLayer.record { this@drawWithContent.drawContent() }
                         drawLayer(homeLayer)
                     } else drawContent()
@@ -1055,7 +1029,7 @@ fun HomeScreen(
                     .fillMaxSize()
                     .offset { IntOffset(0, -scroll.value.roundToInt()) },
             ) {
-                CompositionLocalProvider(LocalFocusRingState provides focusRing, LocalCrystalSceneState provides crystalSceneState) {
+                CompositionLocalProvider(LocalFocusRingState provides focusRing) {
                 // Parked with the sheet: nothing above the tiles while no state is provided.
                 focusRing?.let { FocusRingLayer(it, Modifier.fillMaxSize()) }
                 val clockRight = AerialSettings.clockRight

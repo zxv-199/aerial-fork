@@ -160,15 +160,9 @@
     <string name="home_locked_notice">Экран закреплён. Чтобы упорядочить приложения, выключите «Закрепить экран» в разделе «Персонализация».</string>
     <string name="st_hidden_none">Нет</string>
     <string name="st_hidden_count">%d</string>
-    <string name="st_focus_high">Высокий контраст</string>
-    <string name="st_focus_standard">Стандартный</string>
-    <string name="st_focus_high_hint">Белая рамка вокруг выбранного приложения, хорошо заметная с другого конца комнаты.</string>
-    <string name="st_focus_standard_hint">Как на Apple TV из коробки: выбранное приложение лишь приподнимается.</string>
     <string name="st_accent_rainbow">Радуга</string>
     <string name="st_focus_underline">Нижняя полоса</string>
     <string name="st_focus_underline_hint">Мягкая светящаяся полоса под выбранным приложением.</string>
-    <string name="st_focus_sweep">Сканирующая полоса</string>
-    <string name="st_focus_sweep_hint">Яркий сегмент движется слева направо по нижней полосе.</string>
     <string name="st_effects">Эффекты</string>
     <string name="st_effects_auto">Авто</string>
     <string name="st_effects_full">Полные</string>

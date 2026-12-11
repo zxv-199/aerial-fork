@@ -54,9 +54,9 @@ internal fun ArtworkPlate(
     val density = LocalDensity.current.density
     var screen by remember { mutableStateOf(IntSize.Zero) }
     val artwork = outline.artwork
-    val isCrystal = artwork == null
+    val isCrystal = outline == PlateOutline.CrystalWings
     val available = minOf(shelf.left, screen.width - shelf.right)
-    val side = if (isCrystal) 0f else minOf(56f * density, (available - 2f * density).coerceAtLeast(0f))
+    val side = if (artwork == null) 0f else minOf(56f * density, (available - 2f * density).coerceAtLeast(0f))
     val topLimit = if (artwork?.compactRim == true) 7f else 27f
     val bottomLimit = if (artwork?.compactRim == true) 8f else 16f
     val top = artwork?.let { minOf(topLimit * density, shelf.height * it.top / (it.bottom - it.top)) } ?: 0f
@@ -68,7 +68,7 @@ internal fun ArtworkPlate(
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && it.config == Bitmap.Config.HARDWARE
             }?.let { PlateSample(it, screen, shelf) }
             val image = if (artwork == null) {
-                bakeCrystalFill(resources, material, shelf, 9f * density, sample)
+                bakeContourFill(resources, outline, material, shelf, density, sample)
             } else {
                 bakePlateArtwork(resources, artwork, material, shelf, tileClearance, side, top, bottom, sample)
             }
@@ -106,7 +106,7 @@ private data class PlateRaster(
 internal data class PlateClearance(val horizontal: Float, val vertical: Float)
 
 /** Both atlas halves use the same nine sections, so the glass follows the rendered inner edge. */
-private fun bakePlateArtwork(
+internal fun bakePlateArtwork(
     resources: Resources, artwork: PlateArtwork, material: PlateMaterial, shelf: Rect,
     clearance: PlateClearance, side: Float, top: Float, bottom: Float, sample: PlateSample?,
 ): ImageBitmap {
@@ -167,8 +167,8 @@ private fun bakePlateArtwork(
     return out.asImageBitmap()
 }
 
-private fun bakeCrystalFill(
-    resources: Resources, material: PlateMaterial, shelf: Rect, radius: Float, sample: PlateSample?,
+private fun bakeContourFill(
+    resources: Resources, outline: PlateOutline, material: PlateMaterial, shelf: Rect, density: Float, sample: PlateSample?,
 ): ImageBitmap {
     val scale = minOf(1f, 1440f / shelf.width, 512f / shelf.height)
     val w = (shelf.width * scale).roundToInt().coerceAtLeast(1)
@@ -177,9 +177,13 @@ private fun bakeCrystalFill(
     val bounds = RectF(0f, 0f, w.toFloat(), h.toFloat())
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     val canvas = BitmapCanvas(out)
-    val corner = radius * scale
-    canvas.drawRoundRect(bounds, corner, corner, paint)
+    val rim = if (outline == PlateOutline.CrystalWings) null else InlaidRim(outline, bounds, density * scale)
+    if (rim != null) canvas.drawPath(rim.edge, paint) else {
+        val corner = 9f * density * scale
+        canvas.drawRoundRect(bounds, corner, corner, paint)
+    }
     paintPlateFill(canvas, resources, bounds, bounds, material, sample)
+    rim?.draw(canvas)
     out.prepareToDraw()
     return out.asImageBitmap()
 }

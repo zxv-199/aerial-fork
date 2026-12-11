@@ -160,15 +160,9 @@
     <string name="home_locked_notice">Экран бекітілген. Қолданбаларды реттеу үшін «Жекелендіру» бөлімінде «Экранды бекіту» параметрін өшіріңіз.</string>
     <string name="st_hidden_none">Жоқ</string>
     <string name="st_hidden_count">%d</string>
-    <string name="st_focus_high">Жоғары контраст</string>
-    <string name="st_focus_standard">Стандартты</string>
-    <string name="st_focus_high_hint">Таңдалған қолданбаның айналасындағы ақ жақтау, бөлменің арғы шетінен де жақсы көрінеді.</string>
-    <string name="st_focus_standard_hint">Apple TV-дің бастапқы күйіндей: таңдалған қолданба тек көтеріледі.</string>
     <string name="st_accent_rainbow">Кемпірқосақ</string>
     <string name="st_focus_underline">Төменгі жарық жолағы</string>
     <string name="st_focus_underline_hint">Таңдалған қолданбаның астындағы жұмсақ жарық жолағы.</string>
-    <string name="st_focus_sweep">Сканерленетін жолақ</string>
-    <string name="st_focus_sweep_hint">Жарық бөлігі төменгі жолақта солдан оңға қарай жүреді.</string>
     <string name="st_effects">Эффекттер</string>
     <string name="st_effects_auto">Авто</string>
     <string name="st_effects_full">Толық</string>

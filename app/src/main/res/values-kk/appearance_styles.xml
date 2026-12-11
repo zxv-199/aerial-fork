@@ -1,0 +1,34 @@
+<resources>
+    <string name="st_icon_obsidian">Қырлы обсидиан</string>
+    <string name="st_icon_enamel">Атлас эмаль</string>
+    <string name="st_icon_laminate">Қабатты шыны</string>
+    <string name="st_icon_nacre">Інжу жиек</string>
+    <string name="st_focus_twin_rail">Қос жарық жолы</string>
+    <string name="st_focus_twin_rail_hint">Екі жарқыл тұйық қос жолмен өтеді.</string>
+    <string name="st_focus_crystal_loop">Призмалы жиек</string>
+    <string name="st_focus_crystal_loop_hint">Қырлар жиек бойымен кезектесіп жанады.</string>
+    <string name="st_focus_orbit_dial">Орбиталық шкала</string>
+    <string name="st_focus_orbit_dial_hint">Жарық шеңбердегі бөліктер бойымен өтеді.</string>
+    <string name="st_focus_silk_loop">Жібек жиек</string>
+    <string name="st_focus_silk_loop_hint">Екі жарық жібі тақташаны айнала өріледі.</string>
+    <string name="st_focus_shutter">Құбылмалы перде</string>
+    <string name="st_focus_shutter_hint">Екі жағында түсті жолақтар ашылады.</string>
+    <string name="st_focus_rime">Қырау өрнегі</string>
+    <string name="st_focus_rime_hint">Қарама-қарсы бұрыштарда қырау көрінеді.</string>
+    <string name="st_focus_caustics">Линза сәулесі</string>
+    <string name="st_focus_caustics_hint">Сынған жарық төменгі жиекпен жылжиды.</string>
+    <string name="st_focus_fretwork">Алтын өрнек</string>
+    <string name="st_focus_fretwork_hint">Екі бұрышта алтын өрнек пайда болады.</string>
+    <string name="st_icon_rounded">Дөңгеленген</string>
+    <string name="st_focus_aurora">Поляр шұғыласы</string>
+    <string name="st_focus_aurora_hint">Шұғыла таңдалған тақташаның жиегімен жылжиды.</string>
+    <string name="st_focus_tidal_aurora">Шұғылалы толқын</string>
+    <string name="st_focus_tidal_aurora_hint">Көгілдір және күлгін жолақтар ішкі және сыртқы жиекті бойлай айналады.</string>
+    <string name="st_focus_solar_corona">Күн тәжі</string>
+    <string name="st_focus_solar_corona_hint">Алтын доға белгішені айнала жүріп ұзарып, қысқарады.</string>
+    <string name="st_focus_firefly_arc">Кемпірқосақ қоңыздары</string>
+    <string name="st_focus_firefly_arc_hint">Үш жарқыраған нүкте жиек бойымен түрлі түсті із қалдырады.</string>
+    <string name="st_icon_porcelain">Селадон жылтыры</string>
+    <string name="st_icon_titanium">Өңделген титан</string>
+    <string name="st_icon_amber_lens">Кәріптас линза</string>
+</resources>

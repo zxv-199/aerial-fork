@@ -55,7 +55,9 @@ internal fun paintPlateFill(
 
     val texture = material.texture?.let { decodePlateBitmap(resources, it) }
     val colors = material.colors.map { it.toArgb() }.toIntArray()
-    paint.shader = if (texture == null) {
+    paint.shader = if (material.horizontalGradient) {
+        LinearGradient(body.left, 0f, body.right, 0f, colors, null, Shader.TileMode.CLAMP)
+    } else if (texture == null) {
         LinearGradient(0f, body.top, 0f, body.bottom, colors, null, Shader.TileMode.CLAMP)
     } else {
         val cover = maxOf(body.width() / texture.width, body.height() / texture.height)

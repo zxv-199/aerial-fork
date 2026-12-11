@@ -1,0 +1,34 @@
+<resources>
+    <string name="st_icon_obsidian">Гранований обсидіан</string>
+    <string name="st_icon_enamel">Атласна емаль</string>
+    <string name="st_icon_laminate">Шарувате скло</string>
+    <string name="st_icon_nacre">Перламутрова грань</string>
+    <string name="st_focus_twin_rail">Подвійна доріжка</string>
+    <string name="st_focus_twin_rail_hint">Два відблиски мчать замкненими доріжками.</string>
+    <string name="st_focus_crystal_loop">Призматичний обід</string>
+    <string name="st_focus_crystal_loop_hint">Грані послідовно засвічуються по краю.</string>
+    <string name="st_focus_orbit_dial">Орбітальна шкала</string>
+    <string name="st_focus_orbit_dial_hint">Світло проходить уздовж кругової шкали.</string>
+    <string name="st_focus_silk_loop">Шовкова облямівка</string>
+    <string name="st_focus_silk_loop_hint">Дві світлові нитки огинають плитку.</string>
+    <string name="st_focus_shutter">Райдужний затвор</string>
+    <string name="st_focus_shutter_hint">З боків розкриваються кольорові лінії.</string>
+    <string name="st_focus_rime">Морозний візерунок</string>
+    <string name="st_focus_rime_hint">Іній засвічується в протилежних кутах.</string>
+    <string name="st_focus_caustics">Світло лінзи</string>
+    <string name="st_focus_caustics_hint">Заломлене світло ковзає уздовж низу.</string>
+    <string name="st_focus_fretwork">Золотий меандр</string>
+    <string name="st_focus_fretwork_hint">У двох кутах проступає золотий узор.</string>
+    <string name="st_icon_rounded">Заокруглені</string>
+    <string name="st_focus_aurora">Північне сяйво</string>
+    <string name="st_focus_aurora_hint">Сяйво ковзає уздовж контуру вибраної плитки.</string>
+    <string name="st_focus_tidal_aurora">Приплив сяйва</string>
+    <string name="st_focus_tidal_aurora_hint">Бірюзова й фіолетова стрічки ковзають уздовж двох контурів.</string>
+    <string name="st_focus_solar_corona">Сонячна корона</string>
+    <string name="st_focus_solar_corona_hint">Золота дуга змінює довжину, огинаючи плитку.</string>
+    <string name="st_focus_firefly_arc">Райдужні світлячки</string>
+    <string name="st_focus_firefly_arc_hint">Три вогники залишають кольорові сліди вздовж краю.</string>
+    <string name="st_icon_porcelain">Селадонова полива</string>
+    <string name="st_icon_titanium">Шліфований титан</string>
+    <string name="st_icon_amber_lens">Бурштинова лінза</string>
+</resources>

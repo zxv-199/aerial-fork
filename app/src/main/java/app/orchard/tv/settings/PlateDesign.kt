@@ -31,6 +31,30 @@ enum class PlateOutline(
         PlateArtwork(R.drawable.plate_frame_snow_ice, .146f, .188f, .854f, .823f, compactRim = true),
     ),
     CrystalWings(40, R.string.plate_frame_crystal_wings, PlateMaterial.ClearGlass, null),
+    DecoGallery(106, R.string.plate_frame_deco_gallery, PlateMaterial.SatinSilver, null),
+    SilverTide(107, R.string.plate_frame_silver_tide, PlateMaterial.PolarBlue, null),
+    AmberStrings(108, R.string.plate_frame_amber_strings, PlateMaterial.DarkWalnut, null),
+    CeladonScroll(109, R.string.plate_frame_celadon_scroll, PlateMaterial.Celadon, null),
+    Iris(130, R.string.plate_frame_iris, PlateMaterial.CatsEye,
+        PlateArtwork.ornament(R.drawable.plate_frame_iris)),
+    Laurel(131, R.string.plate_frame_laurel, PlateMaterial.MoonSilk,
+        PlateArtwork.ornament(R.drawable.plate_frame_laurel)),
+    ShellBloom(132, R.string.plate_frame_shell_bloom, PlateMaterial.Abalone,
+        PlateArtwork.ornament(R.drawable.plate_frame_shell_bloom)),
+    GiltFan(133, R.string.plate_frame_gilt_fan, PlateMaterial.GoldLacquer,
+        PlateArtwork.ornament(R.drawable.plate_frame_gilt_fan)),
+    Swift(134, R.string.plate_frame_swift, PlateMaterial.GlacialLake,
+        PlateArtwork.ornament(R.drawable.plate_frame_swift)),
+    Mariner(135, R.string.plate_frame_mariner, PlateMaterial.MidnightGold,
+        PlateArtwork.ornament(R.drawable.plate_frame_mariner)),
+    Wheat(136, R.string.plate_frame_wheat, PlateMaterial.HoneyAmber,
+        PlateArtwork.ornament(R.drawable.plate_frame_wheat)),
+    Truss(137, R.string.plate_frame_truss, PlateMaterial.ForgedTitanium,
+        PlateArtwork.ornament(R.drawable.plate_frame_truss)),
+    Rosette(138, R.string.plate_frame_rosette, PlateMaterial.RoseCrepe,
+        PlateArtwork.ornament(R.drawable.plate_frame_rosette)),
+    JadeBi(139, R.string.plate_frame_jade_bi, PlateMaterial.Malachite,
+        PlateArtwork.ornament(R.drawable.plate_frame_jade_bi)),
     Palace(
         80, R.string.plate_frame_palace, PlateMaterial.Palace,
         PlateArtwork(R.drawable.plate_frame_palace, 0.1097f, 0.4798f, 0.8889f, 0.8439f),
@@ -65,11 +89,16 @@ enum class PlateOutline(
 data class PlateArtwork(
     val drawable: Int, val left: Float, val top: Float, val right: Float, val bottom: Float,
     val compactRim: Boolean = false,
-)
+) {
+    companion object {
+        /** All engraved frames share the same 1000 × 144 design grid and icon-safe opening. */
+        fun ornament(drawable: Int) = PlateArtwork(drawable, .110f, .125f, .890f, .875f, compactRim = true)
+    }
+}
 
 enum class PlateMaterial(
     val id: Int, val label: Int, val texture: Int?, val colors: List<Color>, val opacity: Int = 255,
-    val frost: Float = 0f,
+    val frost: Float = 0f, val horizontalGradient: Boolean = false,
 ) {
     ClearGlass(
         88, R.string.plate_finish_clear_glass, null,
@@ -103,6 +132,66 @@ enum class PlateMaterial(
         95, R.string.plate_finish_iridescent_film, null,
         listOf(Color(0x52DDD9FD), Color(0x196C9FAF), Color(0x254E536A), Color(0x5AA7B4DA)),
     ),
+    VioletNeon(
+        110, R.string.plate_finish_violet_neon, null,
+        listOf(Color(0xFF3039C6), Color(0xFF872BE8), Color(0xFFF34DC5)), horizontalGradient = true,
+    ),
+    Lagoon(
+        111, R.string.plate_finish_lagoon, null,
+        listOf(Color(0xFF113F78), Color(0xFF068998), Color(0xFF4AD7B6)), horizontalGradient = true,
+    ),
+    AmberDusk(
+        112, R.string.plate_finish_amber_dusk, null,
+        listOf(Color(0xFF843864), Color(0xFFD26A52), Color(0xFFF5B467)), horizontalGradient = true,
+    ),
+    JadeGrove(
+        113, R.string.plate_finish_jade_grove, null,
+        listOf(Color(0xFF174850), Color(0xFF31856D), Color(0xFFAACE84)), horizontalGradient = true,
+    ),
+    PolarBlue(
+        114, R.string.plate_finish_polar_blue, null,
+        listOf(Color(0xFF273A87), Color(0xFF3972CB), Color(0xFF80D9EA)), horizontalGradient = true,
+    ),
+    RoseVelvet(
+        115, R.string.plate_finish_rose_velvet, null,
+        listOf(Color(0xFF642F5F), Color(0xFFAE4474), Color(0xFFE994A1)), horizontalGradient = true,
+    ),
+    SatinSilver(
+        116, R.string.plate_finish_satin_silver, null,
+        listOf(Color(0xFF77848D), Color(0xFFD0D6D8), Color(0xFFA1ABB2), Color(0xFF67757F)),
+    ),
+    DarkWalnut(
+        117, R.string.plate_finish_dark_walnut, null,
+        listOf(Color(0xFF422D2B), Color(0xFF81553C), Color(0xFF593D32), Color(0xFF33272B)), horizontalGradient = true,
+    ),
+    Celadon(
+        118, R.string.plate_finish_celadon, null,
+        listOf(Color(0xFFBCD3C2), Color(0xFF96B6AB), Color(0xFF688D83), Color(0xFF799F90)),
+    ),
+    Burgundy(
+        119, R.string.plate_finish_burgundy, null,
+        listOf(Color(0xFF431E32), Color(0xFF843951), Color(0xFF984853), Color(0xFF542738)), horizontalGradient = true,
+    ),
+    CatsEye(130, R.string.plate_finish_cats_eye, R.drawable.plate_finish_cats_eye,
+        listOf(Color(0xFF165B65), Color(0xFF91DDC3))),
+    MoonSilk(131, R.string.plate_finish_moon_silk, R.drawable.plate_finish_moon_silk,
+        listOf(Color(0xFF7D859C), Color(0xFFDED9D1))),
+    Abalone(132, R.string.plate_finish_abalone, R.drawable.plate_finish_abalone,
+        listOf(Color(0xFF1C686E), Color(0xFFB9A1CC))),
+    GoldLacquer(133, R.string.plate_finish_gold_lacquer, R.drawable.plate_finish_gold_lacquer,
+        listOf(Color(0xFF632A31), Color(0xFFCE8952))),
+    GlacialLake(134, R.string.plate_finish_glacial_lake, R.drawable.plate_finish_glacial_lake,
+        listOf(Color(0xFF226080), Color(0xFF9BD7D8))),
+    MidnightGold(135, R.string.plate_finish_midnight_gold, R.drawable.plate_finish_midnight_gold,
+        listOf(Color(0xFF172539), Color(0xFFB49865))),
+    HoneyAmber(136, R.string.plate_finish_honey_amber, R.drawable.plate_finish_honey_amber,
+        listOf(Color(0xFF834B2A), Color(0xFFEDBD71))),
+    ForgedTitanium(137, R.string.plate_finish_forged_titanium, R.drawable.plate_finish_forged_titanium,
+        listOf(Color(0xFF384351), Color(0xFF9BA8B4))),
+    RoseCrepe(138, R.string.plate_finish_rose_crepe, R.drawable.plate_finish_rose_crepe,
+        listOf(Color(0xFF793E58), Color(0xFFD9A1A1))),
+    Malachite(139, R.string.plate_finish_malachite, R.drawable.plate_finish_malachite,
+        listOf(Color(0xFF0D463E), Color(0xFF58AA85))),
     Palace(
         80, R.string.plate_finish_palace, R.drawable.plate_finish_palace,
         listOf(Color(0xFF1C1717), Color(0xFF70513B)), 255,

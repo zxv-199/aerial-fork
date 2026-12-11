@@ -1,0 +1,34 @@
+<resources>
+    <string name="st_icon_obsidian">Гранёный обсидиан</string>
+    <string name="st_icon_enamel">Атласная эмаль</string>
+    <string name="st_icon_laminate">Слоёное стекло</string>
+    <string name="st_icon_nacre">Перламутровая грань</string>
+    <string name="st_focus_twin_rail">Двойная дорожка</string>
+    <string name="st_focus_twin_rail_hint">Два блика бегут по замкнутым дорожкам.</string>
+    <string name="st_focus_crystal_loop">Призматический обод</string>
+    <string name="st_focus_crystal_loop_hint">Грани последовательно загораются по краю.</string>
+    <string name="st_focus_orbit_dial">Орбитальная шкала</string>
+    <string name="st_focus_orbit_dial_hint">Свет проходит по круговой шкале.</string>
+    <string name="st_focus_silk_loop">Шёлковая окантовка</string>
+    <string name="st_focus_silk_loop_hint">Две световые нити огибают плитку.</string>
+    <string name="st_focus_shutter">Радужный затвор</string>
+    <string name="st_focus_shutter_hint">По бокам раскрываются цветные линии.</string>
+    <string name="st_focus_rime">Морозный узор</string>
+    <string name="st_focus_rime_hint">Иней загорается в противоположных углах.</string>
+    <string name="st_focus_caustics">Свет линзы</string>
+    <string name="st_focus_caustics_hint">Преломлённый свет скользит вдоль низа.</string>
+    <string name="st_focus_fretwork">Золотой меандр</string>
+    <string name="st_focus_fretwork_hint">В двух углах проявляется золотой узор.</string>
+    <string name="st_icon_rounded">Скруглённые</string>
+    <string name="st_focus_aurora">Северное сияние</string>
+    <string name="st_focus_aurora_hint">Сияние скользит по контуру выбранной плитки.</string>
+    <string name="st_focus_tidal_aurora">Прилив сияния</string>
+    <string name="st_focus_tidal_aurora_hint">Бирюзовая и фиолетовая ленты скользят по двум контурам.</string>
+    <string name="st_focus_solar_corona">Солнечная корона</string>
+    <string name="st_focus_solar_corona_hint">Золотая дуга меняет длину, огибая плитку.</string>
+    <string name="st_focus_firefly_arc">Радужные светлячки</string>
+    <string name="st_focus_firefly_arc_hint">Три огонька оставляют цветные следы вдоль края.</string>
+    <string name="st_icon_porcelain">Селадоновая глазурь</string>
+    <string name="st_icon_titanium">Шлифованный титан</string>
+    <string name="st_icon_amber_lens">Янтарная линза</string>
+</resources>

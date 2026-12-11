@@ -1,0 +1,31 @@
+<resources>
+    <string name="st_icon_obsidian">墨晶切角</string>
+    <string name="st_icon_enamel">缎面珐琅</string>
+    <string name="st_icon_laminate">双色夹层</string>
+    <string name="st_icon_nacre">贝母微光</string>
+    <string name="st_focus_twin_rail">双轨追光</string>
+    <string name="st_focus_twin_rail_hint">两束亮点沿两道完整光轨环绕磁贴。</string>
+    <string name="st_focus_crystal_loop">棱镜晶环</string>
+    <string name="st_focus_crystal_loop_hint">相连的晶面沿边缘依次点亮。</string>
+    <string name="st_focus_orbit_dial">星轨环尺</string>
+    <string name="st_focus_orbit_dial_hint">高亮区沿周身细刻度扫过。</string>
+    <string name="st_focus_silk_loop">绸光绕边</string>
+    <string name="st_focus_silk_loop_hint">两道柔和光丝交织绕过四边。</string>
+    <string name="st_focus_shutter">虹膜光闸</string>
+    <string name="st_focus_shutter_hint">彩色短光条在左右边缘展开。</string>
+    <string name="st_focus_rime">冰纹绽映</string>
+    <string name="st_focus_rime_hint">细密冰纹在两个对角内展开。</string>
+    <string name="st_focus_caustics">透镜显影</string>
+    <string name="st_focus_caustics_hint">折射光从下缘掠过，照亮磁贴边沿。</string>
+    <string name="st_focus_fretwork">镂光回纹</string>
+    <string name="st_focus_fretwork_hint">金色线光沿两个对角的回纹展开。</string>
+    <string name="st_focus_tidal_aurora">潮汐极光</string>
+    <string name="st_focus_tidal_aurora_hint">青色与紫色光带沿内外两道边缘追逐。</string>
+    <string name="st_focus_solar_corona">日冕鎏光</string>
+    <string name="st_focus_solar_corona_hint">暖金色亮弧沿轮廓缓缓伸缩、环行。</string>
+    <string name="st_focus_firefly_arc">虹桥流萤</string>
+    <string name="st_focus_firefly_arc_hint">三颗彩色光点拖着短尾，依次掠过四边。</string>
+    <string name="st_icon_porcelain">青瓷釉</string>
+    <string name="st_icon_titanium">拉丝钛</string>
+    <string name="st_icon_amber_lens">琥珀透镜</string>
+</resources>

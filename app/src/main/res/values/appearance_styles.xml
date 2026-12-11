@@ -1,0 +1,31 @@
+<resources>
+    <string name="st_icon_obsidian">Faceted Obsidian</string>
+    <string name="st_icon_enamel">Satin Enamel</string>
+    <string name="st_icon_laminate">Layered Glass</string>
+    <string name="st_icon_nacre">Pearl Bevel</string>
+    <string name="st_focus_twin_rail">Twin Light Rails</string>
+    <string name="st_focus_twin_rail_hint">Two highlights race around a full double rim.</string>
+    <string name="st_focus_crystal_loop">Prism Ring</string>
+    <string name="st_focus_crystal_loop_hint">Connected crystal facets light up along the edge.</string>
+    <string name="st_focus_orbit_dial">Orbital Dial</string>
+    <string name="st_focus_orbit_dial_hint">A bright sector travels around fine perimeter ticks.</string>
+    <string name="st_focus_silk_loop">Silk Loop</string>
+    <string name="st_focus_silk_loop_hint">Two fine light strands weave around the tile.</string>
+    <string name="st_focus_shutter">Iridescent Shutter</string>
+    <string name="st_focus_shutter_hint">Short color bars open along both edges.</string>
+    <string name="st_focus_rime">Ice Etching</string>
+    <string name="st_focus_rime_hint">Fine frost lights up at opposite corners.</string>
+    <string name="st_focus_caustics">Lens Caustics</string>
+    <string name="st_focus_caustics_hint">Moving refracted light reveals the lower edge.</string>
+    <string name="st_focus_fretwork">Luminous Fretwork</string>
+    <string name="st_focus_fretwork_hint">Gold inlays trace the two opposite corners.</string>
+    <string name="st_focus_tidal_aurora">Aurora Tide</string>
+    <string name="st_focus_tidal_aurora_hint">Teal and violet ribbons chase each other around the inner and outer edges.</string>
+    <string name="st_focus_solar_corona">Solar Corona</string>
+    <string name="st_focus_solar_corona_hint">A warm golden arc lengthens and narrows as it circles the tile.</string>
+    <string name="st_focus_firefly_arc">Prismatic Fireflies</string>
+    <string name="st_focus_firefly_arc_hint">Three drifting lights trail color around the tile.</string>
+    <string name="st_icon_porcelain">Celadon Glaze</string>
+    <string name="st_icon_titanium">Brushed Titanium</string>
+    <string name="st_icon_amber_lens">Amber Lens</string>
+</resources>
