@@ -1030,11 +1030,17 @@ fun HomeScreen(
                 wallpaper = Wallpapers.selectedId,
                 glassAwaitsStop = Wallpapers.selectedId == Wallpapers.LIVE && clipGlass == null,
                 gridGlass = clipGlass,
-                // Clear glass, but only where Home itself is not frosted: a folder over a sharp
-                // plate would show a sharp patch in a blurred Home.
-                crystal = backdropFrost < 0.02f,
-                // "Plate style" — glass, or a pane of white, black, frost or smoke.
-                plateTint = if (AerialSettings.homePlate) plateTintOf(AerialSettings.plateStyle) else null,
+                plateClearance = with(density) {
+                    val tileWidth = if (metrics.narrowPlate) metrics.shelfTileW else metrics.tileW
+                    val tileHeight = if (metrics.narrowPlate) metrics.shelfTileH else metrics.tileH
+                    val horizontal = if (metrics.narrowPlate) metrics.shelfPadH else PlatePadH
+                    val vertical = if (metrics.narrowPlate) metrics.shelfPadV else PlatePadV
+                    val focusGrowth = (FOCUSED_SCALE - 1f) / 2f
+                    PlateClearance(
+                        (horizontal - tileWidth * focusGrowth - 10.dp).toPx(),
+                        (vertical - tileHeight * focusGrowth - 10.dp).toPx(),
+                    )
+                },
             )
 
             // Before Android 7 there is no picture of Home under Control Center (issue #466), so the

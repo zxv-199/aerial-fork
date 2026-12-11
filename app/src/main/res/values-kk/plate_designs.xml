@@ -1,0 +1,20 @@
+<resources>
+    <integer name="plate_design_columns">2</integer>
+    <string name="plate_frame_palace">Сарай қанаттары</string>
+    <string name="plate_finish_palace">Алтын мәрмәр</string>
+    <string name="plate_frame_ribbon">Нефрит таспалары</string>
+    <string name="plate_finish_ribbon">Тұманды нефрит</string>
+    <string name="plate_frame_brocade">Эмаль көбелектер</string>
+    <string name="plate_finish_brocade">Түтінді нефрит</string>
+    <string name="plate_frame_forest">Орман шырмауығы</string>
+    <string name="plate_finish_forest">Жапырақ шынысы</string>
+    <string name="plate_frame_foundry">Бу құю цехы</string>
+    <string name="plate_finish_foundry">Мыс тісті дөңгелектер</string>
+    <string name="plate_frame_cloud">Алтын бұлттар</string>
+    <string name="plate_finish_cloud">Бұлтты лак</string>
+    <string name="plate_frame_crystal_wings">Хрусталь қанаттар</string>
+    <string name="plate_finish_clear_glass">Мөлдір шыны</string>
+    <string name="plate_finish_cool_mist">Салқын тұман</string>
+    <string name="plate_finish_smoke_mirror">Түтінді айна</string>
+    <string name="plate_finish_ivory_glaze">Ақшыл жылтыр</string>
+</resources>

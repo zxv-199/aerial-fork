@@ -172,49 +172,7 @@ object AerialSettings {
     /** Additional top-row arrangements: docked left/right, enlarged cinema and staggered stage. */
     var plateArrangement by mutableIntStateOf(PLATE_GLASS); private set
 
-    /**
-     * The plate's material, a choice of its own (the owner, 2026-12-02): frosted glass that takes
-     * the wallpaper's colours, or a pane of a fixed colour — cool white, near-black, or one of the
-     * two half-way, the wallpaper still showing through (the owner, 2026-12-02: more of them).
-     */
-    var plateStyle by mutableIntStateOf(PLATE_STYLE_FROST); private set
-
-    /** The plate's material. Only frost and smoke remain from the original fixed-colour panes. */
-    const val PLATE_STYLE_GLASS = 0
-    const val PLATE_STYLE_WHITE = 1
-    const val PLATE_STYLE_BLACK = 2
-    const val PLATE_STYLE_SMOKE = 3
-    const val PLATE_STYLE_FROST = 4
-    const val PLATE_STYLE_WARM = 5
-    const val PLATE_STYLE_MIST = 6
-    const val PLATE_STYLE_NAVY = 7
-    const val PLATE_STYLE_GRAPHITE = 8
-    const val PLATE_STYLE_AURORA = 9
-    const val PLATE_STYLE_CANDY = 10
-    const val PLATE_STYLE_SUNSET = 11
-    const val PLATE_STYLE_GLACIER = 12
-    const val PLATE_STYLE_GALAXY = 13
-    const val PLATE_STYLE_RAINBOW = 14
-    const val PLATE_STYLE_EMERALD = 15
-    const val PLATE_STYLE_ROSE = 16
-    const val PLATE_STYLE_OBSIDIAN = 17
-    const val PLATE_STYLE_OCEAN = 18
-    const val PLATE_STYLE_PEACH = 19
-    const val PLATE_STYLE_NEON = 20
-    const val PLATE_STYLE_VIOLET = 21
-    const val PLATE_STYLE_ROSE_NEON = 22
-    const val PLATE_STYLE_BUTTERFLY = 23
-    const val PLATE_STYLE_WISTERIA = 24
-    const val PLATE_STYLE_MIDNIGHT = 25
-    const val PLATE_STYLE_AURORA_FIRE = 26
-
-    val plateStyles = listOf(
-        PLATE_STYLE_FROST, PLATE_STYLE_SMOKE, PLATE_STYLE_AURORA, PLATE_STYLE_CANDY,
-        PLATE_STYLE_SUNSET, PLATE_STYLE_GLACIER, PLATE_STYLE_GALAXY, PLATE_STYLE_RAINBOW,
-        PLATE_STYLE_EMERALD, PLATE_STYLE_ROSE, PLATE_STYLE_OBSIDIAN, PLATE_STYLE_OCEAN,
-        PLATE_STYLE_PEACH, PLATE_STYLE_NEON, PLATE_STYLE_VIOLET, PLATE_STYLE_ROSE_NEON,
-        PLATE_STYLE_BUTTERFLY, PLATE_STYLE_WISTERIA, PLATE_STYLE_MIDNIGHT, PLATE_STYLE_AURORA_FIRE,
-    )
+    var plateStyle by mutableStateOf(PlateMaterial.ClearGlass); private set
 
     /**
      * The colour of the glass frame around the focused app (the owner, 2026-12-02: "the white
@@ -402,35 +360,7 @@ object AerialSettings {
     val lookStyles = LOOK_CONSOLE..LOOK_NATURAL
     var lookStyle by mutableIntStateOf(LOOK_CONSOLE); private set
 
-    /** A lit outline over the first-row plate, independent of its material. */
-    const val PLATE_BORDER_NONE = 0
-    const val PLATE_BORDER_ICE = 1
-    const val PLATE_BORDER_AURORA = 2
-    const val PLATE_BORDER_METAL = 3
-    const val PLATE_BORDER_GOLD = 4
-    const val PLATE_BORDER_ORBIT = 5
-    // Persisted IDs: keep gaps left by retired outlines.
-    const val PLATE_BORDER_CANOPY = 23
-    const val PLATE_BORDER_PHOTON = 24
-    const val PLATE_BORDER_CROWN = 25
-    const val PLATE_BORDER_MIRAGE = 26
-    const val PLATE_BORDER_RIPPLE = 27
-    const val PLATE_BORDER_ORIGAMI = 28
-    const val PLATE_BORDER_HALO = 29
-    const val PLATE_BORDER_LOTUS = 30
-    const val PLATE_BORDER_PRISM = 31
-    const val PLATE_BORDER_AURA = 32
-    const val PLATE_BORDER_NEXUS = 33
-    const val PLATE_BORDER_TIDE = 38
-    const val PLATE_BORDER_FIREFLY = 39
-    const val PLATE_BORDER_CRYSTAL_WINGS = 40
-    val plateBorders = listOf(
-        PLATE_BORDER_NONE, PLATE_BORDER_CANOPY, PLATE_BORDER_PHOTON, PLATE_BORDER_CROWN,
-        PLATE_BORDER_MIRAGE, PLATE_BORDER_RIPPLE, PLATE_BORDER_ORIGAMI, PLATE_BORDER_HALO,
-        PLATE_BORDER_LOTUS, PLATE_BORDER_PRISM, PLATE_BORDER_AURA, PLATE_BORDER_NEXUS,
-        PLATE_BORDER_TIDE, PLATE_BORDER_FIREFLY, PLATE_BORDER_CRYSTAL_WINGS,
-    )
-    var plateBorder by mutableIntStateOf(PLATE_BORDER_NONE); private set
+    var plateBorder by mutableStateOf(PlateOutline.CrystalWings); private set
 
     /** The silhouette and finish of every app tile, without changing the app's own artwork. */
     const val ICON_NATIVE = 0
@@ -527,14 +457,6 @@ object AerialSettings {
      */
     val lite: Boolean get() = effects == Effects.Auto && lowEnd
 
-    /**
-     * The plate's pane and sheen baked into one picture a frame instead of drawn as two shaders:
-     * the Fast path. Full keeps the shaders (effect first), Lite bakes them (performance first);
-     * Auto bakes wherever baking is the same picture — a low-end TV, or a wallpaper that never
-     * moves, where a baked plate and a live one show exactly the same thing. Only the cost differs.
-     */
-    val plateBaked: Boolean get() = effects == Effects.Lite ||
-        (effects == Effects.Auto && (lowEnd || Wallpapers.still))
     private const val DEFAULT_SCREENSAVER_MINUTES = 5
 
     val HOME_COLUMNS = 3..7
@@ -573,8 +495,16 @@ object AerialSettings {
         plateWide = prefs.getBoolean("plate_wide", false)
         plateArrangement = prefs.getInt("plate_arrangement", PLATE_GLASS)
             .takeIf { it in PLATE_LEFT..PLATE_CASCADE } ?: PLATE_GLASS
-        plateStyle = prefs.getInt("plate_style", PLATE_STYLE_FROST)
-            .takeIf { it in plateStyles } ?: PLATE_STYLE_FROST
+        val savedOutline = prefs.getInt("plate_border", PlateOutline.CrystalWings.id)
+        val savedMaterial = prefs.getInt("plate_style", -1)
+        plateBorder = PlateOutline.fromId(savedOutline) ?: PlateOutline.CrystalWings
+        plateStyle = PlateMaterial.fromId(savedMaterial) ?: plateBorder.matchingMaterial
+        if (plateBorder.id != savedOutline || plateStyle.id != savedMaterial) {
+            prefs.edit {
+                putInt("plate_border", plateBorder.id)
+                putInt("plate_style", plateStyle.id)
+            }
+        }
         ringStyle = prefs.getInt("ring_style", RING_ICE).takeIf { it in ringStyles } ?: RING_ICE
         filmFrame = prefs.getInt("film_frame", FRAME_30).takeIf { it in filmFrames } ?: FRAME_30
         sharpBackdrop = prefs.getBoolean("sharp_backdrop", false)
@@ -601,8 +531,6 @@ object AerialSettings {
                 putInt("look_style", lookStyle)
             }
         }
-        plateBorder = prefs.getInt("plate_border", PLATE_BORDER_NONE)
-            .takeIf { it in plateBorders } ?: PLATE_BORDER_NONE
         iconStyle = prefs.getInt("icon_style", ICON_NATIVE).takeIf { it in iconStyles } ?: ICON_NATIVE
         statusDetailed = prefs.getBoolean("status_detailed_v2", true)
         screensaverClock = prefs.getBoolean("screensaver_clock", true)
@@ -704,11 +632,9 @@ object AerialSettings {
         }
     }
 
-    /** The plate's material: frosted glass of the wallpaper, or one of the fixed-colour panes. */
-    fun choosePlateStyle(style: Int) {
-        val chosen = style.takeIf { it in plateStyles } ?: PLATE_STYLE_FROST
-        plateStyle = chosen
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("plate_style", chosen) }
+    fun choosePlateStyle(style: PlateMaterial) {
+        plateStyle = style
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("plate_style", style.id) }
     }
 
     /** The frame's colour: cool white, or one of the panes. */
@@ -854,10 +780,13 @@ object AerialSettings {
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("look_style", chosen) }
     }
 
-    fun choosePlateBorder(style: Int) {
-        val chosen = style.takeIf { it in plateBorders } ?: PLATE_BORDER_NONE
-        plateBorder = chosen
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("plate_border", chosen) }
+    fun choosePlateBorder(style: PlateOutline) {
+        if (plateStyle == plateBorder.matchingMaterial) plateStyle = style.matchingMaterial
+        plateBorder = style
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putInt("plate_border", style.id)
+            putInt("plate_style", plateStyle.id)
+        }
     }
 
     fun chooseIconStyle(style: Int) {

@@ -1,0 +1,20 @@
+<resources>
+    <integer name="plate_design_columns">2</integer>
+    <string name="plate_frame_palace">Gilded Palace</string>
+    <string name="plate_finish_palace">Gilded Marble</string>
+    <string name="plate_frame_ribbon">Jade Ribbons</string>
+    <string name="plate_finish_ribbon">Mist Jade</string>
+    <string name="plate_frame_brocade">Enamel Butterflies</string>
+    <string name="plate_finish_brocade">Smoky Jade</string>
+    <string name="plate_frame_forest">Forest Vines</string>
+    <string name="plate_finish_forest">Leaf Glass</string>
+    <string name="plate_frame_foundry">Steam Foundry</string>
+    <string name="plate_finish_foundry">Copper Gears</string>
+    <string name="plate_frame_cloud">Gilded Clouds</string>
+    <string name="plate_finish_cloud">Cloud Lacquer</string>
+    <string name="plate_frame_crystal_wings">Crystal Wings</string>
+    <string name="plate_finish_clear_glass">Clear Glass</string>
+    <string name="plate_finish_cool_mist">Cool Mist</string>
+    <string name="plate_finish_smoke_mirror">Smoke Mirror</string>
+    <string name="plate_finish_ivory_glaze">Ivory Glaze</string>
+</resources>

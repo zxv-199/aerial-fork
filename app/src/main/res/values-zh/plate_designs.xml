@@ -1,0 +1,20 @@
+<resources>
+    <integer name="plate_design_columns">4</integer>
+    <string name="plate_frame_palace">鎏金宫翼</string>
+    <string name="plate_finish_palace">鎏金黑纹</string>
+    <string name="plate_frame_ribbon">翠浪缠金</string>
+    <string name="plate_finish_ribbon">翠浪烟晶</string>
+    <string name="plate_frame_brocade">蝶钿锦边</string>
+    <string name="plate_finish_brocade">烟玉流光</string>
+    <string name="plate_frame_forest">森灵藤环</string>
+    <string name="plate_finish_forest">萤脉叶晶</string>
+    <string name="plate_frame_foundry">铜轮蒸炉</string>
+    <string name="plate_finish_foundry">铆铜齿纹</string>
+    <string name="plate_frame_cloud">赤金祥云</string>
+    <string name="plate_finish_cloud">玄漆云纹</string>
+    <string name="plate_frame_crystal_wings">冰晶之翼</string>
+    <string name="plate_finish_clear_glass">清透玻璃</string>
+    <string name="plate_finish_cool_mist">冷雾柔光</string>
+    <string name="plate_finish_smoke_mirror">深灰烟镜</string>
+    <string name="plate_finish_ivory_glaze">暖白釉面</string>
+</resources>

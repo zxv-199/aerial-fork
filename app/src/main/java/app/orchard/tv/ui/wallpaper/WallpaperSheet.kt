@@ -98,6 +98,7 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -111,6 +112,8 @@ import app.orchard.tv.system.HomeStatus
 import app.orchard.tv.update.Updates
 import app.orchard.tv.guard.HomeGuardService
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.PlateMaterial
+import app.orchard.tv.settings.PlateOutline
 import app.orchard.tv.settings.ClockHours
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
@@ -717,120 +720,19 @@ fun WallpaperSheet(
                     )
                     if (AerialSettings.homePlate) Choices(
                         R.string.st_plate_border, stringResource(R.string.st_plate_border_hint), note,
-                        listOf(
-                            AerialSettings.PLATE_BORDER_NONE to R.string.st_plate_border_none,
-                            AerialSettings.PLATE_BORDER_CANOPY to R.string.st_plate_border_canopy,
-                            AerialSettings.PLATE_BORDER_PHOTON to R.string.st_plate_border_photon,
-                            AerialSettings.PLATE_BORDER_CROWN to R.string.st_plate_border_crown,
-                            AerialSettings.PLATE_BORDER_MIRAGE to R.string.st_plate_border_mirage,
-                            AerialSettings.PLATE_BORDER_RIPPLE to R.string.st_plate_border_ripple,
-                            AerialSettings.PLATE_BORDER_ORIGAMI to R.string.st_plate_border_origami,
-                            AerialSettings.PLATE_BORDER_HALO to R.string.st_plate_border_halo,
-                            AerialSettings.PLATE_BORDER_LOTUS to R.string.st_plate_border_lotus,
-                            AerialSettings.PLATE_BORDER_PRISM to R.string.st_plate_border_prism,
-                            AerialSettings.PLATE_BORDER_AURA to R.string.st_plate_border_aura,
-                            AerialSettings.PLATE_BORDER_NEXUS to R.string.st_plate_border_nexus,
-                            AerialSettings.PLATE_BORDER_TIDE to R.string.st_plate_border_tide,
-                            AerialSettings.PLATE_BORDER_FIREFLY to R.string.st_plate_border_firefly,
-                            AerialSettings.PLATE_BORDER_CRYSTAL_WINGS to R.string.st_plate_border_crystal_wings,
-                        ),
+                        remember { PlateOutline.entries.map { it to it.label } },
                         AerialSettings.plateBorder, AerialSettings::choosePlateBorder,
-                        compact = true, perLine = 4,
-                        hintOf = {
-                            stringResource(
-                                when (it) {
-                                    AerialSettings.PLATE_BORDER_CANOPY -> R.string.st_plate_border_canopy_hint
-                                    AerialSettings.PLATE_BORDER_PHOTON -> R.string.st_plate_border_photon_hint
-                                    AerialSettings.PLATE_BORDER_CROWN -> R.string.st_plate_border_crown_hint
-                                    AerialSettings.PLATE_BORDER_MIRAGE -> R.string.st_plate_border_mirage_hint
-                                    AerialSettings.PLATE_BORDER_RIPPLE -> R.string.st_plate_border_ripple_hint
-                                    AerialSettings.PLATE_BORDER_ORIGAMI -> R.string.st_plate_border_origami_hint
-                                    AerialSettings.PLATE_BORDER_HALO -> R.string.st_plate_border_halo_hint
-                                    AerialSettings.PLATE_BORDER_LOTUS -> R.string.st_plate_border_lotus_hint
-                                    AerialSettings.PLATE_BORDER_PRISM -> R.string.st_plate_border_prism_hint
-                                    AerialSettings.PLATE_BORDER_AURA -> R.string.st_plate_border_aura_hint
-                                    AerialSettings.PLATE_BORDER_NEXUS -> R.string.st_plate_border_nexus_hint
-                                    AerialSettings.PLATE_BORDER_TIDE -> R.string.st_plate_border_tide_hint
-                                    AerialSettings.PLATE_BORDER_FIREFLY -> R.string.st_plate_border_firefly_hint
-                                    AerialSettings.PLATE_BORDER_CRYSTAL_WINGS -> R.string.st_plate_border_crystal_wings_hint
-                                    else -> R.string.st_plate_border_hint
-                                },
-                            )
-                        },
+                        compact = true, perLine = integerResource(R.integer.plate_design_columns),
                     )
                     if (AerialSettings.homePlate) Choices(
                         R.string.st_plate_effect, stringResource(R.string.st_plate_effect_hint), note,
-                        listOf(
-                            AerialSettings.PLATE_STYLE_FROST to R.string.st_plate_effect_frost,
-                            AerialSettings.PLATE_STYLE_SMOKE to R.string.st_plate_effect_smoke,
-                            AerialSettings.PLATE_STYLE_AURORA to R.string.st_plate_effect_aurora,
-                            AerialSettings.PLATE_STYLE_CANDY to R.string.st_plate_effect_candy,
-                            AerialSettings.PLATE_STYLE_SUNSET to R.string.st_plate_effect_sunset,
-                            AerialSettings.PLATE_STYLE_GLACIER to R.string.st_plate_effect_glacier,
-                            AerialSettings.PLATE_STYLE_GALAXY to R.string.st_plate_effect_galaxy,
-                            AerialSettings.PLATE_STYLE_RAINBOW to R.string.st_plate_effect_rainbow,
-                            AerialSettings.PLATE_STYLE_EMERALD to R.string.st_plate_effect_emerald,
-                            AerialSettings.PLATE_STYLE_ROSE to R.string.st_plate_effect_rose,
-                            AerialSettings.PLATE_STYLE_OBSIDIAN to R.string.st_plate_effect_obsidian,
-                            AerialSettings.PLATE_STYLE_OCEAN to R.string.st_plate_effect_ocean,
-                            AerialSettings.PLATE_STYLE_PEACH to R.string.st_plate_effect_peach,
-                            AerialSettings.PLATE_STYLE_NEON to R.string.st_plate_effect_neon,
-                            AerialSettings.PLATE_STYLE_VIOLET to R.string.st_plate_effect_violet,
-                            AerialSettings.PLATE_STYLE_ROSE_NEON to R.string.st_plate_effect_rose_neon,
-                            AerialSettings.PLATE_STYLE_BUTTERFLY to R.string.st_plate_effect_butterfly,
-                            AerialSettings.PLATE_STYLE_WISTERIA to R.string.st_plate_effect_wisteria,
-                            AerialSettings.PLATE_STYLE_MIDNIGHT to R.string.st_plate_effect_midnight,
-                            AerialSettings.PLATE_STYLE_AURORA_FIRE to R.string.st_plate_effect_aurora_fire,
-                        ),
+                        remember { PlateMaterial.entries.map { it to it.label } },
                         AerialSettings.plateStyle, AerialSettings::choosePlateStyle,
-                        compact = true, perLine = 4,
-                        swatches = mapOf(
-                            AerialSettings.PLATE_STYLE_FROST to SolidColor(Color(0xFFB9C2CC)),
-                            AerialSettings.PLATE_STYLE_SMOKE to SolidColor(Color(0xFF3C4148)),
-                            AerialSettings.PLATE_STYLE_AURORA to Brush.horizontalGradient(listOf(Color(0xFF42E8CB), Color(0xFF4EB7FF), Color(0xFF8B7CFF), Color(0xFFD16EFF))),
-                            AerialSettings.PLATE_STYLE_CANDY to Brush.horizontalGradient(listOf(Color(0xFFFF8FBE), Color(0xFFFFCF8A), Color(0xFFFFF4A6), Color(0xFF70E8D2))),
-                            AerialSettings.PLATE_STYLE_SUNSET to Brush.horizontalGradient(listOf(Color(0xFFFF6F91), Color(0xFFFF8A5C), Color(0xFFB66DFF))),
-                            AerialSettings.PLATE_STYLE_GLACIER to Brush.horizontalGradient(listOf(Color(0xFF6DEBFF), Color(0xFF7B9DFF), Color(0xFFB3F4FF))),
-                            AerialSettings.PLATE_STYLE_GALAXY to Brush.horizontalGradient(listOf(Color(0xFF614FE8), Color(0xFFA855F7), Color(0xFFEC64C0))),
-                            AerialSettings.PLATE_STYLE_RAINBOW to Brush.horizontalGradient(listOf(Color(0xFFFF5D70), Color(0xFFFF9E58), Color(0xFFFFF178), Color(0xFF4CFFA8), Color(0xFF42CFFF), Color(0xFF8B5CFF), Color(0xFFFF4FD8))),
-                            AerialSettings.PLATE_STYLE_EMERALD to Brush.horizontalGradient(listOf(Color(0xFF38E0A2), Color(0xFF26B8B2), Color(0xFFE4C86B))),
-                            AerialSettings.PLATE_STYLE_ROSE to Brush.horizontalGradient(listOf(Color(0xFFFF9FCB), Color(0xFFD8A1FF), Color(0xFF9CB8FF))),
-                            AerialSettings.PLATE_STYLE_OBSIDIAN to Brush.horizontalGradient(listOf(Color(0xFF141620), Color(0xFF5D4428), Color(0xFFD9A653))),
-                            AerialSettings.PLATE_STYLE_OCEAN to Brush.horizontalGradient(listOf(Color(0xFF204FA8), Color(0xFF158FCB), Color(0xFF56E0E4))),
-                            AerialSettings.PLATE_STYLE_PEACH to Brush.horizontalGradient(listOf(Color(0xFFFFAC8E), Color(0xFFFF8FB5), Color(0xFFC4A1FF))),
-                            AerialSettings.PLATE_STYLE_NEON to Brush.horizontalGradient(listOf(Color(0xFF3520C8), Color(0xFF7735EF), Color(0xFFFF3BC8))),
-                            AerialSettings.PLATE_STYLE_VIOLET to Brush.horizontalGradient(listOf(Color(0xFF7832C7), Color(0xFF914DFF), Color(0xFF5CCFF2), Color(0xFF3B218C))),
-                            AerialSettings.PLATE_STYLE_ROSE_NEON to Brush.horizontalGradient(listOf(Color(0xFFD71C86), Color(0xFFFF4EB8), Color(0xFFFF92D7), Color(0xFF7E2BBF))),
-                            AerialSettings.PLATE_STYLE_BUTTERFLY to Brush.horizontalGradient(listOf(Color(0xFF34D9EB), Color(0xFF6482FF), Color(0xFFB96BFF), Color(0xFFFF75C9))),
-                            AerialSettings.PLATE_STYLE_WISTERIA to Brush.horizontalGradient(listOf(Color(0xFFE7E8FF), Color(0xFFC9B7FF), Color(0xFF9B8BE8), Color(0xFFC8E5FF))),
-                            AerialSettings.PLATE_STYLE_MIDNIGHT to Brush.horizontalGradient(listOf(Color(0xFF0A1642), Color(0xFF163D91), Color(0xFF4B35B8), Color(0xFF281657))),
-                            AerialSettings.PLATE_STYLE_AURORA_FIRE to Brush.horizontalGradient(listOf(Color(0xFFFF7D71), Color(0xFFFFAA8E), Color(0xFFF16CC7), Color(0xFF6A67E8))),
-                        ),
-                        hintOf = {
-                            stringResource(
-                                when (it) {
-                                    AerialSettings.PLATE_STYLE_SMOKE -> R.string.st_plate_effect_smoke_hint
-                                    AerialSettings.PLATE_STYLE_AURORA -> R.string.st_plate_effect_aurora_hint
-                                    AerialSettings.PLATE_STYLE_CANDY -> R.string.st_plate_effect_candy_hint
-                                    AerialSettings.PLATE_STYLE_SUNSET -> R.string.st_plate_effect_sunset_hint
-                                    AerialSettings.PLATE_STYLE_GLACIER -> R.string.st_plate_effect_glacier_hint
-                                    AerialSettings.PLATE_STYLE_GALAXY -> R.string.st_plate_effect_galaxy_hint
-                                    AerialSettings.PLATE_STYLE_RAINBOW -> R.string.st_plate_effect_rainbow_hint
-                                    AerialSettings.PLATE_STYLE_EMERALD -> R.string.st_plate_effect_emerald_hint
-                                    AerialSettings.PLATE_STYLE_ROSE -> R.string.st_plate_effect_rose_hint
-                                    AerialSettings.PLATE_STYLE_OBSIDIAN -> R.string.st_plate_effect_obsidian_hint
-                                    AerialSettings.PLATE_STYLE_OCEAN -> R.string.st_plate_effect_ocean_hint
-                                    AerialSettings.PLATE_STYLE_PEACH -> R.string.st_plate_effect_peach_hint
-                                    AerialSettings.PLATE_STYLE_NEON -> R.string.st_plate_effect_neon_hint
-                                    AerialSettings.PLATE_STYLE_VIOLET -> R.string.st_plate_effect_violet_hint
-                                    AerialSettings.PLATE_STYLE_ROSE_NEON -> R.string.st_plate_effect_rose_neon_hint
-                                    AerialSettings.PLATE_STYLE_BUTTERFLY -> R.string.st_plate_effect_butterfly_hint
-                                    AerialSettings.PLATE_STYLE_WISTERIA -> R.string.st_plate_effect_wisteria_hint
-                                    AerialSettings.PLATE_STYLE_MIDNIGHT -> R.string.st_plate_effect_midnight_hint
-                                    AerialSettings.PLATE_STYLE_AURORA_FIRE -> R.string.st_plate_effect_aurora_fire_hint
-                                    else -> R.string.st_plate_effect_frost_hint
-                                },
-                            )
+                        compact = true, perLine = integerResource(R.integer.plate_design_columns),
+                        swatches = remember {
+                            PlateMaterial.entries.associateWith { material ->
+                                Brush.horizontalGradient(material.colors.map { it.copy(alpha = 1f) })
+                            }
                         },
                     )
                 }

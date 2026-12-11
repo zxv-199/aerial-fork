@@ -1,0 +1,20 @@
+<resources>
+    <integer name="plate_design_columns">2</integer>
+    <string name="plate_frame_palace">Палацові крила</string>
+    <string name="plate_finish_palace">Золотий мармур</string>
+    <string name="plate_frame_ribbon">Нефритові стрічки</string>
+    <string name="plate_finish_ribbon">Туманний нефрит</string>
+    <string name="plate_frame_brocade">Емалеві метелики</string>
+    <string name="plate_finish_brocade">Димчастий нефрит</string>
+    <string name="plate_frame_forest">Лісові лози</string>
+    <string name="plate_finish_forest">Листове скло</string>
+    <string name="plate_frame_foundry">Парова ливарня</string>
+    <string name="plate_finish_foundry">Мідні шестерні</string>
+    <string name="plate_frame_cloud">Золоті хмари</string>
+    <string name="plate_finish_cloud">Лак із хмарами</string>
+    <string name="plate_frame_crystal_wings">Кришталеві крила</string>
+    <string name="plate_finish_clear_glass">Прозоре скло</string>
+    <string name="plate_finish_cool_mist">Холодний серпанок</string>
+    <string name="plate_finish_smoke_mirror">Димчасте дзеркало</string>
+    <string name="plate_finish_ivory_glaze">Глазур кольору слонової кістки</string>
+</resources>

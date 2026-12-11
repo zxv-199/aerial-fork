@@ -1,0 +1,20 @@
+<resources>
+    <integer name="plate_design_columns">2</integer>
+    <string name="plate_frame_palace">Дворцовые крылья</string>
+    <string name="plate_finish_palace">Золотой мрамор</string>
+    <string name="plate_frame_ribbon">Нефритовые ленты</string>
+    <string name="plate_finish_ribbon">Туманный нефрит</string>
+    <string name="plate_frame_brocade">Эмалевые бабочки</string>
+    <string name="plate_finish_brocade">Дымчатый нефрит</string>
+    <string name="plate_frame_forest">Лесные лозы</string>
+    <string name="plate_finish_forest">Стекло с листьями</string>
+    <string name="plate_frame_foundry">Паровая литейная</string>
+    <string name="plate_finish_foundry">Медные шестерни</string>
+    <string name="plate_frame_cloud">Золотые облака</string>
+    <string name="plate_finish_cloud">Лак с облаками</string>
+    <string name="plate_frame_crystal_wings">Хрустальные крылья</string>
+    <string name="plate_finish_clear_glass">Прозрачное стекло</string>
+    <string name="plate_finish_cool_mist">Холодная дымка</string>
+    <string name="plate_finish_smoke_mirror">Дымчатое зеркало</string>
+    <string name="plate_finish_ivory_glaze">Глазурь слоновой кости</string>
+</resources>
