@@ -13,8 +13,18 @@
     <string name="plate_frame_cloud">Золоті хмари</string>
     <string name="plate_finish_cloud">Лак із хмарами</string>
     <string name="plate_frame_crystal_wings">Кришталеві крила</string>
+    <string name="plate_frame_neon_prism">Неонова призма</string>
+    <string name="plate_frame_arc_traces">Світлові дуги</string>
+    <string name="plate_frame_lunar_crescent">Срібний півмісяць</string>
+    <string name="plate_frame_stardust_stream">Зоряна ріка</string>
+    <string name="plate_frame_silver_rime">Срібний іній</string>
+    <string name="plate_frame_snow_ice">Шарувата крига</string>
     <string name="plate_finish_clear_glass">Прозоре скло</string>
-    <string name="plate_finish_cool_mist">Холодний серпанок</string>
-    <string name="plate_finish_smoke_mirror">Димчасте дзеркало</string>
-    <string name="plate_finish_ivory_glaze">Глазур кольору слонової кістки</string>
+    <string name="plate_finish_cool_mist">Матове скло</string>
+    <string name="plate_finish_smoke_mirror">Димчастий кварц</string>
+    <string name="plate_finish_ivory_glaze">Перлинний серпанок</string>
+    <string name="plate_finish_glacier">Льодовикове скло</string>
+    <string name="plate_finish_champagne">Скло шампань</string>
+    <string name="plate_finish_water_ripple">Хвилясте скло</string>
+    <string name="plate_finish_iridescent_film">Райдужне скло</string>
 </resources>

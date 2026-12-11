@@ -13,8 +13,18 @@
     <string name="plate_frame_cloud">Алтын бұлттар</string>
     <string name="plate_finish_cloud">Бұлтты лак</string>
     <string name="plate_frame_crystal_wings">Хрусталь қанаттар</string>
+    <string name="plate_frame_neon_prism">Неон призмасы</string>
+    <string name="plate_frame_arc_traces">Жарық доғалары</string>
+    <string name="plate_frame_lunar_crescent">Күміс ай орағы</string>
+    <string name="plate_frame_stardust_stream">Жұлдыздар өзені</string>
+    <string name="plate_frame_silver_rime">Күміс қырау</string>
+    <string name="plate_frame_snow_ice">Қатпарлы мұз</string>
     <string name="plate_finish_clear_glass">Мөлдір шыны</string>
-    <string name="plate_finish_cool_mist">Салқын тұман</string>
-    <string name="plate_finish_smoke_mirror">Түтінді айна</string>
-    <string name="plate_finish_ivory_glaze">Ақшыл жылтыр</string>
+    <string name="plate_finish_cool_mist">Күңгірт шыны</string>
+    <string name="plate_finish_smoke_mirror">Түтінді кварц</string>
+    <string name="plate_finish_ivory_glaze">Інжу тұман</string>
+    <string name="plate_finish_glacier">Мұздық шыны</string>
+    <string name="plate_finish_champagne">Шампань түсті шыны</string>
+    <string name="plate_finish_water_ripple">Толқынды шыны</string>
+    <string name="plate_finish_iridescent_film">Құбылмалы шыны</string>
 </resources>

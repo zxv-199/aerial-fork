@@ -95,6 +95,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.settings.ClockHours
 import app.orchard.tv.wallpaper.Images
 import app.orchard.tv.system.NetKind
@@ -287,9 +288,16 @@ internal fun HomeBackground(
         }
         if (plate != null) {
             Box(Modifier.fillMaxSize().diagLayer("plate")) {
+                val material = AerialSettings.plateStyle
+                val sample = when {
+                    Wallpapers.moves() || shadeMoving -> null
+                    material == PlateMaterial.WaterRipple -> backdrop
+                    material.frost > 0f -> frosted
+                    else -> null
+                }
                 ArtworkPlate(
-                    AerialSettings.plateBorder, AerialSettings.plateStyle,
-                    plate, expandedPlate ?: plate, plateClearance,
+                    AerialSettings.plateBorder, material,
+                    plate, expandedPlate ?: plate, plateClearance, sample,
                     plateProgress, scroll, collapse, lift, toSaver,
                 )
             }

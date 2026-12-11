@@ -13,8 +13,18 @@
     <string name="plate_frame_cloud">赤金祥云</string>
     <string name="plate_finish_cloud">玄漆云纹</string>
     <string name="plate_frame_crystal_wings">冰晶之翼</string>
+    <string name="plate_frame_neon_prism">霓虹折光</string>
+    <string name="plate_frame_arc_traces">电弧脉络</string>
+    <string name="plate_frame_lunar_crescent">月相银环</string>
+    <string name="plate_frame_stardust_stream">星尘暗河</string>
+    <string name="plate_frame_silver_rime">雾凇银枝</string>
+    <string name="plate_frame_snow_ice">凝雪层晶</string>
     <string name="plate_finish_clear_glass">清透玻璃</string>
-    <string name="plate_finish_cool_mist">冷雾柔光</string>
-    <string name="plate_finish_smoke_mirror">深灰烟镜</string>
-    <string name="plate_finish_ivory_glaze">暖白釉面</string>
+    <string name="plate_finish_cool_mist">轻雾玻璃</string>
+    <string name="plate_finish_smoke_mirror">透明烟晶</string>
+    <string name="plate_finish_ivory_glaze">珠雾玻璃</string>
+    <string name="plate_finish_glacier">冰蓝玻璃</string>
+    <string name="plate_finish_champagne">香槟琉璃</string>
+    <string name="plate_finish_water_ripple">水纹玻璃</string>
+    <string name="plate_finish_iridescent_film">虹膜玻璃</string>
 </resources>

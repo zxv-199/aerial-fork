@@ -13,8 +13,18 @@
     <string name="plate_frame_cloud">Золотые облака</string>
     <string name="plate_finish_cloud">Лак с облаками</string>
     <string name="plate_frame_crystal_wings">Хрустальные крылья</string>
+    <string name="plate_frame_neon_prism">Неоновая призма</string>
+    <string name="plate_frame_arc_traces">Световые дуги</string>
+    <string name="plate_frame_lunar_crescent">Серебряный полумесяц</string>
+    <string name="plate_frame_stardust_stream">Звёздная река</string>
+    <string name="plate_frame_silver_rime">Серебряный иней</string>
+    <string name="plate_frame_snow_ice">Слоистый лёд</string>
     <string name="plate_finish_clear_glass">Прозрачное стекло</string>
-    <string name="plate_finish_cool_mist">Холодная дымка</string>
-    <string name="plate_finish_smoke_mirror">Дымчатое зеркало</string>
-    <string name="plate_finish_ivory_glaze">Глазурь слоновой кости</string>
+    <string name="plate_finish_cool_mist">Матовое стекло</string>
+    <string name="plate_finish_smoke_mirror">Дымчатый кварц</string>
+    <string name="plate_finish_ivory_glaze">Жемчужная дымка</string>
+    <string name="plate_finish_glacier">Ледниковое стекло</string>
+    <string name="plate_finish_champagne">Стекло шампань</string>
+    <string name="plate_finish_water_ripple">Волнистое стекло</string>
+    <string name="plate_finish_iridescent_film">Радужное стекло</string>
 </resources>

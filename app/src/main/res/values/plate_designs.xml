@@ -13,8 +13,18 @@
     <string name="plate_frame_cloud">Gilded Clouds</string>
     <string name="plate_finish_cloud">Cloud Lacquer</string>
     <string name="plate_frame_crystal_wings">Crystal Wings</string>
+    <string name="plate_frame_neon_prism">Neon Prism</string>
+    <string name="plate_frame_arc_traces">Arc Traces</string>
+    <string name="plate_frame_lunar_crescent">Silver Crescent</string>
+    <string name="plate_frame_stardust_stream">Stardust River</string>
+    <string name="plate_frame_silver_rime">Silver Rime</string>
+    <string name="plate_frame_snow_ice">Layered Snowglass</string>
     <string name="plate_finish_clear_glass">Clear Glass</string>
-    <string name="plate_finish_cool_mist">Cool Mist</string>
-    <string name="plate_finish_smoke_mirror">Smoke Mirror</string>
-    <string name="plate_finish_ivory_glaze">Ivory Glaze</string>
+    <string name="plate_finish_cool_mist">Satin Frost</string>
+    <string name="plate_finish_smoke_mirror">Smoky Quartz</string>
+    <string name="plate_finish_ivory_glaze">Pearl Mist</string>
+    <string name="plate_finish_glacier">Glacier Glass</string>
+    <string name="plate_finish_champagne">Champagne Glass</string>
+    <string name="plate_finish_water_ripple">Rippling Glass</string>
+    <string name="plate_finish_iridescent_film">Iridescent Glass</string>
 </resources>
