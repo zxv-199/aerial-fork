@@ -294,7 +294,7 @@ internal fun HomeBackground(
                     Wallpapers.moves() || shadeMoving -> null
                     material == PlateMaterial.WaterRipple -> backdrop
                     material.frost > 0f -> frosted
-                    else -> null
+                    else -> frosted ?: backdrop
                 }
                 ArtworkPlate(
                     look.outline, material,
@@ -843,7 +843,11 @@ fun StatusPill(
             else -> light
         }
         val fg = if (darkText) Color(0xFF0A1B2E) else Color(0xFFF4FAFF)
-        val glass = if (light) Color(0xFFF0F7FD) else Color(0xFF061428)
+        val glass = when {
+            style == SofaSettings.AUTO -> Palette.Panel
+            light -> Color(0xFFF0F7FD)
+            else -> Color(0xFF061428)
+        }
         val fill = if (focus) tint else glass.copy(alpha = (AerialSettings.panelAlpha + .1f).coerceAtMost(1f))
         val edge = if (style == SofaSettings.AUTO) tint else Color.White
         val clear = minimal && !focus

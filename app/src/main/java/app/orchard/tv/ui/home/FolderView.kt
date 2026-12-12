@@ -66,6 +66,7 @@ fun FolderView(
     onLaunch: (AppEntry, Rect?) -> Unit,
     onLongPress: (AppEntry, Rect?) -> Unit,
     onDismiss: () -> Unit,
+    origin: androidx.compose.ui.graphics.TransformOrigin = androidx.compose.ui.graphics.TransformOrigin.Center,
 ) {
     val shownName = rememberLatest(name) ?: return
     val shownApps = rememberLatest(apps.takeIf { it.isNotEmpty() }) ?: return
@@ -122,10 +123,11 @@ fun FolderView(
         runCatching { requester(key).requestFocus() }
     }
 
+    val reduced = app.orchard.tv.ui.theme.LocalReducedMotion.current
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(200, easing = Motion.EaseOut)) + scaleIn(tween(300, easing = Motion.Drawer), initialScale = 0.94f),
-        exit = fadeOut(tween(150, easing = Motion.EaseOut)) + scaleOut(tween(150, easing = Motion.EaseOut), targetScale = 0.97f),
+        enter = fadeIn(tween(200, easing = Motion.EaseOut)) + scaleIn(tween(300, easing = Motion.Drawer), initialScale = if (reduced) 1f else .81f, transformOrigin = origin),
+        exit = fadeOut(tween(150, easing = Motion.EaseOut)) + scaleOut(tween(150, easing = Motion.EaseOut), targetScale = if (reduced) 1f else .86f, transformOrigin = origin),
         modifier = Modifier.fillMaxSize(),
     ) {
         Box(Modifier.fillMaxSize().dismissOnTap(onDismiss).background(Color.Black.copy(alpha = 0.45f))) {

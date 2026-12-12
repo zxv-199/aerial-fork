@@ -124,7 +124,7 @@ internal class TileFocus(
         val sine: Double, val cosine: Double,
     )
 
-    fun draw(scope: DrawScope, phase: Float) = with(scope) {
+    fun draw(scope: DrawScope, phase: Float, entrance: Float = 1f) = with(scope) {
         val movingPoint = .11f + phase
         when (style) {
             FocusStyle.Refraction -> {
@@ -299,6 +299,10 @@ internal class TileFocus(
                     }
                 }
             }
+        }
+        if (entrance > 0f && entrance < 1f) {
+            val light = Color.White.copy(alpha = .82f * wave(entrance))
+            trace(track, entrance * .32f - .09f, .10f, light, 1.2f)
         }
     }
 

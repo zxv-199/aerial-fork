@@ -507,7 +507,12 @@ internal fun AppTile(
                         rotationY = leanY.value
                         rotationX = leanX.value
                         rotationZ = wobble?.value ?: 0f
-                        val travel = if (focusStyle == FocusStyle.TwinRail) shelfTravel?.invoke() ?: 0f else 0f
+                        val travel = when {
+                            reduced -> 0f
+                            focusStyle == FocusStyle.TwinRail -> shelfTravel?.invoke() ?: 0f
+                            frameMargin >= FocusFrameOutset -> (shelfTravel?.invoke() ?: 0f).coerceIn(-.035f, .035f)
+                            else -> 0f
+                        }
                         translationX = push.value.x + pitch.toPx() * shelfScale * travel
                         translationY = push.value.y
                         cameraDistance = 14f * density
@@ -521,11 +526,12 @@ internal fun AppTile(
                         val limitFrame = frameMargin < FocusFrameOutset
                         onDrawBehind {
                             val phase = focusPhase?.value ?: .4f
+                            val entrance = if (reduced || focusStyle.periodMs == 0) 1f else ringIn
                             if (limitFrame) {
                                 clipRect(-extra, -size.height, size.width + extra, size.height * 2f) {
-                                    drawing.draw(this, phase)
+                                    drawing.draw(this, phase, entrance)
                                 }
-                            } else drawing.draw(this, phase)
+                            } else drawing.draw(this, phase, entrance)
                         }
                     },
             )

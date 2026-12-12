@@ -44,7 +44,7 @@ internal fun paintPlateFill(
     val layer = canvas.saveLayer(surface, paint)
     paint.xfermode = null
 
-    if (sample != null) {
+    if (sample != null && (material.frost > 0f || material == PlateMaterial.WaterRipple)) {
         if (material == PlateMaterial.WaterRipple) {
             drawRippleBackdrop(canvas, sample, body, paint)
         } else {
@@ -95,6 +95,7 @@ internal fun paintPlateFill(
         else -> Unit
     }
 
+    if (sample != null) paintReflection(canvas, body, sample, 1f)
     canvas.restoreToCount(layer)
     texture?.recycle()
 }
@@ -207,4 +208,28 @@ private fun drawRippleHighlights(canvas: Canvas, body: RectF, paint: Paint) {
     canvas.translate(0f, height * .023f)
     canvas.drawPath(wave, paint)
     canvas.translate(0f, -height * .023f)
+}
+
+/** Sample a narrow band once when the plate is baked. SRC_ATOP keeps the exact fill mask. */
+private fun paintReflection(canvas: Canvas, body: RectF, sample: PlateSample, strength: Float) {
+    val bitmap = sample.bitmap
+    if (bitmap.isRecycled || strength <= 0f || sample.screen.width < 1 || sample.screen.height < 1) return
+    if (android.os.Build.VERSION.SDK_INT >= 26 && bitmap.config == Bitmap.Config.HARDWARE) return
+    val y = (sample.shelf.top * bitmap.height / sample.screen.height).toInt().coerceIn(0, bitmap.height - 1)
+    val colors = IntArray(9) { i ->
+        val u = sample.shelf.left + sample.shelf.width * i / 8f
+        val x = (u * bitmap.width / sample.screen.width).toInt().coerceIn(0, bitmap.width - 1)
+        val c = bitmap.getPixel(x, y)
+        Color.rgb((Color.red(c) * 3 + 255) / 4, (Color.green(c) * 3 + 255) / 4, (Color.blue(c) * 3 + 255) / 4)
+    }
+    val spectrum = LinearGradient(body.left, 0f, body.right, 0f, colors, null, Shader.TileMode.CLAMP)
+    val edge = LinearGradient(0f, body.top, 0f, body.bottom,
+        intArrayOf(Color.WHITE, Color.TRANSPARENT, Color.TRANSPARENT, 0x90FFFFFF.toInt()),
+        floatArrayOf(0f, .26f, .81f, 1f), Shader.TileMode.CLAMP)
+    val light = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = ComposeShader(spectrum, edge, PorterDuff.Mode.DST_IN)
+        alpha = (strength * 66).roundToInt().coerceIn(0, 120)
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
+    }
+    canvas.drawRect(body, light)
 }

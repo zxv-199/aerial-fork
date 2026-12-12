@@ -73,6 +73,7 @@ import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
 import app.orchard.tv.ui.components.dismissOnTap
 import app.orchard.tv.ui.components.liquidGlass
+import app.orchard.tv.ui.control.controlSurface
 import app.orchard.tv.ui.components.whiteSheet
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.ui.components.smoothBackground
@@ -504,12 +505,12 @@ fun NoticeBanner(text: String?, modifier: Modifier = Modifier, glyph: Glyph = Gl
         Row(
             Modifier
                 .widthIn(max = 640.dp)
-                .liquidGlass(22.dp)
+                .controlSurface()
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            GlyphIcon(glyph, Palette.Label, 16.dp)
+            GlyphIcon(glyph, Palette.Accent, 16.dp)
             BasicText(shown, style = Type.Callout.copy(color = Palette.Label), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }

@@ -1,0 +1,20 @@
+package app.orchard.tv.ui.theme
+
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class DesktopMotionTest {
+    @Test fun anchorTracksTileAndClampsToScreen() {
+        assertEquals(TransformOrigin.Center, folderPivot(null, 960f, 540f))
+        assertEquals(TransformOrigin(.25f, .75f), folderPivot(Rect(210f, 390f, 270f, 420f), 960f, 540f))
+        assertEquals(TransformOrigin(1f, 0f), folderPivot(Rect(950f, -60f, 1100f, 10f), 960f, 540f))
+    }
+
+    @Test fun heldScrollCatchesUpWithinBounds() {
+        assertEquals(240f, scrollStiffness(100f, 100f), .01f)
+        assertEquals(292f, scrollStiffness(200f, 100f), .01f)
+        assertEquals(396f, scrollStiffness(10000f, 0f), .01f)
+    }
+}

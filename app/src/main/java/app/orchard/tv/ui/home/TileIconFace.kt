@@ -125,6 +125,14 @@ internal class TileFaceDrawing(art: TileArt, w: Int, h: Int, val style: IconStyl
                 rim(1.6f * unit, shade(Color(0xFFE6C994), Color(0x82674D3D), Color(0xFFE9AB6E)))
             }
         }
+        // Single baked reflection on the lens. Keep the foreground artwork unobscured.
+        val gleam = android.graphics.Path().apply {
+            addOval(-bounds.width * .14f, -bounds.height * .67f, bounds.width * .91f,
+                bounds.height * .15f, android.graphics.Path.Direction.CW)
+            op(contour, android.graphics.Path.Op.INTERSECT)
+        }
+        layer(gleam, shade(Color(0x21FFFFFF), Color.Transparent, diagonal = true))
+        rim(.65f * unit, shade(Color(0x52FFFFFF), Color.Transparent, Color(0x31213E60), diagonal = true))
     }
 
     private fun shade(first: Color, second: Color, third: Color? = null, fourth: Color? = null, diagonal: Boolean = false) = LinearGradient(

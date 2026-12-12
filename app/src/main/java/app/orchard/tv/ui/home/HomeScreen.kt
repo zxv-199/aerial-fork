@@ -797,8 +797,9 @@ fun HomeScreen(
             if (reduced) scroll.snapTo(target)
             // Retarget from the current velocity. Held arrows catch up faster across several rows.
             else {
-                val longJump = abs(target - scroll.value) > with(density) { metrics.pitchY.toPx() } * 2f
-                scroll.animateTo(target, spring(dampingRatio = 1f, stiffness = if (longJump) 315f else 240f))
+                val pitch = with(density) { metrics.pitchY.toPx() }
+                val response = app.orchard.tv.ui.theme.scrollStiffness(abs(target - scroll.value), pitch)
+                scroll.animateTo(target, spring(dampingRatio = 1f, stiffness = response))
             }
         }
         LaunchedEffect(inGrid, target, dragged, apps, metrics, density, gridEnabled, AerialSettings.iconStyle) {
@@ -844,6 +845,10 @@ fun HomeScreen(
         }
 
         // The folder open, or under its app's menu.
+        var folderAnchor by remember { mutableStateOf<Rect?>(null) }
+        val folderOrigin = app.orchard.tv.ui.theme.folderPivot(
+            folderAnchor, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(),
+        )
         val openFolder = (overlay as? Overlay.Folder)?.id ?: (overlay as? Overlay.AppMenu)?.inFolder
         val folderOpen = overlay is Overlay.HiddenApps || openFolder != null
         val ccOpen = overlay is Overlay.ControlCenter
@@ -1134,6 +1139,7 @@ fun HomeScreen(
                                             // Closing the folder comes back to its tile.
                                             focusAfterOverlay = app.key
                                             indexAfterOverlay = index
+                                            folderAnchor = bounds
                                             vm.overlay = Overlay.Folder(folder.id)
                                         }
                                     }
@@ -1299,6 +1305,7 @@ fun HomeScreen(
         )
 
         FolderView(
+            origin = folderOrigin,
             name = openFolder?.let { id -> apps.firstOrNull { it.folder?.id == id }?.label },
             apps = openFolder?.let { vm.folderApps[it] }.orEmpty(),
             visible = openFolder != null,
