@@ -19,15 +19,16 @@ internal object DesktopSnapshot {
         "show_weather", "pill_on_focus_only", "panel_tint", "panel_style", "surface_style", "icon_style",
         "status_detailed_v2", "screensaver_clock", "screensaver_caption", "ui_sounds_kind", "screensaver_minutes",
         "aerial_quality", "effects", "pill_style", "idle_wallpaper", "timed_skin", "show_rate", "show_accessories",
-        "control_shortcuts", "app_names", "back_choice", "pinned_sources", "hidden_sources", "manual_scene", "finish",
+        "control_shortcuts", "source_looks", "app_names", "back_choice", "pinned_sources", "hidden_sources", "manual_scene", "finish",
     )
-    val groups = listOf("settings", "layout", "wallpaper", "look_library", "quick_actions")
+    val groups = listOf("settings", "layout", "wallpaper", "look_library", "quick_actions", "icon_library")
     fun allowed(group: String, key: String) = when (group) {
         "settings" -> key in settings || Scene.entries.any { key == "scene_" + it.name }
         "layout" -> key in setOf("order", "folders", "hidden", "initialized")
         "wallpaper" -> key == "selected" || key == "screensaver"
         "look_library" -> key in setOf("schemes", "previous", "look_history", "grid", "keep_material", "keep_focus",
             "at_day", "at_night") || key.startsWith("wall:") || key.startsWith("favorites_") || key.startsWith("recent_")
+        "icon_library" -> key == "use_own" || key == "use_library" || key.startsWith("choice:") || key.startsWith("borrow:")
         "quick_actions" -> key == "long_menu" || key == "double_menu"
         else -> false
     }
@@ -65,8 +66,11 @@ internal object DesktopSnapshot {
     fun checkpoint(context: Context) = File(context.noBackupFilesDir, "fasttv-before-update.zip")
 
     @Synchronized
-    fun beforeUpdate(context: Context) {
-        val file = AtomicFile(checkpoint(context))
+    fun beforeUpdate(context: Context) = checkpointTo(context, checkpoint(context))
+
+    @Synchronized
+    fun checkpointTo(context: Context, destination: File) {
+        val file = AtomicFile(destination)
         val output = file.startWrite()
         try {
             write(context, output)

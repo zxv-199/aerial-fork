@@ -284,6 +284,17 @@ object Wallpapers {
         }?.forEach { val kb = it.length() / 1024; if (it.delete()) Log.i(TAG, "removed a stale upload, $kb KB") }
     }
 
+    internal fun reloadSelection() {
+        val id = prefs.getString("selected", null) ?: LATEST_DAILY
+        val valid = id == LIVE || id == LATEST_DAILY || id == AUTO || isVideo(id) || resolve(id) != null
+        selectedId = if (valid) id else LATEST_DAILY
+        chosenScreensaver = when (val mode = prefs.getString("screensaver", null)) {
+            null, FOLLOW, "wallpaper" -> null
+            else -> ScreensaverMode.of(mode)
+        }
+        rebuildBackdrop()
+    }
+
     fun select(id: String) {
         if (SceneProfiles.manualWallpaper != null) {
             SceneProfiles.setManual(null)

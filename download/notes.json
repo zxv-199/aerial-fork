@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "v": "0.95",
+      "zh": [
+        "手机管理页新增首排布局预览、方向键遥控、套装速选和按应用包名或唯一名称批量替换图标。遥控仅在 FastTV 位于前台且已解锁时生效。",
+        "支持导出桌面 ZIP，含布局、文件夹、隐藏列表、外观设置、场景、快捷键及自定义图标。恢复前先校验并生成回退备份。",
+        "不含应用本体、PIN、照片及视频。手机页可下载通过应用内升级时留下的快照。"
+      ],
+      "en": [
+        "Phone shelf preview, foreground launcher remote, icon batches, themes and validated desktop ZIP backups with rollback. Media, PINs and installed app binaries are excluded."
+      ]
+    },
+    {
       "v": "0.94",
       "zh": [
         "控制中心增加日常、影院、夜间、游戏、沉浸、展示 6 种场景，支持保存当前搭配和撤销切换。",

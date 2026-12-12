@@ -97,7 +97,7 @@ private val BOOT_CATCH_UP_MS = listOf(60_000L, 180_000L)
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val context get() = getApplication<Application>()
     internal val cleaner = PanelCleaner(viewModelScope, app)
-    private val store = LayoutStore(app)
+    private var store = LayoutStore(app)
     private var all: List<AppEntry> = emptyList()
     private val quickPrefs = app.getSharedPreferences("quick_history", android.content.Context.MODE_PRIVATE)
     private var recentKeys by mutableStateOf(quickPrefs.getString("recent", "").orEmpty().split('\n').filter { it.isNotBlank() }.take(12))
@@ -315,6 +315,14 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun reloadIfPackagesChanged() {
         if (!loaded) return
         if (Build.VERSION.SDK_INT >= 26 && context.packageManager.getChangedPackages(packagesSeen) == null) return
+        reload()
+    }
+
+    internal fun reloadDesktop() {
+        store = LayoutStore(context)
+        undoOrder = null
+        moveStart = null
+        overlay = Overlay.None
         reload()
     }
 

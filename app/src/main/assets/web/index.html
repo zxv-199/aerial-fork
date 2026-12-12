@@ -294,6 +294,16 @@
     .agrid.sorting .atile:not(.lift) { transition: none; }
     .toast { transform: translate(-50%, 0); }
   }
+#deskPreview{border-radius:18px;background:#172338 center/cover;aspect-ratio:16/6;display:flex;align-items:flex-end;padding:4%}
+#deskShelf{display:flex;gap:2%;padding:2%;width:100%;background:#121a2c9c;border:1px solid #ffffff80;border-radius:14px;box-shadow:0 4px 12px #0005}
+#deskShelf img{width:0;min-width:0;flex:1;aspect-ratio:16/10;height:auto;border-radius:22%;object-fit:cover}
+.deskSection{margin:10px 0;background:rgba(128,145,172,.12);padding:14px 16px;border-radius:16px}
+.deskSection summary{cursor:pointer;font-weight:600}
+#deskPad,#deskSets{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:12px}
+#deskPad{max-width:320px;margin:12px auto 0}
+#deskPad button,#deskSets button{background:rgba(128,145,172,.18);padding:12px 3px;border-radius:14px;color:inherit;text-align:center;font-size:14px;touch-action:manipulation}
+#deskPad button:active,#deskSets button:active{background:#3987ed;color:white}
+#deskBatch{max-width:100%}
 </style>
 </head>
 <body>
@@ -306,6 +316,26 @@
 
 <!-- Home screen: the TV's tiles, arranged here -->
 <section data-tab="home">
+  <div id="deskTools" hidden>
+    <h2 data-i18n="desk_preview"></h2>
+    <div id="deskPreview"><div id="deskShelf"></div></div>
+    <details class="deskSection">
+      <summary data-i18n="desk_remote"></summary>
+      <div id="deskPad">
+        <button data-key="up" style="grid-column:2">▲</button>
+        <button data-key="left" style="grid-column:1">◀</button>
+        <button data-key="ok">OK</button>
+        <button data-key="right">▶</button>
+        <button data-key="back" data-i18n="desk_back"></button>
+        <button data-key="down">▼</button>
+      </div>
+    </details>
+    <details class="deskSection">
+      <summary data-i18n="desk_bulk"></summary>
+      <p class="foot" data-i18n="desk_bulk_hint"></p>
+      <input id="deskBatch" type="file" accept="image/*" multiple>
+    </details>
+  </div>
   <div id="kidsBox" hidden>
     <h2 id="kidsH"></h2>
     <div class="list">
@@ -333,6 +363,18 @@
   <div class="hero" id="hero"><img id="heroImg" alt=""><div class="cap"><small data-i18n="current_wp"></small><b id="heroTitle"></b></div></div>
   <div id="sections"></div>
 
+  <div id="deskLooks" hidden>
+    <h2 data-i18n="desk_themes"></h2>
+    <div id="deskSets"></div>
+    <h2 data-i18n="desk_backup"></h2>
+    <div class="list">
+      <button class="item tint center" data-archive="export" data-i18n="desk_export"></button>
+      <button class="item tint center" data-archive="checkpoint" data-i18n="desk_before" hidden></button>
+      <button class="item tint center" data-archive="previous" data-i18n="desk_rollback" hidden></button>
+      <label class="item tint center"><span data-i18n="desk_import"></span><input id="deskRestore" type="file" accept=".zip,application/zip" hidden></label>
+    </div>
+    <p class="foot" data-i18n="desk_hint"></p>
+  </div>
   <h2 data-i18n="look_schemes"></h2>
   <div class="list">
     <button class="item tint center" id="lookExport" data-i18n="look_export"></button>
@@ -1611,6 +1653,12 @@ TEXTS.zh.push('已保存的外观方案', '导出方案', '导入方案', '导�
 TEXTS.ru.push('Сохранённые оформления', 'Экспортировать', 'Импортировать', 'Импорт объединяет оформления. Разные оформления с одинаковым именем отклоняются.', 'Оформления импортированы', 'Не удалось импортировать', 'Не удалось экспортировать');
 TEXTS.uk.push('Збережені оформлення', 'Експортувати', 'Імпортувати', 'Імпорт додає оформлення. Різні оформлення з однаковою назвою відхиляються.', 'Оформлення імпортовано', 'Не вдалося імпортувати', 'Не вдалося експортувати');
 TEXTS.kk.push('Сақталған көріністер', 'Экспорттау', 'Импорттау', 'Импорт сақталған көріністерді біріктіреді. Атауы бірдей әртүрлі көріністер қабылданбайды.', 'Көріністер импортталды', 'Импорттау мүмкін болмады', 'Экспорттау мүмкін болмады');
+KEYS.push(...["desk_preview","desk_remote","desk_bulk","desk_bulk_hint","desk_count","desk_done","desk_themes","desk_backup","desk_export","desk_import","desk_before","desk_rollback","desk_confirm","desk_hint","desk_failed","desk_back"]);
+TEXTS.en.push(...["Shelf preview","Remote · FastTV only","Batch icons","Name each image after the app package or its unique label. Only exact matches are used.","Matched","Saved","Matching sets","Desktop backup","Download backup","Restore from ZIP","Before update","Before restore","Replace the TV layout, settings and custom icons? A rollback copy will be saved.","Includes folders, hidden apps, styles and custom icons. Excludes PINs, apps, photos and videos. Keep the ZIP private.","Open unlocked FastTV on the TV and check the file.","Back"]);
+TEXTS.zh.push(...["桌面首排预览","遥控器 · 仅限 FastTV 前台","批量更换图标","图片用应用包名或唯一名称命名。只替换精确匹配的应用。","匹配数量","成功保存","套装速选","桌面备份","下载当前桌面备份","从 ZIP 恢复","升级前的备份","恢复前的备份","确定替换电视的布局、外观设置和自定义图标？恢复前会自动留一份备份。","含排序、文件夹、隐藏列表、外观、场景和自定义图标。不会保存 PIN、应用本体、照片或视频。请妥善保存备份。","请在电视上打开并解锁 FastTV，导入时请检查备份文件。","返回"]);
+TEXTS.ru.push(...["Предпросмотр","Пульт FastTV","Смена значков","Укажите имя пакета или уникальное название в имени файла.","Совпадений","Сохранено","Комплекты","Копия рабочего стола","Скачать копию","Восстановить из ZIP","До обновления","До восстановления","Заменить раскладку, оформление и значки? Сохраним копию.","Папки, скрытые приложения, оформление и значки. Без PIN, приложений и медиа. Храните архив в тайне.","Откройте и разблокируйте FastTV, проверьте файл.","Назад"]);
+TEXTS.uk.push(...["Перегляд","Пульт FastTV","Зміна значків","Назвіть файл за пакетом чи унікальною назвою застосунку.","Збігів","Збережено","Комплекти","Копія робочого столу","Завантажити копію","Відновити з ZIP","До оновлення","До відновлення","Замінити розкладку, вигляд і значки? Збережемо копію.","Папки, приховані застосунки, вигляд і значки. Без PIN, застосунків і медіа. Бережіть архів.","Відкрийте й розблокуйте FastTV, перевірте файл.","Назад"]);
+TEXTS.kk.push(...["Алдын ала көру","FastTV пульті","Белгішелер","Файл атауы пакет не қолданбаның бірегей атауы болсын.","Сәйкестік","Сақталды","Жинақтар","Жұмыс үстелінің көшірмесі","Көшірмені жүктеу","ZIP файлынан қалпына келтіру","Жаңарту алдында","Қалпына келтірмес бұрын","Орналасу мен белгішелерді алмастыру керек пе? Көшірме сақталады.","Қалталар, жасырын тізім, безендіру, белгішелер. PIN, қолданба мен медиа кірмейді. Мұрағатты сақтаңыз.","FastTV құлпын ашып, файлды тексеріңіз.","Артқа"]);
 const LANGS = Object.keys(TEXTS);
 const LANG = (() => {
   const asked = new URLSearchParams(location.search).get('lang');
@@ -2702,7 +2750,109 @@ function render() {
   renderMore();
   renderInputs();
   renderArrange(false);
+  renderDesktop();
 }
+
+const desktopPath = base + 'api/desktop/';
+function renderDesktop() {
+  const d = state.desktop, l = state.layout;
+  $('#deskTools').hidden = $('#deskLooks').hidden = !d || !l || !d.allowed;
+  if (!d || !l || !d.allowed) {
+    $('#deskShelf').replaceChildren(); delete $('#deskShelf').dataset.signature;
+    return;
+  }
+  const preview = $('#deskPreview');
+  if (preview.dataset.id !== state.selected) {
+    preview.dataset.id = state.selected;
+    preview.style.backgroundImage = 'url("' + base + 'thumb/' + encodeURIComponent(state.selected) + '")';
+  }
+  const row = l.home.slice(0, l.columns);
+  const shelf = $('#deskShelf');
+  const signature = JSON.stringify(row);
+  if (shelf.dataset.signature !== signature) {
+    shelf.dataset.signature = signature;
+    shelf.replaceChildren(...row.map(e => {
+      const i = tileImg(e); i.alt = e.label; return i;
+    }));
+  }
+  $('[data-archive="checkpoint"]').hidden = !d.checkpoint;
+  $('[data-archive="previous"]').hidden = !d.previous;
+  const sets = $('#deskSets');
+  if (sets.dataset.signature !== JSON.stringify(d.sets)) {
+    sets.dataset.signature = JSON.stringify(d.sets);
+    sets.replaceChildren(...d.sets.map(s => {
+      const b = el('button'); b.textContent = s.title;
+      b.onclick = () => deskCommand('theme', s.name);
+      return b;
+    }));
+  }
+}
+async function deskCommand(action, value) {
+  try {
+    const result = await fetch(desktopPath + action, { method:'POST',
+      headers:pinHeaders({'X-FastTV-Control':'local'}), body:new URLSearchParams({value}) });
+    if (!result.ok || !(await result.json()).saved) throw Error();
+    if (action !== 'key') toast(t('desk_done'));
+  } catch (_) { toast(t('desk_failed')); }
+}
+let pendingKey = Promise.resolve();
+$('#deskPad').onclick = e => {
+  const key = e.target.dataset.key;
+  if (key) pendingKey = pendingKey.then(() => deskCommand('key', key));
+};
+document.querySelectorAll('[data-archive]').forEach(button => {
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      const response = await fetch(desktopPath + button.dataset.archive, {cache:'no-store'});
+      if (!response.ok) throw Error();
+      const url = URL.createObjectURL(await response.blob()), link = document.createElement('a');
+      link.href = url; link.download = 'fasttv-' + button.dataset.archive + '-' + Date.now() + '.zip'; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch (_) { toast(t('desk_failed')); }
+    finally { button.disabled = false; }
+  };
+});
+$('#deskRestore').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file || !confirm(t('desk_confirm'))) return;
+  e.target.disabled = true;
+  try {
+    if (!file.size || file.size > 128 * 1024 * 1024) throw Error();
+    const response = await fetch(desktopPath + 'restore', { method:'POST', body:file,
+      headers: pinHeaders({'Content-Type':'application/zip','X-FastTV-Restore':'confirm'}) });
+    if (!response.ok || !(await response.json()).saved) throw Error();
+    toast(t('desk_done')); stateJson = '';
+  } catch (_) { toast(t('desk_failed')); }
+  finally { e.target.disabled = false; }
+};
+$('#deskBatch').onchange = async e => {
+  const files = Array.from(e.target.files); e.target.value = '';
+  const l = state.layout;
+  const apps = l.home.concat(...Object.values(l.folders), l.hidden || []).filter(a => a.kind === 'app');
+  const matches = new Map();
+  for (const file of files) {
+    const name = file.name.replace(/\.[^.]+$/, '');
+    const exact = apps.filter(a => a.key === name);
+    const group = exact.length ? exact : apps.filter(a => a.label === name);
+    if (group.length === 1 && file.type.startsWith('image/')) matches.set(group[0].key, file);
+  }
+  const summary = t('desk_count') + ' ' + matches.size + '/' + files.length;
+  if (!matches.size) { toast(summary); return; }
+  if (!confirm(summary + '\n' + Array.from(matches.keys()).join('\n'))) return;
+  e.target.disabled = true;
+  let done = 0;
+  try {
+    for (const [app, file] of matches) {
+      const form = new FormData();
+      form.append('app', app); form.append('picture', file, file.name);
+      const r = await fetch(base + 'api/icon', {method:'POST', headers:pinHeaders(), body:form});
+      if (!r.ok) continue;
+      const next = await r.json();
+      if (next.saved) { done++; take(next); }
+    }
+  } catch (_) { stateJson = ''; } finally { e.target.disabled = false; toast(t('desk_done') + ' ' + done + '/' + matches.size); }
+};
 
 $('#lookExport').onclick = async () => {
   try {

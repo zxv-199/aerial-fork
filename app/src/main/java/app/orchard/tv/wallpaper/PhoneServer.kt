@@ -19,6 +19,9 @@ import app.orchard.tv.apps.SourceLooks
 import app.orchard.tv.apps.TileArtFactory
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.LookLibrary
+import app.orchard.tv.settings.DesktopSnapshot
+import app.orchard.tv.settings.DesktopRestore
+import app.orchard.tv.settings.LookSet
 import app.orchard.tv.settings.KidsLock
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
@@ -91,6 +94,7 @@ class PhoneServer private constructor(private val context: Context, private val 
                     if (can) onMain { Restricted.start(); KidsWatch.poke() }
                     json(state().put("saved", can))
                 }
+                path.startsWith("/api/desktop/") -> desktop(session, path.removePrefix("/api/desktop/"))
                 path == "/api/state" -> json(state())
                 session.method == Method.GET && path == "/api/looks/export" -> json(runBlocking(Dispatchers.Main) { LookLibrary(context).export() })
                 session.method == Method.POST && path == "/api/looks/import" -> {
@@ -260,6 +264,15 @@ class PhoneServer private constructor(private val context: Context, private val 
             list.put(JSONObject().put("id", w.id).put("kind", w.kind.name.lowercase()).put("title", w.title).put("caption", w.caption ?: ""))
         }
         return JSONObject()
+            .put("desktop", JSONObject()
+                .put("allowed", PhoneDesktop.permitted())
+                .put("checkpoint", DesktopSnapshot.checkpoint(context).isFile)
+                .put("previous", DesktopRestore.rollback(context).isFile)
+                .put("sets", JSONArray().apply {
+                    LookSet.entries.forEach { set ->
+                        put(JSONObject().put("name", set.name).put("title", context.getString(set.outline.label)))
+                    }
+                }))
             .put("selected", selected)
             .put("latestDaily", Wallpapers.LATEST_DAILY)
             .put("rotatePhotos", Wallpapers.ROTATE_PHOTOS)
@@ -506,6 +519,70 @@ class PhoneServer private constructor(private val context: Context, private val 
     // upload from filling the TV's storage (#57).
     private fun tooLarge(session: IHTTPSession): Boolean =
         (session.headers["content-length"]?.toLongOrNull() ?: 0L) > MAX_UPLOAD
+
+    private val archiveLock = Any()
+
+    private fun desktop(session: IHTTPSession, action: String): Response {
+        fun rejected() = text(Response.Status.FORBIDDEN, "Unavailable").apply { closeConnection(true) }
+        fun ready() = runBlocking(Dispatchers.Main) { PhoneDesktop.ready() }
+        fun result(saved: Boolean) = json(JSONObject().put("saved", saved))
+        if (!PhoneDesktop.permitted()) return rejected()
+        if (session.method == Method.GET) {
+            val file = when (action) {
+                "export" -> synchronized(archiveLock) {
+                    val out = File.createTempFile("desktop-", ".zip", context.cacheDir)
+                    try {
+                        out.outputStream().buffered().use { DesktopSnapshot.write(context, it) }
+                        out
+                    } catch (e: Exception) { out.delete(); throw e }
+                }
+                "checkpoint" -> DesktopSnapshot.checkpoint(context)
+                "previous" -> DesktopRestore.rollback(context)
+                else -> return rejected()
+            }
+            if (!file.isFile) return text(Response.Status.NOT_FOUND, "Unavailable")
+            val length = file.length()
+            val stream = file.inputStream()
+            if (action == "export") file.delete()
+            return newFixedLengthResponse(Response.Status.OK, "application/zip", stream, length).apply {
+                addHeader("Cache-Control", "no-store")
+                addHeader("Content-Disposition", "attachment; filename=fasttv-$action.zip")
+            }
+        }
+        if (session.method != Method.POST || !ready()) return rejected()
+        if (action == "restore") {
+            val size = session.headers["content-length"]?.toLongOrNull() ?: return rejected()
+            if (size !in 1..DesktopRestore.MAX_BYTES || session.headers["x-fasttv-restore"] != "confirm") return rejected()
+            return synchronized(archiveLock) {
+                val file = File.createTempFile("restore-", ".zip", context.cacheDir)
+                try {
+                    file.outputStream().buffered().use { dest ->
+                        val buffer = ByteArray(32768)
+                        var remaining = size
+                        while (remaining > 0) {
+                            val n = session.inputStream.read(buffer, 0, minOf(remaining, buffer.size.toLong()).toInt())
+                            check(n > 0)
+                            dest.write(buffer, 0, n)
+                            remaining -= n
+                        }
+                    }
+                    val saved = DesktopRestore.apply(context, file, ::ready)
+                    if (saved) onMain { PhoneDesktop.reload() }
+                    result(saved)
+                } finally { file.delete() }
+            }
+        }
+        if (session.headers["x-fasttv-control"] != "local" ||
+            (session.headers["content-length"]?.toIntOrNull() ?: -1) !in 1..512) return rejected()
+        val item = form(session)["value"].orEmpty()
+        return result(runBlocking(Dispatchers.Main) {
+            when (action) {
+                "key" -> PhoneDesktop.command(item)
+                "theme" -> PhoneDesktop.wear(item)
+                else -> false
+            }
+        })
+    }
 
     private fun form(session: IHTTPSession): Map<String, String> {
         session.parseBody(HashMap())

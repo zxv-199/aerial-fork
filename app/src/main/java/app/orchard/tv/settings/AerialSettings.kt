@@ -380,6 +380,10 @@ object AerialSettings {
 
     fun init(context: Context) {
         if (::app.isInitialized && app === context.applicationContext) return
+        reload(context)
+    }
+
+    internal fun reload(context: Context) {
         app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         SofaSettings.init(prefs)

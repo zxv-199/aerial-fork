@@ -78,6 +78,7 @@ import app.orchard.tv.settings.Restricted
 import app.orchard.tv.guard.KidsWatch
 import app.orchard.tv.apps.SOURCE_KEY_PREFIX
 import app.orchard.tv.wallpaper.PhoneServer
+import app.orchard.tv.wallpaper.PhoneDesktop
 import app.orchard.tv.wallpaper.Images
 import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.system.BootOpen
@@ -1102,8 +1103,19 @@ class MainActivity : ComponentActivity() {
         Updates.checkIfStale()
     }
 
+    internal fun reloadDesktop() {
+        AerialSettings.reload(this)
+        app.orchard.tv.apps.AppNames.reload(this)
+        app.orchard.tv.apps.SourceLooks.reload(this)
+        app.orchard.tv.settings.LookStudioState.dismiss()
+        Wallpapers.reloadSelection()
+        vm.reloadDesktop()
+        recreate()
+    }
+
     override fun onResume() {
         super.onResume()
+        PhoneDesktop.attach(this)
         if (locked) return
         // Back from an input: the set can leave the input's last frame standing over Home — a block
         // of it in a corner, the wallpaper black (the owner, 2026-12-03). Nothing is told to the
@@ -1183,6 +1195,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        PhoneDesktop.detach(this)
         super.onPause()
         if (locked) return
         vm.resumed = false

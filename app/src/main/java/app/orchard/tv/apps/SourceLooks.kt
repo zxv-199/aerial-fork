@@ -72,6 +72,10 @@ object SourceLooks {
 
     fun init(context: Context) {
         if (::app.isInitialized) return
+        reload(context)
+    }
+
+    internal fun reload(context: Context) {
         app = context.applicationContext
         val json = runCatching { JSONObject(app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: "{}") }
             .getOrDefault(JSONObject())
