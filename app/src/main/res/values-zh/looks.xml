@@ -1,0 +1,33 @@
+<resources>
+    <string name="look_outlines">轮廓</string>
+    <string name="look_materials">材质</string>
+    <string name="look_focus">焦点与图标</string>
+    <string name="look_schemes">外观方案</string>
+    <string name="look_all">全部</string>
+    <string name="look_favorites">收藏</string>
+    <string name="look_recent">最近使用</string>
+    <string name="look_colorful">炫彩</string>
+    <string name="look_luminous">光效</string>
+    <string name="look_engraved">雕饰</string>
+    <string name="look_classic">经典</string>
+    <string name="look_glass">玻璃</string>
+    <string name="look_gradient">渐变</string>
+    <string name="look_texture">纹理</string>
+    <string name="look_marks">焦点效果</string>
+    <string name="look_colors">焦点颜色</string>
+    <string name="look_icons">图标</string>
+    <string name="look_status">状态栏</string>
+    <string name="look_previous">上次外观</string>
+    <string name="look_saved_count">已保存 %1$d / %2$d 套</string>
+    <string name="look_no_schemes">还没有保存的外观方案</string>
+    <string name="look_no_choices">暂无选项</string>
+    <string name="look_apply">应用</string>
+    <string name="look_save">保存方案</string>
+    <string name="look_new_name">方案 %1$d</string>
+    <string name="look_saved">方案已保存</string>
+    <string name="look_full">方案已满</string>
+    <string name="look_unfavorite">取消收藏</string>
+    <string name="look_favorite">添加收藏</string>
+    <string name="look_delete">删除方案</string>
+    <string name="look_confirm_delete">确认删除</string>
+</resources>

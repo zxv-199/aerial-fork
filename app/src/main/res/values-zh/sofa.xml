@@ -1,0 +1,35 @@
+<resources>
+    <string name="sofa_ice">悬浮冰晶</string>
+    <string name="sofa_dark">曜石流光</string>
+    <string name="sofa_minimal">极简无界</string>
+    <string name="sofa_auto">随界面</string>
+    <string name="sofa_pill">状态栏样式</string>
+    <string name="sofa_try">试搭</string>
+    <string name="sofa_studio">外观试搭</string>
+    <string name="sofa_try_hint">左右预览，确定应用，返回取消。</string>
+    <string name="sofa_tools">最近使用与快捷操作</string>
+    <string name="sofa_options">自定义控制中心</string>
+    <string name="sofa_settings">设置</string>
+    <string name="sofa_system">系统设置</string>
+    <string name="sofa_slot">快捷位 %1$d</string>
+    <string name="sofa_slot_hint">左右切换功能，重复的功能会自动交换位置</string>
+    <string name="sofa_size_hint">左右调节　上下切换　确定恢复 100%</string>
+    <string name="sofa_idle">沉浸模式</string>
+    <string name="sofa_idle_hint">主屏幕闲置时淡出图标、底板和时钟。按方向键恢复。</string>
+    <string name="sofa_seconds">%1$d 秒</string>
+    <string name="sofa_day">自动昼夜</string>
+    <string name="sofa_day_hint">当地时间 7 点切换浅色，19 点切换深色。关闭后恢复手动配色。</string>
+    <string name="sofa_free">可用 %1$d%%</string>
+    <string name="sofa_detail_hint">在状态栏显示可用内存百分比。</string>
+    <string name="sofa_speed">实时网速</string>
+    <string name="sofa_rate">↓ %1$s/s</string>
+    <string name="sofa_battery">配件电量</string>
+    <string name="sofa_battery_hint">系统提供时显示遥控器或手柄的剩余电量。</string>
+    <string name="sofa_bat_value">配件 %1$d%%</string>
+    <string name="sofa_back">返回</string>
+    <string name="sofa_free_ram">可用内存</string>
+    <string name="sofa_ram_delta">可用内存 +%1$s</string>
+    <string name="sofa_cache_delta">已清理缓存 %1$s</string>
+    <string name="sofa_clean_done">清理完成</string>
+    <string name="sofa_clean_failed">清理失败</string>
+</resources>

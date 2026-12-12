@@ -1,0 +1,33 @@
+<resources>
+    <string name="look_outlines">Контуры</string>
+    <string name="look_materials">Материалы</string>
+    <string name="look_focus">Фокус и значки</string>
+    <string name="look_schemes">Оформления</string>
+    <string name="look_all">Все</string>
+    <string name="look_favorites">Избранное</string>
+    <string name="look_recent">Недавние</string>
+    <string name="look_colorful">Цветные</string>
+    <string name="look_luminous">С подсветкой</string>
+    <string name="look_engraved">Резные</string>
+    <string name="look_classic">Классика</string>
+    <string name="look_glass">Стекло</string>
+    <string name="look_gradient">Градиенты</string>
+    <string name="look_texture">Текстуры</string>
+    <string name="look_marks">Эффекты</string>
+    <string name="look_colors">Цвета</string>
+    <string name="look_icons">Значки</string>
+    <string name="look_status">Строка состояния</string>
+    <string name="look_previous">Прошлый вид</string>
+    <string name="look_saved_count">Сохранено %1$d из %2$d</string>
+    <string name="look_no_schemes">Нет сохранённых оформлений</string>
+    <string name="look_no_choices">Здесь пока ничего нет</string>
+    <string name="look_apply">Применить</string>
+    <string name="look_save">Сохранить вид</string>
+    <string name="look_new_name">Вид %1$d</string>
+    <string name="look_saved">Вид сохранён</string>
+    <string name="look_full">Нет места для новых оформлений</string>
+    <string name="look_unfavorite">Убрать из избранного</string>
+    <string name="look_favorite">В избранное</string>
+    <string name="look_delete">Удалить вид</string>
+    <string name="look_confirm_delete">Удалить?</string>
+</resources>

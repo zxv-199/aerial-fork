@@ -1,0 +1,33 @@
+<resources>
+    <string name="look_outlines">Outlines</string>
+    <string name="look_materials">Materials</string>
+    <string name="look_focus">Focus &amp; icons</string>
+    <string name="look_schemes">Saved looks</string>
+    <string name="look_all">All</string>
+    <string name="look_favorites">Favorites</string>
+    <string name="look_recent">Recent</string>
+    <string name="look_colorful">Colorful</string>
+    <string name="look_luminous">Luminous</string>
+    <string name="look_engraved">Engraved</string>
+    <string name="look_classic">Classic</string>
+    <string name="look_glass">Glass</string>
+    <string name="look_gradient">Gradients</string>
+    <string name="look_texture">Textures</string>
+    <string name="look_marks">Effects</string>
+    <string name="look_colors">Colors</string>
+    <string name="look_icons">Icons</string>
+    <string name="look_status">Status bar</string>
+    <string name="look_previous">Previous look</string>
+    <string name="look_saved_count">%1$d / %2$d saved looks</string>
+    <string name="look_no_schemes">No saved looks yet</string>
+    <string name="look_no_choices">No items here yet</string>
+    <string name="look_apply">Apply</string>
+    <string name="look_save">Save look</string>
+    <string name="look_new_name">Look %1$d</string>
+    <string name="look_saved">Look saved</string>
+    <string name="look_full">Saved looks are full</string>
+    <string name="look_unfavorite">Remove favorite</string>
+    <string name="look_favorite">Add favorite</string>
+    <string name="look_delete">Delete look</string>
+    <string name="look_confirm_delete">Confirm delete</string>
+</resources>

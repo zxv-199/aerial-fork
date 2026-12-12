@@ -333,6 +333,13 @@
   <div class="hero" id="hero"><img id="heroImg" alt=""><div class="cap"><small data-i18n="current_wp"></small><b id="heroTitle"></b></div></div>
   <div id="sections"></div>
 
+  <h2 data-i18n="look_schemes"></h2>
+  <div class="list">
+    <button class="item tint center" id="lookExport" data-i18n="look_export"></button>
+    <label class="item tint center"><span data-i18n="look_import"></span><input id="lookImport" type="file" accept=".json,application/json" hidden></label>
+  </div>
+  <p class="foot" data-i18n="look_hint"></p>
+
   <h2 class="big" data-i18n="screensaver"></h2>
   <div class="list" id="ss" role="radiogroup" data-i18n-aria-label="screensaver_short">
     <button class="item" role="radio" data-mode="aerial"><span class="txt"><span data-i18n="ss_aerial"></span><span class="sub" data-i18n="hint_aerial"></span></span><svg class="tick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
@@ -1598,6 +1605,12 @@ const TEXTS = {
   "Үш жарқыраған нүкте жиек бойымен түрлі түсті із қалдырады."
  ]
 };
+KEYS.push('look_schemes', 'look_export', 'look_import', 'look_hint', 'look_import_ok', 'look_import_bad', 'look_export_bad');
+TEXTS.en.push('Saved looks', 'Export looks', 'Import looks', 'Imports merge with saved looks. Conflicting names are rejected.', 'Looks imported', 'Could not import looks', 'Could not export looks');
+TEXTS.zh.push('已保存的外观方案', '导出方案', '导入方案', '导入时会合并方案。遇到同名但内容不同的方案，整批导入将取消。', '方案已导入', '无法导入方案', '无法导出方案');
+TEXTS.ru.push('Сохранённые оформления', 'Экспортировать', 'Импортировать', 'Импорт объединяет оформления. Разные оформления с одинаковым именем отклоняются.', 'Оформления импортированы', 'Не удалось импортировать', 'Не удалось экспортировать');
+TEXTS.uk.push('Збережені оформлення', 'Експортувати', 'Імпортувати', 'Імпорт додає оформлення. Різні оформлення з однаковою назвою відхиляються.', 'Оформлення імпортовано', 'Не вдалося імпортувати', 'Не вдалося експортувати');
+TEXTS.kk.push('Сақталған көріністер', 'Экспорттау', 'Импорттау', 'Импорт сақталған көріністерді біріктіреді. Атауы бірдей әртүрлі көріністер қабылданбайды.', 'Көріністер импортталды', 'Импорттау мүмкін болмады', 'Экспорттау мүмкін болмады');
 const LANGS = Object.keys(TEXTS);
 const LANG = (() => {
   const asked = new URLSearchParams(location.search).get('lang');
@@ -2691,6 +2704,30 @@ function render() {
   renderArrange(false);
 }
 
+$('#lookExport').onclick = async () => {
+  try {
+    const response = await fetch(base + 'api/looks/export');
+    if (!response.ok) throw new Error('export');
+    const blob = new Blob([JSON.stringify(await response.json(), null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob), link = document.createElement('a');
+    link.href = url; link.download = 'fasttv-looks.json'; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (_) { toast(t('look_export_bad')); }
+};
+$('#lookImport').onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  if (file.size <= 0 || file.size > 16384) { toast(t('look_import_bad')); return; }
+  try {
+    const response = await fetch(base + 'api/looks/import', { method: 'POST', body: file,
+      headers: pinHeaders({ 'Content-Type': 'application/json' }) });
+    if (!response.ok) throw new Error('import');
+    const result = await response.json();
+    if (result.kidsLocked) { kidsRefused(result); return; }
+    toast(t(result.saved ? 'look_import_ok' : 'look_import_bad'));
+  } catch (_) { toast(t('look_import_bad')); }
+};
 initLangSwitch();
 applyI18n();
 show((location.hash || '').slice(1) || (() => { try { return localStorage.getItem('aerial-tab'); } catch (e) { return null; } })(), true);

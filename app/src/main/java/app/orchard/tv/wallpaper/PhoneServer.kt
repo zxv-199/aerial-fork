@@ -18,6 +18,7 @@ import app.orchard.tv.apps.SourceDevice
 import app.orchard.tv.apps.SourceLooks
 import app.orchard.tv.apps.TileArtFactory
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.LookLibrary
 import app.orchard.tv.settings.KidsLock
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
@@ -91,6 +92,13 @@ class PhoneServer private constructor(private val context: Context, private val 
                     json(state().put("saved", can))
                 }
                 path == "/api/state" -> json(state())
+                session.method == Method.GET && path == "/api/looks/export" -> json(runBlocking(Dispatchers.Main) { LookLibrary(context).export() })
+                session.method == Method.POST && path == "/api/looks/import" -> {
+                    val length = session.headers["content-length"]?.toLongOrNull()
+                    val input = readLookImport(session.inputStream, length)
+                    val saved = input != null && runBlocking(Dispatchers.Main) { LookLibrary(context).import(input) }
+                    json(JSONObject().put("saved", saved))
+                }
                 path == "/api/diagnostics" -> text(Response.Status.OK, Diagnostics.report(context))
                 path.startsWith("/thumb/") -> thumb(path.removePrefix("/thumb/"))
                 session.method == Method.POST && path == "/api/wallpaper" -> {

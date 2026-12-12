@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_undo">Отменить перемещение</string>
+    <string name="quick_long">Удержание меню: %1$s</string>
+    <string name="quick_double">Двойное нажатие меню: %1$s</string>
+    <string name="quick_recent">Недавние приложения</string>
+    <string name="quick_empty">Нет недавних приложений</string>
+    <string name="quick_off">Выключено</string>
+    <string name="quick_panel">Быстрые действия</string>
+    <string name="quick_control_center">Центр управления</string>
+</resources>

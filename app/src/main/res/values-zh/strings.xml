@@ -179,7 +179,7 @@
     <string name="st_panel_style_hint">统一作用于控制中心、右上状态栏和个性化页面，文字始终保持清晰。</string>
     <string name="st_panel_clear">清透</string>
     <string name="st_panel_balanced">均衡</string>
-    <string name="st_panel_solid">深色</string>
+    <string name="st_panel_solid">浓郁</string>
     <string name="st_panel_opaque">不透明</string>
     <string name="st_surface_style">面板样式</string>
     <string name="st_surface_style_hint">切换控制中心、个性化和状态栏的整套配色；透明度仍单独调节。</string>
@@ -394,7 +394,7 @@
     <string name="weather_hours_ago">%d 小时前</string>
     <string name="st_columns">每排 App</string>
     <string name="st_columns_hint">主屏幕和文件夹里每排放几个 App。7 个一眼看到更多；3 个图标更大，离得远也看得清。</string>
-    <string name="st_peek">第二排</string>
+    <string name="st_peek">下一排预览</string>
     <string name="st_peek_show">露出一点</string>
     <string name="st_peek_hide">不露出</string>
     <string name="st_peek_hint">第一排下面露出第二排的上沿，提示下面还有 App。选「不露出」时，按下键才出现。</string>

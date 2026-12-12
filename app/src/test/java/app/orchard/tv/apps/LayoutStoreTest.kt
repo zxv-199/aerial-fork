@@ -40,6 +40,17 @@ class LayoutStoreTest {
     /** A store whose first arrangement is [installed] in label order (a, b, c, d). */
     private fun store() = LayoutStore(context).also { it.home() }
 
+    @Test fun restoreOrderDoesNotOverwriteNewFolderMembership() {
+        val s = store()
+        val before = s.orderSnapshot()
+        s.move("test.d", "test.a")
+        assertEquals(true, s.restoreOrder(before))
+        assertEquals(listOf("test.a", "test.b", "test.c", "test.d"), s.home())
+        s.putInFolder("test.b", null, "Kids")
+        assertEquals(false, s.restoreOrder(before))
+        assertEquals(listOf("test.b"), s.folderHolding("test.b")?.apps)
+    }
+
     @Test fun moveForwardTakesTheTargetsSlot() {
         val s = store()
         s.move("test.a", "test.c")

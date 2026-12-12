@@ -81,6 +81,12 @@ class DeviceProfile(
     enum class Origin { BuiltIn, ThisTv, None }
 
     companion object {
+        // VIDAA exposes identical PictureManager methods on LCD and laser models, with no
+        // maximum-level query. Only the VX5Q Android 11 panel was checked against its own UI.
+        internal val hisenseLcd: Boolean
+            get() = Build.BOARD == "VX5Q" && Build.DEVICE == "MT9653" && Build.VERSION.SDK_INT == 30 &&
+                Build.MANUFACTURER.equals("Hisense", ignoreCase = true)
+
         private const val PREFS = "system"
         private const val KEY = "device_profile"
 

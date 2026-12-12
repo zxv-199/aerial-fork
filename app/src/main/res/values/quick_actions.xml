@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_undo">Undo last move</string>
+    <string name="quick_long">Long-press Menu: %1$s</string>
+    <string name="quick_double">Double-press Menu: %1$s</string>
+    <string name="quick_recent">Recently used</string>
+    <string name="quick_empty">No recent apps</string>
+    <string name="quick_off">Off</string>
+    <string name="quick_panel">Quick actions</string>
+    <string name="quick_control_center">Control center</string>
+</resources>

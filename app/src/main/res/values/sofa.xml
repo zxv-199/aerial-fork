@@ -1,0 +1,35 @@
+<resources>
+    <string name="sofa_ice">Ice glass</string>
+    <string name="sofa_dark">Obsidian</string>
+    <string name="sofa_minimal">Minimal</string>
+    <string name="sofa_auto">Match interface</string>
+    <string name="sofa_pill">Status style</string>
+    <string name="sofa_try">Looks</string>
+    <string name="sofa_studio">Try a look</string>
+    <string name="sofa_try_hint">Preview with the arrows. Select to apply, Back to cancel.</string>
+    <string name="sofa_tools">Recent apps and shortcuts</string>
+    <string name="sofa_options">Edit controls</string>
+    <string name="sofa_settings">Settings</string>
+    <string name="sofa_system">TV settings</string>
+    <string name="sofa_slot">Slot %1$d</string>
+    <string name="sofa_slot_hint">Use left and right to switch or swap controls</string>
+    <string name="sofa_size_hint">← → Adjust    ↑ ↓ Switch    OK 100%</string>
+    <string name="sofa_idle">Wallpaper only</string>
+    <string name="sofa_idle_hint">Fade out the dock and clocks when idle. Press an arrow to return.</string>
+    <string name="sofa_seconds">%1$d s</string>
+    <string name="sofa_day">Day and night</string>
+    <string name="sofa_day_hint">Light from 07:00, dark from 19:00. Turn off to use the manual theme.</string>
+    <string name="sofa_free">Free %1$d%%</string>
+    <string name="sofa_detail_hint">Show the percentage of free RAM.</string>
+    <string name="sofa_speed">Download speed</string>
+    <string name="sofa_rate">↓ %1$s/s</string>
+    <string name="sofa_battery">Accessory battery</string>
+    <string name="sofa_battery_hint">Show a remote or controller battery when reported by the TV.</string>
+    <string name="sofa_bat_value">Remote %1$d%%</string>
+    <string name="sofa_back">Back</string>
+    <string name="sofa_free_ram">Available RAM</string>
+    <string name="sofa_ram_delta">Free RAM +%1$s</string>
+    <string name="sofa_cache_delta">Cache cleared %1$s</string>
+    <string name="sofa_clean_done">Cleanup complete</string>
+    <string name="sofa_clean_failed">Cleanup failed</string>
+</resources>

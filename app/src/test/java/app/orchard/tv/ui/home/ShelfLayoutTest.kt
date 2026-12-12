@@ -3,11 +3,56 @@ package app.orchard.tv.ui.home
 import androidx.compose.ui.unit.dp
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.PlateOutline
+import app.orchard.tv.settings.isStudio
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShelfLayoutTest {
+    @Test fun movingDownKeepsTheColumnUnlessTheLastRowEndsEarly() {
+        for (columns in 3..7) {
+            val grid = GridMetrics(960.dp, 540.dp, columns, false, false, false, columns, PlateOutline.CrystalWings)
+            for (count in 1..columns * 4) for (index in 0 until count) {
+                val below = grid.nextRowIndex(index, count)
+                when {
+                    index + columns < count -> assertEquals(index + columns, below)
+                    index / columns == (count - 1) / columns -> assertEquals(null, below)
+                    else -> assertEquals(count - 1, below)
+                }
+            }
+        }
+    }
+
+    @Test fun selectedCaptionClearsTheOuterFrameAndTheNextRow() {
+        for (outline in PlateOutline.entries) for (columns in 3..7) for (peek in listOf(false, true)) {
+            val grid = GridMetrics(960.dp, 540.dp, columns, plateNames = false, peek = peek,
+                largeClock = true, topApps = columns, outline = outline, selectedName = true)
+            assertEquals(0.dp, grid.firstGap)
+            val plate = grid.shelfPlate
+            for (percent in listOf(AerialSettings.SHELF_SIZE_MIN, 100, grid.shelfMax)) {
+                val zoom = grid.shelfZoom(percent)
+                val edge = zoom.y(plate.bottom + grid.bottomRoom)
+                assertTrue("$outline at $percent", edge <= grid.captionTop - 3.99.dp)
+            }
+            val captionBottom = grid.captionTop + ShelfCaptionHeight
+            val next = grid.slot(columns, onTop = true).y - grid.tileH * ((grid.iconMax / 100f - 1f) / 2)
+            assertTrue(captionBottom <= 532.dp)
+            if (peek) assertTrue(captionBottom < next)
+        }
+    }
+
+    @Test fun largeGridIconsLeaveRoomForTheFocusedName() {
+        for (columns in 3..7) {
+            val grid = GridMetrics(960.dp, 540.dp, columns, false, true, true, columns, PlateOutline.CrystalWings)
+            for (percent in AerialSettings.APP_ICON_SIZE_MIN..grid.iconMax) {
+                val scale = percent / 100f
+                val zoom = tileFocusZoom(grid.tileW, grid.gap, scale)
+                val occupied = grid.tileH * scale * (1f + zoom) / 2 + 34.dp + 4.dp * zoom
+                assertTrue("$columns columns at $percent", occupied <= grid.pitchY)
+            }
+        }
+    }
+
     @Test fun firstDownScrollsToTheGridWhetherOrNotTheNextRowPeeks() {
         for (columns in 3..7) for (peek in listOf(false, true)) for (names in listOf(false, true)) {
             val grid = GridMetrics(960.dp, 540.dp, columns, names, peek, true, columns, PlateOutline.WhaleTide)
@@ -45,10 +90,9 @@ class ShelfLayoutTest {
     }
 
     @Test fun colorfulFramesFitTheFocusRingAndLabelsAtBothZoomLimits() {
-        val frames = PlateOutline.entries.filter { (it.artwork?.frameAspect ?: 0f) > 0f }
-        assertEquals(6, frames.size)
+        val frames = PlateOutline.entries.filter { it.isStudio || (it.artwork?.frameAspect ?: 0f) > 0f }
+        assertEquals(22, frames.size)
         for (outline in frames) for (columns in 3..7) {
-            val frame = requireNotNull(outline.artwork)
             for (names in listOf(false, true)) for (peek in listOf(false, true)) {
                 val grid = GridMetrics(960.dp, 540.dp, columns, names, peek, true, columns, outline)
                 val plate = grid.shelfPlate
@@ -60,7 +104,9 @@ class ShelfLayoutTest {
                 if (names) assertTrue(room >= ring / 2 + grid.shelfTileH * focus / 2 + 34.dp)
 
                 val gap = PlateClearance(grid.clearanceH.value, grid.clearanceV.value)
-                val (side, top, bottom) = frame.frameOutsets((plate.right - plate.left).value, gap)
+                val (side, top, bottom) = requireNotNull(outline.outsets((plate.right - plate.left).value, gap))
+                assertTrue(side + gap.horizontal > 0f)
+                assertTrue(top + gap.vertical > 0f && bottom + gap.vertical > 0f)
                 for (percent in listOf(AerialSettings.SHELF_SIZE_MIN, 98, grid.shelfMax)) {
                     val zoom = grid.shelfZoom(percent)
                     assertTrue(zoom.x(plate.left - side.dp) >= 9.99.dp)

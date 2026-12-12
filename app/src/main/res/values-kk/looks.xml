@@ -1,0 +1,33 @@
+<resources>
+    <string name="look_outlines">Жиектер</string>
+    <string name="look_materials">Материалдар</string>
+    <string name="look_focus">Фокус</string>
+    <string name="look_schemes">Безендірулер</string>
+    <string name="look_all">Барлығы</string>
+    <string name="look_favorites">Таңдаулылар</string>
+    <string name="look_recent">Соңғылар</string>
+    <string name="look_colorful">Түрлі түсті</string>
+    <string name="look_luminous">Жарқыраған</string>
+    <string name="look_engraved">Оймышталған</string>
+    <string name="look_classic">Классикалық</string>
+    <string name="look_glass">Шыны</string>
+    <string name="look_gradient">Градиенттер</string>
+    <string name="look_texture">Текстуралар</string>
+    <string name="look_marks">Әсерлер</string>
+    <string name="look_colors">Түстер</string>
+    <string name="look_icons">Белгішелер</string>
+    <string name="look_status">Күй жолағы</string>
+    <string name="look_previous">Алдыңғы көрініс</string>
+    <string name="look_saved_count">%1$d / %2$d көрініс сақталды</string>
+    <string name="look_no_schemes">Сақталған көріністер жоқ</string>
+    <string name="look_no_choices">Мұнда әзірше ештеңе жоқ</string>
+    <string name="look_apply">Қолдану</string>
+    <string name="look_save">Көріністі сақтау</string>
+    <string name="look_new_name">Көрініс %1$d</string>
+    <string name="look_saved">Көрініс сақталды</string>
+    <string name="look_full">Жаңа көрініске орын жоқ</string>
+    <string name="look_unfavorite">Таңдаулыдан алу</string>
+    <string name="look_favorite">Таңдаулыға қосу</string>
+    <string name="look_delete">Көріністі жою</string>
+    <string name="look_confirm_delete">Жою керек пе?</string>
+</resources>

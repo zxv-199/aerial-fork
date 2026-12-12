@@ -79,9 +79,6 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -99,7 +96,11 @@ import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.settings.ClockHours
 import app.orchard.tv.wallpaper.Images
 import app.orchard.tv.system.NetKind
-import app.orchard.tv.system.Memory
+import app.orchard.tv.settings.SofaSettings
+import app.orchard.tv.settings.LookStudioState
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.animation.animateContentSize
 import app.orchard.tv.system.NetworkStatus
 import app.orchard.tv.ui.components.Dissolve
 import app.orchard.tv.ui.components.Pressable
@@ -268,6 +269,7 @@ internal fun HomeBackground(
     /** The grid's own glass, where it is not the picture's ([frosted]): the aerial film's (Wallpapers.clipGlass). */
     gridGlass: ImageBitmap? = null,
     plateClearance: PlateClearance,
+    foreground: () -> Float,
 ) {
     val shade = remember { Images.homeShade.asImageBitmap() }
     Box(Modifier.fillMaxSize()) {
@@ -286,8 +288,9 @@ internal fun HomeBackground(
             if (a > 0.01f) drawDrawingIn(saverImage, saverPush(), a)
         }
         if (plate != null) {
-            Box(Modifier.fillMaxSize().diagLayer("plate")) {
-                val material = AerialSettings.plateStyle
+            Box(Modifier.fillMaxSize().diagLayer("plate").graphicsLayer { alpha = foreground() }) {
+                val preview = LookStudioState.preview
+                val material = preview?.material ?: AerialSettings.plateStyle
                 val sample = when {
                     Wallpapers.moves() || shadeMoving -> null
                     material == PlateMaterial.WaterRipple -> backdrop
@@ -295,7 +298,7 @@ internal fun HomeBackground(
                     else -> null
                 }
                 ArtworkPlate(
-                    AerialSettings.plateBorder, material,
+                    preview?.outline ?: AerialSettings.plateBorder, material,
                     plate, referencePlate ?: plate, expandedPlate ?: plate, plateClearance, sample,
                     plateProgress, scroll, collapse, toSaver,
                 )
@@ -814,81 +817,77 @@ fun StatusPill(
     network: NetworkStatus,
     showTime: Boolean,
     enabled: Boolean,
+    active: Boolean,
+    previewing: Boolean,
     focusRequester: FocusRequester,
     onFocused: (Boolean) -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    var freeMemory by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(AerialSettings.statusDetailed) {
-        if (!AerialSettings.statusDetailed) {
-            freeMemory = null
-            return@LaunchedEffect
-        }
-        while (true) {
-            freeMemory = withContext(Dispatchers.IO) { (Memory.used(context) * 100f).roundToInt() }
-            delay(10_000)
-        }
-    }
+    val style = LookStudioState.preview?.statusStyle ?: SofaSettings.statusStyle
+    val tint = Palette.Accent
+    val minimal = style == SofaSettings.MINIMAL
+    val offline = network.kind == NetKind.Offline
+    val reduced = LocalReducedMotion.current
     Pressable(
-        onClick = onClick,
-        enabled = enabled,
-        focusRequester = focusRequester,
-        focusedScale = 1f,
-        modifier = modifier,
-        label = stringResource(R.string.cc_title),
+        onClick = onClick, enabled = enabled, focusRequester = focusRequester,
+        focusedScale = 1.035f, modifier = modifier, label = stringResource(R.string.cc_title),
     ) { state ->
         LaunchedEffect(state.focused) { onFocused(state.focused) }
-        // A soft white wash makes the status readable over any wallpaper. Dark glyphs keep their
-        // contrast on both skins; focus lifts the plate and ink a little rather than adding a ring.
-        val fg = Color(0xFF20242A).copy(alpha = if (state.focused) 1f else 0.88f)
+        val visible = active && (state.focused || !AerialSettings.pillOnFocusOnly || previewing || offline)
+        val focus = state.focused
+        val bright = visible && minimal && !Wallpapers.moves() && brightCorner(Wallpapers.frosted ?: Wallpapers.backdrop)
+        val light = style == SofaSettings.ICE || style == SofaSettings.AUTO && Palette.lightPanels
+        val darkText = when {
+            focus -> tint.luminance() > .32f
+            minimal -> bright
+            else -> light
+        }
+        val fg = if (darkText) Color(0xFF0A1B2E) else Color(0xFFF4FAFF)
+        val glass = if (light) Color(0xFFF0F7FD) else Color(0xFF061428)
+        val fill = if (focus) tint else glass.copy(alpha = (AerialSettings.panelAlpha + .1f).coerceAtMost(1f))
+        val edge = if (style == SofaSettings.AUTO) tint else Color.White
+        val clear = minimal && !focus
+        val shape = remember { RoundedCornerShape(18.dp) }
+        val shine = remember(fill, edge, focus) {
+            Brush.linearGradient(listOf(lerp(fill, edge, if (focus) .04f else .2f), fill))
+        }
         Row(
-            Modifier
-                .graphicsLayer {
-                    // Focus itself owns visibility: a second cached flag can lag one key event
-                    // behind and leave the focused pill transparent.
-                    alpha = if (AerialSettings.pillOnFocusOnly && !state.focused) 0f else 1f
-                    compositingStrategy = CompositingStrategy.ModulateAlpha
-                }
-                .clip(RoundedCornerShape(18.dp))
-                // Borderless, lightly frosted white plate; the wallpaper still shows faintly through.
-                .background(Color.White.copy(alpha = if (state.focused) 0.90f else 0.76f))
-                .then(
-                    if (Palette.accentIsRainbow && state.focused) {
-                        Modifier.smoothBorder(1.5.dp, Palette.Rainbow, 18.dp)
-                    } else Modifier,
-                )
-                .height(36.dp)
-                .padding(horizontal = 9.dp),
+            modifier = Modifier
+                .graphicsLayer { alpha = if (visible) 1f else 0f }
+                .clip(shape)
+                .then(if (clear) Modifier else Modifier.background(shine).smoothBorder(
+                    1.dp, edge.copy(alpha = if (focus) .8f else .34f), 18.dp,
+                ))
+                .height(32.dp)
+                .then(if (reduced) Modifier else Modifier.animateContentSize(tween(165, easing = Motion.EaseOut)))
+                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            val atMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            Weather.shown(atMs)?.takeIf { AerialSettings.showWeather }?.let { w ->
-                GlyphIcon(glyphFor(w), fg, 16.dp)
-                BasicText(
-                    stringResource(R.string.weather_temperature, w.celsius),
-                    style = Type.Callout.copy(color = fg), maxLines = 1,
-                )
+            if (visible) {
+                val atMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                Weather.shown(atMs)?.takeIf { AerialSettings.showWeather && !AerialSettings.clockOn }?.let { w ->
+                    GlyphIcon(glyphFor(w), fg, 16.dp)
+                    BasicText(stringResource(R.string.weather_temperature, w.celsius), style = Type.Callout.copy(color = fg))
+                }
+                val glyph = when (network.kind) {
+                    NetKind.Wifi -> Glyph.Wifi
+                    NetKind.Ethernet -> Glyph.Ethernet
+                    NetKind.Offline -> Glyph.Offline
+                }
+                GlyphIcon(glyph, if (offline && !focus) Palette.Red else fg, 16.dp, level = network.level)
+                if (offline) BasicText(stringResource(R.string.net_offline), style = Type.Callout.copy(color = fg))
+                if (network.vpn) VpnBadge(fg)
+                if (!previewing) StatusDetails(fg)
+                rememberBattery()?.let { BatteryBadge(it, fg) }
+                if (showTime) BasicText(timeText(now), style = Type.Headline.copy(color = fg,
+                    shadow = if (clear) Shadow(if (bright) Color.White else Color.Black, blurRadius = 5f) else null))
+                GlassDivider(fg)
             }
-            val glyph = when (network.kind) {
-                NetKind.Wifi -> Glyph.Wifi
-                NetKind.Ethernet -> Glyph.Ethernet
-                NetKind.Offline -> Glyph.Offline
-            }
-            GlyphIcon(glyph, fg, 16.dp, level = network.level)
-            if (network.vpn) VpnBadge(fg)
-            // Memory before the battery, as the owner's reference line reads: VPN 80% [battery] 15:58.
-            if (AerialSettings.statusDetailed) freeMemory?.let { percent ->
-                BasicText(
-                    stringResource(R.string.status_memory, percent),
-                    style = Type.Callout.copy(color = fg), maxLines = 1,
-                )
-            }
-            rememberBattery()?.let { BatteryBadge(it, fg) }
-            if (showTime) BasicText(timeText(now), style = Type.Headline.copy(color = fg))
+            // Keep a stable focus target even when using focus-only mode.
             GlyphIcon(Glyph.Switches, fg, 16.dp)
+            if (focus) BasicText(stringResource(R.string.cc_title), style = Type.Headline.copy(color = fg))
         }
     }
 }

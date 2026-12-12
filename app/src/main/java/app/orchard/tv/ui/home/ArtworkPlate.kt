@@ -4,6 +4,8 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Canvas as BitmapCanvas
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect as PixelRect
@@ -33,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import app.orchard.tv.settings.PlateArtwork
 import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.settings.PlateOutline
+import app.orchard.tv.settings.isStudio
+import app.orchard.tv.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -63,7 +67,7 @@ internal fun ArtworkPlate(
     val sourceScale = sourceShelf.width / referenceShelf.width
     val available = (minOf(referenceShelf.left, screen.width - referenceShelf.right) - 2f * density).coerceAtLeast(0f)
     val clearance = PlateClearance(tileClearance.horizontal * sourceScale, tileClearance.vertical * sourceScale)
-    val outsets = artwork?.takeIf { it.frameAspect > 0f }?.frameOutsets(sourceShelf.width, clearance)
+    val outsets = outline.outsets(sourceShelf.width, clearance)
     val side = outsets?.side ?: if (artwork == null) 0f else minOf(ArtworkSide.value * density, available) * sourceScale
     val topLimit = if (artwork?.compactRim == true) 7f else 27f
     val bottomLimit = if (artwork?.compactRim == true) 8f else 16f
@@ -76,7 +80,7 @@ internal fun ArtworkPlate(
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && it.config == Bitmap.Config.HARDWARE
             }?.let { PlateSample(it, screen, sourceShelf) }
             val image = if (artwork == null) {
-                bakeContourFill(resources, outline, material, sourceShelf, density * sourceScale, sample)
+                bakeContourFill(resources, outline, material, sourceShelf, density * sourceScale, sample, outsets)
             } else {
                 bakePlateArtwork(resources, artwork, material, sourceShelf, clearance, side, top, bottom, sample)
             }
@@ -123,6 +127,17 @@ private data class PlateRaster(
 internal data class PlateClearance(val horizontal: Float, val vertical: Float)
 
 internal data class PlateOutsets(val side: Float, val top: Float, val bottom: Float)
+
+internal fun PlateOutline.outsets(width: Float, gap: PlateClearance): PlateOutsets? {
+    if (isStudio) {
+        // A fixed proportion outside the largest focused tile, including at negative clearances.
+        val opening = width - 2f * gap.horizontal
+        val rim = opening * .011f - gap.vertical
+        val side = opening * (if (illustrated) .078f else .052f)
+        return PlateOutsets(side - gap.horizontal, rim, rim)
+    }
+    return artwork?.takeIf { it.frameAspect > 0f }?.frameOutsets(width, gap)
+}
 
 /** Match the atlas opening to the focused row. Only the middle band grows for app names. */
 internal fun PlateArtwork.frameOutsets(shelfWidth: Float, clearance: PlateClearance): PlateOutsets {
@@ -172,7 +187,18 @@ internal fun bakePlateArtwork(
         }
     }
 
-    drawAtlasBand(band)
+    // Prism's cut-out has straight seams in both crossings. Follow the inner glass ribbon
+    // instead, mapping its curved ends in the non-stretching part of the nine-slice.
+    val loop = if (artwork.drawable == R.drawable.plate_frame_prism_loop) {
+        val left = xTarget[1] * .884f
+        val topEdge = yTarget[1] * .79f
+        val bottomEdge = h - (h - yTarget[2]) * .79f
+        Path().apply {
+            addRoundRect(left, topEdge, w - left, bottomEdge,
+                (xTarget[1] - left) * 2.1f, yTarget[1] * 1.08f, Path.Direction.CW)
+        }
+    } else null
+    if (loop != null) canvas.drawPath(loop, paint) else drawAtlasBand(band)
     val body = RectF(side * scale, top * scale, (side + shelf.width) * scale, (top + shelf.height) * scale)
     paintPlateFill(canvas, resources, RectF(0f, 0f, w.toFloat(), h.toFloat()), body, material, sample)
 
@@ -192,19 +218,42 @@ internal fun bakePlateArtwork(
     }
     canvas.save()
     canvas.clipPath(detailArea)
+    if (loop != null) {
+        canvas.save()
+        @Suppress("DEPRECATION")
+        canvas.clipPath(loop, android.graphics.Region.Op.DIFFERENCE)
+    }
     drawAtlasBand(0)
+    if (loop != null) {
+        canvas.restore()
+        paint.style = Paint.Style.STROKE
+        paint.shader = LinearGradient(0f, 0f, w.toFloat(), 0f,
+            intArrayOf(0xFF5CF0FF.toInt(), 0xFF8CBAFF.toInt(), 0xFFBA8CFF.toInt(), 0xFFFF92DB.toInt()),
+            null, Shader.TileMode.CLAMP)
+        paint.strokeWidth = maxOf(w * .0022f, 1f)
+        canvas.drawPath(loop, paint)
+        paint.shader = null
+        paint.color = 0xAAFFFFFF.toInt()
+        paint.strokeWidth = maxOf(.6f, w * .00065f)
+        canvas.drawPath(loop, paint)
+    }
     canvas.restore()
     art.recycle()
     out.prepareToDraw()
     return out.asImageBitmap()
 }
 
-private fun bakeContourFill(
+internal fun bakeContourFill(
     resources: Resources, outline: PlateOutline, material: PlateMaterial, shelf: Rect, density: Float, sample: PlateSample?,
+    outsets: PlateOutsets? = null,
 ): ImageBitmap {
-    val scale = minOf(1f, 1440f / shelf.width, 512f / shelf.height)
-    val w = (shelf.width * scale).roundToInt().coerceAtLeast(1)
-    val h = (shelf.height * scale).roundToInt().coerceAtLeast(1)
+    val side = outsets?.side ?: 0f
+    val top = outsets?.top ?: 0f
+    val width = shelf.width + 2 * side
+    val height = shelf.height + top + (outsets?.bottom ?: 0f)
+    val scale = minOf(1f, (if (outsets == null) 1440f else 1920f) / width, 512f / height)
+    val w = (width * scale).roundToInt().coerceAtLeast(1)
+    val h = (height * scale).roundToInt().coerceAtLeast(1)
     val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     val bounds = RectF(0f, 0f, w.toFloat(), h.toFloat())
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
@@ -214,7 +263,9 @@ private fun bakeContourFill(
         val corner = 9f * density * scale
         canvas.drawRoundRect(bounds, corner, corner, paint)
     }
-    paintPlateFill(canvas, resources, bounds, bounds, material, sample)
+    val body = if (outsets == null) bounds else RectF(side * scale, top * scale,
+        (side + shelf.width) * scale, (top + shelf.height) * scale)
+    paintPlateFill(canvas, resources, bounds, body, material, sample)
     rim?.draw(canvas)
     out.prepareToDraw()
     return out.asImageBitmap()

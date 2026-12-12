@@ -73,6 +73,12 @@ internal fun paintPlateFill(
     canvas.drawRect(surface, paint)
 
     when (material) {
+        PlateMaterial.Tide, PlateMaterial.Sunstone, PlateMaterial.Hoarfrost, PlateMaterial.Tea,
+        PlateMaterial.Horizon, PlateMaterial.Chart, PlateMaterial.Glasswork, PlateMaterial.Vermilion,
+        PlateMaterial.Grooves, PlateMaterial.Lilac -> drawIllustratedFinish(canvas, surface, material)
+        PlateMaterial.BlueIce, PlateMaterial.Lacquer, PlateMaterial.MistJade,
+        PlateMaterial.RoseSatin, PlateMaterial.Nebula, PlateMaterial.Carbon ->
+            drawStudioFinish(canvas, surface, material)
         PlateMaterial.PrismGlass, PlateMaterial.EmberGold, PlateMaterial.AbyssBlue,
         PlateMaterial.PetalSilk, PlateMaterial.EclipseGold, PlateMaterial.PeacockJade ->
             drawGlassLight(canvas, body, material, paint)

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_undo">Соңғы жылжытуды болдырмау</string>
+    <string name="quick_long">Мәзірді ұзақ басу: %1$s</string>
+    <string name="quick_double">Мәзірді екі рет басу: %1$s</string>
+    <string name="quick_recent">Соңғы қолданбалар</string>
+    <string name="quick_empty">Соңғы қолданбалар жоқ</string>
+    <string name="quick_off">Өшірулі</string>
+    <string name="quick_panel">Жылдам әрекеттер</string>
+    <string name="quick_control_center">Басқару орталығы</string>
+</resources>

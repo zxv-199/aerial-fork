@@ -39,7 +39,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
@@ -70,7 +69,6 @@ import app.orchard.tv.ui.home.AerialStart
 import app.orchard.tv.ui.home.LiveFilm
 import app.orchard.tv.ui.home.saverCarriesWallpaper
 import app.orchard.tv.ui.theme.LocalReducedMotion
-import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.home.TileFaces
 import app.orchard.tv.ui.theme.FontWarmup
 import app.orchard.tv.ui.theme.canvasDensity
@@ -334,12 +332,6 @@ class MainActivity : ComponentActivity() {
                 density = canvasDensity(resources.displayMetrics),
                 fontScale = LocalDensity.current.fontScale,
             )
-            val accentTheme = AerialSettings.accentTheme
-            val surfaceStyle = AerialSettings.surfaceStyle
-            SideEffect {
-                Palette.applyPanelSkin(surfaceStyle)
-                Palette.applyAccent(accentTheme)
-            }
             CompositionLocalProvider(LocalReducedMotion provides reducedMotion, LocalDensity provides canvas) {
                 HomeScreen(
                     vm = vm,
@@ -883,6 +875,7 @@ class MainActivity : ComponentActivity() {
     private var openedAppAt = Long.MIN_VALUE / 2
 
     private fun restartIdleTimer() {
+        vm.immersive = false
         vm.lastInputAt = SystemClock.uptimeMillis()
         idleHandler.removeCallbacks(showScreensaver)
         idleHandler.removeCallbacks(prepareScreensaver)
@@ -974,7 +967,11 @@ class MainActivity : ComponentActivity() {
             volumeAtLift = volumeNow()
         }
         if (keysLogged++ < 200) DiagLog.i("key ${KeyEvent.keyCodeToString(event.keyCode)} ${if (event.action == KeyEvent.ACTION_DOWN) "down" else "up"} #${event.repeatCount} at ${event.eventTime}, view focused ${currentFocus != null}")
+        val wakeHome = vm.immersive && event.action == KeyEvent.ACTION_DOWN && event.keyCode in setOf(
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BACK,
+        )
         restartIdleTimer()
+        if (wakeHome) swallowKeyUp = event.keyCode
         // A lift whose press never reached Aerial: Coocaa C10's hotkey service takes the press of
         // its focus and settings keys and lets only the lift through (issue #915, the reporter's
         // WindowManager log). In the screensaver that lift ends it as a press would.
@@ -1011,11 +1008,12 @@ class MainActivity : ComponentActivity() {
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (locked) return super.dispatchTouchEvent(event)
+        val immersive = vm.immersive
         restartIdleTimer()
         // As with keys: the touch that ends the screensaver only ends it, through to the lift.
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            swallowTouch = vm.screensaverVisible
-            if (swallowTouch) hideScreensaver()
+            swallowTouch = vm.screensaverVisible || immersive
+            if (vm.screensaverVisible) hideScreensaver()
         }
         if (swallowTouch) {
             if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) swallowTouch = false
@@ -1272,6 +1270,7 @@ class MainActivity : ComponentActivity() {
             if (app.source != null) allowInputThroughHome(app.launchIntent())
             if (HisenseSources.open(this, app.launchIntent())) return
             startActivity(settingsLaunchIntent(this, app.launchIntent()), options)
+            vm.recordAppLaunch(app.key)
         } catch (e: Exception) {
             // XGIMI (GMUI): nothing answers the passthrough intent a source tile carries, so the tile
             // opens the source page of its settings service instead (issue #241).

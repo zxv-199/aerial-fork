@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_undo">Скасувати переміщення</string>
+    <string name="quick_long">Утримання меню: %1$s</string>
+    <string name="quick_double">Подвійне натискання меню: %1$s</string>
+    <string name="quick_recent">Нещодавні програми</string>
+    <string name="quick_empty">Немає нещодавніх програм</string>
+    <string name="quick_off">Вимкнено</string>
+    <string name="quick_panel">Швидкі дії</string>
+    <string name="quick_control_center">Центр керування</string>
+</resources>

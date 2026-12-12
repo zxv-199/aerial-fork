@@ -44,7 +44,7 @@ internal object HisenseLaserPanel {
     @Volatile
     private var cached: Any? = null
 
-    private fun pictureManager(context: Context): Any? {
+    internal fun pictureManager(context: Context): Any? {
         cached?.let { return it }
         synchronized(this) {
             cached?.let { return it }
@@ -68,6 +68,8 @@ internal object HisenseLaserPanel {
      * set taken for one without a laser level would keep no slider all day.
      */
     private fun rawLevel(context: Context): Int? {
+        // The LCD firmware also exposes the laser method. A low LCD value is not a laser level.
+        if (DeviceProfile.hisenseLcd) return null
         val pm = pictureManager(context) ?: return null
         // The laser light path's own call: present on laser sets, absent on the others.
         if (method(pm, "getLaserOverLapOrCL0Mode") == null) return null

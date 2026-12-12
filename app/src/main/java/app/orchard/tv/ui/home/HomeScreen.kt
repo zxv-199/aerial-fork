@@ -10,7 +10,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -36,7 +35,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -54,9 +52,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -77,14 +73,19 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import app.orchard.tv.CcPage
 import app.orchard.tv.ControlCenterFocus
+import app.orchard.tv.settings.SofaSettings
+import app.orchard.tv.settings.QuickGestureDetector
+import app.orchard.tv.settings.QuickAction
 import app.orchard.tv.apps.SourceLooks
 import app.orchard.tv.HomeViewModel
 import app.orchard.tv.Overlay
 import app.orchard.tv.WallpaperFocus
 import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.LookStudioState
 import app.orchard.tv.settings.PlateOutline
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.guard.KidsWatch
@@ -96,8 +97,6 @@ import app.orchard.tv.wallpaper.ScreensaverMode
 import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.ui.components.UhdCanvas
 import app.orchard.tv.ui.components.liquidGlass
-import app.orchard.tv.ui.components.rememberGlassSource
-import com.kyant.backdrop.backdrops.layerBackdrop
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Type
@@ -169,14 +168,13 @@ internal fun restTileWidth(screenW: Dp, columns: Int): Dp = (screenW - GridMargi
 /** Grid geometry for the screen at hand. On a 1080p TV this is a 960×540 dp canvas. */
 internal class GridMetrics(
     private val screenW: Dp, val screenH: Dp, val columns: Int, plateNames: Boolean, peek: Boolean,
-    largeClock: Boolean, topApps: Int, outline: PlateOutline,
+    largeClock: Boolean, topApps: Int, outline: PlateOutline, selectedName: Boolean = false,
 ) {
     val margin = GridMargin
     val gap = gridGap(columns)
     val tileW = restTileWidth(screenW, columns)
     val tileH = tileW * 9f / 16f
     val pitchX = tileW + gap
-    val pitchY = tileH + 50.dp
 
     // The centred wide shelf removes one grid pitch, split between both ends.
     private val rowFull = screenW - GridMargin * 2
@@ -192,6 +190,8 @@ internal class GridMetrics(
 
     // Size all rows against the tighter pitch, including the folder and grid transitions.
     val iconMax = minOf(tileIconLimit(shelfTileW, shelfGap), tileIconLimit(tileW, gap))
+    private val gridOverhang = tileH * ((tileRingScale(tileW, gap, iconMax) + iconMax / 100f - 2f) / 2)
+    val pitchY = tileH + maxOf(50.dp, gridOverhang + 40.dp)
     private val ringScale = tileRingScale(shelfTileW, shelfGap, iconMax)
     val clearanceH = shelfPadH + shelfTileW / 2 - (shelfTileW / 2 + FocusFrameOutset) * ringScale
     val clearanceV = shelfPadV + shelfTileH / 2 - (shelfTileH / 2 + FocusFrameOutset) * ringScale
@@ -237,9 +237,21 @@ internal class GridMetrics(
     // must fit between the clock, the edge of the panel and the next row's preview.
     private val plateWidth = shelfPlate.right - shelfPlate.left
     private val plateHeight = shelfPlate.bottom - shelfPlate.top
-    private val frame = outline.artwork?.takeIf { it.frameAspect > 0f }
-    private val outsets = frame?.frameOutsets(plateWidth.value, PlateClearance(clearanceH.value, clearanceV.value))
-    private val bottomLimit = if (outsets != null) screenH - PlateMarginBottom else shelfPlate.bottom
+    private val outsets = outline.outsets(plateWidth.value, PlateClearance(clearanceH.value, clearanceV.value))
+    // The next row peeks by 12 dp and its enlarged icons can extend above their slots.
+    val captionTop = screenH - (if (peek) 28.dp else 8.dp) - ShelfCaptionHeight
+    private val bottomLimit = when {
+        selectedName -> captionTop - 4.dp
+        outsets != null -> screenH - PlateMarginBottom
+        else -> shelfPlate.bottom
+    }
+    val bottomRoom = outsets?.bottom?.dp ?: when {
+        !selectedName -> 0.dp
+        outline == PlateOutline.CrystalWings -> 7.dp
+        outline.artwork?.compactRim == true -> 8.dp
+        outline.artwork != null -> 16.dp
+        else -> 0.dp
+    }
     private val sideRoom = when {
         outsets != null -> outsets.side.dp
         outline.artwork != null -> ArtworkSide
@@ -254,7 +266,7 @@ internal class GridMetrics(
     private val topLimit = if (largeClock) LargeClockTop + LargeClockHeight else RowAboveTop
     private val fit = minOf(
         (screenW - 20.dp) / (plateWidth + sideRoom * 2),
-        (bottomLimit - topLimit) / (plateHeight + topRoom + (outsets?.bottom?.dp ?: 0.dp)),
+        (bottomLimit - topLimit) / (plateHeight + topRoom + bottomRoom),
     )
     // Keep the original reference size and four percent of headroom on height-limited frames.
     private val baseline = minOf(plateWidth / (plateWidth + (outsets?.side?.dp ?: 0.dp) * 2), fit / 1.04f)
@@ -263,7 +275,7 @@ internal class GridMetrics(
 
     fun shelfZoom(percent: Int): ShelfZoom {
         val scale = baseline * percent.coerceIn(AerialSettings.SHELF_SIZE_MIN, shelfMax) / AerialSettings.DEFAULT_SCALE_PERCENT
-        val bottom = bottomLimit - (outsets?.bottom?.dp ?: 0.dp) * scale
+        val bottom = bottomLimit - bottomRoom * scale
         return ShelfZoom(scale, DpOffset(screenW / 2, shelfPlate.bottom), DpOffset(0.dp, bottom - shelfPlate.bottom))
     }
 
@@ -280,6 +292,12 @@ internal class GridMetrics(
         shelfStartX + (shelfTileW + shelfGap) * (index % columns),
         topRowY + (tileH - shelfTileH) / 2,
     )
+
+    /** The shelf is narrower than the grid. Match columns even while the two widths animate. */
+    fun nextRowIndex(index: Int, count: Int): Int? {
+        val start = (index / columns + 1) * columns
+        return if (start >= count) null else minOf(index + columns, count - 1)
+    }
 
     fun scrollFor(row: Int, rows: Int): Dp {
         if (row <= 0) return 0.dp
@@ -302,7 +320,7 @@ internal class ShelfZoom(val scale: Float, private val anchor: DpOffset, private
     fun y(y: Dp) = lerp(anchor.y, y, scale) + shift.y
 }
 
-/** Only shelf tiles need new dimensions while the shelf changes width. */
+/** Measure only the end states. Interpolate centers and the uniform 16:9 scale on the layer. */
 @Composable
 private fun GridTileSlot(
     metrics: GridMetrics,
@@ -310,27 +328,36 @@ private fun GridTileSlot(
     inGrid: Boolean,
     zoom: ShelfZoom,
     shelfFraction: () -> Float,
-    content: @Composable (Dp, Dp, Dp, Float, () -> IntOffset) -> Unit,
+    saverFade: () -> Float,
+    content: @Composable (Dp, Dp, Dp, Float, Modifier) -> Unit,
 ) {
-    val density = LocalDensity.current
     if (index < metrics.columns) {
-        val k = shelfFraction()
+        val atShelf by remember(shelfFraction) { derivedStateOf { shelfFraction() <= 0f } }
         val shelf = metrics.shelfSlot(index)
         val grid = metrics.slot(index, onTop = false)
-        val width = lerp(metrics.shelfTileW, metrics.tileW, k)
-        val height = lerp(metrics.shelfTileH, metrics.tileH, k)
-        val x = lerp(zoom.x(shelf.x + metrics.shelfTileW / 2), grid.x + metrics.tileW / 2, k) - width / 2
-        val y = lerp(zoom.y(shelf.y + metrics.shelfTileH / 2), grid.y + metrics.tileH / 2, k) - height / 2
-        val scale = lerp(metrics.shelfTileW * zoom.scale, metrics.tileW, k) / width
-        val at = with(density) {
-            IntOffset(x.roundToPx(), y.roundToPx())
-        }
-        content(width, height, lerp(metrics.shelfGap, metrics.gap, k), scale) { at }
+        val width = if (atShelf) metrics.shelfTileW else metrics.tileW
+        val height = if (atShelf) metrics.shelfTileH else metrics.tileH
+        val gap = if (atShelf) metrics.shelfGap else metrics.gap
+        val startX = zoom.x(shelf.x + metrics.shelfTileW / 2)
+        val startY = zoom.y(shelf.y + metrics.shelfTileH / 2)
+        val endX = grid.x + metrics.tileW / 2
+        val endY = grid.y + metrics.tileH / 2
+        val startScale = metrics.shelfTileW * zoom.scale / metrics.tileW
+        content(width, height, gap, if (atShelf) zoom.scale else 1f, Modifier.graphicsLayer {
+            val k = shelfFraction()
+            val scale = if (atShelf) 1f else startScale + (1f - startScale) * k
+            scaleX = scale
+            scaleY = scale
+            translationX = (lerp(startX, endX, k) - width / 2).roundToPx().toFloat()
+            translationY = (lerp(startY, endY, k) - height / 2 + 18.dp * saverFade()).roundToPx().toFloat()
+        })
     } else {
         val slot = metrics.slot(index, onTop = !inGrid)
-        val target = with(density) { IntOffset(slot.x.roundToPx(), slot.y.roundToPx()) }
+        val target = with(LocalDensity.current) { IntOffset(slot.x.roundToPx(), slot.y.roundToPx()) }
         val at = animateIntOffsetAsState(target, spring(dampingRatio = 1f, stiffness = 190f), label = "slot")
-        content(metrics.tileW, metrics.tileH, metrics.gap, 1f) { at.value }
+        content(metrics.tileW, metrics.tileH, metrics.gap, 1f, Modifier.offset {
+            at.value + IntOffset(0, (saverFade() * 18.dp.toPx()).roundToInt())
+        })
     }
 }
 
@@ -362,6 +389,12 @@ fun HomeScreen(
     val reduced = LocalReducedMotion.current
     val density = LocalDensity.current
     val now by rememberNow()
+    val skin = SofaSettings.panelSkin(now.hour, AerialSettings.surfaceStyle)
+    val accent = AerialSettings.accentTheme
+    LaunchedEffect(skin, accent) {
+        Palette.applyPanelSkin(skin)
+        Palette.applyAccent(accent)
+    }
     val scope = rememberCoroutineScope()
 
     val requesters = remember { HashMap<String, FocusRequester>() }
@@ -381,12 +414,40 @@ fun HomeScreen(
     var indexAfterOverlay by remember { mutableStateOf(0) }
     var pillFocused by remember { mutableStateOf(false) }
     var lastFocusedIndex by remember { mutableStateOf(0) }
-    val focusedIndex = apps.indexOfFirst { it.key == focusedKey }
+    // A horizontal key changes two tiles and the caption, not the whole wallpaper and grid.
+    val focusedIndex by remember(apps) { derivedStateOf { apps.indexOfFirst { it.key == focusedKey } } }
     val columns = AerialSettings.homeColumns
-    val focusedRow = if (pillFocused || focusedIndex < 0) 0 else focusedIndex / columns
+    val focusedRow by remember(apps, columns) {
+        derivedStateOf { if (pillFocused || focusedIndex < 0) 0 else focusedIndex / columns }
+    }
     // Kids mode's lock covers Home: nothing under it takes focus.
     val kidsLock = if (Restricted.active) Restricted.lock else null
     val gridEnabled = overlay == Overlay.None && kidsLock == null
+    val normalHome = gridEnabled && !Restricted.active && moving == null && vm.resumed &&
+        !vm.screenOff && !vm.screensaverVisible
+    val menuGesture = remember(appContext, vm) {
+        QuickGestureDetector(appContext, onSingle = {
+            if (vm.overlay != Overlay.None || Restricted.active || !vm.resumed) return@QuickGestureDetector
+            val key = focusedKey
+            if (pillFocused || key == null) vm.overlay = Overlay.ControlCenter()
+            else if (!vm.noteHomeLocked()) {
+                focusAfterOverlay = key
+                indexAfterOverlay = vm.apps.indexOfFirst { it.key == key }.coerceAtLeast(0)
+                vm.overlay = Overlay.AppMenu(key, Rect.Zero)
+            }
+        }, onAction = { action ->
+            if (vm.overlay == Overlay.None && !Restricted.active && vm.resumed) {
+                when (action) {
+                    QuickAction.None -> Unit
+                    QuickAction.ControlCenter -> vm.overlay = Overlay.ControlCenter()
+                    QuickAction.QuickPanel -> vm.overlay = Overlay.ControlCenter(CcPage.Quick)
+                }
+            }
+        })
+    }
+    DisposableEffect(normalHome, pillFocused, menuGesture) {
+        onDispose { menuGesture.cancel() }
+    }
 
     // The aerial wallpaper's film, and how far it shows through.
     val filmCover = remember { Animatable(0f) }
@@ -622,6 +683,9 @@ fun HomeScreen(
                 // Back leaves it to BackHandler, which needs to know the grid was dragged
                 // (gesture navigation sends Back as a key too).
                 if (e.nativeKeyEvent.keyCode != NativeKeyEvent.KEYCODE_BACK) dragged = false
+                if (normalHome && menuGesture.onKeyEvent(e.nativeKeyEvent)) return@onPreviewKeyEvent true
+                if (e.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_MENU && e.nativeKeyEvent.repeatCount > 0)
+                    return@onPreviewKeyEvent true
                 // Moving takes the remote here rather than on the moving tile: the tile does not
                 // always get focus back when the menu closes, and focus then landed on the first
                 // tile, which moved focus instead of the app (#58).
@@ -688,9 +752,11 @@ fun HomeScreen(
         val plateNames = AerialSettings.showAppNames && AerialSettings.showAllNames
         val peek = AerialSettings.peekNextRow
         val largeClock = AerialSettings.largeClock
-        val outline = AerialSettings.plateBorder
-        val metrics = remember(maxWidth, maxHeight, columns, plateNames, peek, largeClock, apps.size, outline) {
-            GridMetrics(maxWidth, maxHeight, columns, plateNames, peek, largeClock, apps.size, outline)
+        val preview = LookStudioState.preview
+        val outline = preview?.outline ?: AerialSettings.plateBorder
+        val selectedName = AerialSettings.showAppNames && !plateNames
+        val metrics = remember(maxWidth, maxHeight, columns, plateNames, peek, largeClock, apps.size, outline, selectedName) {
+            GridMetrics(maxWidth, maxHeight, columns, plateNames, peek, largeClock, apps.size, outline, selectedName)
         }
         val iconSize = AerialSettings.iconSizePercent.coerceAtMost(metrics.iconMax)
         val shelfSize = AerialSettings.shelfSizePercent.coerceAtMost(metrics.shelfMax)
@@ -729,9 +795,11 @@ fun HomeScreen(
         LaunchedEffect(target, dragged) {
             if (dragged) return@LaunchedEffect
             if (reduced) scroll.snapTo(target)
-            // Keep 0.61's responsive, critically damped travel and velocity-preserving retargeting.
-            // Only the resize mapping is softened: slower scrolling would draw more frames, not glide better.
-            else scroll.animateTo(target, spring(dampingRatio = 1f, stiffness = 150f))
+            // Retarget from the current velocity. Held arrows catch up faster across several rows.
+            else {
+                val longJump = abs(target - scroll.value) > with(density) { metrics.pitchY.toPx() } * 2f
+                scroll.animateTo(target, spring(dampingRatio = 1f, stiffness = if (longJump) 315f else 240f))
+            }
         }
         LaunchedEffect(inGrid, target, dragged, apps, metrics, density, gridEnabled, AerialSettings.iconStyle) {
             if (!inGrid || dragged || !gridEnabled) return@LaunchedEffect
@@ -779,6 +847,15 @@ fun HomeScreen(
         val openFolder = (overlay as? Overlay.Folder)?.id ?: (overlay as? Overlay.AppMenu)?.inFolder
         val folderOpen = overlay is Overlay.HiddenApps || openFolder != null
         val ccOpen = overlay is Overlay.ControlCenter
+        val ccPage = (overlay as? Overlay.ControlCenter)?.page
+        val livePreview = ccPage?.livePreview == true
+        val cacheHome = ccOpen && !livePreview
+        ImmersiveTimer(vm, normalHome && !inGrid && !pastShelf && !pillFocused && !dragged)
+        val foreground by animateFloatAsState(
+            if (vm.immersive) 0f else 1f,
+            tween(if (reduced) 0 else if (vm.immersive) 550 else 140, easing = Motion.EaseOut),
+            label = "wallpaper-only",
+        )
         val wallpaperOpen = overlay is Overlay.Wallpaper
         var sheetWarm by remember { mutableStateOf(false) }
         // Folders open on Home frosted, as on tvOS; Control Center keeps Home sharp, dimmed.
@@ -789,7 +866,7 @@ fun HomeScreen(
         val backdropVeil by animateFloatAsState(
             // One continuous veil for Control Center and Personalize. Keeping the target unchanged
             // during their hand-off avoids the old veil-out / new veil-in flash.
-            if (ccOpen || wallpaperOpen) 1f else 0f,
+            when { livePreview -> 0f; wallpaperOpen -> 1f; ccOpen -> .52f; else -> 0f },
             tween(320, easing = Motion.EaseOut), label = "backdrop-veil",
         )
         // With Control Center open, Home is still: once the panel is in, a picture of it stands in
@@ -801,22 +878,21 @@ fun HomeScreen(
         // issue #466: the reporter rebuilt the same steps in a small app and got the same 16 frames).
         val homeLayer = rememberGraphicsLayer()
         var homeShot by remember { mutableStateOf<ImageBitmap?>(null) }
-        LaunchedEffect(ccOpen, wallpaperOpen, iconSize, shelfSize) {
+        LaunchedEffect(cacheHome, iconSize, shelfSize, vm.resumed, vm.screensaverVisible) {
             // The snapshot is a Control Center optimisation only. Personalize must show live Home:
             // keeping its old pixels after the hand-off made colours, plate shapes and materials
             // look as if they applied only after closing the sheet. Clearing it here keeps the
             // Control Center fast while every Personalize choice recomposes the real Home at once.
             // Refresh the cached view after resizing an app icon from the panel.
             homeShot = null
-            if (!ccOpen || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return@LaunchedEffect
+            if (!cacheHome || !vm.resumed || vm.screensaverVisible || Build.VERSION.SDK_INT < Build.VERSION_CODES.N)
+                return@LaunchedEffect
             delay(HOME_SHOT_AFTER_MS)
             while (true) {
                 homeShot = runCatching { homeLayer.toImageBitmap() }.getOrNull()
                 delay(HOME_SHOT_EVERY_MS)
             }
         }
-
-        val ambientApp = apps.getOrNull(focusedIndex) ?: apps.firstOrNull()
 
         val dragState = rememberDraggableState { delta ->
             dragged = true
@@ -893,11 +969,11 @@ fun HomeScreen(
                 .graphicsLayer {
                     // Under the frost once it is whole, Home is not drawn at all: on MFTR0 the
                     // picture, plate and tiles cost the GPU as much again as the panel over them.
-                    alpha = if (backdropFrost > 0.999f || homeShot != null) 0f else 1f
+                    alpha = if (backdropFrost > 0.999f || (cacheHome && homeShot != null)) 0f else 1f
                 }
                 // Recorded while Control Center is open, for the picture that stands in for Home.
                 .drawWithContent {
-                    if (ccOpen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    if (cacheHome && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                         homeLayer.record { this@drawWithContent.drawContent() }
                         drawLayer(homeLayer)
                     } else drawContent()
@@ -928,7 +1004,7 @@ fun HomeScreen(
             val clipGlass = Wallpapers.clipGlass?.takeIf { it.first == clip }?.second
             HomeBackground(
                 // The chosen wallpaper; in "Follow App" mode, light from the focused app.
-                backdrop = Wallpapers.backdrop ?: ambientApp?.art?.backdrop,
+                backdrop = Wallpapers.backdrop ?: (apps.getOrNull(focusedIndex) ?: apps.firstOrNull())?.art?.backdrop,
                 frosted = Wallpapers.frosted.takeIf { Wallpapers.backdrop != null },
                 plate = plate,
                 referencePlate = referencePlate,
@@ -943,6 +1019,7 @@ fun HomeScreen(
                 // (Wallpapers.keepsMoving) it was still shaded here, a full-screen draw each frame
                 // (Xiaomi MiTV-MFTR0: GPU 9.8 -> 6.9 ms a frame moving focus over the film).
                 shadeMoving = sourceInput != null,
+                foreground = { foreground },
                 filmStopped = { filmStopped },
                 toSaver = { toSaver.value },
                 filmGlass = (Wallpapers.filmFrost ?: Wallpapers.frosted).takeIf { Wallpapers.moves() && Wallpapers.backdrop != null },
@@ -960,20 +1037,34 @@ fun HomeScreen(
             // Before Android 7 there is no picture of Home under Control Center (issue #466), so the
             // GPU draws every tile again under the panel each frame. Lite there once let the clock and
             // tiles fade out under the veil; Home looked gone behind the panel (issue #823), so they stay.
-            // v12-1: back to one frame per tile, each drawn by the tile itself (the single sliding
-            // sheet in FocusRing.kt is parked, not deleted). No state is provided, so every tile
-            // takes its own drawing path again.
-            val focusRing: FocusRingState? = null
+            val previewing = preview != null
+            val activeIndex = remember(apps, previewing, gridEnabled) {
+                derivedStateOf {
+                    when {
+                        previewing -> focusedIndex.coerceAtLeast(0)
+                        gridEnabled && !pillFocused -> focusedIndex
+                        else -> -1
+                    }
+                }
+            }
+            val travel = rememberShelfTravel(activeIndex, columns, reduced || moving != null)
+            val animateFocus = vm.resumed && !vm.immersive && !vm.screenOff && !vm.screensaverVisible
             Box(
                 Modifier
                     .fillMaxSize()
                     // Scroll the recorded grid as a unit. The coordinate transform still
                     // follows the tiles for focus search, touch, and launch bounds.
-                    .graphicsLayer { translationY = -scroll.value.roundToInt().toFloat() },
+                    .graphicsLayer {
+                        translationY = -scroll.value.roundToInt().toFloat()
+                        alpha = foreground
+                    },
             ) {
-                CompositionLocalProvider(LocalFocusRingState provides focusRing) {
-                // Parked with the sheet: nothing above the tiles while no state is provided.
-                focusRing?.let { FocusRingLayer(it, Modifier.fillMaxSize()) }
+                ShelfAccent(
+                    metrics, shelfZoom, activeIndex, travel,
+                    label = { column -> apps.getOrNull(column)?.label?.takeIf { selectedName } },
+                    accent = preview?.focusAccent ?: AerialSettings.focusAccent,
+                    opacity = { (1f - gridOpacity) * (1f - toSaver.value) },
+                )
                 val clockRight = AerialSettings.clockRight
                 // The large clock stands over the top row; the small one is the time and weather in
                 // one line, top left or beside the pill, so the wallpaper keeps the screen.
@@ -999,15 +1090,19 @@ fun HomeScreen(
                     )
                 }
 
+                val focusCache = remember { TileFocusCache() }
                 val hiddenFrom = if (peek) Int.MAX_VALUE else columns
                 apps.forEachIndexed { index, app ->
                     key(app.key) {
-                        GridTileSlot(metrics, index, inGrid, shelfZoom, { shelfK }) { tileW, tileH, tileGap, tileScale, placeTile ->
+                        val saverFade = { ((toSaver.value - 0.05f * (index % columns)) / 0.6f).coerceIn(0f, 1f) }
+                        GridTileSlot(metrics, index, inGrid, shelfZoom, { shelfK }, saverFade) { tileW, tileH, tileGap, tileScale, placement ->
+                            val activeTile by remember(index, activeIndex) {
+                                derivedStateOf { activeIndex.value == index }
+                            }
                             val row = index / columns
                             val drawTile by remember(nearbyRows, row) {
                                 derivedStateOf { row in nearbyRows.value }
                             }
-                            val saverFade = { ((toSaver.value - 0.05f * (index % columns)) / 0.6f).coerceIn(0f, 1f) }
                             AppTile(
                                 app = app,
                                 width = tileW,
@@ -1015,12 +1110,17 @@ fun HomeScreen(
                                 gap = tileGap,
                                 shelfScale = tileScale,
                                 iconPercent = iconSize,
+                                shelfTravel = if (activeTile && row == 0) travel else null,
+                                previewFocus = previewing && activeTile,
+                                animateFocus = animateFocus && activeTile,
+                                focusCache = focusCache,
                                 focusRequester = requester(app.key),
                                 enabled = gridEnabled,
                                 moving = moving == app.key,
                                 drawTile = drawTile || moving != null,
                                 opacity = { 1f - saverFade() },
                                 onFocused = {
+                                    if (focusedKey != app.key) menuGesture.cancel()
                                     focusedKey = app.key
                                     lastFocusedIndex = index
                                     pillFocused = false
@@ -1055,10 +1155,13 @@ fun HomeScreen(
                                 },
                                 modifier = Modifier
                                     .diagLayer("tiles")
-                                    .offset {
-                                        val sink = (saverFade() * 18.dp.toPx()).roundToInt()
-                                        placeTile() + IntOffset(0, sink)
+                                    .zIndex(if (activeTile) 1f else 0f)
+                                    .focusProperties {
+                                        if (index >= columns) up = requester(apps[index - columns].key)
+                                        down = metrics.nextRowIndex(index, apps.size)
+                                            ?.let { requester(apps[it].key) } ?: FocusRequester.Cancel
                                     }
+                                    .then(placement)
                                     .then(
                                         if (index >= hiddenFrom) Modifier.graphicsLayer {
                                             alpha = gridOpacity
@@ -1072,19 +1175,17 @@ fun HomeScreen(
                                     val end = minOf((index / columns + 1) * columns, apps.size) - 1
                                     if (end > index) requester(apps[end].key) else null
                                 } else null,
-                                // On the glass plate only with every name shown (an earlier build showed
-                                // the focused one alone there, but it sat oddly on the glass).
+                                // The selected-only shelf caption sits below the outer ornament.
                                 showName = AerialSettings.showAppNames && (plate == null || index >= columns || plateNames),
                                 nameOnPlate = plate != null && index < columns,
                             )
                         }
                     }
                 }
-                }
             }
         }
 
-        homeShot?.let { shot -> Canvas(Modifier.fillMaxSize()) { drawImage(shot) } }
+        if (cacheHome) homeShot?.let { shot -> Canvas(Modifier.fillMaxSize()) { drawImage(shot) } }
         // Over a moving film, the veil alone: a picture of the film under it froze the wallpaper
         // for the whole opening beat, which read as the wallpaper stopping (owner, 2026-12-07).
         PanelBackdrop(
@@ -1100,7 +1201,10 @@ fun HomeScreen(
                 .fillMaxWidth()
                 .height(48.dp)
                 .padding(start = metrics.margin, top = 18.dp, end = 32.dp)
-                .graphicsLayer { alpha = if (overlay != Overlay.None) 0f else 1f - (toSaver.value * 2f).coerceIn(0f, 1f) },
+                .graphicsLayer {
+                    alpha = if (overlay != Overlay.None && ccPage != CcPage.Looks) 0f
+                        else foreground * (1f - (toSaver.value * 2f).coerceIn(0f, 1f))
+                },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val smallClock = AerialSettings.clockOn && !AerialSettings.largeClock
@@ -1127,6 +1231,9 @@ fun HomeScreen(
                 }
                 StatusPill(
                     now = now,
+                    active = (gridEnabled || ccPage == CcPage.Looks) && vm.resumed &&
+                        !vm.screenOff && !vm.screensaverVisible && !vm.immersive,
+                    previewing = ccPage == CcPage.Looks,
                     network = vm.network,
                     showTime = !AerialSettings.clockOn || (if (dragged) pastShelf else inGrid),
                     enabled = gridEnabled && moving == null,
@@ -1182,11 +1289,11 @@ fun HomeScreen(
             vm = vm,
             now = now,
             onOpen = { vm.overlay = Overlay.None; onOpen(it) },
+            onLaunch = { vm.overlay = Overlay.None; onLaunch(it, null) },
             onClose = { vm.overlay = Overlay.None },
             warm = ccWarm,
             iconMax = metrics.iconMax,
             shelfMax = metrics.shelfMax,
-            onShelf = !pastShelf,
             focusInputSettings = (overlay as? Overlay.ControlCenter)?.focusInputSettings == true,
             focus = (overlay as? Overlay.ControlCenter)?.focus ?: ControlCenterFocus.Default,
         )
@@ -1321,6 +1428,7 @@ fun HomeScreen(
         )
 
         WallpaperSheet(
+            onStudio = { vm.overlay = Overlay.ControlCenter(CcPage.Looks, focus = ControlCenterFocus.Personalize) },
             visible = overlay is Overlay.Wallpaper,
             focusTarget = (overlay as? Overlay.Wallpaper)?.focus ?: WallpaperFocus.Default,
             warm = sheetWarm,

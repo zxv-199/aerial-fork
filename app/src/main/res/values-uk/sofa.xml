@@ -1,0 +1,35 @@
+<resources>
+    <string name="sofa_ice">Крига</string>
+    <string name="sofa_dark">Обсидіан</string>
+    <string name="sofa_minimal">Мінімум</string>
+    <string name="sofa_auto">Як у меню</string>
+    <string name="sofa_pill">Стиль стану</string>
+    <string name="sofa_try">Стилі</string>
+    <string name="sofa_studio">Примірка стилю</string>
+    <string name="sofa_try_hint">Стрілки для перегляду, OK для вибору, Назад для скасування.</string>
+    <string name="sofa_tools">Нещодавні та швидкі дії</string>
+    <string name="sofa_options">Змінити панель</string>
+    <string name="sofa_settings">Параметри</string>
+    <string name="sofa_system">Параметри ТВ</string>
+    <string name="sofa_slot">Кнопка %1$d</string>
+    <string name="sofa_slot_hint">Ліворуч і праворуч змінюють кнопки</string>
+    <string name="sofa_size_hint">← → Розмір    ↑ ↓ Зміна    OK 100%</string>
+    <string name="sofa_idle">Лише шпалери</string>
+    <string name="sofa_idle_hint">Ховати панель і годинник у спокої. Для повернення натисніть стрілку.</string>
+    <string name="sofa_seconds">%1$d с</string>
+    <string name="sofa_day">День і ніч</string>
+    <string name="sofa_day_hint">Світла з 7:00, темна з 19:00. Вимкніть для ручного вибору.</string>
+    <string name="sofa_free">Вільно %1$d%%</string>
+    <string name="sofa_detail_hint">Частка вільної пам’яті.</string>
+    <string name="sofa_speed">Швидкість мережі</string>
+    <string name="sofa_rate">↓ %1$s/с</string>
+    <string name="sofa_battery">Заряд пристроїв</string>
+    <string name="sofa_battery_hint">Заряд пульта чи геймпада, якщо доступний.</string>
+    <string name="sofa_bat_value">Пульт %1$d%%</string>
+    <string name="sofa_back">Назад</string>
+    <string name="sofa_free_ram">Вільно ОЗП</string>
+    <string name="sofa_ram_delta">ОЗП +%1$s</string>
+    <string name="sofa_cache_delta">Очищено кеш %1$s</string>
+    <string name="sofa_clean_done">Очищення завершено</string>
+    <string name="sofa_clean_failed">Помилка очищення</string>
+</resources>

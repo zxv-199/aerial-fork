@@ -7,7 +7,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalDensity
@@ -23,10 +22,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -43,7 +38,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.CompositionLocalProvider
@@ -60,7 +54,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import app.orchard.tv.ui.components.smoothBackground
 import app.orchard.tv.ui.components.smoothBorder
-import app.orchard.tv.ui.wallpaper.PersonalizationCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -88,7 +81,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.orchard.tv.CcPage
@@ -98,16 +90,16 @@ import app.orchard.tv.HomeViewModel
 import app.orchard.tv.Overlay
 import app.orchard.tv.R
 import app.orchard.tv.apps.SourceLooks
+import app.orchard.tv.apps.AppEntry
+import app.orchard.tv.settings.LookStudioState
+import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
 import app.orchard.tv.ui.home.kidsTimeLine
 import app.orchard.tv.system.HisenseLaserPanel
-import app.orchard.tv.system.Junk
-import app.orchard.tv.system.HomeStatus
-import app.orchard.tv.system.LaunchFallback
-import app.orchard.tv.system.Memory
-import app.orchard.tv.system.NetKind
+import app.orchard.tv.system.HisenseLcdPanel
+import app.orchard.tv.system.DeviceProfile
 import app.orchard.tv.system.SourceKind
 import app.orchard.tv.system.Sounds
 import app.orchard.tv.system.OutputDevice
@@ -116,10 +108,7 @@ import app.orchard.tv.ui.components.LocalControlsFocusable
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
 import app.orchard.tv.ui.components.dismissOnTap
-import app.orchard.tv.ui.components.glassPill
-import app.orchard.tv.ui.components.liquidGlass
 import app.orchard.tv.ui.home.MenuRow
-import app.orchard.tv.ui.home.VpnBadge
 import app.orchard.tv.ui.home.dateText
 import app.orchard.tv.ui.home.timeText
 import app.orchard.tv.ui.theme.Glyph
@@ -128,7 +117,6 @@ import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.update.ReleaseNotes
-import app.orchard.tv.update.SelfCompile
 import app.orchard.tv.update.Updates
 import app.orchard.tv.wallpaper.PhoneServer
 import java.time.LocalDateTime
@@ -146,22 +134,26 @@ fun ControlCenter(
     iconMax: Int,
     shelfMax: Int,
     onOpen: (android.content.Intent) -> Unit,
+    onLaunch: (AppEntry) -> Unit,
     onClose: () -> Unit,
     /** Draw the closed panel once, nearly transparent, so that its first opening is not its first draw (HomeScreen). */
     warm: Boolean = false,
-    /** Home is on its top row: no tiles under the panel, only the wallpaper (see liquidGlass). */
-    onShelf: Boolean = false,
     focusInputSettings: Boolean = false,
     focus: ControlCenterFocus = ControlCenterFocus.Default,
 ) {
-    BackHandler(enabled = visible) {
+    val reduced = LocalReducedMotion.current
+    fun back() {
+        if (page == CcPage.Looks) LookStudioState.dismiss()
         when (page) {
             CcPage.Main -> onClose()
-            CcPage.Inputs -> vm.overlay = Overlay.ControlCenter(CcPage.Main)
+            CcPage.Looks -> vm.overlay = if (focus == ControlCenterFocus.Personalize) {
+                Overlay.Wallpaper()
+            } else Overlay.ControlCenter(focus = ControlCenterFocus.Looks)
             CcPage.InputSettings -> vm.overlay = Overlay.ControlCenter(CcPage.Inputs, focusInputSettings = true)
-            CcPage.Update, CcPage.Setup -> vm.overlay = Overlay.ControlCenter(CcPage.Main)
+            else -> vm.overlay = Overlay.ControlCenter(focus = page.returnFocus())
         }
     }
+    BackHandler(enabled = visible) { back() }
 
     LaunchedEffect(visible) { if (visible) Updates.checkIfStale(maxAgeMs = Updates.CONTROL_CENTER_MAX_AGE_MS) }
     // Whether Aerial is the default home, read again each time the panel opens. Recreated after a
@@ -181,67 +173,73 @@ fun ControlCenter(
         Box(Modifier.fillMaxSize().dismissOnTap(onClose))
     }
 
-    var warm by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        repeat(4) { withFrameNanos { } }
-        warm = false
-    }
     val panelIn by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(if (visible) 200 else 160, easing = Motion.EaseOut),
+        animationSpec = tween(if (reduced) 0 else if (visible) 160 else 120, easing = Motion.EaseOut),
         label = "cc-fade",
     )
     val panelScale by animateFloatAsState(
-        targetValue = if (visible) 1f else 0.9f,
-        animationSpec = tween(if (visible) 280 else 160, easing = if (visible) Motion.Drawer else Motion.EaseOut),
+        targetValue = if (visible || reduced) 1f else 0.78f,
+        animationSpec = tween(if (visible) 225 else 125, easing = Motion.EaseOut),
         label = "cc-scale",
     )
 
-    Box(Modifier.fillMaxSize().padding(top = 24.dp, end = 28.dp), contentAlignment = Alignment.TopEnd) {
+    val centered = page.livePreview || page == CcPage.Quick || page == CcPage.PanelOptions
+    val panelWidth = when (page) {
+        CcPage.Main -> if (Restricted.active) 372.dp else 318.dp
+        CcPage.Looks -> 516.dp
+        CcPage.Quick -> 428.dp
+        else -> 372.dp
+    }
+    Box(Modifier.fillMaxSize().padding(top = 24.dp, start = 28.dp, end = 28.dp),
+        contentAlignment = if (centered) Alignment.TopCenter else Alignment.TopEnd) {
         // Composed once and kept composed, off the right of the screen when closed, instead of
         // being composed afresh on the opening frame: that first composition was 90 ms of
         // main-thread work and about 300 ms of frames. Drawn once at 1% first, for the glyphs
         // and shaders.
         Box(
             Modifier.graphicsLayer {
-                alpha = if (visible) panelIn else if (warm) 0.01f else 0f
+                alpha = if (warm && !visible) 0.01f else panelIn
                 scaleX = if (warm && !visible) 1f else panelScale
                 scaleY = if (warm && !visible) 1f else panelScale
-                transformOrigin = TransformOrigin(1f, 0f)
-                translationX = if (visible || warm) 0f else size.width
+                transformOrigin = TransformOrigin(if (centered) .5f else .95f, .04f)
+                translationX = if (visible || warm || panelIn > 0f) 0f else size.width * 3f
             },
         ) {
             CompositionLocalProvider(LocalControlsFocusable provides visible) {
             Column(
                 Modifier
-                    .width(372.dp)
+                    .width(panelWidth)
                     .consumeTaps()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Palette.Ink.copy(alpha = AerialSettings.panelAlpha))
-                    .smoothBorder(1.dp, Palette.Hairline, 18.dp),
+                    .controlSurface(),
             ) {
                 AnimatedContent(
-                    targetState = page,
+                    targetState = if (page.adjusting) CcPage.IconSize else page,
                     transitionSpec = {
                         // Fade only, and snap the panel size. Animating the panel's height re-measures
                         // both pages (and their scrollables) every frame, and sliding the new page on
                         // top of the cross-fade makes its first frame land late; on low-end TV SoCs
                         // that is felt as a stutter when opening and leaving pages.
-                        (fadeIn(tween(130, easing = Motion.EaseOut)) togetherWith fadeOut(tween(110, easing = Motion.EaseOut)))
+                        (fadeIn(tween(if (reduced) 0 else 115, easing = Motion.EaseOut)) togetherWith fadeOut(tween(0)))
                             .using(SizeTransform { _, _ -> tween(0) })
                     },
                     label = "cc-page",
                 ) { p ->
                     // Keep room for focused rows inside the fade layer so their scaled edges are not clipped.
-                    Box(Modifier.padding(14.dp)) {
+                    Box(Modifier.padding(14.dp)) pageContent@{
                         // Closing sets the page back to Main while the panel fades out; that page must
                         // not take focus from the tile Home has just put it back on.
+                        if (p != page && !(p == CcPage.IconSize && page.adjusting)) return@pageContent
                         when (p) {
                             CcPage.Main -> if (Restricted.active) {
                                 KidsPage(vm, now, visible)
                             } else {
-                                MainPage(vm, now, iconMax, shelfMax, takeFocus = visible, focus = focus, poll = visible, onOpen = onOpen)
+                                SofaDashboard(vm, now, iconMax, shelfMax, visible, focus, onClose, onOpen)
                             }
+                            CcPage.Looks -> LookStudio { back() }
+                            CcPage.Quick -> QuickActions(vm, { back() }, onLaunch, onOpen)
+                            CcPage.PanelOptions -> ShortcutOrder { back() }
+                            CcPage.IconSize, CcPage.ShelfSize -> SizePanel(vm, page, iconMax, shelfMax) { back() }
                             CcPage.Inputs -> InputsPage(vm, visible && page == p, focusInputSettings, onOpen)
                             CcPage.InputSettings -> InputSettingsPage(vm, visible && page == p)
                             CcPage.Update -> UpdatePage(vm, visible)
@@ -291,234 +289,12 @@ private fun KidsPage(vm: HomeViewModel, now: LocalDateTime, takeFocus: Boolean) 
 }
 
 @Composable
-private fun MainPage(
-    vm: HomeViewModel,
-    now: LocalDateTime,
-    iconMax: Int,
-    shelfMax: Int,
-    takeFocus: Boolean,
-    focus: ControlCenterFocus = ControlCenterFocus.Default,
-    /** The row polls the picture service, so only the copy that is on screen may do it. */
-    poll: Boolean,
-    onOpen: (android.content.Intent) -> Unit,
-) {
+internal fun DashboardBrightness(vm: HomeViewModel, active: Boolean) {
     val context = LocalContext.current
-    val laser = remember { HisenseLaserPanel.usable(context) }
-    val showsBrightness = remember { OutputDevice.showsBrightness() && !SystemProbe.hidesBrightness(context) }
-    PollBrightness(vm, laser, poll)
-    val first = remember { FocusRequester() }
-    val personalizeFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        vm.refreshSources(again = true)
-        while (vm.sources.isEmpty()) {
-            delay(3000)
-            vm.refreshSources()
-        }
-    }
-    LaunchedEffect(takeFocus, focus) {
-        if (!takeFocus) return@LaunchedEffect
-        withFrameNanos { }
-        runCatching {
-            if (focus == ControlCenterFocus.Personalize) personalizeFocus.requestFocus()
-            else first.requestFocus()
-        }
-    }
-
-    val memoryScope = rememberCoroutineScope()
-    var memTotal by remember { mutableStateOf(0L) }
-    var memAvail by remember { mutableStateOf(0L) }
-    var memBusy by remember { mutableStateOf(false) }
-    var memFreed by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            Memory.read(context)?.let { (total, avail) -> memTotal = total; memAvail = avail }
-            delay(if (memBusy) 400 else 2_000)
-        }
-    }
-    LaunchedEffect(memFreed) {
-        if (memFreed != null) { delay(4_000); memFreed = null }
-    }
-    val junkScope = rememberCoroutineScope()
-    var junkDone by remember { mutableStateOf<Long?>(null) }
-    fun measureJunk(): Long = Junk.ownCache(context)
-    LaunchedEffect(junkDone) { if (junkDone != null) { delay(4_000); junkDone = null } }
-    val cleanLabel = when {
-        memBusy -> stringResource(R.string.cc_mem_clearing)
-        memFreed != null && memFreed!! > 0 -> stringResource(R.string.cc_mem_freed, Memory.text(memFreed!!))
-        junkDone != null && junkDone!! > 0 -> stringResource(R.string.cc_junk_freed, Memory.text(junkDone!!))
-        memFreed != null && junkDone != null -> stringResource(R.string.cc_mem_clean)
-        else -> stringResource(R.string.cc_mem_free, if (memTotal > 0) (memAvail * 100 / memTotal).toInt() else 0)
-    }
-
-    Column(Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState())) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BasicText(stringResource(R.string.cc_title), style = Type.Title)
-            Spacer(Modifier.weight(1f))
-            val net = vm.network
-            GlyphIcon(
-                when (net.kind) { NetKind.Wifi -> Glyph.Wifi; NetKind.Ethernet -> Glyph.Ethernet; NetKind.Offline -> Glyph.Offline },
-                Palette.SecondaryLabel, 15.dp, level = net.level,
-            )
-            Spacer(Modifier.width(6.dp))
-            BasicText(
-                when (net.kind) {
-                    NetKind.Wifi -> net.name ?: stringResource(R.string.net_wifi)
-                    NetKind.Ethernet -> stringResource(R.string.net_ethernet)
-                    NetKind.Offline -> stringResource(R.string.net_offline)
-                },
-                style = Type.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 120.dp),
-            )
-            if (net.vpn) { Spacer(Modifier.width(6.dp)); VpnBadge(Palette.SecondaryLabel, fontSize = 9.sp) }
-        }
-
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TileButton(
-                Glyph.Input, stringResource(R.string.cc_inputs), focusRequester = first,
-                modifier = Modifier.weight(1f),
-            ) {
-                vm.overlay = if (vm.sources.isEmpty() && SystemProbe.openInputPicker(context)) Overlay.None
-                else Overlay.ControlCenter(CcPage.Inputs)
-            }
-            TileButton(
-                when (vm.network.kind) { NetKind.Ethernet -> Glyph.Ethernet; NetKind.Offline -> Glyph.Offline; else -> Glyph.Wifi },
-                stringResource(R.string.cc_network), modifier = Modifier.weight(1f),
-            ) {
-                vm.whenUnlocked {
-                    val pages = SystemProbe.networkSettingsIntents(context, ethernet = vm.network.kind == NetKind.Ethernet)
-                    LaunchFallback.arm(pages.drop(1))
-                    onOpen(pages.first())
-                }
-            }
-            TileButton(
-                Glyph.Gear, stringResource(R.string.cc_settings), modifier = Modifier.weight(1f),
-            ) {
-                vm.whenUnlocked {
-                    LaunchFallback.arm(SystemProbe.settingsFallbacks(context))
-                    onOpen(SystemProbe.settingsIntent(context))
-                }
-            }
-            TileButton(
-                Glyph.Trash, stringResource(R.string.cc_clean), modifier = Modifier.weight(1f),
-            ) {
-                if (!memBusy) {
-                    memBusy = true
-                    memFreed = null
-                    junkDone = null
-                    // Drop the personalization pages other than the one on screen.
-                    PersonalizationCache.clear()
-                    val junkBefore = measureJunk()
-                    memoryScope.launch {
-                        val before = memAvail
-                        withContext(Dispatchers.IO) { Memory.release(context) }
-                        delay(1_400)
-                        Memory.read(context)?.let { (total, avail) -> memTotal = total; memAvail = avail }
-                        memFreed = (memAvail - before).coerceAtLeast(0L)
-                        memBusy = false
-                    }
-                    junkScope.launch {
-                        withContext(Dispatchers.IO) { Junk.clearOwn(context) }
-                        delay(400)
-                        junkDone = (junkBefore - withContext(Dispatchers.IO) { measureJunk() }).coerceAtLeast(0L)
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(Palette.Card.copy(alpha = AerialSettings.panelAlpha * 0.73f))
-                .padding(horizontal = 11.dp, vertical = 7.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                BasicText(
-                    cleanLabel, style = Type.Callout.copy(color = Palette.Label, fontSize = 13.sp),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                )
-                if (memTotal > 0) {
-                    Spacer(Modifier.width(10.dp))
-                    BasicText(
-                        stringResource(R.string.cc_mem_sizes, Memory.gb(memAvail), Memory.gb(memTotal)),
-                        style = Type.Caption.copy(color = Palette.SecondaryLabel),
-                        maxLines = 1,
-                    )
-                }
-            }
-            if (memTotal > 0) {
-                Spacer(Modifier.height(6.dp))
-                Canvas(Modifier.fillMaxWidth().height(5.dp)) {
-                    val r = CornerRadius(size.height / 2)
-                    drawRoundRect(Palette.Label.copy(alpha = 0.12f), cornerRadius = r)
-                    val used = Size(size.width * ((memTotal - memAvail).toFloat() / memTotal), size.height)
-                    if (Palette.accentIsRainbow) {
-                        drawRoundRect(Brush.horizontalGradient(Palette.Rainbow, startX = 0f, endX = used.width.coerceAtLeast(1f)), size = used, cornerRadius = r)
-                    } else {
-                        drawRoundRect(Palette.Accent, size = used, cornerRadius = r)
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-        if (showsBrightness) {
-            BrightnessRow(vm, laser)
-            Spacer(Modifier.height(6.dp))
-        }
-        ScaleRow(
-            glyph = Glyph.Move,
-            label = stringResource(R.string.cc_icon_size),
-            range = AerialSettings.APP_ICON_SIZE_MIN..iconMax,
-            readSize = { AerialSettings.iconSizePercent },
-            chooseSize = AerialSettings::chooseIconSize,
-        )
-        Spacer(Modifier.height(6.dp))
-        ScaleRow(
-            glyph = Glyph.ShelfSize,
-            label = stringResource(R.string.cc_shelf_size),
-            range = AerialSettings.SHELF_SIZE_MIN..shelfMax,
-            readSize = { AerialSettings.shelfSizePercent },
-            chooseSize = AerialSettings::chooseShelfSize,
-        )
-
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PanelAction(
-                Glyph.Photo, stringResource(R.string.cc_personalize),
-                focusRequester = personalizeFocus, modifier = Modifier.weight(1f),
-                onClick = { vm.overlay = Overlay.Wallpaper() },
-            )
-            if (vm.homeStatus == HomeStatus.NotDefault) {
-                PanelAction(
-                    Glyph.Shield, stringResource(R.string.cc_setup_title), modifier = Modifier.weight(1f),
-                    onClick = { vm.overlay = Overlay.ControlCenter(CcPage.Setup) },
-                )
-            } else {
-                PanelAction(
-                    Glyph.Check,
-                    stringResource(if (vm.homeStatus == HomeStatus.Guarded) R.string.cc_home_guarded else R.string.cc_home_default),
-                    modifier = Modifier.weight(1f), settled = true, onClick = null,
-                )
-            }
-        }
-
-        if (Restricted.enabled && Restricted.suspended) {
-            Spacer(Modifier.height(8.dp))
-            MenuRow(
-                Glyph.Kids,
-                stringResource(if (Restricted.kind == RestrictedKind.Kids) R.string.cc_kids_back else R.string.cc_elders_back),
-                onClick = { Restricted.start(); vm.overlay = Overlay.None },
-            )
-        }
-        vm.bootTargetLabel()?.let { name ->
-            MenuRow(Glyph.Power, stringResource(R.string.cc_boot), onClick = { vm.overlay = Overlay.ControlCenter(CcPage.InputSettings) }, trailing = "$name ›")
-        }
-        LaunchedEffect(Unit) { SelfCompile.recheck(context) }
-        if (SelfCompile.offered) MenuRow(Glyph.Download, stringResource(R.string.cc_self_compile), onClick = { SelfCompile.run(context, auto = false) })
-    }
+    if (!remember(context) { OutputDevice.showsBrightness() && !SystemProbe.hidesBrightness(context) }) return
+    val laser = remember(context) { HisenseLaserPanel.usable(context) }
+    PollBrightness(vm, laser, enabled = active)
+    BrightnessRow(vm, laser)
 }
 
 /**
@@ -718,94 +494,6 @@ private fun SetupPage(vm: HomeViewModel, takeFocus: Boolean, onOpen: (android.co
 }
 
 /**
- * A square tile in the Control Center grid: the same glass surface as the top bar's capsules, a
- * smaller corner, an icon and a label (with an optional detail line, e.g. the memory left).
- * Focused it fills white, as the capsules and the slider do, so the focus reads from across the room.
- */
-@Composable
-private fun TileButton(
-    glyph: Glyph,
-    label: String,
-    detail: String? = null,
-    focusRequester: FocusRequester? = null,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Pressable(onClick = onClick, modifier = modifier, focusRequester = focusRequester, focusedScale = 1.025f) { state ->
-        val fg = if (state.focused) Palette.Accent else Palette.Label
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (state.focused) Palette.CardFocused.copy(alpha = (AerialSettings.panelAlpha + 0.04f).coerceAtMost(0.96f)) else Palette.Card.copy(alpha = AerialSettings.panelAlpha * 0.73f))
-                .then(
-                    if (Palette.accentIsRainbow && state.focused) {
-                        Modifier.smoothBorder(2.dp, Palette.Rainbow, 12.dp)
-                    } else {
-                        Modifier.smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) Palette.Accent else Palette.Hairline, 12.dp)
-                    },
-                )
-                .padding(horizontal = 5.dp, vertical = 6.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                GlyphIcon(glyph, fg, 20.dp)
-                Spacer(Modifier.height(5.dp))
-                BasicText(
-                    label, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = Type.Callout.copy(color = fg, textAlign = TextAlign.Center, fontSize = 12.sp),
-                )
-                if (detail != null) BasicText(detail, style = Type.Caption.copy(color = Palette.SecondaryLabel), maxLines = 1)
-            }
-            if (state.focused) GlyphIcon(Glyph.Check, Palette.Accent, 11.dp, Modifier.align(Alignment.TopEnd))
-        }
-    }
-}
-
-/** A wide secondary action at the foot of the dark console. */
-@Composable
-private fun PanelAction(
-    glyph: Glyph,
-    label: String,
-    modifier: Modifier = Modifier,
-    focusRequester: FocusRequester? = null,
-    settled: Boolean = false,
-    onClick: (() -> Unit)?,
-) {
-    Pressable(
-        onClick = onClick ?: {}, enabled = onClick != null, focusRequester = focusRequester,
-        focusedScale = 1.02f, modifier = modifier,
-    ) { state ->
-        val fg = when {
-            state.focused -> Palette.Accent
-            settled -> Palette.SecondaryLabel
-            else -> Palette.Label
-        }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (state.focused) Palette.CardFocused.copy(alpha = (AerialSettings.panelAlpha + 0.04f).coerceAtMost(0.96f)) else Palette.Card.copy(alpha = AerialSettings.panelAlpha * 0.73f))
-                .then(
-                    if (Palette.accentIsRainbow && state.focused) {
-                        Modifier.smoothBorder(2.dp, Palette.Rainbow, 12.dp)
-                    } else {
-                        Modifier.smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) Palette.Accent else Palette.Hairline, 12.dp)
-                    },
-                )
-                .padding(horizontal = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
-        ) {
-            GlyphIcon(glyph, if (settled) Palette.Accent else fg, 17.dp)
-            BasicText(label, style = Type.Callout.copy(color = fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-/**
  * A Control Center slider: focus it, then Left and Right change the level, OK does [onClick].
  * Shared by the panel's controls. On a touch screen a tap does [onClick]
  * and a sideways drag steps the level, [steps] steps across the width of the row.
@@ -820,7 +508,8 @@ private fun SliderRow(
     steps: Int,
     onStep: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    showLabel: Boolean = false,
+    focusRequester: FocusRequester? = null,
+    switchRow: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     // Each step ticks, as focus does; a step past either end bumps instead. Read through state:
@@ -837,14 +526,20 @@ private fun SliderRow(
         focusedScale = 1.03f,
         modifier = modifier.fillMaxWidth(),
         label = label,
+        focusRequester = focusRequester,
         onKey = { e ->
             val code = e.nativeKeyEvent.keyCode
+            if (switchRow != null && (code == NativeKeyEvent.KEYCODE_DPAD_UP || code == NativeKeyEvent.KEYCODE_DPAD_DOWN)) {
+                if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) switchRow()
+                return@Pressable true
+            }
             if (code != NativeKeyEvent.KEYCODE_DPAD_LEFT && code != NativeKeyEvent.KEYCODE_DPAD_RIGHT) return@Pressable false
             if (e.type == KeyEventType.KeyDown) step(if (code == NativeKeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1)
             true
         },
     ) { state ->
-        val fg = if (state.focused) Palette.Accent else Palette.Label
+        val accent = controlAccent()
+        val fg = if (state.focused) accent else Palette.Label
         val fraction by animateFloatAsState(level, spring(dampingRatio = 1f, stiffness = 700f), label = "slider-level")
         Row(
             Modifier
@@ -862,25 +557,19 @@ private fun SliderRow(
                     }
                 }
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (state.focused) Palette.CardFocused.copy(alpha = (AerialSettings.panelAlpha + 0.04f).coerceAtMost(0.96f)) else Palette.Card.copy(alpha = AerialSettings.panelAlpha * 0.73f))
+                .background(Palette.Label.copy(alpha = if (state.focused) .12f else .07f))
                 .then(
                     if (Palette.accentIsRainbow && state.focused) {
                         Modifier.smoothBorder(2.dp, Palette.Rainbow, 12.dp)
                     } else {
-                        Modifier.smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) Palette.Accent else Palette.Hairline, 12.dp)
+                        Modifier.smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) accent else Palette.Hairline, 12.dp)
                     },
                 )
-                .height(42.dp).padding(horizontal = 11.dp),
+                .height(if (switchRow != null) 42.dp else 35.dp).padding(horizontal = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             GlyphIcon(glyph, fg, 18.dp, level = level)
-            if (showLabel) {
-                BasicText(
-                    label, style = Type.Callout.copy(color = fg), maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 142.dp),
-                )
-            }
             Canvas(Modifier.weight(1f).height(6.dp)) {
                 val r = CornerRadius(size.height / 2)
                 drawRoundRect(Palette.Label.copy(alpha = 0.12f), cornerRadius = r)
@@ -888,14 +577,14 @@ private fun SliderRow(
                 if (Palette.accentIsRainbow) {
                     drawRoundRect(Brush.horizontalGradient(Palette.Rainbow, startX = 0f, endX = levelSize.width.coerceAtLeast(1f)), size = levelSize, cornerRadius = r)
                 } else {
-                    drawRoundRect(Palette.Accent, size = levelSize, cornerRadius = r)
+                    drawRoundRect(accent, size = levelSize, cornerRadius = r)
                 }
-                if (showLabel) {
+                if (switchRow != null) {
                     drawCircle(Palette.Label.copy(alpha = .5f), radius = 1.dp.toPx(), center = center)
-                    drawCircle(fg, radius = 3.5.dp.toPx(), center = Offset(levelSize.width, center.y))
+                    drawCircle(fg, radius = 5.dp.toPx(), center = Offset(levelSize.width, center.y))
                 }
             }
-            BasicText(
+            if (switchRow == null) BasicText(
                 value,
                 style = Type.Headline.copy(color = fg, textAlign = TextAlign.End),
                 modifier = Modifier.widthIn(min = 28.dp),
@@ -905,35 +594,33 @@ private fun SliderRow(
 }
 
 @Composable
-private fun ScaleRow(
-    glyph: Glyph,
-    label: String,
-    range: IntRange,
-    readSize: () -> Int,
-    chooseSize: (Int) -> Unit,
+private fun SizePanel(
+    vm: HomeViewModel,
+    page: CcPage,
+    iconMax: Int,
+    shelfMax: Int,
+    back: () -> Unit,
 ) {
-    val size = readSize().coerceIn(range)
-    val normal = AerialSettings.DEFAULT_SCALE_PERCENT
-    // A narrow upper range needs single-percent steps so both limits are reachable.
-    val step = if (range.last - normal < 20) 1 else 2
-    // Keep the reference size centred even when the two sides have different ranges.
-    val span = if (size < normal) normal - range.first else range.last - normal
-    val value = stringResource(R.string.cc_scale_value, size)
-    SliderRow(
-        glyph = glyph,
-        label = label,
-        level = 0.5f + (size - normal).toFloat() / (2 * span.coerceAtLeast(1)),
-        value = value,
-        steps = (range.last - range.first) / step,
-        onStep = { direction ->
-            val current = readSize().coerceIn(range)
-            val next = current + direction * step
-            chooseSize(if ((current - normal) * (next - normal) < 0) normal else next.coerceIn(range))
-        },
-        modifier = Modifier.semantics { stateDescription = value },
-        showLabel = true,
-        onClick = { chooseSize(normal) },
-    )
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { first.requestFocus() }
+    val control = sizeControl(page, iconMax, shelfMax)
+    val value = stringResource(R.string.cc_scale_value, control.current())
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PanelHeader(stringResource(control.label), back) {
+            BasicText(value, style = Type.Title.copy(color = Palette.Label))
+        }
+        SliderRow(
+            glyph = control.glyph, label = stringResource(control.label),
+            level = control.fraction(), value = value, focusRequester = first,
+            steps = (control.max - control.min) / control.step, onStep = control::adjust,
+            modifier = Modifier.semantics { stateDescription = value },
+            switchRow = { vm.overlay = Overlay.ControlCenter(if (page == CcPage.IconSize) CcPage.ShelfSize else CcPage.IconSize) },
+            onClick = { control.set(AerialSettings.DEFAULT_SCALE_PERCENT) },
+        )
+        BasicText(stringResource(R.string.sofa_size_hint), style = Type.Callout.copy(
+            fontSize = 13.sp, color = Palette.Label.copy(alpha = .85f), textAlign = TextAlign.Center,
+        ), modifier = Modifier.fillMaxWidth())
+    }
 }
 
 /** Reads the level every 700 ms while the brightness row is on screen. Neither the DLP light
@@ -949,7 +636,7 @@ private fun PollBrightness(vm: HomeViewModel, laser: Boolean, enabled: Boolean) 
     val context = LocalContext.current
     val xgimi = remember { SystemProbe.xgimiBrightnessLevel() != null }
     LaunchedEffect(xgimi, laser, enabled) {
-        if (!enabled || (!xgimi && !laser)) return@LaunchedEffect
+        if (!enabled || (!xgimi && !laser && !DeviceProfile.hisenseLcd)) return@LaunchedEffect
         // XGIMI's Boost is discovered once, before the first poll; it has no saying on a laser set.
         if (xgimi) vm.discoverBrightnessBoost()
         while (isActive) {
@@ -974,10 +661,13 @@ private fun BrightnessRow(vm: HomeViewModel, laser: Boolean) {
     val xgimi = remember { SystemProbe.xgimiBrightnessLevel() != null }
     val level = vm.brightness
     if (level == null) {
-        MenuRow(Glyph.Sun, stringResource(R.string.cc_brightness), onClick = {
+        DashboardButton(
+            stringResource(R.string.cc_brightness), Glyph.Sun, Modifier.fillMaxWidth(),
+            compact = true, value = stringResource(R.string.cc_brightness_in_settings),
+        ) {
             vm.overlay = Overlay.None
             SystemProbe.openPictureSettings(context)
-        }, trailing = stringResource(R.string.cc_brightness_in_settings) + " ›")
+        }
     } else {
         SliderRow(
             label = stringResource(R.string.cc_brightness),
@@ -986,6 +676,7 @@ private fun BrightnessRow(vm: HomeViewModel, laser: Boolean) {
             // A laser set's level is 11 notches of its own, not a percentage of anything: show the
             // notch, the number the TV's own slider shows (4, not 40).
             value = when {
+                DeviceProfile.hisenseLcd -> HisenseLcdPanel.notch(level).toString() + " / " + HisenseLcdPanel.MAX
                 vm.brightnessBoost == true -> "10+"
                 laser -> Math.round(level * HisenseLaserPanel.LEVEL_MAX).toString()
                 else -> Math.round(level * 100).toString()
@@ -994,6 +685,7 @@ private fun BrightnessRow(vm: HomeViewModel, laser: Boolean) {
             // Hisense laser set its own 11 notches. Only the drag pitch follows this; a key is one
             // step either way.
             steps = when {
+                DeviceProfile.hisenseLcd -> HisenseLcdPanel.MAX
                 laser -> HisenseLaserPanel.LEVEL_MAX
                 xgimi -> SystemProbe.xgimiBrightnessMax
                 else -> 20

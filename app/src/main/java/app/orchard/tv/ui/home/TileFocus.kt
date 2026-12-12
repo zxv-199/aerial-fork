@@ -21,14 +21,27 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+/** Focus is drawn synchronously on the UI thread. Reuse its paths as focus moves along a row. */
+internal class TileFocusCache {
+    private var last: TileFocus? = null
+
+    fun get(style: FocusStyle, icon: IconStyle, size: Size, dp: Float, accent: Int): TileFocus {
+        last?.let { if (it.matches(style, icon, size, dp, accent)) return it }
+        return TileFocus(style, icon, Rect(Offset.Zero, size), dp, accent).also { last = it }
+    }
+}
+
 /** Paths and shaders belong to one tile size. Only the selected tile evaluates its motion. */
 internal class TileFocus(
     private val style: FocusStyle,
-    icon: IconStyle,
+    private val icon: IconStyle,
     private val bounds: Rect,
     private val dp: Float,
-    accent: Int,
+    private val accent: Int,
 ) {
+    fun matches(style: FocusStyle, icon: IconStyle, size: Size, dp: Float, accent: Int) =
+        this.style == style && this.icon == icon && bounds.size == size && this.dp == dp && this.accent == accent
+
     private val width = bounds.width
     private val height = bounds.height
     private val unit = minOf(dp, height / 34f)
@@ -43,6 +56,7 @@ internal class TileFocus(
     private val strand = Path()
     private val custom = FocusInk.palette(accent)
     private val ink = FocusInk.color(accent)
+    private val underline = FocusInk.stops(accent)
     private val colors = when (style) {
         FocusStyle.TwinRail -> colors(0xFF64EDFF, 0xFFFF8DDE, 0xFF9EA6FF, accent)
         FocusStyle.CrystalLoop -> colors(0xFF89F4FC, 0xFFDFA0FF, 0xFFFCE7D5, accent)
@@ -55,6 +69,12 @@ internal class TileFocus(
         FocusStyle.TidalAurora -> colors(0xFF54F8DD, 0xFFA588FF, 0xFFB5EFFF, accent)
         FocusStyle.SolarCorona -> colors(0xFFFF974B, 0xFFFFCA66, 0xFFFFF0BC, accent)
         FocusStyle.FireflyArc -> colors(0xFF6DF9E7, 0xFFFF90DF, 0xFFFFDF79, accent)
+        FocusStyle.Refraction -> colors(0xFF61EAFF, 0xFFADB0FF, 0xFFE7FCFF, accent)
+        FocusStyle.GiltThread -> colors(0xFFEDAE5F, 0xFFFFECB2, 0xFFFFCE7C, accent)
+        FocusStyle.Dew -> colors(0xFF68EACA, 0xFFECFFD7, 0xFF7DDDDC, accent)
+        FocusStyle.Ribbons -> colors(0xFFFF86BA, 0xFFFFD8AB, 0xFFFFB3F1, accent)
+        FocusStyle.Meteor -> colors(0xFF9D8DFF, 0xFF74EBFF, 0xFFFFACFF, accent)
+        FocusStyle.Ignition -> colors(0xFFFF4233, 0xFFFF9565, 0xFFFFEADC, accent)
         else -> custom
     }
     private val first = colors.first()
@@ -107,6 +127,65 @@ internal class TileFocus(
     fun draw(scope: DrawScope, phase: Float) = with(scope) {
         val movingPoint = .11f + phase
         when (style) {
+            FocusStyle.Refraction -> {
+                rim(1.85f, .96f)
+                repeat(2) { i ->
+                    val tip = movingPoint + i * .5f
+                    trace(track, tip - .15f, .15f, colors[i], 3.2f)
+                    trace(track, tip - .065f, .061f, Color.White, 1.45f)
+                    trace(inside, -tip, .17f, third, 1.15f)
+                    sparkle(track, tip, third)
+                }
+            }
+            FocusStyle.GiltThread -> {
+                rim(1.55f, .98f)
+                val span = .12f + .32f * wave(phase)
+                trace(inside, movingPoint - span, span, first, 1.05f)
+                trace(track, movingPoint - span * .5f, span * .5f, second, 2.3f)
+                sparkle(track, movingPoint, second, 2.2f)
+                sparkle(inside, movingPoint - span, first, 1.2f)
+            }
+            FocusStyle.Dew -> {
+                rim(1.8f, .93f)
+                val tide = wave(phase)
+                drawPath(inner, band, alpha = .22f + tide * .54f, style = Stroke(unit))
+                repeat(2) { i ->
+                    val center = .16f + i * .5f
+                    val reach = .035f + .18f * tide
+                    trace(track, center - reach, 2 * reach, second, 1.8f)
+                    sparkle(track, center + reach, first, 1.9f)
+                    sparkle(track, center - reach, third, 1.9f)
+                }
+            }
+            FocusStyle.Ribbons -> {
+                rim(1.4f, .95f)
+                val t = movingPoint + .04f * wave(phase * 2)
+                trace(track, t, .30f, first, 2.7f)
+                trace(inside, t + .23f, .30f, second, 1.75f)
+                trace(track, t + .46f, .32f, third, 2.7f)
+                trace(inside, t + .71f, .33f, second, 1.75f)
+                sparkle(track, t + .27f, second)
+                sparkle(track, t + .74f, second)
+            }
+            FocusStyle.Meteor -> {
+                rim(1.8f, .97f)
+                comet(track, movingPoint, .32f, second, 2.55f)
+                repeat(6) { i ->
+                    sparkle(if (i % 2 == 0) track else inside, movingPoint - .23f - i * .043f,
+                        colors[i % 3], 1.52f - .17f * i)
+                }
+                trace(inside, movingPoint + .14f, .17f, third, 1.05f)
+            }
+            FocusStyle.Ignition -> {
+                rim(1.65f, .98f)
+                val t = movingPoint - .061f * sin(phase * 4 * PI).toFloat()
+                repeat(2) { i ->
+                    val lead = t + i * .5f
+                    trace(track, lead - .14f, .14f, first, 3.2f)
+                    trace(track, lead - .06f, .06f, third, 1.6f)
+                    repeat(3) { tick -> trace(track, lead - .18f - .035f * tick, .016f, second, 2.2f) }
+                }
+            }
             FocusStyle.Underline -> {
                 val w = width * .62f
                 val h = 4f * dp
@@ -117,7 +196,7 @@ internal class TileFocus(
                     drawRoundRect(ink.copy(alpha = opacity), Offset(x - pad, y - pad / 2),
                         Size(w + 2 * pad, h + pad), CornerRadius((h + pad) / 2))
                 }
-                drawRoundRect(Brush.horizontalGradient(FocusInk.stops(), x, x + w),
+                drawRoundRect(Brush.horizontalGradient(underline, x, x + w),
                     Offset(x, y), Size(w, h), CornerRadius(h / 2))
             }
             FocusStyle.Aurora -> {
@@ -148,12 +227,12 @@ internal class TileFocus(
                 }
             }
             FocusStyle.TwinRail -> {
-                rim(1.35f, .92f)
-                drawPath(inner, second, alpha = .68f, style = Stroke(.76f * unit))
-                trace(track, movingPoint - .23f, .23f, first, 2.1f)
-                trace(inside, movingPoint + .30f, .20f, second, 1.75f)
-                sparkle(track, movingPoint, first)
-                sparkle(inside, movingPoint + .50f, second)
+                // Opposite highlights keep both rails legible on white icons and dark glass.
+                rim(1.6f, .97f)
+                drawPath(inner, Color.Black, alpha = .72f, style = Stroke(2.4f * unit))
+                drawPath(inner, second, alpha = .86f, style = Stroke(.95f * unit))
+                comet(track, movingPoint, .23f, first, 2.25f)
+                comet(inside, movingPoint + .5f, .20f, second, 1.9f)
             }
             FocusStyle.CrystalLoop -> {
                 rim(2.25f, .97f)

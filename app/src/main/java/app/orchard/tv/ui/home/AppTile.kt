@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -81,7 +82,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.FocusStyle
 import app.orchard.tv.settings.IconStyle
+import app.orchard.tv.settings.LookStudioState
 import app.orchard.tv.system.Sounds
 import app.orchard.tv.ui.components.isSelect
 import app.orchard.tv.ui.components.baked
@@ -100,7 +103,7 @@ import kotlin.math.roundToInt
 
 // D-pad remotes give no tilt to follow, so the lift itself has to read from across the room.
 internal const val FOCUSED_SCALE = 1.15f
-private const val PRESSED_SCALE = 1.05f
+private const val PRESSED_SCALE = .965f
 internal val FocusFrameOutset = 7.dp
 // Keep the standard lift through the original scale range. Above it only the extra
 // magnification yields to the available pitch, so a complete ring always fits.
@@ -148,7 +151,7 @@ private val ShadowDrop = 12.dp
  * against its background when the tile leans.
  */
 @Composable
-fun AppTile(
+internal fun AppTile(
     app: AppEntry,
     width: Dp,
     height: Dp,
@@ -168,7 +171,7 @@ fun AppTile(
     rightWrap: FocusRequester? = null,
     /** Where Left goes on a row's first tile: its last one. Null on every other tile. */
     leftWrap: FocusRequester? = null,
-    /** False on the glass plate: the top row shows no names there, as on tvOS 26. */
+    /** Home draws its selected-only shelf caption outside the ornamental frame. */
     showName: Boolean = true,
     /** The name sits on the glass plate, which ends just under it: it does not step down past the focus frame. */
     nameOnPlate: Boolean = false,
@@ -177,10 +180,16 @@ fun AppTile(
     /** The shelf scales the art, state effects and name together. */
     shelfScale: Float = 1f,
     iconPercent: Int,
+    shelfTravel: (() -> Float)? = null,
+    previewFocus: Boolean = false,
+    animateFocus: Boolean = enabled,
+    focusCache: TileFocusCache? = null,
 ) {
     val reduced = LocalReducedMotion.current
-    val focusStyle = AerialSettings.focusStyle
-    val iconStyle = AerialSettings.iconStyle
+    val preview = LookStudioState.preview
+    val focusStyle = preview?.focusStyle ?: AerialSettings.focusStyle
+    val iconStyle = preview?.iconStyle ?: AerialSettings.iconStyle
+    val accent = preview?.focusAccent ?: AerialSettings.focusAccent
     val requestedScale = iconPercent.toFloat() / AerialSettings.DEFAULT_SCALE_PERCENT
     val iconScale = shelfScale * requestedScale
     val pitch = width + gap
@@ -194,6 +203,7 @@ fun AppTile(
     val focusManager = LocalFocusManager.current
 
     var focused by remember { mutableStateOf(false) }
+    val highlighted = if (preview != null) previewFocus else focused || moving
     var pressed by remember { mutableStateOf(false) }
     // Click and long-press callbacks need the latest bounds, but they do not need Compose state.
     val bounds = remember { TileBounds() }
@@ -215,30 +225,27 @@ fun AppTile(
     val scale by animateFloatAsState(
         targetValue = when {
             reduced -> 1f
-            pressed -> minOf(PRESSED_SCALE, focusZoom)
-            focused || moving -> focusZoom
+            pressed -> focusZoom * PRESSED_SCALE
+            highlighted -> focusZoom
             else -> 1f
         },
-        // Press answers immediately. Focus uses the same gentle curve arriving and departing,
-        // including Up/Down reversals.
-        // The value is consumed by the drawing layers below, not used to rebuild ordinary tiles.
-        animationSpec = if (pressed) tween(110, easing = Motion.EaseOut) else tween(520, easing = Motion.Glide),
+        animationSpec = spring(dampingRatio = 1f, stiffness = if (pressed) 2800f else 950f),
         label = "tile-scale",
     )
     // Let the render node animate the scale. Re-record the face only at the point where its
     // source resolution changes, rather than at every intermediate zoom value.
     val enlarged by remember(iconScale) { derivedStateOf { scale * iconScale > (1f + FOCUSED_SCALE) / 2f } }
     val liftState = animateFloatAsState(
-        targetValue = if (focused || moving) 1f else 0f,
-        animationSpec = spring(dampingRatio = 1f, stiffness = 180f),
+        targetValue = if (highlighted) 1f else 0f,
+        animationSpec = spring(dampingRatio = 1f, stiffness = 740f),
         label = "tile-lift",
     )
     val lift by liftState
     // The frame comes on quickly with the zoom and goes off faster still, so moving along a row
     // never shows two frames at once. It grows out from the tile's edge to its place.
     val ringInState = animateFloatAsState(
-        targetValue = if (focused || moving) 1f else 0f,
-        animationSpec = if (focused || moving) spring(dampingRatio = 1f, stiffness = 360f) else spring(dampingRatio = 1f, stiffness = 1800f),
+        targetValue = if (highlighted) 1f else 0f,
+        animationSpec = spring(dampingRatio = 1f, stiffness = if (highlighted) 950f else 1800f),
         label = "tile-ring-in",
     )
     val ringIn by ringInState
@@ -246,10 +253,10 @@ fun AppTile(
     // themselves are read only in the layers and draws below. Read in composition, every frame of
     // the springs recomposed the whole tile and threw away its drawing cache.
     val showShadow by remember { derivedStateOf { liftState.value > 0.01f } }
-    val showFrame = focused || moving
+    val showFrame = highlighted
 
     // tvOS "jiggle" while the app is being moved.
-    val wobble = if (moving && !reduced) {
+    val wobble = if (moving && animateFocus && !reduced) {
         rememberInfiniteTransition(label = "jiggle").animateFloat(
             initialValue = -1.3f, targetValue = 1.3f,
             // A sine, not a triangle: linear turned back hard at each end and read as a buzz.
@@ -257,10 +264,15 @@ fun AppTile(
             label = "jiggle-angle",
         )
     } else null
-    val focusPhase = if (focused && !reduced && focusStyle.periodMs > 0 && LocalWindowInfo.current.isWindowFocused) {
+    val focusPhase = if (drawTile && animateFocus && highlighted && !reduced && focusStyle.periodMs > 0 &&
+        LocalWindowInfo.current.isWindowFocused) {
+        // Only the active tile owns a loop. Let the sliding rail land before the first pass.
+        val settle = if (shelfTravel != null && focusStyle == FocusStyle.TwinRail) 115 else 0
         rememberInfiniteTransition(label = "focus loop").animateFloat(
             initialValue = 0f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(focusStyle.periodMs, easing = LinearEasing)),
+            animationSpec = infiniteRepeatable(
+                tween(focusStyle.periodMs, easing = LinearEasing), initialStartOffset = StartOffset(settle),
+            ),
             label = "perimeter position",
         )
     } else null
@@ -496,14 +508,16 @@ fun AppTile(
                         rotationY = leanY.value
                         rotationX = leanX.value
                         rotationZ = wobble?.value ?: 0f
-                        translationX = push.value.x
+                        val travel = if (focusStyle == FocusStyle.TwinRail) shelfTravel?.invoke() ?: 0f else 0f
+                        translationX = push.value.x + pitch.toPx() * shelfScale * travel
                         translationY = push.value.y
                         cameraDistance = 14f * density
                         alpha = (.86f + .14f * ringIn) * opacity()
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     }
                     .drawWithCache {
-                        val drawing = TileFocus(focusStyle, iconStyle, Rect(Offset.Zero, size), density, AerialSettings.focusAccent)
+                        val drawing = focusCache?.get(focusStyle, iconStyle, size, density, accent)
+                            ?: TileFocus(focusStyle, iconStyle, Rect(Offset.Zero, size), density, accent)
                         val extra = frameMargin.toPx()
                         val limitFrame = frameMargin < FocusFrameOutset
                         onDrawBehind {
@@ -531,7 +545,7 @@ fun AppTile(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .offset(y = height + 10.dp)
-                .requiredSize(width + 36.dp, 24.dp)
+                .requiredSize(width + minOf(gap - 4.dp, 36.dp), 24.dp)
                 .graphicsLayer {
                     // Only the focused app shows its name. With every name shown, the others stay a
                     // little dimmer than the focused one.

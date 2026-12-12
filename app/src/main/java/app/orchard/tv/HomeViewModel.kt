@@ -29,9 +29,12 @@ import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.system.XgimiBoost
 import app.orchard.tv.system.Brightness
+import app.orchard.tv.system.DeviceProfile
+import app.orchard.tv.system.HisenseLcdPanel
 import app.orchard.tv.system.DiagLog
 import app.orchard.tv.system.HomeStatus
 import app.orchard.tv.system.NetworkStatus
+import app.orchard.tv.system.PanelCleaner
 import app.orchard.tv.system.SourceKind
 import app.orchard.tv.system.SystemProbe
 import app.orchard.tv.system.TvSource
@@ -71,9 +74,14 @@ sealed interface Overlay {
     data object Kids : Overlay
 }
 
-enum class CcPage { Main, Inputs, InputSettings, Update, Setup }
+enum class CcPage {
+    Main, Inputs, InputSettings, Update, Setup, Looks, Quick, IconSize, ShelfSize, PanelOptions;
 
-enum class ControlCenterFocus { Default, Personalize }
+    val adjusting get() = this == IconSize || this == ShelfSize
+    val livePreview get() = adjusting || this == Looks
+}
+
+enum class ControlCenterFocus { Default, Personalize, Inputs, Network, Looks, Quick, IconSize, ShelfSize, Options }
 
 enum class WallpaperFocus { Default, HiddenApps }
 
@@ -88,8 +96,41 @@ private val BOOT_CATCH_UP_MS = listOf(60_000L, 180_000L)
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val context get() = getApplication<Application>()
+    internal val cleaner = PanelCleaner(viewModelScope, app)
     private val store = LayoutStore(app)
     private var all: List<AppEntry> = emptyList()
+    private val quickPrefs = app.getSharedPreferences("quick_history", android.content.Context.MODE_PRIVATE)
+    private var recentKeys by mutableStateOf(quickPrefs.getString("recent", "").orEmpty().split('\n').filter { it.isNotBlank() }.take(12))
+    private var undoOrder by mutableStateOf<LayoutStore.OrderSnapshot?>(null)
+    private var moveStart: LayoutStore.OrderSnapshot? = null
+    val canUndoMove: Boolean get() = undoOrder != null
+    val recentApps: List<AppEntry>
+        get() = if (Restricted.active) emptyList() else recentKeys.mapNotNull(::entry)
+            .filter { it.source == null && !it.key.startsWith(FOLDER_KEY_PREFIX) }
+
+    /** Record only successful launches made through the ordinary launcher path. */
+    fun recordAppLaunch(key: String) {
+        if (Restricted.active) return
+        val app = entry(key) ?: return
+        if (app.source != null || key.startsWith(FOLDER_KEY_PREFIX)) return
+        recentKeys = (listOf(key) + recentKeys.filter { it != key }).take(12)
+        quickPrefs.edit().putString("recent", recentKeys.joinToString("\n")).apply()
+    }
+
+    fun undoLastMove(): Boolean {
+        if (Restricted.active || noteHomeLocked()) return false
+        val snapshot = undoOrder ?: return false
+        undoOrder = null
+        val restored = store.restoreOrder(snapshot)
+        if (restored) arrange()
+        return restored
+    }
+
+    private inline fun recordMove(block: () -> Unit) {
+        val before = store.orderSnapshot()
+        block()
+        if (store.orderSnapshot() != before) undoOrder = before
+    }
 
     var apps by mutableStateOf<List<AppEntry>>(emptyList()); private set
     var hiddenApps by mutableStateOf<List<AppEntry>>(emptyList()); private set
@@ -136,7 +177,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
      */
     private val brightnessSteps = Channel<Int>(Channel.CONFLATED)
 
-    /** XGIMI's light engine steps its own levels; every other TV steps the panel in percent. */
+    /** Light engines and the VIDAA LCD use their own scale instead of percentages. */
     private val xgimiBrightness by lazy { SystemProbe.hasXgimiBrightness }
 
     /**
@@ -147,6 +188,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** When a key, a touch or coming back to the front last reset the idle timer (uptime ms). */
     var lastInputAt by mutableLongStateOf(0L)
+    var immersive by mutableStateOf(false)
 
     /** Home is the resumed activity: the aerial wallpaper only moves while it is. */
     var resumed by mutableStateOf(false)
@@ -178,8 +220,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     /** The phone page's arranging: the tile menu's steps, without the focus moves that go with them on the TV. */
     // Declared before init, which hands it to AppCatalog.
     private val layoutOps: LayoutOps = object : LayoutOps {
-        override fun move(key: String, target: String) { store.move(key, target); arrange() }
-        override fun moveInFolder(key: String, target: String) { store.moveInFolder(key, target); arrange() }
+        override fun move(key: String, target: String) { recordMove { store.move(key, target) }; arrange() }
+        override fun moveInFolder(key: String, target: String) { recordMove { store.moveInFolder(key, target) }; arrange() }
         override fun hide(key: String) = this@HomeViewModel.hide(key)
         override fun unhide(key: String) = this@HomeViewModel.unhide(key)
         override fun toFolder(key: String, id: String?) { putInFolder(key, id) }
@@ -203,12 +245,17 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         // The light engine is written off the main thread: a held key repeats every few tens of ms,
         // and doing the HAL call on the key's own thread left the row lagging behind the picture.
         viewModelScope.launch(Dispatchers.Default) {
-            for (level in brightnessSteps) SystemProbe.setXgimiBrightnessLevel(level)
+            for (level in brightnessSteps) {
+                if (DeviceProfile.hisenseLcd) HisenseLcdPanel.write(context, level)
+                else SystemProbe.setXgimiBrightnessLevel(level)
+            }
         }
         // A tile picture set or removed from the phone page.
         CustomIcons.onChange(customIconsChanged)
-        // Library pictures that arrived, or the library turned on or off.
-        viewModelScope.launch { snapshotFlow { IconLibrary.version }.drop(1).collect { reload() } }
+        // Construct the singleton's Compose state before snapshotFlow takes its first snapshot.
+        // On a cold start the asynchronous icon loader may not have initialized it yet.
+        val library = IconLibrary
+        viewModelScope.launch { snapshotFlow { library.version }.drop(1).collect { reload() } }
         offerSetupOnce()
         // An input's device or name, chosen from its tile's menu or the phone page.
         viewModelScope.launch { snapshotFlow { SourceLooks.all }.drop(1).collect { if (loaded) arrange() } }
@@ -647,6 +694,15 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun adjustBrightness(direction: Int) {
         val current = brightness
+        if (DeviceProfile.hisenseLcd) {
+            if (current == null) return
+            val target = HisenseLcdPanel.step(current, direction)
+            if (target == HisenseLcdPanel.notch(current)) return
+            brightness = target / HisenseLcdPanel.MAX.toFloat()
+            brightnessActedAt = SystemClock.elapsedRealtime()
+            brightnessSteps.trySend(target)
+            return
+        }
         if (xgimiBrightness && current != null) {
             // Step from what the row shows and hand the write to the queue: the key's own thread
             // stays free, and the row moves with the picture instead of after it.
@@ -687,6 +743,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Starts moving [key] on Home, or inside the open folder [folder] (issue #1344). */
     fun startMove(key: String, folder: String? = null) {
+        moveStart = store.orderSnapshot()
         overlay = folder?.let { Overlay.Folder(it) } ?: Overlay.None
         movingKey = key
         movingInFolder = folder
@@ -705,7 +762,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         arrange()
     }
 
-    fun endMove() { movingKey = null; movingInFolder = null }
+    fun endMove() {
+        moveStart?.let { if (it != store.orderSnapshot()) undoOrder = it }
+        moveStart = null
+        movingKey = null; movingInFolder = null
+    }
 
     /**
      * Home was pressed. On Home itself focus goes back to the top row, as on tvOS; coming back
@@ -715,8 +776,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         screensaverVisible = false
         AerialSettings.relock()
         overlay = Overlay.None
-        movingKey = null
-        movingInFolder = null
+        endMove()
         if (resetFocus) homeResetPending = true
     }
 

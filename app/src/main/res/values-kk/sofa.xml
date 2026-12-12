@@ -1,0 +1,35 @@
+<resources>
+    <string name="sofa_ice">Мұз</string>
+    <string name="sofa_dark">Обсидиан</string>
+    <string name="sofa_minimal">Ықшам</string>
+    <string name="sofa_auto">Мәзір түсі</string>
+    <string name="sofa_pill">Күй мәнері</string>
+    <string name="sofa_try">Стиль</string>
+    <string name="sofa_studio">Мәнерді көру</string>
+    <string name="sofa_try_hint">Көрсеткімен көріңіз. ОК таңдайды, Артқа бас тартады.</string>
+    <string name="sofa_tools">Соңғылар және әрекеттер</string>
+    <string name="sofa_options">Тақтаны баптау</string>
+    <string name="sofa_settings">Баптау</string>
+    <string name="sofa_system">ТД параметрлері</string>
+    <string name="sofa_slot">Орын %1$d</string>
+    <string name="sofa_slot_hint">Сол және оң түймелерді ауыстырады</string>
+    <string name="sofa_size_hint">← → Өлшем    ↑ ↓ Ауыстыру    OK 100%</string>
+    <string name="sofa_idle">Тек тұсқағаз</string>
+    <string name="sofa_idle_hint">Бос тұрғанда тақта мен сағатты жасыру. Қайту үшін көрсеткіні басыңыз.</string>
+    <string name="sofa_seconds">%1$d с</string>
+    <string name="sofa_day">Күн мен түн</string>
+    <string name="sofa_day_hint">7:00-де ашық, 19:00-де қараңғы. Қолмен таңдау үшін өшіріңіз.</string>
+    <string name="sofa_free">Бос %1$d%%</string>
+    <string name="sofa_detail_hint">Бос жад пайызын көрсету.</string>
+    <string name="sofa_speed">Желі жылдамдығы</string>
+    <string name="sofa_rate">↓ %1$s/с</string>
+    <string name="sofa_battery">Құрылғы заряды</string>
+    <string name="sofa_battery_hint">Мүмкін болса, пульт немесе геймпад қуатын көрсетеді.</string>
+    <string name="sofa_bat_value">Пульт %1$d%%</string>
+    <string name="sofa_back">Артқа</string>
+    <string name="sofa_free_ram">Бос жедел жад</string>
+    <string name="sofa_ram_delta">Бос жад +%1$s</string>
+    <string name="sofa_cache_delta">Кэш тазаланды %1$s</string>
+    <string name="sofa_clean_done">Тазалау аяқталды</string>
+    <string name="sofa_clean_failed">Тазалау қатесі</string>
+</resources>

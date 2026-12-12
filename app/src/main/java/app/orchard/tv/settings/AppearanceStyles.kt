@@ -30,7 +30,13 @@ enum class FocusStyle(val key: String, val label: Int, val hint: Int, val period
     Fretwork("fretwork", R.string.st_focus_fretwork, R.string.st_focus_fretwork_hint),
     TidalAurora("tidal_aurora", R.string.st_focus_tidal_aurora, R.string.st_focus_tidal_aurora_hint, 4600),
     SolarCorona("solar_corona", R.string.st_focus_solar_corona, R.string.st_focus_solar_corona_hint, 3800),
-    FireflyArc("firefly_arc", R.string.st_focus_firefly_arc, R.string.st_focus_firefly_arc_hint, 3500);
+    FireflyArc("firefly_arc", R.string.st_focus_firefly_arc, R.string.st_focus_firefly_arc_hint, 3500),
+    Refraction("refraction", R.string.glow_refraction, R.string.glow_refraction_hint, 3600),
+    GiltThread("gilt_thread", R.string.glow_gilt, R.string.glow_gilt_hint, 4300),
+    Dew("dew", R.string.glow_dew, R.string.glow_dew_hint, 4600),
+    Ribbons("ribbons", R.string.glow_ribbons, R.string.glow_ribbons_hint, 4200),
+    Meteor("meteor", R.string.glow_meteor, R.string.glow_meteor_hint, 3900),
+    Ignition("ignition", R.string.glow_ignition, R.string.glow_ignition_hint, 3000);
 
     companion object {
         /** Retired effects and unset preferences use the bottom light bar. */

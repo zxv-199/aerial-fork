@@ -1,0 +1,33 @@
+<resources>
+    <string name="look_outlines">Контури</string>
+    <string name="look_materials">Матеріали</string>
+    <string name="look_focus">Фокус і значки</string>
+    <string name="look_schemes">Оформлення</string>
+    <string name="look_all">Усі</string>
+    <string name="look_favorites">Обране</string>
+    <string name="look_recent">Недавні</string>
+    <string name="look_colorful">Барвисті</string>
+    <string name="look_luminous">З підсвіткою</string>
+    <string name="look_engraved">Різьблені</string>
+    <string name="look_classic">Класичні</string>
+    <string name="look_glass">Скло</string>
+    <string name="look_gradient">Градієнти</string>
+    <string name="look_texture">Текстури</string>
+    <string name="look_marks">Ефекти</string>
+    <string name="look_colors">Кольори</string>
+    <string name="look_icons">Значки</string>
+    <string name="look_status">Рядок стану</string>
+    <string name="look_previous">Попередній вигляд</string>
+    <string name="look_saved_count">Збережено %1$d з %2$d</string>
+    <string name="look_no_schemes">Немає збережених оформлень</string>
+    <string name="look_no_choices">Тут поки порожньо</string>
+    <string name="look_apply">Застосувати</string>
+    <string name="look_save">Зберегти вигляд</string>
+    <string name="look_new_name">Вигляд %1$d</string>
+    <string name="look_saved">Вигляд збережено</string>
+    <string name="look_full">Немає місця для нових оформлень</string>
+    <string name="look_unfavorite">Вилучити з обраного</string>
+    <string name="look_favorite">До обраного</string>
+    <string name="look_delete">Видалити вигляд</string>
+    <string name="look_confirm_delete">Видалити?</string>
+</resources>

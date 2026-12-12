@@ -1,6 +1,5 @@
 package app.orchard.tv.ui.wallpaper
 
-import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import android.widget.Toast
@@ -9,32 +8,20 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewResponder
 import androidx.compose.foundation.relocation.bringIntoViewResponder
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.Arrangement
@@ -75,7 +62,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -91,14 +77,12 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -112,13 +96,15 @@ import app.orchard.tv.system.HomeStatus
 import app.orchard.tv.update.Updates
 import app.orchard.tv.guard.HomeGuardService
 import app.orchard.tv.settings.AerialSettings
-import app.orchard.tv.settings.PlateMaterial
-import app.orchard.tv.settings.PlateOutline
+import app.orchard.tv.settings.LookSelection
+import app.orchard.tv.ui.control.LookPlatePreview
+import app.orchard.tv.ui.control.controlAccent
+import app.orchard.tv.ui.control.controlInk
+import app.orchard.tv.ui.control.controlSurface
+import app.orchard.tv.settings.SofaSettings
 import app.orchard.tv.settings.ClockHours
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
-import app.orchard.tv.settings.FocusStyle
-import app.orchard.tv.settings.IconStyle
 import app.orchard.tv.settings.UiSounds
 import app.orchard.tv.settings.Effects
 import app.orchard.tv.system.Sounds
@@ -127,9 +113,7 @@ import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
 import app.orchard.tv.ui.components.isSelect
 import app.orchard.tv.ui.components.dismissOnTap
-import app.orchard.tv.ui.components.isSelect
 import app.orchard.tv.ui.components.glassPill
-import app.orchard.tv.ui.components.liquidGlass
 import app.orchard.tv.ui.components.smoothBackground
 import app.orchard.tv.ui.components.smoothBorder
 import app.orchard.tv.ui.components.smoothCut
@@ -157,7 +141,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
-import androidx.compose.ui.geometry.Size
 
 /**
  * Wallpaper and screensaver, chosen on the TV. A sheet rises from the bottom and leaves the top of
@@ -166,6 +149,7 @@ import androidx.compose.ui.geometry.Size
  */
 @Composable
 fun WallpaperSheet(
+    onStudio: () -> Unit,
     visible: Boolean,
     focusTarget: WallpaperFocus = WallpaperFocus.Default,
     onDismiss: () -> Unit,
@@ -180,8 +164,6 @@ fun WallpaperSheet(
     homeStatus: HomeStatus,
     /** Control Center's update page, for a new version. */
     onUpdate: () -> Unit,
-    /** The sheet is all the way in (true) or not: Home need not draw under it then ([SheetCovers]). */
-    onSettled: (Boolean) -> Unit = {},
     /** Draw the closed sheet once, nearly clear, so that its first opening is not its first draw (HomeScreen). */
     warm: Boolean = false,
 ) {
@@ -236,7 +218,6 @@ fun WallpaperSheet(
         label = "wallpaper-sheet-slide",
     )
     val settled = visible && !warm && panelSlide < 0.001f
-    LaunchedEffect(settled) { onSettled(settled) }
 
     // Back from the TV's folders to the row that opened them.
     var localWasOpen by remember { mutableStateOf(false) }
@@ -262,23 +243,22 @@ fun WallpaperSheet(
         Box(Modifier.fillMaxSize().dismissOnTap(onDismiss))
     }
 
-    // The sheet as it opens, or (takeFocus false) drawn once nearly clear for the warm-up.
-    val sheet: @Composable (takeFocus: Boolean) -> Unit = { takeFocus ->
+    // Keep the first page warm while the panel is offscreen.
+    val sheet: @Composable () -> Unit = {
         val railFocuses = remember { mutableStateMapOf<SheetSection, FocusRequester>() }
         val pageFirst = remember { FocusRequester() }
         // Whether the page's settings have the focus, so Back knows which side it is leaving.
         var pageHasFocus by remember { mutableStateOf(false) }
-        var section by remember { mutableStateOf(SheetSection.Wallpaper) }
+        var section by remember { mutableStateOf(SheetSection.Appearance) }
         CompositionLocalProvider(
             LocalRailFocus provides { railFocuses[section] },
-            LocalSheetFocusable provides visible,
         ) {
         Row(
             Modifier
                 .fillMaxSize()
+                .padding(horizontal = 28.dp, vertical = 24.dp)
                 .consumeTaps()
-                .background(Palette.Ink.copy(alpha = AerialSettings.panelAlpha))
-                .padding(start = 36.dp, end = 36.dp, top = 28.dp, bottom = 24.dp),
+                .controlSurface(),
         ) {
             val scope = rememberCoroutineScope()
             // Focus moves across the rail faster than a page can be built. Wait for it to
@@ -291,31 +271,15 @@ fun WallpaperSheet(
                     if (section != page) section = page
                 }
             }
-            // The page takes the focus once, when the sheet opens on its first page. Coming back
-            // to that page from the rail must leave the rail the focus, or Back could never reach
-            // the first page's item.
-            var openingFocus by remember { mutableStateOf(false) }
-            // Opening on the hidden apps opens the page they are kept on, not the first one.
             LaunchedEffect(visible, focusTarget) {
                 pendingPick[0]?.cancel()
-                if (visible) {
-                    section = if (focusTarget == WallpaperFocus.HiddenApps) SheetSection.Family else SheetSection.Wallpaper
-                    openingFocus = focusTarget == WallpaperFocus.Default
+                if (!visible) return@LaunchedEffect
+                section = if (focusTarget == WallpaperFocus.HiddenApps) SheetSection.Family else SheetSection.Appearance
+                if (focusTarget == WallpaperFocus.Default) {
+                    withFrameNanos { }
+                    pageFirst.requestFocus()
                 }
             }
-            LaunchedEffect(openingFocus) {
-                if (!openingFocus) return@LaunchedEffect
-                // The page asks for the focus on the first frame; clear the one-shot after it.
-                withFrameNanos { }
-                withFrameNanos { }
-                openingFocus = false
-            }
-            // A heading per page down the left, that page's settings on the right: one page at a
-            // time, as tvOS Settings does, in place of one long column scrolled end to end.
-            // The rail scrolls on its own: the sheet is only 360dp tall, and with the title over it
-            // the last page (About) came out below the bottom edge — unreachable by any pointer,
-            // and a phone could not drag it into view either.
-            val uiStyle = AerialSettings.uiStyle
             // Back walks out the way focus came in: the settings on the right return to the rail's
             // current page, a later page returns to the first one, and the first one closes the
             // sheet to Control Center. It never shuts a page the owner is still reading.
@@ -323,7 +287,6 @@ fun WallpaperSheet(
                 pendingPick[0]?.cancel()
                 val first = SheetSection.entries.first()
                 when {
-                    uiStyle == AerialSettings.UI_TABS -> onDismiss()
                     pageHasFocus -> railFocuses[section]?.let { runCatching { it.requestFocus() } }
                     section != first -> {
                         // Turn the page first, then let the rail take the focus once it has been
@@ -337,38 +300,13 @@ fun WallpaperSheet(
                     else -> onDismiss()
                 }
             }
-            val railScroll = rememberScrollState()
-            if (uiStyle != AerialSettings.UI_TABS) {
-                SheetRail(
-                    style = uiStyle,
-                    section = section,
-                    onPick = pickSection,
-                    railScroll = railScroll,
-                    railFocuses = railFocuses,
-                    pageFirst = pageFirst,
-                )
-                Spacer(Modifier.width(if (uiStyle == AerialSettings.UI_SIDEBAR) 26.dp else 24.dp))
-            }
-            Box(Modifier.weight(1f).fillMaxHeight().onFocusChanged {
+            SheetRail(section, pickSection, railFocuses, pageFirst)
+            Box(Modifier.width(1.dp).fillMaxHeight().background(Palette.Hairline))
+            Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 20.dp).onFocusChanged {
                 pageHasFocus = it.hasFocus
             }) {
-            if (uiStyle == AerialSettings.UI_TABS) {
-                SheetTabs(
-                    section = section,
-                    onPick = pickSection,
-                    railFocuses = railFocuses,
-                    pageFirst = pageFirst,
-                )
-            }
-            RetainedSectionHost(
-                current = section,
-                modifier = Modifier.fillMaxWidth().fillMaxHeight()
-                    .padding(top = if (uiStyle == AerialSettings.UI_TABS) 136.dp else 0.dp),
-            ) { page, active ->
-                CompositionLocalProvider(
-                    LocalSheetFocusable provides (visible && active),
-                    LocalControlsFocusable provides (visible && active),
-                ) {
+            RetainedSectionHost(current = section, modifier = Modifier.fillMaxSize()) { page, active ->
+                CompositionLocalProvider(LocalControlsFocusable provides (visible && active)) {
                 val pageScroll = remember { ScrollState(0) }
                 LaunchedEffect(active) { if (active) pageScroll.scrollTo(0) }
                 Column(
@@ -378,7 +316,7 @@ fun WallpaperSheet(
                 if (page == SheetSection.Wallpaper) {
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.wp_wallpaper, R.string.wp_wallpaper_hint)
-                WallpaperRows(takeFocus && openingFocus, onRemoveAsk = { removing = it })
+                WallpaperRows(pageFirst, onRemoveAsk = { removing = it })
                 // The TV's own folders, for a picture or a film kept on the set or a stick: chosen
                 // on the TV, where the remote already is (the phone page stays the other way in).
                 Group { note ->
@@ -509,178 +447,52 @@ fun WallpaperSheet(
 
                 }
                 if (page == SheetSection.Appearance) {
-                Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.st_appearance, R.string.st_appearance_hint)
-                Group { note ->
-                    // The two whole looks first: each picks the page layout, the ground and the
-                    // accent together. The rows below still fine-tune either of them.
-                    Choices(
-                        R.string.st_look_style, stringResource(R.string.st_look_style_hint), note,
-                        listOf(
-                            AerialSettings.LOOK_CONSOLE to R.string.st_look_console,
-                            AerialSettings.LOOK_NATURAL to R.string.st_look_natural,
-                        ),
-                        AerialSettings.lookStyle, AerialSettings::chooseLookStyle,
-                        first = true, focusRequester = pageFirst, compact = true, perLine = 2,
-                    )
-                    Choices(
-                        R.string.st_accent_theme, stringResource(R.string.st_accent_theme_hint), note,
-                        listOf(
-                            AerialSettings.ACCENT_GREEN to R.string.st_accent_green,
-                            AerialSettings.ACCENT_ICE to R.string.st_accent_ice,
-                            AerialSettings.ACCENT_GOLD to R.string.st_accent_gold,
-                            AerialSettings.ACCENT_VIOLET to R.string.st_accent_violet,
-                            AerialSettings.ACCENT_RAINBOW to R.string.st_accent_rainbow,
-                        ),
-                        AerialSettings.accentTheme, AerialSettings::chooseAccentTheme,
-                        compact = true, perLine = 5,
-                        swatches = mapOf(
-                            AerialSettings.ACCENT_GREEN to SolidColor(Color(0xFF48E58A)),
-                            AerialSettings.ACCENT_ICE to SolidColor(Color(0xFF67CFFF)),
-                            AerialSettings.ACCENT_GOLD to SolidColor(Color(0xFFFFC66E)),
-                            AerialSettings.ACCENT_VIOLET to SolidColor(Color(0xFFC7A0FF)),
-                            AerialSettings.ACCENT_RAINBOW to Brush.horizontalGradient(Palette.Rainbow),
-                        ),
-                    )
-                }
-
-                GroupTitle(R.string.st_group_interface)
-                Group { note ->
-                    Choices(
-                        R.string.st_panel_style, stringResource(R.string.st_panel_style_hint), note,
-                        listOf(
-                            AerialSettings.PANEL_CLEAR to R.string.st_panel_clear,
-                            AerialSettings.PANEL_BALANCED to R.string.st_panel_balanced,
-                            AerialSettings.PANEL_SOLID to R.string.st_panel_solid,
-                            AerialSettings.PANEL_OPAQUE to R.string.st_panel_opaque,
-                        ),
-                        AerialSettings.panelStyle, AerialSettings::choosePanelStyle,
-                        compact = true, perLine = 4,
-                    )
-                    // Two page layouts: the console rail, and the light sidebar with a brand block.
-                    Choices(
-                        R.string.st_ui_style, stringResource(R.string.st_ui_style_hint), note,
-                        listOf(
-                            AerialSettings.UI_CONSOLE to R.string.st_ui_console,
-                            AerialSettings.UI_SIDEBAR to R.string.st_ui_sidebar,
-                        ),
-                        AerialSettings.uiStyle, AerialSettings::chooseUiStyle,
-                        compact = true, perLine = 2,
-                    )
-                    Choices(
-                        R.string.st_icon_style, stringResource(R.string.st_icon_style_hint), note,
-                        remember { IconStyle.entries.map { it to it.label } },
-                        AerialSettings.iconStyle, AerialSettings::chooseIconStyle,
-                        compact = true, perLine = 4,
-                    )
-                }
-
-                GroupTitle(R.string.st_group_focus)
-                Group { note ->
-                    Choices(
-                        R.string.st_focus_style, null, note,
-                        remember { FocusStyle.entries.map { it to it.label } },
-                        AerialSettings.focusStyle, AerialSettings::chooseFocusStyle, first = true,
-                        compact = true, perLine = 4,
-                        hintOf = { stringResource(it.hint) },
-                    )
-                    Choices(
-                        R.string.st_focus_accent, stringResource(R.string.st_focus_accent_hint), note,
-                        listOf(
-                            AerialSettings.FOCUS_PASTEL to R.string.st_focus_accent_pastel,
-                            AerialSettings.FOCUS_ICE to R.string.st_focus_accent_ice,
-                            AerialSettings.FOCUS_NEON to R.string.st_focus_accent_neon,
-                            AerialSettings.FOCUS_SUNSET to R.string.st_focus_accent_sunset,
-                            AerialSettings.FOCUS_MINT to R.string.st_focus_accent_mint,
-                            AerialSettings.FOCUS_VIOLET to R.string.st_focus_accent_violet,
-                            AerialSettings.FOCUS_ROSE to R.string.st_focus_accent_rose,
-                            AerialSettings.FOCUS_CHAMPAGNE to R.string.st_focus_accent_champagne,
-                            AerialSettings.FOCUS_CYAN to R.string.st_focus_accent_cyan,
-                            AerialSettings.FOCUS_MAGENTA to R.string.st_focus_accent_magenta,
-                            AerialSettings.FOCUS_LIME to R.string.st_focus_accent_lime,
-                            AerialSettings.FOCUS_BLUE to R.string.st_focus_accent_blue,
-                            AerialSettings.FOCUS_LASER to R.string.st_focus_accent_laser,
-                            AerialSettings.FOCUS_LAVA to R.string.st_focus_accent_lava,
-                            AerialSettings.FOCUS_AURORA to R.string.st_focus_accent_aurora,
-                            AerialSettings.FOCUS_CANDY to R.string.st_focus_accent_candy,
-                            AerialSettings.FOCUS_RAINBOW to R.string.st_focus_accent_rainbow,
-                            AerialSettings.FOCUS_CYBER to R.string.st_focus_accent_cyber,
-                            AerialSettings.FOCUS_SAKURA to R.string.st_focus_accent_sakura,
-                            AerialSettings.FOCUS_FROST to R.string.st_focus_accent_frost,
-                            AerialSettings.FOCUS_GALAXY to R.string.st_focus_accent_galaxy,
-                            AerialSettings.FOCUS_NEON_PINK to R.string.st_focus_accent_neon_pink,
-                            AerialSettings.FOCUS_AURORA_FIRE to R.string.st_focus_accent_aurora_fire,
-                        ),
-                        AerialSettings.focusAccent, AerialSettings::chooseFocusAccent,
-                        compact = true, perLine = 4,
-                        swatches = mapOf(
-                            AerialSettings.FOCUS_PASTEL to Brush.horizontalGradient(listOf(Color(0xFFFFB4D8), Color(0xFFC8B6FF), Color(0xFFA9E8DC))),
-                            AerialSettings.FOCUS_ICE to SolidColor(Color(0xFFEAF6FF)),
-                            AerialSettings.FOCUS_NEON to SolidColor(Color(0xFF4CFFA8)),
-                            AerialSettings.FOCUS_SUNSET to SolidColor(Color(0xFFFF9E58)),
-                            AerialSettings.FOCUS_MINT to SolidColor(Color(0xFF7BE8D0)),
-                            AerialSettings.FOCUS_VIOLET to SolidColor(Color(0xFFB78CFF)),
-                            AerialSettings.FOCUS_ROSE to SolidColor(Color(0xFFFFA3B6)),
-                            AerialSettings.FOCUS_CHAMPAGNE to SolidColor(Color(0xFFFFD8A2)),
-                            AerialSettings.FOCUS_CYAN to SolidColor(Color(0xFF28E7FF)),
-                            AerialSettings.FOCUS_MAGENTA to SolidColor(Color(0xFFFF4FD8)),
-                            AerialSettings.FOCUS_LIME to SolidColor(Color(0xFFC6FF4A)),
-                            AerialSettings.FOCUS_BLUE to SolidColor(Color(0xFF5C9DFF)),
-                            AerialSettings.FOCUS_LASER to SolidColor(Color(0xFF8B5CFF)),
-                            AerialSettings.FOCUS_LAVA to SolidColor(Color(0xFFFF5D47)),
-                            AerialSettings.FOCUS_AURORA to Brush.horizontalGradient(listOf(Color(0xFF52FFD4), Color(0xFF42CFFF), Color(0xFF7A7FFF), Color(0xFFD56CFF))),
-                            AerialSettings.FOCUS_CANDY to Brush.horizontalGradient(listOf(Color(0xFFFF70B7), Color(0xFFFFBA6B), Color(0xFFFFF178), Color(0xFF70FFD1))),
-                            AerialSettings.FOCUS_RAINBOW to Brush.horizontalGradient(listOf(Color(0xFFFF5D70), Color(0xFFFF9E58), Color(0xFFFFF178), Color(0xFF4CFFA8), Color(0xFF42CFFF), Color(0xFF8B5CFF), Color(0xFFFF4FD8))),
-                            AerialSettings.FOCUS_CYBER to Brush.horizontalGradient(listOf(Color(0xFF00F5FF), Color(0xFF6E5CFF), Color(0xFFFF3DDC))),
-                            AerialSettings.FOCUS_SAKURA to Brush.horizontalGradient(listOf(Color(0xFFFF6FB5), Color(0xFFFF9E58), Color(0xFFFFE27A))),
-                            AerialSettings.FOCUS_FROST to Brush.horizontalGradient(listOf(Color(0xFFEAF9FF), Color(0xFF8FD8FF), Color(0xFF3AC6FF))),
-                            AerialSettings.FOCUS_GALAXY to Brush.horizontalGradient(listOf(Color(0xFF7A3CFF), Color(0xFF3D7BFF), Color(0xFFFF4FB8))),
-                            AerialSettings.FOCUS_NEON_PINK to Brush.horizontalGradient(listOf(Color(0xFFFF2D95), Color(0xFFFF6FB5), Color(0xFFFFC2E6))),
-                            AerialSettings.FOCUS_AURORA_FIRE to Brush.horizontalGradient(listOf(Color(0xFF52FFD4), Color(0xFF42CFFF), Color(0xFFFF9E58), Color(0xFFFF5D70))),
-                        ),
-                    )
-                }
-
-                GroupTitle(R.string.st_group_plate)
-                Group { note ->
-                    Choices(
-                        R.string.st_plate_border, stringResource(R.string.st_plate_border_hint), note,
-                        remember { PlateOutline.entries.map { it to it.label } },
-                        AerialSettings.plateBorder, AerialSettings::choosePlateBorder, first = true,
-                        compact = true, perLine = integerResource(R.integer.plate_design_columns),
-                    )
-                    Choices(
-                        R.string.st_plate_effect, stringResource(R.string.st_plate_effect_hint), note,
-                        remember { PlateMaterial.entries.map { it to it.label } },
-                        AerialSettings.plateStyle, AerialSettings::choosePlateStyle,
-                        compact = true, perLine = integerResource(R.integer.plate_design_columns),
-                        swatches = remember {
-                            PlateMaterial.entries.associateWith { material ->
-                                Brush.horizontalGradient(material.colors.map { it.copy(alpha = 1f) })
-                            }
-                        },
-                    )
-                }
-                GroupTitle(R.string.st_section_motion)
-                Group { note ->
-                    Choices(
-                        R.string.st_effects, null, note,
-                        listOf(Effects.Auto to R.string.st_effects_auto, Effects.Full to R.string.st_effects_full, Effects.Lite to R.string.st_effects_lite),
-                        AerialSettings.effects, AerialSettings::chooseEffects,
-                        hintOf = {
-                            // One line of explanation per tier, not one long sentence for the row:
-                            // the note held two lines and the old text ran past them.
-                            stringResource(
-                                when {
-                                    it == Effects.Full -> R.string.st_effects_full_hint
-                                    it == Effects.Lite -> R.string.st_effects_lite_hint
-                                    AerialSettings.lowEnd -> R.string.st_effects_auto_lite_hint
-                                    else -> R.string.st_effects_auto_hint
-                                },
-                            )
-                        },
-                    )
-                }
+                    Spacer(Modifier.height(19.dp))
+                    SectionTitle(R.string.st_appearance)
+                    StudioEntry(pageFirst, onStudio)
+                    Spacer(Modifier.height(15.dp))
+                    Group { note ->
+                        val timed = SofaSettings.timedSkin
+                        Choices(
+                            R.string.look_panels, stringResource(R.string.look_day_hint), note,
+                            listOf(AerialSettings.SURFACE_DARK to R.string.look_night,
+                                AerialSettings.SURFACE_LIGHT to R.string.look_light, null to R.string.look_auto),
+                            if (timed) null else AerialSettings.surfaceStyle,
+                            { skin ->
+                                if (skin != null) AerialSettings.chooseSurfaceStyle(skin)
+                                SofaSettings.chooseTimedSkin(skin == null)
+                            },
+                            first = true,
+                        )
+                        PanelTintRow(note)
+                        Choices(
+                            R.string.st_panel_style, stringResource(R.string.st_panel_style_hint), note,
+                            listOf(
+                                AerialSettings.PANEL_CLEAR to R.string.st_panel_clear,
+                                AerialSettings.PANEL_BALANCED to R.string.st_panel_balanced,
+                                AerialSettings.PANEL_SOLID to R.string.st_panel_solid,
+                                AerialSettings.PANEL_OPAQUE to R.string.st_panel_opaque,
+                            ),
+                            AerialSettings.panelStyle, AerialSettings::choosePanelStyle, compact = true,
+                        )
+                        Choices(
+                            R.string.st_effects, null, note,
+                            listOf(Effects.Auto to R.string.st_effects_auto, Effects.Full to R.string.st_effects_full, Effects.Lite to R.string.st_effects_lite),
+                            AerialSettings.effects, AerialSettings::chooseEffects,
+                            hintOf = {
+                                // One line of explanation per tier, not one long sentence for the row:
+                                // the note held two lines and the old text ran past them.
+                                stringResource(
+                                    when {
+                                        it == Effects.Full -> R.string.st_effects_full_hint
+                                        it == Effects.Lite -> R.string.st_effects_lite_hint
+                                        AerialSettings.lowEnd -> R.string.st_effects_auto_lite_hint
+                                        else -> R.string.st_effects_auto_hint
+                                    },
+                                )
+                            },
+                        )
+                    }
                 }
                 if (page == SheetSection.Home) {
                 Spacer(Modifier.height(22.dp))
@@ -708,17 +520,65 @@ fun WallpaperSheet(
                         perLine = 3,
                     )
                 }
-                GroupTitle(R.string.st_status_and_clock)
+                GroupTitle(R.string.st_group_actions)
+                Group { note ->
+                    Choices(
+                        R.string.st_sounds, null, note,
+                        listOf(UiSounds.Tv to R.string.st_sounds_tv, UiSounds.Aerial to R.string.st_sounds_aerial, UiSounds.Off to R.string.st_off),
+                        AerialSettings.uiSounds, { AerialSettings.chooseUiSounds(it); Sounds.prepare() }, first = true,
+                        hintOf = {
+                            when (it) {
+                                UiSounds.Tv -> stringResource(R.string.st_sounds_tv_hint)
+                                UiSounds.Aerial -> stringResource(R.string.st_sounds_hint)
+                                UiSounds.Off -> null
+                            }
+                        },
+                    )
+                    Choices(
+                        R.string.st_home_lock, stringResource(R.string.st_home_lock_hint), note,
+                        listOf(false to R.string.st_off, true to R.string.st_on),
+                        AerialSettings.homeLocked, onHomeLock,
+                    )
+                    Choices(
+                        R.string.ss_back, stringResource(R.string.ss_back_choice_hint), note,
+                        listOf(
+                            AerialSettings.BACK_STARTS_SCREENSAVER to R.string.ss_back_on,
+                            AerialSettings.BACK_DOES_NOTHING to R.string.ss_back_off,
+                            AerialSettings.BACK_FIRST_APP to R.string.ss_back_first,
+                        ),
+                        AerialSettings.backChoice, AerialSettings::chooseBackChoice,
+                    )
+                }
+                }
+                if (page == SheetSection.Status) {
+                Spacer(Modifier.height(22.dp))
+                SectionTitle(R.string.st_status_and_clock)
                 Group { note ->
                     Choices(
                         R.string.st_status_bar, stringResource(R.string.st_status_bar_hint), note,
                         listOf(false to R.string.st_status_bar_on, true to R.string.st_status_bar_hide),
-                        AerialSettings.pillOnFocusOnly, AerialSettings::choosePillOnFocusOnly, first = true,
+                        AerialSettings.pillOnFocusOnly, AerialSettings::choosePillOnFocusOnly, first = true, focusRequester = pageFirst,
                     )
                     Choices(
-                        R.string.st_status_detailed, stringResource(R.string.st_status_detailed_hint), note,
+                        R.string.st_status_detailed, stringResource(R.string.sofa_detail_hint), note,
                         listOf(false to R.string.st_off, true to R.string.st_on),
                         AerialSettings.statusDetailed, AerialSettings::chooseStatusDetailed,
+                    )
+                    Choices(
+                        R.string.sofa_speed, null, note,
+                        listOf(false to R.string.st_off, true to R.string.st_on),
+                        SofaSettings.showRate, SofaSettings::chooseRate,
+                    )
+                    if (android.os.Build.VERSION.SDK_INT >= 31) Choices(
+                        R.string.sofa_battery, stringResource(R.string.sofa_battery_hint), note,
+                        listOf(false to R.string.st_off, true to R.string.st_on),
+                        SofaSettings.showAccessories, SofaSettings::chooseAccessories,
+                    )
+                    Choices(
+                        R.string.sofa_idle, stringResource(R.string.sofa_idle_hint), note,
+                        SofaSettings.idleSeconds.map { it to if (it == 0) stringResource(R.string.st_off)
+                            else stringResource(R.string.sofa_seconds, it) },
+                        SofaSettings.idle, SofaSettings::chooseIdle, compact = true, perLine = 5,
                     )
                     Choices(
                         R.string.st_clock, stringResource(R.string.st_clock_hint), note,
@@ -764,35 +624,6 @@ fun WallpaperSheet(
                     SettingRow(R.string.wp_weather_city, null, note) { WeatherValue() }
                 }
 
-                GroupTitle(R.string.st_group_actions)
-                Group { note ->
-                    Choices(
-                        R.string.st_sounds, null, note,
-                        listOf(UiSounds.Tv to R.string.st_sounds_tv, UiSounds.Aerial to R.string.st_sounds_aerial, UiSounds.Off to R.string.st_off),
-                        AerialSettings.uiSounds, { AerialSettings.chooseUiSounds(it); Sounds.prepare() }, first = true,
-                        hintOf = {
-                            when (it) {
-                                UiSounds.Tv -> stringResource(R.string.st_sounds_tv_hint)
-                                UiSounds.Aerial -> stringResource(R.string.st_sounds_hint)
-                                UiSounds.Off -> null
-                            }
-                        },
-                    )
-                    Choices(
-                        R.string.st_home_lock, stringResource(R.string.st_home_lock_hint), note,
-                        listOf(false to R.string.st_off, true to R.string.st_on),
-                        AerialSettings.homeLocked, onHomeLock,
-                    )
-                    Choices(
-                        R.string.ss_back, stringResource(R.string.ss_back_choice_hint), note,
-                        listOf(
-                            AerialSettings.BACK_STARTS_SCREENSAVER to R.string.ss_back_on,
-                            AerialSettings.BACK_DOES_NOTHING to R.string.ss_back_off,
-                            AerialSettings.BACK_FIRST_APP to R.string.ss_back_first,
-                        ),
-                        AerialSettings.backChoice, AerialSettings::chooseBackChoice,
-                    )
-                }
                 }
                 if (page == SheetSection.Family) {
                 // The PIN, the modes that keep others out, and the apps taken off Home: what the
@@ -895,7 +726,7 @@ fun WallpaperSheet(
             },
         ) {
             CompositionLocalProvider(LocalControlsFocusable provides visible) {
-                sheet(true)
+                sheet()
             }
         }
         // Above the sheet, its own full screen: Back comes back to the sheet.
@@ -927,15 +758,9 @@ fun WallpaperSheet(
  * choice. The focused card's note is under the row, as under a group of settings.
  */
 @Composable
-private fun WallpaperRows(takeFocus: Boolean, onRemoveAsk: (Wallpaper) -> Unit) {
+private fun WallpaperRows(first: FocusRequester, onRemoveAsk: (Wallpaper) -> Unit) {
     val items = Wallpapers.items
     val selected = Wallpapers.selectedId
-    val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        if (!takeFocus) return@LaunchedEffect
-        withFrameNanos { }
-        runCatching { first.requestFocus() }
-    }
     val dailyTitle = stringResource(R.string.wp_daily_latest)
     val rotateTitle = stringResource(R.string.wp_photos_rotate)
     val videosTitle = stringResource(R.string.wp_videos_rotate)
@@ -997,7 +822,7 @@ private fun WallpaperRows(takeFocus: Boolean, onRemoveAsk: (Wallpaper) -> Unit) 
         }
     }
     Box(Modifier.height(42.dp).padding(start = 4.dp, top = 8.dp)) {
-        (message ?: note)?.let { BasicText(it, style = Type.Caption.copy(color = Palette.TertiaryLabel), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        (message ?: note)?.let { BasicText(it, style = Type.Callout.copy(color = Palette.SecondaryLabel), maxLines = 2, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -1027,6 +852,7 @@ private fun WallpaperCard(
     onLongPress: (() -> Unit)? = null,
 ) {
     val selected = Wallpapers.selectedId == wp.id
+    val accent = controlAccent()
     // A moving wallpaper's card is made again when the frame it stopped on changes, also while the
     // sheet is open: the film stopped as the sheet opened is decoded seconds later (Xiaomi MiTV-MFTR0).
     val picture = if (wp.kind == WallpaperKind.Live || wp.kind == WallpaperKind.Video) Wallpapers.pictureVersion else 0
@@ -1134,8 +960,8 @@ private fun WallpaperCard(
                                 when {
                                     // A broad near-white focus ring cannot be confused with the chosen
                                     // wallpaper's thinner accent ring. Light panels use their dark accent.
-                                    state.focused -> if (Palette.lightPanels) Palette.Accent else Palette.Focus
-                                    selected -> Palette.Accent.copy(alpha = 0.65f)
+                                    state.focused -> accent
+                                    selected -> accent.copy(alpha = 0.65f)
                                     else -> Palette.Hairline
                                 },
                                 CardCorner,
@@ -1150,9 +976,9 @@ private fun WallpaperCard(
                 }
                 if (selected) {
                     Box(
-                        Modifier.align(Alignment.TopEnd).padding(7.dp).size(22.dp).clip(CircleShape).background(Palette.Accent),
+                        Modifier.align(Alignment.TopEnd).padding(7.dp).size(22.dp).clip(CircleShape).background(accent),
                         contentAlignment = Alignment.Center,
-                    ) { GlyphIcon(Glyph.Check, Palette.Ink, 13.dp) }
+                    ) { GlyphIcon(Glyph.Check, controlInk(accent), 13.dp) }
                 }
                 // The aerial wallpaper moves; its card shows the last frame it stopped on.
                 if (wp.kind == WallpaperKind.Live || wp.kind == WallpaperKind.Video) {
@@ -1167,7 +993,7 @@ private fun WallpaperCard(
             BasicText(
                 wp.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = Type.Caption.copy(
-                    color = if (state.focused) Palette.Accent else Palette.SecondaryLabel,
+                    color = if (state.focused) accent else Palette.SecondaryLabel,
                     fontWeight = if (state.focused) FontWeight.SemiBold else FontWeight.Normal,
                 ),
             )
@@ -1177,9 +1003,10 @@ private fun WallpaperCard(
 
 /** The pages of this sheet, in the order the rail down the left lists them. */
 private enum class SheetSection(val title: Int, val glyph: Glyph) {
-    Wallpaper(R.string.wp_wallpaper, Glyph.Photo),
     Appearance(R.string.st_appearance, Glyph.Switches),
+    Wallpaper(R.string.wp_wallpaper, Glyph.Photo),
     Home(R.string.st_home_layout, Glyph.Home),
+    Status(R.string.st_status_and_clock, Glyph.Calendar),
     Family(R.string.st_section_family, Glyph.Shield),
     System(R.string.st_section_system, Glyph.Info),
     Phone(R.string.st_section_phone, Glyph.Globe),
@@ -1189,344 +1016,149 @@ private enum class SheetSection(val title: Int, val glyph: Glyph) {
  * always one press away from the settings it heads (the sheet used to cancel that Left outright). */
 private val LocalRailFocus = compositionLocalOf<(() -> FocusRequester?)?> { null }
 
-/**
- * The sheet stays composed after its first draw (see the panel at the end of [WallpaperSheet]),
- * but while it is closed its own focusables must be invisible to Home's focus search.
- */
-private val LocalSheetFocusable = compositionLocalOf { true }
+private val PAGE_FIRST_SECTIONS = setOf(
+    SheetSection.Appearance, SheetSection.Home, SheetSection.Wallpaper, SheetSection.Status,
+)
 
-/** Pages whose first setting is a chip row: Right from the rail goes to that row, not to whichever row happens to sit nearest the rail. */
-private val PAGE_FIRST_SECTIONS = setOf(SheetSection.Appearance, SheetSection.Home)
-
-/**
- * One page in the rail: the heading of a page, marked while it is the one shown. Arriving on it with
- * the remote turns the page, so a page is never a thing to be opened on top of the last one.
- */
-/**
- * The pages of the sheet down the left. Two layouts share this column: the console rail it has
- * always had (small glyph and name, accent stripe on the current page), and the light sidebar taken
- * from the second reference — a brand block, the page's name large, and the current page as a filled
- * pill with a chevron, as on a nature-light settings page.
- */
+/** One navigation rail for both panel colours. A right press enters the current page. */
 @Composable
 private fun SheetRail(
-    style: Int,
     section: SheetSection,
     onPick: (SheetSection) -> Unit,
-    railScroll: ScrollState,
     railFocuses: MutableMap<SheetSection, FocusRequester>,
     pageFirst: FocusRequester,
 ) {
-    val light = style == AerialSettings.UI_SIDEBAR
-    // Which row owns the rail's focus, so the page's old pale marker can disappear
-    // the moment the focus moves to another row, instead of lingering beside it.
-    var railFocusPage by remember { mutableStateOf<SheetSection?>(null) }
+    val accent = controlAccent()
+    var railActive by remember { mutableStateOf(false) }
     Column(
-        Modifier
-            .width(if (light) 238.dp else 204.dp)
-            .fillMaxHeight()
-            .background(Palette.Panel.copy(alpha = AerialSettings.panelAlpha * if (light) 0.96f else 0.84f))
-            .padding(horizontal = if (light) 14.dp else 12.dp, vertical = if (light) 20.dp else 18.dp),
+        Modifier.width(198.dp).fillMaxHeight()
+            .onFocusChanged { railActive = it.hasFocus }
+            .padding(horizontal = 13.dp, vertical = 18.dp),
     ) {
-        if (light) {
-            // Keep the brand block outside the scrolling menu. Otherwise bringing the last rail
-            // item into view scrolls the whole column and pushes fastTv / Personalization offscreen.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BrandMark(24.dp)
-                Spacer(Modifier.width(9.dp))
-                BasicText(
-                    stringResource(R.string.app_name),
-                    style = Type.Title.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Palette.Label),
-                    maxLines = 1,
-                )
-            }
-            Spacer(Modifier.height(20.dp))
-            BasicText(stringResource(R.string.wp_title), style = Type.LargeTitle.copy(fontSize = 30.sp), maxLines = 1)
-            Spacer(Modifier.height(4.dp))
-            BasicText(
-                stringResource(R.string.st_ui_tagline),
-                style = Type.Caption.copy(color = Palette.SecondaryLabel),
-                maxLines = 1,
-            )
-            Spacer(Modifier.height(18.dp))
-        }
-        Column(
-            Modifier
-                .then(if (light) Modifier.weight(1f) else Modifier.fillMaxHeight())
-                .verticalScroll(railScroll)
-                .latestBringIntoView(railScroll),
-        ) {
-            if (!light) {
-                BasicText(stringResource(R.string.wp_title), style = Type.LargeTitle, maxLines = 1)
-                Spacer(Modifier.height(8.dp))
-            }
+        BasicText(stringResource(R.string.wp_title), Modifier.padding(start = 12.dp),
+            style = Type.LargeTitle.copy(fontSize = 23.sp), maxLines = 1)
+        Spacer(Modifier.height(17.dp))
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SheetSection.entries.forEach { page ->
-                val itemFocus = remember(page) { FocusRequester() }
-                SideEffect { railFocuses[page] = itemFocus }
-                RailItem(
-                    section = page,
-                    railFocusPage = railFocusPage,
-                    title = page.title,
-                    glyph = page.glyph,
-                    selected = section == page,
-                    onArrive = { onPick(page) },
-                    focusRequester = itemFocus,
-                    rightFocus = if (section == page && page in PAGE_FIRST_SECTIONS) pageFirst else null,
-                    light = light,
-                    onRailFocus = { hasFocus ->
-                        railFocusPage = when {
-                            hasFocus -> page
-                            railFocusPage == page -> null
-                            else -> railFocusPage
-                        }
+                val item = remember(page) { FocusRequester() }
+                SideEffect { railFocuses[page] = item }
+                val selected = section == page
+                Pressable(
+                    onClick = {
+                        onPick(page)
+                        if (selected && page in PAGE_FIRST_SECTIONS) pageFirst.requestFocus()
                     },
-                )
-                Spacer(Modifier.height(if (light) 6.dp else 2.dp))
-            }
-            Spacer(Modifier.height(4.dp))
-        }
-    }
-}
-
-/**
- * The pages across the top instead of a rail, from the third reference: the name small at the left,
- * the page's title large under it, then the pages as tabs with the current one underlined in the
- * accent. The page's own settings start below, exactly as on the rail layouts.
- */
-@Composable
-private fun SheetTabs(
-    section: SheetSection,
-    onPick: (SheetSection) -> Unit,
-    railFocuses: MutableMap<SheetSection, FocusRequester>,
-    pageFirst: FocusRequester,
-) {
-    Column(Modifier.fillMaxWidth().padding(start = 2.dp, end = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BrandMark(20.dp)
-            Spacer(Modifier.width(8.dp))
-            BasicText(
-                stringResource(R.string.app_name),
-                style = Type.Title.copy(fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = Palette.Label),
-                maxLines = 1,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        BasicText(stringResource(R.string.wp_title), style = Type.LargeTitle.copy(fontSize = 32.sp), maxLines = 1)
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.Top) {
-            SheetSection.entries.forEach { page ->
-                val itemFocus = remember(page) { FocusRequester() }
-                SideEffect { railFocuses[page] = itemFocus }
-                TabItem(
-                    title = page.title,
-                    selected = section == page,
-                    onArrive = { onPick(page) },
-                    focusRequester = itemFocus,
-                )
-            }
-        }
-    }
-}
-
-/** One page of [SheetTabs]: its name, and an accent rule under the current page. */
-@Composable
-private fun TabItem(
-    title: Int,
-    selected: Boolean,
-    onArrive: () -> Unit,
-    focusRequester: FocusRequester? = null,
-) {
-    var focused by remember { mutableStateOf(false) }
-    Column(
-        Modifier
-            .padding(end = 26.dp)
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .onFocusChanged {
-                focused = it.isFocused
-                if (it.isFocused) onArrive()
-            }
-            .focusable(LocalSheetFocusable.current)
-            // A finger picks a page too, as on the rail; it takes the focus, so the tab under the
-            // finger and the page on show are the same one.
-            .pointerInput(title) { detectTapGestures { focusRequester?.requestFocus() } }
-            .padding(top = 4.dp, bottom = 6.dp),
-    ) {
-        BasicText(
-            stringResource(title),
-            style = Type.Body.copy(
-                fontSize = 19.sp,
-                color = if (selected || focused) Palette.Label else Palette.SecondaryLabel,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            ),
-            maxLines = 1,
-        )
-        Spacer(Modifier.height(8.dp))
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(
-                    when {
-                        selected -> Palette.Accent
-                        focused -> Palette.Accent.copy(alpha = 0.42f)
+                    modifier = Modifier.fillMaxWidth().height(46.dp)
+                        .onFocusChanged { if (it.isFocused) onPick(page) }
+                        .focusProperties {
+                            left = FocusRequester.Cancel
+                            if (selected && page in PAGE_FIRST_SECTIONS) right = pageFirst
+                        },
+                    focusRequester = item, focusedScale = 1.025f,
+                ) { state ->
+                    val fg = when {
+                        state.focused -> controlInk(accent)
+                        selected && !railActive -> accent
+                        else -> Palette.Label
+                    }
+                    val bg = when {
+                        state.focused -> accent
+                        selected && !railActive -> accent.copy(alpha = .14f)
                         else -> Color.Transparent
-                    },
-                ),
-        )
-    }
-}
-
-/** The fastTv mark of the references: a leaf outline in the accent, over a short stem. */
-@Composable
-private fun BrandMark(size: Dp) {
-    Canvas(Modifier.size(size)) {
-        val side = this.size.minDimension
-        val leaf = Palette.Accent
-        rotate(-32f) {
-            drawOval(
-                color = leaf,
-                topLeft = Offset(side * 0.16f, side * 0.10f),
-                size = Size(side * 0.68f, side * 0.50f),
-                style = Stroke(width = side * 0.085f),
-            )
-        }
-        drawLine(
-            color = leaf,
-            start = Offset(side * 0.26f, side * 0.98f),
-            end = Offset(side * 0.56f, side * 0.52f),
-            strokeWidth = side * 0.075f,
-        )
-    }
-}
-
-@Composable
-private fun RailItem(
-    section: SheetSection,
-    railFocusPage: SheetSection?,
-    title: Int,
-    glyph: Glyph,
-    selected: Boolean,
-    onArrive: () -> Unit,
-    focusRequester: FocusRequester? = null,
-    rightFocus: FocusRequester? = null,
-    light: Boolean = false,
-    onRailFocus: (Boolean) -> Unit,
-) {
-    // The page keeps its pale marker only while the rail itself is idle. The instant a
-    // different row takes the focus, that marker goes away: the focused row is already
-    // showing the new page's colour, even before the debounced page turn lands.
-    val showSelected = selected && (railFocusPage == null || railFocusPage == section)
-    var focused by remember { mutableStateOf(false) }
-    // Keep the item geometry fixed. The light rail uses the same short, eased fade as the Home
-    // tiles, without the old black arrival shade that looked like a trailing shadow.
-    val background by animateColorAsState(
-        targetValue = when {
-            // Focus owns the deep filled pill. The current page keeps only a pale marker after
-            // focus returns to the settings, so crossing left/right is obvious without movement.
-            light && focused -> Palette.Accent
-            light && showSelected -> Palette.AccentDim
-            focused -> Palette.CardFocused.copy(alpha = 0.72f)
-            showSelected -> Palette.AccentDim.copy(alpha = 0.52f)
-            // Transparent black interpolates through grey and was the dark flash in the rail.
-            // Keep the accent's RGB while its alpha fades, and remove the old item immediately.
-            light -> Palette.Accent.copy(alpha = 0f)
-            else -> Color.Transparent
-        },
-        animationSpec = if (light && !focused) {
-            snap()
-        } else {
-            tween(if (light) 170 else 300, easing = if (light) FastOutSlowInEasing else Motion.EaseOut)
-        },
-        label = "rail-background",
-    )
-    val rainbowRail = Palette.accentIsRainbow && (showSelected || focused)
-    val edge by animateColorAsState(
-        targetValue = if (focused) {
-            when {
-                rainbowRail && light -> Color(0x9917251C)
-                light && showSelected -> Palette.Ink.copy(alpha = 0.72f)
-                else -> Palette.Accent
-            }
-        } else if (light) {
-            Palette.Accent.copy(alpha = 0f)
-        } else {
-            Color.Transparent
-        },
-        animationSpec = if (light && !focused) {
-            snap()
-        } else {
-            tween(if (light) 170 else 260, easing = if (light) FastOutSlowInEasing else Motion.EaseOut)
-        },
-        label = "rail-edge",
-    )
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(if (light) 54.dp else 42.dp)
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            // Right goes to the page's own first control, not to whichever row happens to sit
-            // nearest the rail's height: the rows start further right than the rail, so the top
-            // row lost the race to the second one and the first setting was skipped.
-            .focusProperties { if (rightFocus != null) right = rightFocus }
-            .clip(RoundedCornerShape(if (light) 16.dp else 8.dp))
-            .then(
-                if (rainbowRail) {
-                    // The selected page keeps a seven-colour wash even after focus moves right;
-                    // while focused it is as vivid as the single-colour themes' filled pill.
-                    val alpha = if (light && focused) 0.96f else if (light) 0.42f else 0.36f
-                    Modifier.background(Brush.horizontalGradient(Palette.Rainbow.map { it.copy(alpha = alpha) }))
-                } else {
-                    Modifier.background(background)
-                },
-            )
-            .smoothBorder(if (focused) 2.dp else 0.dp, edge, if (light) 16.dp else 8.dp)
-            .drawBehind {
-                if (showSelected && !light) {
-                    val stripeHeight = 22.dp.toPx()
-                    val stripeTop = (size.height - stripeHeight) / 2f
-                    val stripeSize = Size(3.dp.toPx(), stripeHeight)
-                    val stripeAt = androidx.compose.ui.geometry.Offset(0f, stripeTop)
-                    if (rainbowRail) {
-                        drawRect(Brush.verticalGradient(Palette.Rainbow), stripeAt, stripeSize)
-                    } else {
-                        drawRect(Palette.Accent, stripeAt, stripeSize)
+                    }
+                    Row(Modifier.fillMaxSize().background(bg, RoundedCornerShape(13.dp)).padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        GlyphIcon(page.glyph, fg, 18.dp)
+                        Spacer(Modifier.width(10.dp))
+                        BasicText(stringResource(page.title), Modifier.weight(1f), style = Type.Body.copy(color = fg),
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (state.focused) GlyphIcon(Glyph.ChevronRight, fg, 13.dp)
                     }
                 }
             }
-            .onFocusChanged {
-                focused = it.isFocused
-                onRailFocus(it.isFocused)
-                if (it.isFocused) onArrive()
-            }
-            .focusable(LocalSheetFocusable.current)
-            // A finger on the page (a phone driving the TV) picks a page as well: touch does not
-            // walk the focus, so without this the rail could only be reached with a remote. It
-            // moves the focus too, or the item tapped and the page shown would wear two different
-            // marks (the one focused still purple, the one shown still washed in the accent).
-            .pointerInput(title) { detectTapGestures { focusRequester?.requestFocus() } }
-            .padding(horizontal = if (light) 16.dp else 14.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        val contentColor = when {
-            rainbowRail && light -> Color(0xFF17251C)
-            rainbowRail -> Palette.Label
-            light && focused -> Palette.Ink
-            light && showSelected -> Palette.Accent
-            showSelected || focused -> Palette.Accent
-            else -> Palette.SecondaryLabel
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            GlyphIcon(glyph, contentColor, if (light) 20.dp else 17.dp)
-            Spacer(Modifier.width(if (light) 12.dp else 10.dp))
-            BasicText(
-                stringResource(title),
-                style = Type.Body.copy(fontSize = if (light) 16.sp else 14.sp, color = contentColor),
-                maxLines = 1,
-                modifier = Modifier.weight(1f),
-            )
-            // The current page carries a chevron at the end of its pill, as the reference does.
-            if (light && showSelected) GlyphIcon(Glyph.ChevronRight, contentColor, 16.dp)
+    }
+}
+
+/** The summary is a single focus target. The studio owns all editors and its preview session. */
+@Composable
+private fun StudioEntry(first: FocusRequester, onStudio: () -> Unit) {
+    val look = LookSelection.capture()
+    val rail = LocalRailFocus.current
+    val tint = controlAccent()
+    Pressable(
+        onClick = onStudio, focusRequester = first, focusedScale = 1f,
+        modifier = Modifier.fillMaxWidth().height(112.dp).focusProperties {
+            left = rail?.invoke() ?: FocusRequester.Cancel
+            right = FocusRequester.Cancel
+        },
+    ) { state ->
+        val focused = state.focused
+        val ink = Palette.Label
+        val button = if (focused) controlInk(tint) else tint
+        val wash = Brush.horizontalGradient(listOf(tint.copy(if (focused) .21f else .09f), ink.copy(.035f)))
+        Row(
+            Modifier.fillMaxSize()
+                .background(wash, RoundedCornerShape(16.dp))
+                .smoothBorder(if (focused) 2.dp else 1.dp, if (focused) tint else Palette.Hairline, 16.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    Modifier.background(if (focused) tint else tint.copy(.14f), RoundedCornerShape(9.dp))
+                        .padding(horizontal = 11.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicText(stringResource(R.string.sofa_studio), style = Type.Body.copy(color = button))
+                    Spacer(Modifier.width(6.dp))
+                    GlyphIcon(Glyph.ChevronRight, button, 14.dp)
+                }
+                BasicText(listOf(look.outline.label, look.material.label, look.focusStyle.label)
+                    .map { stringResource(it) }.joinToString("  ·  "),
+                    style = Type.Callout.copy(color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(stringResource(R.string.look_studio_hint), style = Type.Caption.copy(color = ink.copy(.8f)),
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(12.dp))
+            LookPlatePreview(look.outline, look.material, Modifier.width(286.dp).height(84.dp), sample = look)
+        }
+    }
+}
+
+@Composable
+private fun PanelTintRow(note: (String?) -> Unit) {
+    val rail = LocalRailFocus.current
+    val colors = listOf(
+        AerialSettings.ACCENT_GREEN to SolidColor(Color(0xFF48E58A)),
+        AerialSettings.ACCENT_ICE to SolidColor(Color(0xFF67CFFF)),
+        AerialSettings.ACCENT_GOLD to SolidColor(Color(0xFFFFC66E)),
+        AerialSettings.ACCENT_VIOLET to SolidColor(Color(0xFFC7A0FF)),
+        AerialSettings.ACCENT_RAINBOW to Brush.horizontalGradient(Palette.Rainbow),
+    )
+    val labels = listOf(R.string.st_accent_green, R.string.st_accent_ice, R.string.st_accent_gold,
+        R.string.st_accent_violet, R.string.st_accent_rainbow)
+    SettingRow(R.string.look_tint, stringResource(R.string.look_tint_hint), note) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            colors.forEachIndexed { i, (id, brush) ->
+                val chosen = AerialSettings.accentTheme == id
+                Pressable(
+                    onClick = { AerialSettings.chooseAccentTheme(id) },
+                    modifier = Modifier.size(36.dp).focusProperties {
+                        if (i == 0) left = rail?.invoke() ?: FocusRequester.Cancel
+                        if (i == colors.lastIndex) right = FocusRequester.Cancel
+                    },
+                    label = stringResource(labels[i]),
+                ) { state ->
+                    Box(Modifier.fillMaxSize()
+                        .smoothBorder(2.dp, if (state.focused) Palette.Label else Color.Transparent, 18.dp),
+                        contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(24.dp).clip(CircleShape).background(brush), contentAlignment = Alignment.Center) {
+                            if (chosen) GlyphIcon(Glyph.Check, Color(0xFF092039), 15.dp)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1535,15 +1167,14 @@ private fun RailItem(
 private fun SectionTitle(title: Int, subtitle: Int? = null) {
     BasicText(
         stringResource(title),
-        // The page's own heading now: the rail says which page, and this says it again larger.
-        style = Type.LargeTitle.copy(fontSize = 28.sp),
+        style = Type.LargeTitle.copy(fontSize = 22.sp),
         modifier = Modifier.padding(start = 0.dp),
     )
     if (subtitle != null) {
         Spacer(Modifier.height(5.dp))
         BasicText(
             stringResource(subtitle),
-            style = Type.Callout.copy(color = Palette.TertiaryLabel),
+            style = Type.Callout.copy(color = Palette.SecondaryLabel),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -1597,13 +1228,13 @@ private fun Group(note: String? = null, rows: @Composable ColumnScope.(note: (St
                 .fillMaxWidth()
                 // A touch more lift than before and a softer corner: with cards now separated by
                 // their own headings, the card itself can read as one piece of glass.
-                .smoothBackground(Palette.Card.copy(alpha = AerialSettings.panelAlpha * 0.92f), 14.dp)
+                .smoothBackground(Palette.Label.copy(alpha = if (Palette.lightPanels) .055f else .08f), 14.dp)
                 .smoothBorder(1.dp, Palette.Hairline, 14.dp)
                 .onFocusChanged { inside = it.hasFocus },
         ) { rows { focusedNote = it } }
         Box(Modifier.height(38.dp).padding(start = 16.dp, top = 7.dp)) {
             (if (inside) focusedNote ?: note else note)?.let {
-                BasicText(it, style = Type.Caption.copy(color = Palette.TertiaryLabel), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                BasicText(it, style = Type.Caption.copy(color = Palette.Label.copy(.78f)), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -1621,31 +1252,17 @@ private fun SettingRow(
     hint: String?,
     note: (String?) -> Unit,
     first: Boolean = false,
-    height: Dp = 58.dp,
+    height: Dp = 51.dp,
     control: @Composable () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val accent = controlAccent()
     LaunchedEffect(focused, hint) { if (focused) note(hint) }
     if (!first) Box(Modifier.padding(start = 18.dp).fillMaxWidth().height(1.dp).background(Palette.Hairline))
     Row(
         Modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(10.dp))
-            .drawBehind {
-                if (focused) {
-                    // Only the slim leading stripe marks the row. A full-width wash behind the
-                    // label and chips read as a coloured "underlay" — violet on the rainbow theme,
-                    // especially on the first row — and competed with the chip that owns the focus.
-                    val stripeHeight = size.height * 0.56f
-                    drawRect(
-                        brush = if (Palette.accentIsRainbow) Brush.verticalGradient(Palette.Rainbow)
-                        else SolidColor(Palette.Accent),
-                        topLeft = Offset(0f, (size.height - stripeHeight) / 2f),
-                        size = Size(4.dp.toPx(), stripeHeight),
-                    )
-                }
-            }
             .padding(start = 18.dp, end = 10.dp)
             .onFocusChanged {
                 // At once as well, so the row above's note does not show for a frame under this row.
@@ -1656,14 +1273,8 @@ private fun SettingRow(
     ) {
         BasicText(
             stringResource(label),
-            style = if (focused && Palette.accentIsRainbow) {
-                Type.Body.copy(brush = Palette.AccentBrush, fontWeight = FontWeight.SemiBold)
-            } else {
-                Type.Body.copy(
-                    color = if (focused) Palette.Accent else Palette.Label,
-                    fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal,
-                )
-            },
+            style = Type.Body.copy(color = if (focused) accent else Palette.Label,
+                fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal),
             modifier = Modifier.weight(1f),
             maxLines = 1,
         )
@@ -1690,15 +1301,13 @@ private fun <T> Choices(
     compact: Boolean = false,
     /** Chips per line; more than one line when the row offers many values. */
     perLine: Int = 0,
-    /** Optional solid or gradient dot, used by the two colour pickers. */
-    swatches: Map<T, Brush>? = null,
 ) {
     var focusedValue by remember { mutableStateOf<T?>(null) }
     val rowHint = if (hintOf != null) hintOf(focusedValue ?: current) else hint
     val lines = if (perLine > 0) options.chunked(perLine) else listOf(options)
     SettingRow(
         label, rowHint, note, first,
-        height = if (lines.size > 1) 44.dp * lines.size + 8.dp * (lines.size - 1) + 18.dp else 58.dp,
+        height = if (lines.size > 1) 44.dp * lines.size + 8.dp * (lines.size - 1) + 18.dp else 51.dp,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             var seen = 0
@@ -1714,7 +1323,6 @@ private fun <T> Choices(
                             focusRequester = if (index == 0) focusRequester else null,
                             rowEnd = inLine == line.lastIndex,
                             compact = compact,
-                            swatch = swatches?.get(value),
                         ) { choose(value) }
                     }
                 }
@@ -1774,7 +1382,6 @@ private fun Chip(
     compact: Boolean = false,
     rowStart: Boolean = false,
     rowEnd: Boolean = false,
-    swatch: Brush? = null,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -1788,60 +1395,26 @@ private fun Chip(
         },
     ) { state ->
         if (onFocused != null) LaunchedEffect(state.focused) { if (state.focused) onFocused() }
-        // Focus is a bright filled pill with contrasting content; the saved choice remains the
-        // quieter dim-accent pill with its check. The two states no longer share the same outline.
+        val accent = controlAccent()
         val fg = when {
-            state.focused && Palette.accentIsRainbow -> Color(0xFF17251C)
-            state.focused -> Palette.Ink
-            on -> Palette.Accent
+            state.focused -> controlInk(accent)
+            on -> accent
             else -> Palette.Label
         }
         val bg = when {
-            state.focused -> Palette.Accent
-            on -> Palette.AccentDim.copy(alpha = 0.72f)
-            else -> Palette.Card.copy(alpha = 0.52f)
+            state.focused -> accent
+            on -> accent.copy(alpha = .15f)
+            else -> Color.Transparent
         }
-        val focusBorder = if (Palette.lightPanels) Palette.Ink else Palette.Label
         Row(
-            Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(if (state.focused) Palette.AccentBrush else SolidColor(bg))
-                .then(
-                    if (Palette.accentIsRainbow && (state.focused || on)) {
-                        Modifier.smoothBorder(if (state.focused) 3.dp else 2.dp, Palette.Rainbow, 10.dp)
-                    } else {
-                        Modifier.smoothBorder(
-                            when {
-                                state.focused -> 3.dp
-                                on -> 2.dp
-                                else -> 1.dp
-                            },
-                            when {
-                                state.focused -> focusBorder
-                                on -> Palette.Accent
-                                else -> Palette.Hairline
-                            },
-                            10.dp,
-                        )
-                    },
-                )
-                .height(42.dp)
-                .padding(horizontal = if (compact) 15.dp else 20.dp),
+            Modifier.background(bg, RoundedCornerShape(11.dp)).height(36.dp)
+                .padding(horizontal = if (compact) 12.dp else 15.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            if (swatch != null) Box(Modifier.size(10.dp).clip(CircleShape).background(swatch))
-            if (on) GlyphIcon(Glyph.Check, fg, 14.dp)
-            BasicText(
-                label,
-                maxLines = 1,
-                softWrap = false,
-                style = if (Palette.accentIsRainbow && on && !state.focused && !Palette.lightPanels) {
-                    Type.Body.copy(brush = Palette.AccentBrush)
-                } else {
-                    Type.Body.copy(color = fg, fontWeight = if (state.focused) FontWeight.SemiBold else FontWeight.Normal)
-                },
-            )
+            if (on) GlyphIcon(Glyph.Check, fg, 13.dp)
+            BasicText(label, maxLines = 1, softWrap = false,
+                style = Type.Body.copy(color = fg, fontWeight = if (state.focused) FontWeight.SemiBold else FontWeight.Normal))
         }
     }
 }
@@ -1943,14 +1516,11 @@ private fun ActionChip(label: String, glyph: Glyph, onClick: () -> Unit, focusRe
             right = FocusRequester.Cancel
         },
     ) { state ->
-        val focus by animateFloatAsState(if (state.focused) 1f else 0f, tween(140, easing = Motion.EaseOut), label = "action-focus")
-        val fg = if (state.focused) Palette.Accent else Palette.Label
+        val accent = controlAccent()
+        val fg = if (state.focused) controlInk(accent) else Palette.Label
         Row(
-            Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(if (state.focused) Palette.CardFocused.copy(alpha = 0.76f) else Palette.Card.copy(alpha = 0.52f))
-                .smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) Palette.Accent else Palette.Hairline, 10.dp)
-                .height(42.dp)
+            Modifier.background(if (state.focused) accent else Palette.Label.copy(.08f), RoundedCornerShape(11.dp))
+                .height(36.dp)
                 .padding(start = 20.dp, end = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2038,19 +1608,6 @@ private fun PhonePage(url: String?, qr: ImageBitmap?) {
     }
 }
 
-private val SheetHeight = 540.dp
-private val SheetCorner = 0.dp
-
-/**
- * How much of the screen's bottom the settled sheet hides whole: its height less its rounded top
- * corners, under which Home shows. Home drew all of itself under the opaque sheet every frame,
- * three full-screen layers and the tiles that nobody sees (Xiaomi MiTV-MFTR0).
- */
-val SheetCovers = SheetHeight - SheetCorner
-
-
-
-
 /**
  * Control Center's Clean drops every retained personalization page except the one on screen.
  * [epoch] is read by [RetainedSectionHost]; a bump starts a fresh cache, so the other pages are
@@ -2096,7 +1653,7 @@ private fun RetainedSectionHost(
     content: @Composable (SheetSection, Boolean) -> Unit,
 ) {
     val epoch = PersonalizationCache.epoch
-    // A clean starts a new set: only the page on screen is put back, the rest are disposed.
+    // A clean keeps only the current page.
     val retained = remember(epoch) { RetainedPages() }
     val pages = retained.touch(current)
     SubcomposeLayout(modifier) { constraints ->

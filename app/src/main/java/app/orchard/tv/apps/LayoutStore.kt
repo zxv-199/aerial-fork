@@ -28,6 +28,21 @@ class LayoutStore(context: Context) {
     private var folders: Map<String, Folder> = readFolders(prefs.getString("folders", null))
     private var initialized = prefs.getBoolean("initialized", false)
 
+    /** Only ordering is captured; restoring never changes folder membership or hidden apps. */
+    data class OrderSnapshot(val home: List<String>, val folders: Map<String, List<String>>)
+    fun orderSnapshot() = OrderSnapshot(order.toList(), folders.mapValues { it.value.apps.toList() })
+    fun restoreOrder(snapshot: OrderSnapshot): Boolean {
+        if (order.toSet() != snapshot.home.toSet() || order.size != snapshot.home.size ||
+            folders.keys != snapshot.folders.keys || folders.any { (id, folder) ->
+                val old = snapshot.folders[id] ?: return@any true
+                old.size != folder.apps.size || old.toSet() != folder.apps.toSet()
+            }) return false
+        order = snapshot.home
+        folders = folders.mapValues { (id, folder) -> folder.copy(apps = snapshot.folders.getValue(id)) }
+        save()
+        return true
+    }
+
     /**
      * Home in the user's order. Newly installed apps join at the end; [folderTile] makes the tile
      * for a folder from the apps in it that are installed and not hidden. A folder with none of

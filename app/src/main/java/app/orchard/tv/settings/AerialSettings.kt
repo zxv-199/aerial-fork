@@ -63,6 +63,7 @@ object AerialSettings {
     private lateinit var app: Context
 
     private var chosenFocusStyle by mutableStateOf(FocusStyle.Underline)
+    val savedFocusStyle: FocusStyle get() = chosenFocusStyle
 
     /** The style chosen; always the brightest bar in Elders mode (Restricted), where it is easiest to see (#969). */
     val focusStyle: FocusStyle get() = if (Restricted.active && Restricted.kind == RestrictedKind.Elders) FocusStyle.Underline else chosenFocusStyle
@@ -262,7 +263,7 @@ object AerialSettings {
     const val ACCENT_VIOLET = 3
     const val ACCENT_RAINBOW = 4
     val accentThemes = ACCENT_GREEN..ACCENT_RAINBOW
-    var accentTheme by mutableIntStateOf(ACCENT_GREEN); private set
+    var accentTheme by mutableIntStateOf(ACCENT_ICE); private set
 
     /** Opacity of the large Control Center and Personalize surfaces, not their text. */
     const val PANEL_CLEAR = 0
@@ -284,28 +285,6 @@ object AerialSettings {
     const val SURFACE_LIGHT = 1
     val surfaceStyles = SURFACE_DARK..SURFACE_LIGHT
     var surfaceStyle by mutableIntStateOf(SURFACE_DARK); private set
-
-    /**
-     * The page layout of the whole personalisation surface: the console rail it has always had, or
-     * the light sidebar with a brand block. Colour stays with [surfaceStyle]. The tabs layout was
-     * dropped with the third look (0.21): its page row put only the first tab on screen and hid the
-     * way back to Appearance, which is worse than not offering it.
-     */
-    const val UI_CONSOLE = 0
-    const val UI_SIDEBAR = 1
-    /** Kept only so older saved values can be recognised; not offered in [uiStyles] any more. */
-    const val UI_TABS = 2
-    val uiStyles = UI_CONSOLE..UI_SIDEBAR
-    var uiStyle by mutableIntStateOf(UI_SIDEBAR); private set
-
-    /**
-     * The two whole looks, each a dark or warm ground and an accent chosen together. Both default
-     * to the brand sidebar; [uiStyle], [surfaceStyle] and [accentTheme] can still be changed after.
-     */
-    const val LOOK_CONSOLE = 0
-    const val LOOK_NATURAL = 1
-    val lookStyles = LOOK_CONSOLE..LOOK_NATURAL
-    var lookStyle by mutableIntStateOf(LOOK_CONSOLE); private set
 
     var plateBorder by mutableStateOf(PlateOutline.CrystalWings); private set
 
@@ -404,6 +383,7 @@ object AerialSettings {
         started = true
         app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        SofaSettings.init(prefs)
         chosenFocusStyle = FocusStyle.of(prefs.getString("focus_style", null))
         focusAccent = prefs.getInt("focus_accent", FOCUS_PASTEL).takeIf { it in focusAccents } ?: FOCUS_PASTEL
         pinnedSources = prefs.getStringSet("pinned_sources", null)?.toSet() ?: emptySet()
@@ -448,24 +428,12 @@ object AerialSettings {
         wallpaperAlwaysMoves = prefs.getBoolean("wallpaper_always_moves", false)
         showWeather = prefs.getBoolean("show_weather", true)
         pillOnFocusOnly = prefs.getBoolean("pill_on_focus_only", true)
-        accentTheme = prefs.getInt("accent_theme", ACCENT_GREEN).takeIf { it in accentThemes } ?: ACCENT_GREEN
+        // Migrate the retired dock-following value once, preserving explicit swatches.
+        val tint = prefs.getInt("panel_tint", prefs.getInt("accent_theme", ACCENT_ICE))
+        accentTheme = tint.takeIf { it in accentThemes } ?: ACCENT_ICE
+        if (!prefs.contains("panel_tint") || tint != accentTheme) prefs.edit { putInt("panel_tint", accentTheme) }
         panelStyle = prefs.getInt("panel_style", PANEL_BALANCED).takeIf { it in panelStyles } ?: PANEL_BALANCED
-        // 0.20 removes the third (cosmic) look. A set that had it selected returns once to the
-        // console, rather than keeping its tabs with a ground that no longer exists. The tabs
-        // layout goes the same way in 0.21: anyone left on it falls back to the console rail.
-        val savedLook = prefs.getInt("look_style", LOOK_CONSOLE)
-        val savedUi = prefs.getInt("ui_style", UI_SIDEBAR)
-        val keepLook = savedLook in lookStyles
         surfaceStyle = prefs.getInt("surface_style", SURFACE_DARK).takeIf { it in surfaceStyles } ?: SURFACE_DARK
-        uiStyle = savedUi.takeIf { it in uiStyles } ?: UI_SIDEBAR
-        lookStyle = if (keepLook) savedLook else LOOK_CONSOLE
-        if (!keepLook || uiStyle != savedUi || surfaceStyle !in surfaceStyles) {
-            prefs.edit {
-                putInt("surface_style", surfaceStyle)
-                putInt("ui_style", uiStyle)
-                putInt("look_style", lookStyle)
-            }
-        }
         iconStyle = IconStyle.of(prefs.getInt("icon_style", IconStyle.Rounded.id))
         statusDetailed = prefs.getBoolean("status_detailed_v2", true)
         screensaverClock = prefs.getBoolean("screensaver_clock", true)
@@ -665,9 +633,9 @@ object AerialSettings {
     }
 
     fun chooseAccentTheme(theme: Int) {
-        val chosen = theme.takeIf { it in accentThemes } ?: ACCENT_GREEN
+        val chosen = theme.takeIf { it in accentThemes } ?: ACCENT_ICE
         accentTheme = chosen
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("accent_theme", chosen) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("panel_tint", chosen) }
     }
 
     fun choosePanelStyle(style: Int) {
@@ -680,30 +648,6 @@ object AerialSettings {
         val chosen = style.takeIf { it in surfaceStyles } ?: SURFACE_DARK
         surfaceStyle = chosen
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("surface_style", chosen) }
-    }
-
-    fun chooseUiStyle(style: Int) {
-        val chosen = style.takeIf { it in uiStyles } ?: UI_SIDEBAR
-        uiStyle = chosen
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("ui_style", chosen) }
-    }
-
-    /** Applies one of the two whole looks: layout, ground and accent together, then saved. */
-    fun chooseLookStyle(look: Int) {
-        val chosen = look.takeIf { it in lookStyles } ?: LOOK_CONSOLE
-        lookStyle = chosen
-        when (chosen) {
-            LOOK_NATURAL -> {
-                chooseUiStyle(UI_SIDEBAR)
-                chooseSurfaceStyle(SURFACE_LIGHT)
-                chooseAccentTheme(ACCENT_GREEN)
-            }
-            else -> {
-                chooseUiStyle(UI_SIDEBAR)
-                chooseSurfaceStyle(SURFACE_DARK)
-            }
-        }
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("look_style", chosen) }
     }
 
     fun choosePlateBorder(style: PlateOutline) {

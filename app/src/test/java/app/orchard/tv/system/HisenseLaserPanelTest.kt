@@ -11,6 +11,15 @@ import org.junit.Test
 class HisenseLaserPanelTest {
     private val delta = 0.0001f
 
+    @Test fun lcdRetainsItsThirtyStepScaleEvenBelowTen() {
+        for (value in 0..30) {
+            val normalized = value / 30f
+            assertEquals(value, HisenseLcdPanel.notch(normalized))
+            assertEquals((value + 1).coerceAtMost(30), HisenseLcdPanel.step(normalized, 1))
+            assertEquals((value - 1).coerceAtLeast(0), HisenseLcdPanel.step(normalized, -1))
+        }
+    }
+
     @Test fun oneStepIsOneNotch() {
         assertEquals(0.5f, HisenseLaserPanel.step(0.4f, 1), delta)
         assertEquals(0.3f, HisenseLaserPanel.step(0.4f, -1), delta)

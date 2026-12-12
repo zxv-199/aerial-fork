@@ -29,8 +29,12 @@ app/src/main/java/app/orchard/tv/
 │   ├── home/PinPad.kt       家长密码键盘（设置 / 解锁 / 只核对，遥控器数字键或屏幕键盘）
 │   ├── home/KidsMode.kt     儿童与长辈模式的设置面板（KidsSetupSheet）和锁屏（KidsLockScreen）
 │   ├── home/Screensaver.kt  屏保 UI：航拍（Media3 ExoPlayer，见 wallpaper/AerialStream.kt）/ 照片（Ken Burns）/ 时钟
-│   ├── control/ControlCenter.kt  控制中心：按钮、音量/亮度滑块、「个性化」入口、有新版本时的提示和升级说明页、底部版本号；信号源页（只负责切换）和信号源设置页（显示在主屏幕、开机时打开）
-│   └── wallpaper/WallpaperSheet.kt  个性化面板（壁纸、屏保和开始时间、焦点样式、家长密码、天气）+ 手机扫码卡片
+│   ├── control/ControlCenter.kt  控制中心页面切换、独立缩放条、亮度、信号源和更新
+│   ├── control/SofaDashboard.kt  控制中心首页、四个可换位的快捷入口和缩放范围
+│   ├── control/MemoryCard.kt     可用内存、清理操作及结果，清理任务由 system/PanelCleaner.kt 管理
+│   ├── control/QuickActions.kt   最近使用、菜单键手势和撤销排序
+│   ├── control/LookStudio.kt     实时试搭、收藏和外观方案，缩略图由 LookPreview.kt 绘制
+│   └── wallpaper/WallpaperSheet.kt  个性化面板（外观、壁纸、主屏幕、状态栏与时钟、家人、系统、手机）
 ├── wallpaper/
 │   ├── Wallpapers.kt        壁纸单例：来源（每日/内置/照片/照片每天换一张/跟随App）、选择、首页背景烘焙（结果存在 files/backdrop/，冷启动直接读回）、缩略图、上传
 │   ├── Gradients.kt         14 张 Mac 风格内置壁纸（山丘、沙丘、海、波浪、光晕），在电视上按实际分辨率画
@@ -48,7 +52,7 @@ app/src/main/java/app/orchard/tv/
 ├── system/
 │   ├── SystemState.kt       SystemProbe：网络、音量、桌面状态、设置入口、信号源（TvInputManager + 小米路由 + 机型修正；没有框架信号源时按厂商兜底，当贝 Huanglong 投影走 `com.huanglong.tvui` 的 `SourceName`，#1477；安卓 14 极米的 HDMI passthrough 没人接时走 xhplayer `sw=HDMI<n>`，#1483；控制中心打开时重读一次）
 │   ├── VidaaSiloSources.kt  旧海信 VIDAA 4.1（安卓 5.1，Hi3751V551）的信号源：读 `/system/etc/silo_config.xml`，用不带包名的 `SILO_SWITCH_EVENT` 广播切 HDMI 1/2、电视直播（#1386，报告人从普通 App 身份实测）
-│   ├── Brightness.kt        亮度：小米 picture_backlight（有 xiaomi_picture_backlight 时读它、两个都写，红米 27U #1752）/ 海信激光 HisenseLaserPanel / 标准 screen_brightness / TCL 走面板
+│   ├── Brightness.kt        亮度：小米 picture_backlight（有 xiaomi_picture_backlight 时读它、两个都写，红米 27U #1752）/ 海信 HisenseLaserPanel 和 HisenseLcdPanel / 标准 screen_brightness / TCL 走面板
 │   ├── DeviceProfile.kt     按机型的修正（数据在 assets/devices.json），这台电视自己的修正可以覆盖它
 │   └── Diagnostics.kt       给 GitHub issue 用的诊断报告（手机页「反馈问题」、`dumpsys activity …MainActivity report`、tools/report.sh）
 ├── guard/
@@ -94,9 +98,13 @@ site/update/                        电视升级页二维码打开的页面：�
 - **返回键**：网格里 → 回第一行；第一行 → 启动屏保（tvOS 行为）。
 - **圆角**：全部用 Apple 的连续圆角（`ui/components/SmoothCorners.kt`，Figma 平滑度 60%，#1003）。路径不交给 GPU：按尺寸在 CPU 上烘焙成位图，GPU 只画图片（小米 MFTR0 上直接裁剪/描边路径，一帧 GPU 11 → 57 ms）。纯色底用 `Modifier.smoothBackground`，边框用 `smoothBorder`，里面的图片用 `smoothCut` 在后台裁好（壁纸卡片、MiniTile），不要再写 `clip(RoundedCornerShape(…))` + `background`。胶囊和圆形（半径是高度一半）平滑后和普通的一样，照常用 `RoundedCornerShape(50)` / `CircleShape`。Lite 对应 `Shapes.mask` / `Shapes.band` + `Shapes.Tint`。小米 MFTR0 实测（release，speed 编译）：控制中心、个性化、长按菜单的帧耗时和 GPU 时间与 1.74 相同；每个尺寸第一次出现时在主线程烘焙一次。
 - **焦点样式**：`AppTile` 聚焦时放大约 1.15 倍（宽高各自放大整数个像素，见 `focusedPx`；圆角图有静止和焦点两种尺寸，各自一个像素对一个像素，#307），加阴影、顶部高光和加粗的名字。放大用临界阻尼弹簧（`dampingRatio = 1`，和 Android TV 的 Leanback / Compose for TV 一样不回弹）：之前 0.66 的回弹在白框上会显得发抖。`FocusStyle.HighContrast`（默认）时，另在磁贴外 5dp 处画 3dp 白色描边（外加一圈淡黑边，保证在亮壁纸上也看得见），描边带玻璃那样左上和右下更亮的渐变，内侧一圈细光。描边有自己的透明度弹簧：出现时跟着放大从磁贴边缘长出来，消失得更快，所以左右移动时不会同时看到两个框。描边画在一个不裁剪的独立图层上，和磁贴共用放大、倾斜、推移、抖动这些变换。起因：国产电视都是方向键遥控器，没有 Siri 遥控器那种跟着手指的倾斜，只靠放大的话用户找不到焦点。
-- **App 名称**：个性化里「App 名称：只显示选中的 / 全部显示」（`AerialSettings.showAllNames`）。只显示选中的时，第一排有玻璃底板就不显示名称（tvOS 26 的做法；以前试过只显示选中的那个，放在玻璃上很怪）；全部显示时，第一排的名称放在底板里面（不放在底板外：壁纸可能很亮，底板里是统一的磨砂底色，字更清楚），底板下沿多出 28dp（`PlateNameRoom`），底板上的名称聚焦时不跟着高对比度白框往下移（`AppTile.nameOnPlate`），否则会碰到底板下沿；其余名称稍暗。为了不让第二排顶到加高的底板，焦点在第一排时第二排及以下多往下 28dp（`GridMetrics.firstGap`），进网格后靠 `animateIntOffsetAsState` 收回，排距一致。
+- **App 名称**：个性化里「App 名称：只显示选中的 / 全部显示」（`AerialSettings.showAllNames`）。只显示选中项时，首排在装饰外沿下方为名称预留空间，名称和底板光晕跟随同一个弹簧移动，跨首尾时直接就位。全部显示时名称在底板内，底板下沿为文字加高 `PlateNameRoom`，其余行用 `GridMetrics.firstGap` 错开，进网格后收回。首排的两个端点按真实尺寸测量，滚动期间在图层上调整位置和缩放。
 - **背景**（`HomeChrome.HomeBackground`）：`Wallpapers.backdrop`（选中壁纸，已烘焙压暗），否则（「跟随 App」模式）用聚焦 App 的 `TileArt.backdrop`。和 tvOS 26 一样分两种状态：焦点在第一排时显示清晰的壁纸，第一排下面垫一块 Liquid Glass 底板（比磁贴左右宽 26dp、上下宽 20dp，圆角 32dp，宽度跟第一排的 App 数走）；往下进入网格后，整屏换成和底板同一种乳白磨砂玻璃（模糊版壁纸加底板的 `PlateTint`，不再额外压暗；#727 用户觉得压暗像换了一张背景），底板像是化开铺满了整屏。试过网格里保留清晰壁纸、用颜色滤镜压暗，每帧拉伸全分辨率大图，小米 MFTR0 滚动中位 40 → 65 ms，没采用。网格滚上去时顶部不再盖黑色渐变（#727）。玻璃不做实时模糊：模糊版壁纸（`Wallpapers.frosted`，320×180）由 `Images.frost` 用压暗之前的原图预先做好，通过 BitmapShader 按屏幕坐标铺开，所以底板里看到的正是它身后那块壁纸。切换跟着滚动的弹簧走，没有单独的动画：底板跟着第一排移动，在滚动的前 55% 里淡出，同时最多放大 14dp，像从壁纸上浮起后化开；回到第一排时反过来，淡入并收回原位。两张全屏图只在滚动的中段（进度 30%–70%）交叉淡化，其余时间每帧只画一张。试过让底板一路长大、越过屏幕边缘变成整屏背景，往下时好看，但从网格回到第一排时整屏缩回一条，太夸张，所以没有保留。底板的边缘（顶部内侧的柔光、左上亮右下再亮一点的描边，`LiquidGlass.drawGlassEdge`）跟着底板一起淡出。小米 MFTR0 实测（整屏扩散的版本，同一组按键各测 2–3 次）：GPU 90 分位从 12–13ms 变成 15–16ms。以前没保留玻璃底板，是因为要给聚焦磁贴下面的名字留位置；现在第一排不显示名称，这个问题没有了。
-- **右上角**（`HomeChrome.StatusPill`）：按钮里只有网络和控制中心图标，进入网格、大时钟滚走后才加上时间，所以屏幕上不会同时出现两个时间。单排加「时钟：右上」时，时间和天气是按钮左边的一行字（`CornerClock`），不放进按钮。
+- **右上角**（`HomeChrome.StatusPill`）：支持悬浮冰晶、曜石流光、极简无界和主题随动。状态栏可见时按用户设置显示可用内存、下行速度和配件电量。原有「聚焦时显示」与时钟位置偏好仍生效。Android 12 及以上且系统报告电池容量时才显示配件电量。
+- **个性化**从外观页的当前搭配卡打开试搭，与控制中心使用同一份编辑器。16 套搭配由 `LookSet` 指定轮廓、配套材质、焦点和焦点色，保持图标、状态栏、界面色和壁纸不变。`InlaidRim` 的同一个闭合路径用于材质遮罩和边缘。`IllustratedRim` 在两端的预留区绘制装饰，`IllustratedFinish` 在遮罩内独立绘制纹理，允许跨套装搭配。桌面和试搭共用后台栅格化逻辑，切换焦点不会重新绘制底板纹理。
+- **外观试搭**（`LookStudioState`、`LookSelection`、`LookLibrary`）在同一份草稿上组合轮廓、材质、图标、焦点和状态栏。返回取消，保存方案不会应用，确认应用后保留上次外观。手机设置页导入导出最多 12 套方案，同名冲突时整批拒绝。方案不含壁纸或应用信息。
+- **控制中心**的首页收起时保留预热。原「状态」入口由网络替代，沿用用户排好的位置。支持亮度调节的设备直接显示亮度条。清理卡只在面板可见时采样，圆环代表可用内存占比。确认后开始清理，完成时优先显示实测可用内存增量，只有缓存变化时单独显示缓存量，5 秒后恢复常态。打开缩放条或试搭页时绘制实时桌面，退出后恢复上次入口的焦点。菜单键长按与双击均默认关闭。最近使用只记录通过桌面成功打开的普通应用，最多 12 个。撤销排序只在本次进程中有效，应用或文件夹成员变化后放弃过期快照。
+- **闲置和昼夜**（`SofaSettings`）默认关闭。打开沉浸模式后，单排主屏闲置时隐藏图标、底板与时钟，壁纸和屏保计时继续运行。自动昼夜按电视当地时间 7 点至 19 点使用浅色，其余时间使用深色，关闭后回到手动配色。
 - **大时钟的数字在只有 OpenGL ES 2 的 GPU 上**（#1658，`HomeChrome.softwareText`，`DiagLog.softClock`）：中兴 W152D（Amlogic S905L4、Mali-450）上 GPU 画 104sp 的数字斜边和弧线有锯齿，`soft_layer` 整页改 CPU 画就平滑（但每帧 150 ms）。现在 `ActivityManager.deviceConfigurationInfo.reqGlEsVersion` 是 2.x 时，时间先在 CPU 上画成一张图（连阴影，图外留出阴影的边），GPU 只画这张图，每分钟换一次；移向屏保位置时（`toSaver` > 0，会缩到三分之一）仍画文字，免得缩小的图闪。`--ez soft_clock true|false` 强制，`--es soft_clock auto` 回到按 GPU 判断；启动日志的 display 行有 `soft_clock=… (gles N)`。Lite 的 `ClockView.drawTime` 同样只缓存大号时间（给整个视图设软件层会切掉阴影和日期上沿）。小米 MFTR0（GLES 3）上强制打开对比过位置、大小、阴影一致，进出屏保录屏没有跳动；锯齿本身没有在 GLES 2 真机上验证。
 - **文件夹的滚动**（#1748，`FolderView.showRow`）：焦点自带的滚动只把磁贴本身的框滚进来，放大、白框和名字在框外，四排的文件夹最后一排被屏幕边缘切掉。现在聚焦哪一排，就按这一排相对文件夹窗口的位置，把整排连同下面 50dp 的名字空间、上面 20dp 的白框空间滚进来，回到第一排时滚回顶部露出文件夹名；用 `MutatePriority.UserInput` 滚，焦点自带的那次滚动打断不了它。先试过 `BringIntoViewRequester` 请求整排，安卓 9 模拟器上没起作用（只滚到磁贴的框）。Lite 的文件夹本来就按焦点所在行留出名字的空间。
 
@@ -106,14 +114,14 @@ site/update/                        电视升级页二维码打开的页面：�
 - 首页每帧只允许一次全屏绘制：壁纸和压暗层在 CPU 上预先合成；窗口背景设为 null。
 - 空闲时不能有任何持续动画（测量结果是 0 帧）。
 - 模糊（`BlurEffect`）只在控制中心 / 隐藏 App 面板打开时用。
-- 面板（控制中心、个性化、长按菜单、隐藏的 App、家长密码、移动提示）都用 `Modifier.liquidGlass`：同样取模糊版壁纸里面板身后的那一块，压到一半亮度保证白字可读，再加玻璃边缘。每个面板只填一次自己的面积，和原来的纯色一样；「跟随 App」模式没有模糊版壁纸，退回原来的深色 `Palette.Glass`。玻璃（轮廓遮罩、磨砂、边缘）录在一个 `CompositingStrategy.Offscreen` 的 `GraphicsLayer` 里，GPU 只在面板移动、尺寸变化或磨砂换图淡入时重画它，平时每帧只贴一次；以前每帧开一次面板大小的 `saveLayer` 再画遮罩、磨砂、边缘，overdraw 显示个性化面板整片 4 层以上。小米 MFTR0（静态壁纸，release，两轮 A/B）：个性化里左右移动壁纸卡片帧耗时中位 53 → 25 ms（GPU 约 29 → 14 ms），上下滚动 53 → 26 ms，重新打开中位 22 → 18 ms，但打开那一帧要建层，最慢一帧 89 → 101 ms；首页不变，控制中心中位 17 → 15–17 ms。试过个性化打开时把主页也放进离屏层，只再快约 3 ms，航拍的 SurfaceView 放进离屏层有风险，没采用。TCL MT5879 没装这一版（原版个性化左右移动中位 22 ms，这台跑 120Hz）。
+- 控制中心和个性化共用 `controlSurface`、`controlAccent` 和 `controlInk`。`panel_tint` 只保留五个固定选项，旧版随底板的值迁移到冰蓝。试搭和应用套装都不会修改界面配色。其他面板（长按菜单、隐藏的 App、家长密码、移动提示）使用 `Modifier.liquidGlass`：同样取模糊版壁纸里面板身后的那一块，压到一半亮度保证白字可读，再加玻璃边缘。每个面板只填一次自己的面积，和原来的纯色一样；「跟随 App」模式没有模糊版壁纸，退回原来的深色 `Palette.Glass`。玻璃（轮廓遮罩、磨砂、边缘）录在一个 `CompositingStrategy.Offscreen` 的 `GraphicsLayer` 里，GPU 只在面板移动、尺寸变化或磨砂换图淡入时重画它，平时每帧只贴一次；以前每帧开一次面板大小的 `saveLayer` 再画遮罩、磨砂、边缘，overdraw 显示个性化面板整片 4 层以上。小米 MFTR0（静态壁纸，release，两轮 A/B）：个性化里左右移动壁纸卡片帧耗时中位 53 → 25 ms（GPU 约 29 → 14 ms），上下滚动 53 → 26 ms，重新打开中位 22 → 18 ms，但打开那一帧要建层，最慢一帧 89 → 101 ms；首页不变，控制中心中位 17 → 15–17 ms。试过个性化打开时把主页也放进离屏层，只再快约 3 ms，航拍的 SurfaceView 放进离屏层有风险，没采用。TCL MT5879 没装这一版（原版个性化左右移动中位 22 ms，这台跑 120Hz）。
 - 加任何全屏效果前，先测：`adb shell dumpsys gfxinfo app.orchard.tv framestats`，或者用 `tools/perf.py <serial> [row grid cc wallpaper menu saver …]` 按操作测（见 [PERF-2026-10-28.md](PERF-2026-10-28.md)）。
 - **影片不压暗**（户主 2026-10-29 决定）：航拍和我的视频壁纸，动着、停下、停下后的定格图，以及航拍屏保，都不画压暗。只有电视输入画面当壁纸时还压暗（`HomeBackground` 的 `shadeMoving`）。影片底板烟色改成 28% 黑，并且影片停下时也不换成静止玻璃（`Plate` 里 `film != null`），以前长按菜单时底板会从半透明变成整块磨砂。
 - **每帧都画的东西里不要用渐变**（`Brush.*Gradient`、`LinearGradient`）。全屏渐变在电视 GPU 上很贵：航拍影片上那两层压暗（上下 + 左侧）小米 MFTR0 每帧要 22 ms，首页移动中位 81 ms。现在开机时烘焙成 128×72 的小图（`Images.homeShade`），每帧拉伸画一次，GPU 30 → 13 ms，中位 81 → 31 ms。屏保文字压暗也一样（`Screensaver.labelShade`），而且只画上下两条带（透明的中间也要填充，一样花时间）。静态壁纸的压暗本来就烘焙在图里。
 - **玻璃在后台烘焙**：底板的玻璃（静止底板和影片底板）都在 `Dispatchers.Default` 上烘焙，烘焙好之前继续画上一块。静止底板原来在绘制时烘焙，影片一停（打开菜单、控制中心、进网格）就占主线程约 37 ms；改到后台后，小米上这三个操作最慢一帧 99/146/135 → 83–90/66/59 ms。
 - **个性化预热**：和控制中心一样，首页空闲 3 秒后把面板以 1% 不透明度画 3 帧、不拿焦点（`WallpaperSheet` 的 `warm`，`WallpaperRows(takeFocus = false)`）。进程重启后第一次打开，最慢一帧 316 → 181 ms。
 - **逐层诊断**：`ConfigReceiver --es skip_layers …`（`ui/components/DiagLayers.kt`）让首页的某几层不画，用来在慢电视上找出最贵的那一层；`Frames` 行在 Android 12+ 带 GPU 时间。
-- **不透明面板下面不要画**：个性化面板完全滑入后（`WallpaperSheet` 的 `onSettled`），首页和暗幕只画到 `SheetCovers`（面板高度减去顶部圆角）为止。以前面板下面每帧都在画壁纸、压暗、底板、磁贴和暗幕，过度绘制 4 层以上：小米个性化 GPU 40 → 12 ms，中位 90 → 38 ms。Lite 同样处理（`HomeView.coveredBelow`）。
+- **个性化页面缓存**仅测量当前页，最多额外保留两个最近页面。控制中心执行清理时丢弃非当前页。
 - 一定要装 release 版，并执行 `cmd package compile -m speed -f app.orchard.tv`。debug 版的 Compose 在电视上明显卡顿。**要在 Aerial 启动过一次之后再编译**：小米 MFTR0（Android 14）把 `speed` 当成 `speed-profile`，装完立刻编译时还没有 profile，结果还是 `verify`（解释执行）。`install.sh` 已经改成先启动、等 5 秒再编译；2026-11-03 起在 Android 9 及以上直接连同 APK 自带的 .dm 一起装（`install-multiple`），安装时就编译好，等 5 秒那次编译只是给没装上 .dm 的电视兜底（5 秒时 profile 常常还是空的）。
 - **Baseline Profile**（`app/src/main/baseline-prof.txt`）：Aerial 自己的代码和 Compose 全部标成热点。不经过 `install.sh` 的安装（控制中心升级、多屏互动推送、U 盘）不会立刻编译，系统要等后台编译任务（空闲且充电时）才按它编译；小米上实测不会在安装时用 APK 里的 profile（`assets/dexopt/` 和 `assets/art-profile/` 都试过）。编译前后：首页磁贴出来 0.8 秒 → 0.4 秒。诊断报告的 `Compiled` 一行：Android 9+（11 除外）显示 profile 状态，`odex` 大小在所有版本上都能看出编译了没有（只 verify 时几百 KB，`speed` 时约 11 MB）。
 - **冷启动不在主线程做的事**：App 列表和信号源同时查（`HomeViewModel.reload`）；磁贴面（连续圆角 + 描边的位图）由 `TileFaces.prepare` 在后台按 5 个一批做，做好前磁贴先画原图（图层的圆角裁剪已经很接近），以前第一次绘制时整页一起在主线程做，小米上约 120 ms；第一排的聚焦尺寸随后也在后台做；字体（Inter 和系统的后备字体链）由 `FontWarmup` 在 `onCreate` 时在后台加载，以前第一次量文字时在主线程做，58 ms → 4 ms。DiagLog 的 `apps in` 一行把耗时拆成 wait / queries / tiles / main。
@@ -365,7 +373,7 @@ NanoHTTPD 监听 8790 端口，路径前缀是 8 位随机令牌（每次打开�
 - **音量**：`AudioManager` 的 STREAM_MUSIC；TCL 必须加 `FLAG_SHOW_UI`（否则不会写入功放）。
 - **亮度**：见 `Brightness.kt` 的注释（小米 / 海信激光 / 标准 / TCL 面板几种）。海信激光
   （`HisenseLaserPanel`）走固件 `PictureManager` 的 0–10 档，只在 `getLaserOverLapOrCL0Mode`
-  存在时接管；写入前先切「自定义」画质模式，否则预设模式会把档位盖回去。其余海信 VIDAA
+  存在时接管；写入前先切「自定义」画质模式，否则预设模式会把档位盖回去。海信 VX5Q 的 Android 11 固件同样提供激光方法，实际屏幕亮度范围为 0–30。`HisenseLcdPanel` 在用户背光模式下读取和写入 `getCustomBacklight` / `setCustomBacklight`，不改画质和光感设置。其余海信 VIDAA
   （装有 `com.jamdeo.tv.vod` 或 `com.hisense.vidaaassistant`）和 TCL、索尼一样不显示滑块、
   打开电视自己的设置：`screen_brightness` 写进去面板不变（#1025 #1130 #1133 #1141）。
 - **设置入口**：优先厂商自己的设置（小米 `com.xiaomi.mitv.settings`）。有的厂商的完整设置是服务弹出的面板，先按服务启动：极米 `SettingService`、康佳 `com.konka.service.SettingService` + `SETTING_MAIN_VIEW`（#771，只在服务导出时用，失败退回 Activity）。
