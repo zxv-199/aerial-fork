@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "v": "1.0.1",
+      "zh": [
+        "优化首页展开、上下翻页和左右连按时的焦点切换，减少壁纸和状态栏的重复绘制。",
+        "按实际图标尺寸、样式和缩放预绘首屏与相邻应用，优先缓存当前焦点。",
+        "复用底板和网格的图标阴影与焦点轮廓，内存紧张时释放缓存。保留原有画质和动效。"
+      ],
+      "en": [
+        "Home prepares nearby icons at their displayed sizes and prioritizes the focused app. Reusing shadows and focus outlines reduces work during repeated navigation while retaining the existing effects."
+      ]
+    },
+    {
       "v": "1.0",
       "zh": [
         "控制中心自定义显示尺寸、亮度和内存清理。关闭尺寸行后，焦点自动落到第一个快捷位。",

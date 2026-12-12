@@ -70,6 +70,7 @@ import app.orchard.tv.ui.home.LiveFilm
 import app.orchard.tv.ui.home.saverCarriesWallpaper
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.home.TileFaces
+import app.orchard.tv.ui.home.TileShadows
 import app.orchard.tv.ui.theme.FontWarmup
 import app.orchard.tv.ui.theme.canvasDensity
 import app.orchard.tv.ui.components.UhdCanvas
@@ -478,6 +479,7 @@ class MainActivity : ComponentActivity() {
     private fun releaseCaches(urgent: Boolean) {
         Wallpapers.trimMemory()
         if (urgent) TileFaces.trimMemory() else TileFaces.coolDown()
+        TileShadows.clear()
         app.orchard.tv.ui.control.releaseLookPreviews()
         app.orchard.tv.ui.theme.releaseGlyphs()
     }
@@ -891,7 +893,7 @@ class MainActivity : ComponentActivity() {
         }
     private var openedAppAt = Long.MIN_VALUE / 2
 
-    private fun restartIdleTimer() {
+    private fun restartIdleTimer(onResume: Boolean = false) {
         vm.immersive = false
         vm.lastInputAt = SystemClock.uptimeMillis()
         idleHandler.removeCallbacks(showScreensaver)
@@ -901,15 +903,23 @@ class MainActivity : ComponentActivity() {
         // timer set then would start the screensaver over the app's video (issue #974).
         if (!vm.resumed) return
         val never = AerialSettings.screensaverMinutes == AerialSettings.NEVER
+        // A key press and its release both re-arm the timer. Read the firmware settings
+        // once per event, sharing the same values for the timer and the window flag.
+        val firmware = if (never) null else firmwareScreensaverDelay()
+        val dream = if (never || firmware != null) null else dreamDelay()
+        // Coocaa C10 reports a 60 s dream even after a longer delay is chosen (#732).
+        // Hold off our own dream in that case, but always beat a separate firmware timer.
+        val holdDream = dream != null && AerialSettings.screensaverMinutes * 60_000L > dream - 15_000L
+        val idle = idleBeforeScreensaver(firmware ?: dream?.takeUnless { holdDream })
+        if (onResume) DiagLog.i("onResume; screensaver after ${idle / 1000} s")
         if (!never) {
-            val idle = idleBeforeScreensaver()
             idleHandler.postDelayed(showScreensaver, idle)
             if (idle > SAVER_AHEAD_MS) idleHandler.postDelayed(prepareScreensaver, idle - SAVER_AHEAD_MS)
         }
         // Not with "System": the firmware's screensaver is wanted then, and holding the screen on
         // held it off (Xiaomi's starts on its own timer, screen_saver_timeout).
         val keepOn = Wallpapers.screensaver != ScreensaverMode.System &&
-            if (never) screenNeverOff() else holdsOffTheDream()
+            if (never) screenNeverOff() else holdDream
         val held = window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
         if (keepOn && !held) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Let go once it is no longer wanted, as when "System" is chosen after a delay that held
@@ -920,48 +930,33 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Aerial's screensaver has to start before the firmware's (ad-carrying) one. Xiaomi keeps its
-     * delay in system/screen_saver_timeout: 120000 on some MiTV-MFTR0 units, 480000 on others, -1
-     * when off. Start 15 s ahead of it when it is shorter than the delay chosen in Personalize.
-     */
-    /**
      * "Never" for the screensaver, on a TV whose screen itself never goes off: Home keeps the
      * screen on, which also holds off the firmware's own screensaver. Xiaomi's HyperOS one is not
      * the system's (screen_saver_timeout, 8 minutes on MiTV-MFTR0) and came up over Home anyway,
      * read as the screensaver "jumping back" to Xiaomi's. Where the screen does go off, that stays.
      */
     private fun screenNeverOff(): Boolean =
-        runCatching { Settings.System.getLong(contentResolver, Settings.System.SCREEN_OFF_TIMEOUT) }.getOrDefault(0L) >= 24 * 60 * 60 * 1000L
+        runCatching { Settings.System.getLong(contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, 0L) }.getOrDefault(0L) >= 24 * 60 * 60 * 1000L
 
-    private fun idleBeforeScreensaver(): Long {
+    /**
+     * Aerial's screensaver has to start before the firmware's (ad-carrying) one. Xiaomi keeps its
+     * delay in system/screen_saver_timeout: 120000 on some MiTV-MFTR0 units, 480000 on others, -1
+     * when off. Start 15 s ahead of it when it is shorter than the delay chosen in Personalize.
+     */
+    private fun idleBeforeScreensaver(firmware: Long?): Long {
         val chosen = AerialSettings.screensaverMinutes * 60_000L
         // Where Aerial's dream is the TV's screensaver, the TV starts it on its own after
         // screen_off_timeout (TCL MT5879: 2 minutes); Home starts its own first, so that the
         // aerial wallpaper's film can carry on (startScreensaver).
-        val firmware = firmwareScreensaverDelay() ?: dreamDelay()?.takeUnless { holdsOffTheDream() }
         return if (firmware != null && firmware > 0) minOf(chosen, maxOf(30_000L, firmware - 15_000L))
         else chosen
     }
 
     private fun firmwareScreensaverDelay(): Long? =
-        runCatching { Settings.System.getLong(contentResolver, "screen_saver_timeout") }.getOrNull()?.takeIf { it > 0 }
+        runCatching { Settings.System.getLong(contentResolver, "screen_saver_timeout", 0L) }.getOrNull()?.takeIf { it > 0 }
 
     private fun dreamDelay(): Long? =
-        if (SystemScreensaver.isAerials(this)) runCatching { Settings.System.getLong(contentResolver, Settings.System.SCREEN_OFF_TIMEOUT) }.getOrNull()?.takeIf { it > 0 } else null
-
-    /**
-     * Where the TV's own delay for Aerial's dream is shorter than the one chosen in Personalize,
-     * Home holds the screen on until its own screensaver starts, rather than starting 15 s ahead
-     * of the TV: Coocaa C10 keeps screen_off_timeout at 60 s and its settings do not change it, so
-     * every choice came out as 45 s (#732). Only Aerial's dream is held off this way; a firmware
-     * screensaver of its own (screen_saver_timeout) is still beaten to it. The flag is the Home
-     * window's, so it lets go as the dream covers Home and the TV's power policy goes on from there.
-     */
-    private fun holdsOffTheDream(): Boolean {
-        if (firmwareScreensaverDelay() != null) return false
-        val dream = dreamDelay() ?: return false
-        return AerialSettings.screensaverMinutes * 60_000L > dream - 15_000L
-    }
+        if (SystemScreensaver.isAerials(this)) runCatching { Settings.System.getLong(contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, 0L) }.getOrNull()?.takeIf { it > 0 } else null
 
     private fun hideScreensaver() {
         if (vm.screensaverVisible) DiagLog.i("screensaver ends")
@@ -1169,12 +1164,11 @@ class MainActivity : ComponentActivity() {
         Weather.whileShown(true)
         idleHandler.removeCallbacks(endHomeBounce)
         vm.homeBounce = false
-        DiagLog.i("onResume; screensaver after ${idleBeforeScreensaver() / 1000} s")
         if (SystemClock.uptimeMillis() - dreamAskedAt < 1_000) {
             dreamChecking = true
             idleHandler.postDelayed(dreamCheck, 1_500)
         }
-        restartIdleTimer()
+        restartIdleTimer(onResume = true)
         GuardSetup.setHomeInFront(this, true)
         HomeGuardService.onAerialResumed(this)
         Updates.onHomeResumed()

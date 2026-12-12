@@ -156,7 +156,7 @@ class LiveFilm {
  */
 @Composable
 fun LiveWallpaper(
-    moving: Boolean,
+    shouldMove: () -> Boolean,
     /** False once the screensaver is up or Home is behind an app: the player's decoder goes at once. */
     keep: Boolean,
     cover: Animatable<Float, *>,
@@ -179,6 +179,7 @@ fun LiveWallpaper(
     var showing by remember { mutableStateOf(false) }
     val reader = remember { FilmFrames.load(context); FrameReader(context) }
     // Plays as soon as Home shows it, and keys do not stop it (Wallpapers.keepsMoving).
+    val moving = shouldMove()
     val play = moving || hold
     val inSaver by rememberUpdatedState(hold && !moving)
     val keepNow by rememberUpdatedState(keep)

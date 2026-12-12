@@ -31,7 +31,8 @@ import kotlin.math.roundToInt
 
 /** Only the home chrome sleeps. Wallpaper playback and the user's screensaver timer continue. */
 @Composable
-internal fun ImmersiveTimer(vm: HomeViewModel, allowed: Boolean) {
+internal fun ImmersiveTimer(vm: HomeViewModel, canHide: () -> Boolean) {
+    val allowed = canHide()
     val seconds = SofaSettings.idle
     val last = if (seconds > 0 && allowed) vm.lastInputAt else 0L
     LaunchedEffect(seconds, allowed, last) {

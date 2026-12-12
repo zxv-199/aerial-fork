@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,6 +113,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
@@ -161,7 +163,7 @@ internal fun gridGap(columns: Int): Dp = when (columns) {
     else -> 28.dp
 }
 
-/** A tile's width at rest on a screen [screenW] wide; TileFaces works out the same size. */
+/** The unscaled width of one grid slot. */
 internal fun restTileWidth(screenW: Dp, columns: Int): Dp = (screenW - GridMargin * 2 - gridGap(columns) * (columns - 1)) / columns
 
 /** Grid geometry for the screen at hand. On a 1080p TV this is a 960×540 dp canvas. */
@@ -305,11 +307,15 @@ internal class GridMetrics(
         return minOf(wanted, maxOf(bottom, topRowY + pitchY - restY))
     }
 
+    // Keep the first grid viewport ready while the shelf expands. The first Down press
+    // should not create a row of faces and text in the middle of the spring.
+    private val firstViewportEnd = ceil(1f + (screenH - restY) / pitchY).toInt()
+
     /** The grid rows on screen and one adjacent row on either side. */
     fun nearbyRows(scroll: Dp, rows: Int): IntRange {
         val position = (scroll - topRowY) / pitchY
         val first = (floor(position).toInt() - 1).coerceAtLeast(0)
-        val last = (ceil(position + screenH / pitchY).toInt()).coerceAtMost(rows - 1)
+        val last = maxOf(firstViewportEnd, ceil(position + screenH / pitchY).toInt()).coerceAtMost(rows - 1)
         return first..last
     }
 }
@@ -357,6 +363,77 @@ private fun GridTileSlot(
         content(metrics.tileW, metrics.tileH, metrics.gap, 1f, Modifier.offset {
             at.value + IntOffset(0, gridGapOffset() + (saverFade() * 18.dp.toPx()).roundToInt())
         })
+    }
+}
+
+/** Row changes retarget the spring without rebuilding the wallpaper, overlays or other tiles. */
+@Composable
+private fun GridScrollEffects(
+    vm: HomeViewModel,
+    apps: List<AppEntry>,
+    metrics: GridMetrics,
+    scroll: Animatable<Float, *>,
+    focusRow: () -> Int,
+    focusIndex: () -> Int,
+    nearbyRows: () -> IntRange,
+    iconPercent: Int,
+    shelfScale: Float,
+    dragged: Boolean,
+    gridEnabled: Boolean,
+) {
+    val density = LocalDensity.current
+    val reduced = LocalReducedMotion.current
+    val columns = metrics.columns
+    val rows = (apps.size + columns - 1) / columns
+    val row = focusRow()
+    val inGrid = row > 0
+    val target = with(density) { metrics.scrollFor(row, rows).toPx() }
+    val style = LocalAssignedLook.current.icon
+    LaunchedEffect(target, dragged, reduced) {
+        if (dragged) return@LaunchedEffect
+        if (reduced) scroll.snapTo(target)
+        // Retarget from the current velocity. Held arrows catch up faster across several rows.
+        else {
+            val pitch = with(density) { metrics.pitchY.toPx() }
+            val response = app.orchard.tv.ui.theme.scrollStiffness(abs(target - scroll.value), pitch)
+            scroll.animateTo(target, spring(dampingRatio = 1f, stiffness = response))
+        }
+    }
+    // One owner schedules both sizes using the actual layout and wallpaper-assigned style.
+    // A new row cancels pending work even when the grid is already at its bottom limit.
+    val warm = gridEnabled && !dragged && vm.resumed && !vm.screenOff && !vm.screensaverVisible
+    val warmShadow = rows > 1 && !AerialSettings.lite
+    LaunchedEffect(warm, apps, metrics, density, style, row, iconPercent, shelfScale, reduced, warmShadow) {
+        if (!warm || apps.isEmpty()) return@LaunchedEffect
+        if (inGrid) delay(150) else withFrameNanos { }
+        snapshotFlow { scroll.isRunning }.first { !it }
+        val nearby = nearbyRows()
+        // Sample once per settled row. Horizontal navigation must not restart a warm-up.
+        val column = focusIndex().coerceAtLeast(0) % columns
+        val iconScale = iconPercent.toFloat() / AerialSettings.DEFAULT_SCALE_PERCENT
+        val wanted = withContext(Dispatchers.Default) {
+            val plan = metrics.facePlan(
+                apps, nearby, row, density.density, style, iconScale, shelfScale, reduced, TileFaces.budget, column,
+            )
+            TileFaces.prepare(plan)
+            plan
+        }
+        if (inGrid || rows < 2) return@LaunchedEffect
+        // Once the shelf settles, prime the first Down transition without extra bitmaps.
+        delay(320)
+        val width = with(density) { metrics.tileW.roundToPx() }
+        val height = with(density) { metrics.tileH.roundToPx() }
+        if (width < 1 || height < 1) return@LaunchedEffect
+        withContext(Dispatchers.Default) {
+            if (warmShadow) TileShadows.get(width, height, style, density.density).image.prepareToDraw()
+            for (i in columns until minOf(columns * 2, apps.size)) {
+                ensureActive()
+                val art = apps[i].art
+                if (art.placeholder) continue
+                wanted.firstOrNull { it.art === art }?.let { TileFaces.ready(it)?.prepareToDraw() }
+                art.fore?.prepareToDraw()
+            }
+        }
     }
 }
 
@@ -756,7 +833,7 @@ fun HomeScreen(
             },
     ) {
         val rows = (apps.size + columns - 1) / columns
-        val inGrid = focusedRow > 0
+        val inGrid by remember(apps, columns) { derivedStateOf { focusedRow > 0 } }
         // With every name shown, the top row's go on its glass plate, which grows to hold them.
         val plateNames = AerialSettings.showAppNames && AerialSettings.showAllNames
         val peek = AerialSettings.peekNextRow
@@ -780,7 +857,7 @@ fun HomeScreen(
         // zero acceleration at both ends, so the first and last pixels of a grow/shrink do not form
         // a visible corner. It still reads the same scroll value: no delayed second animation.
         val shelfK by remember(collapsePx) {
-            derivedStateOf {
+            derivedStateOf(structuralEqualityPolicy()) {
                 val from = collapsePx * 0.03f
                 val to = collapsePx * 0.97f
                 val raw = ((scroll.value - from) / (to - from)).coerceIn(0f, 1f)
@@ -788,56 +865,20 @@ fun HomeScreen(
             }
         }
 
-        val target = with(density) { metrics.scrollFor(focusedRow, rows).toPx() }
         // Share the row boundaries so a pixel of scroll does not update a visibility observer
         // for every tile. One extra row absorbs the shelf's shift and the tile effects.
         val nearbyRows = remember(metrics, density, rows) {
-            derivedStateOf { metrics.nearbyRows(with(density) { scroll.value.toDp() }, rows) }
+            derivedStateOf(structuralEqualityPolicy()) { metrics.nearbyRows(with(density) { scroll.value.toDp() }, rows) }
         }
         val maxScroll = with(density) { metrics.scrollFor(rows - 1, rows).toPx() }.coerceAtLeast(0f)
         LaunchedEffect(maxScroll) { scroll.updateBounds(0f, maxScroll) }
         val gridOpacity by remember(collapsePx) {
-            derivedStateOf { (scroll.value / collapsePx * 2.5f).coerceIn(0f, 1f) }
+            derivedStateOf(structuralEqualityPolicy()) { (scroll.value / collapsePx * 2.5f).coerceIn(0f, 1f) }
         }
         val pastShelf by remember(collapsePx) { derivedStateOf { scroll.value > collapsePx / 2 } }
         val decay = rememberSplineBasedDecay<Float>()
-        LaunchedEffect(target, dragged) {
-            if (dragged) return@LaunchedEffect
-            if (reduced) scroll.snapTo(target)
-            // Retarget from the current velocity. Held arrows catch up faster across several rows.
-            else {
-                val pitch = with(density) { metrics.pitchY.toPx() }
-                val response = app.orchard.tv.ui.theme.scrollStiffness(abs(target - scroll.value), pitch)
-                scroll.animateTo(target, spring(dampingRatio = 1f, stiffness = response))
-            }
-        }
-        // Home and the expanded grid have different measured sizes. Warm the exact shelf
-        // dimensions after a pause, including styles supplied by a wallpaper assignment.
-        val shelfStyle = look.icon
-        val warmShelf = gridEnabled && !inGrid && vm.resumed && !vm.screenOff && !vm.screensaverVisible
-        LaunchedEffect(warmShelf, apps, metrics, density, shelfStyle, iconSize, shelfSize) {
-            if (!warmShelf) return@LaunchedEffect
-            delay(320)
-            val arts = apps.take(columns).map { it.art }.filterNot { it.placeholder }
-            val w = with(density) { metrics.shelfTileW.toPx() }
-            val h = with(density) { metrics.shelfTileH.toPx() }
-            withContext(Dispatchers.Default) {
-                TileFaces.prepareSize(arts, w, h, density.density, shelfStyle, focused = false)
-                TileFaces.prepareSize(arts, w, h, density.density, shelfStyle, focused = true)
-            }
-        }
-        LaunchedEffect(inGrid, target, dragged, apps, metrics, density, gridEnabled, shelfStyle) {
-            if (!inGrid || dragged || !gridEnabled) return@LaunchedEffect
-            // During a burst of keys the visible faces can be drawn directly. Once focus rests,
-            // prepare only the nearby rows and let further navigation cancel pending work.
-            snapshotFlow { scroll.isRunning }.collectLatest { scrolling ->
-                if (!scrolling) {
-                    delay(150)
-                    val nearby = nearbyRows.value
-                    if (!nearby.isEmpty()) vm.prepareGridFaces(nearby.first * columns, (nearby.last + 1) * columns, shelfStyle)
-                }
-            }
-        }
+        GridScrollEffects(vm, apps, metrics, scroll, { focusedRow }, { focusedIndex }, { nearbyRows.value },
+            iconSize, shelfZoom.scale, dragged, gridEnabled)
 
         // A finger that left the picture somewhere else: once it stops, focus goes to the row it
         // left in view. Dragged back up to the top, Home is the shelf again — plate centred, top row
@@ -879,7 +920,7 @@ fun HomeScreen(
         val ccPage = (overlay as? Overlay.ControlCenter)?.page
         val livePreview = ccPage?.livePreview == true
         val cacheHome = ccOpen && !livePreview
-        ImmersiveTimer(vm, normalHome && !inGrid && !pastShelf && !pillFocused && !dragged)
+        ImmersiveTimer(vm) { normalHome && !inGrid && !pastShelf && !pillFocused && !dragged }
         val foreground by animateFloatAsState(
             if (vm.immersive) 0f else 1f,
             tween(if (reduced) 0 else if (vm.immersive) 550 else 140, easing = Motion.EaseOut),
@@ -941,15 +982,17 @@ fun HomeScreen(
         // broken (owner, 2026-12-02). A frosted panel, a folder, an app or a screensaver still stop it.
         val sharpPanel = overlay == Overlay.None || overlay is Overlay.ControlCenter ||
             overlay is Overlay.Wallpaper || (overlay is Overlay.AppMenu && overlay.inFolder == null)
-        val filmMoves = vm.filmFront && !vm.screenOff && sharpPanel && !vm.screensaverVisible &&
-            ((!inGrid && !pastShelf) || AerialSettings.sharpBackdrop) && moving == null
+        val filmMoves = {
+            vm.filmFront && !vm.screenOff && sharpPanel && !vm.screensaverVisible && moving == null &&
+                (AerialSettings.sharpBackdrop || (!inGrid && !pastShelf))
+        }
         val sourceInput = Wallpapers.sourceInput
         // Nothing over Home blurs it: a paused film stays (why: at LiveWallpaper below).
         val filmStandsIn = overlay == Overlay.None || overlay is Overlay.ControlCenter || overlay is Overlay.Wallpaper ||
             (overlay is Overlay.AppMenu && overlay.inFolder == null)
         when {
             Wallpapers.selectedId == Wallpapers.LIVE -> key("live", epoch) { LiveWallpaper(
-                moving = filmMoves,
+                shouldMove = filmMoves,
                 keep = vm.filmFront && (!vm.screensaverVisible || filmSaver),
                 cover = filmCover,
                 hold = filmSaver && vm.filmFront,
@@ -968,14 +1011,14 @@ fun HomeScreen(
             // Anew for each choice, so another of the owner's videos does not keep the last one's player.
             Wallpapers.isVideo() -> key(Wallpapers.selectedId, epoch, AerialSettings.filmFrame) {
                 VideoWallpaper(
-                    moving = filmMoves,
+                    shouldMove = filmMoves,
                     keep = vm.filmFront && (!vm.screensaverVisible || filmSaver),
                     hold = filmSaver && vm.filmFront,
                     home = homeVideo,
                     standIn = filmStandsIn,
                     // A menu over Home keeps the film moving: keys in the menu are not "left Home".
                     panel = overlay != Overlay.None,
-                    lastInputAt = vm.lastInputAt,
+                    lastInputAt = { vm.lastInputAt },
                     cover = filmCover,
                     behindApp = !vm.filmFront,
                 )
@@ -1121,7 +1164,7 @@ fun HomeScreen(
 
                 // Only rearranged apps need separate springs. All other rows share the name gap.
                 val gridGap = animateFloatAsState(
-                    if (inGrid) 0f else with(density) { metrics.firstGap.toPx() },
+                    if (metrics.firstGap == 0.dp || inGrid) 0f else with(density) { metrics.firstGap.toPx() },
                     spring(dampingRatio = 1f, stiffness = 190f), label = "grid-name-gap",
                 )
                 val focusCache = remember { TileFocusCache() }
@@ -1192,6 +1235,11 @@ fun HomeScreen(
                                     .diagLayer("tiles")
                                     .zIndex(if (activeTile) 1f else 0f)
                                     .focusProperties {
+                                        // Fixed neighbours avoid a spatial search through every moving tile.
+                                        if (index % columns != 0) left = requester(apps[index - 1].key)
+                                        if (index % columns != columns - 1 && index < apps.lastIndex) {
+                                            right = requester(apps[index + 1].key)
+                                        }
                                         if (index >= columns) up = requester(apps[index - columns].key)
                                         down = metrics.nextRowIndex(index, apps.size)
                                             ?.let { requester(apps[it].key) } ?: FocusRequester.Cancel
@@ -1270,7 +1318,7 @@ fun HomeScreen(
                         !vm.screenOff && !vm.screensaverVisible && !vm.immersive,
                     previewing = ccPage == CcPage.Looks || ccPage == CcPage.Scenes,
                     network = vm.network,
-                    showTime = !AerialSettings.clockOn || (if (dragged) pastShelf else inGrid),
+                    showTime = { !AerialSettings.clockOn || (if (dragged) pastShelf else inGrid) },
                     enabled = gridEnabled && moving == null,
                     focusRequester = pillRequester,
                     modifier = Modifier

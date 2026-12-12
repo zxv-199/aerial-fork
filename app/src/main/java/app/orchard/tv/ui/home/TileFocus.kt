@@ -23,11 +23,17 @@ import kotlin.math.sin
 
 /** Focus is drawn synchronously on the UI thread. Reuse its paths as focus moves along a row. */
 internal class TileFocusCache {
+    // The shelf and grid alternate between two sizes when the first row expands.
     private var last: TileFocus? = null
+    private var previous: TileFocus? = null
 
     fun get(style: FocusStyle, icon: IconStyle, size: Size, dp: Float, accent: Int, weight: Int = 100): TileFocus {
-        last?.let { if (it.weight == weight && it.matches(style, icon, size, dp, accent)) return it }
-        return TileFocus(style, icon, Rect(Offset.Zero, size), dp, accent, weight).also { last = it }
+        fun fits(item: TileFocus) = item.weight == weight && item.matches(style, icon, size, dp, accent)
+        last?.takeIf { fits(it) }?.let { return it }
+        val next = previous?.takeIf { fits(it) } ?: TileFocus(style, icon, Rect(Offset.Zero, size), dp, accent, weight)
+        previous = last
+        last = next
+        return next
     }
 }
 

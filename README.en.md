@@ -112,6 +112,7 @@ Architecture in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), per-device notes i
 
 | Version | What |
 |---|---|
+| [1.0.1](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0.1) | Smoother grid navigation, priority caching for focused icons and reuse of shadows and focus outlines |
 | [1.0](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0) | Custom control rows, frequent apps, break reminders and shortcuts |
 | [0.96](https://github.com/zxv-199/aerial-fork/releases/tag/v0.96) | Shelf prewarming, background memory management and display compatibility |
 | [0.95](https://github.com/zxv-199/aerial-fork/releases/tag/v0.95) | Phone remote, batch icons and desktop backup and restore |

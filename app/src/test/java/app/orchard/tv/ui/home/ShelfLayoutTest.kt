@@ -9,6 +9,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShelfLayoutTest {
+    @Test fun openingTheGridDoesNotCreateANewRowMidFlight() {
+        for (columns in 3..7) for (peek in listOf(false, true)) for (names in listOf(false, true)) {
+            val grid = GridMetrics(960.dp, 540.dp, columns, names, peek, true, 120, PlateOutline.WhaleTide)
+            for (rows in listOf(0, 1, 2, 4, 20)) {
+                val start = grid.nearbyRows(0.dp, rows)
+                val first = grid.scrollFor(1, rows)
+                assertTrue(start.count() <= 6)
+                for (step in 0..20) {
+                    val visible = grid.nearbyRows(first * (step / 20f), rows)
+                    assertTrue(visible.all { it in start && it in 0 until rows })
+                }
+            }
+            val end = grid.nearbyRows(grid.scrollFor(19, 20), 20)
+            assertTrue(19 in end && 0 !in end && end.count() <= 8)
+        }
+    }
+
     @Test fun movingDownKeepsTheColumnUnlessTheLastRowEndsEarly() {
         for (columns in 3..7) {
             val grid = GridMetrics(960.dp, 540.dp, columns, false, false, false, columns, PlateOutline.CrystalWings)

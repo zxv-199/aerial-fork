@@ -114,6 +114,7 @@ adb shell cmd package compile -m speed -f app.fasttv.launcher
 
 | 版本 | 内容 |
 |---|---|
+| [1.0.1](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0.1) | 首页翻页与连按优化，优先缓存焦点图标，复用阴影和焦点轮廓 |
 | [1.0](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0) | 控制中心显示项、常用应用、休息提醒及菜单键直达场景和试搭 |
 | [0.96](https://github.com/zxv-199/aerial-fork/releases/tag/v0.96) | 首排图标预绘、后台缓存回收及显示尺寸兼容 |
 | [0.95](https://github.com/zxv-199/aerial-fork/releases/tag/v0.95) | 手机遥控、批量图标、桌面备份与恢复 |

@@ -19,10 +19,9 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
+import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.apps.TileArt
-import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.IconStyle
 import app.orchard.tv.ui.components.frozen
 import app.orchard.tv.ui.components.smoothRectPath
@@ -166,18 +165,93 @@ internal class TileFaceDrawing(art: TileArt, w: Int, h: Int, val style: IconStyl
     }
 }
 
+/** The frame cache and the direct painter must use identical dimensions and corner radii. */
+internal data class TileFace(
+    val art: TileArt, val w: Int, val h: Int, val style: IconStyle, val unit: Float,
+) {
+    val bytes: Long get() = w.toLong() * h * 4
+
+    fun enlarged(): TileFace {
+        val width = focusedPx(w.toFloat())
+        return copy(w = width, h = focusedPx(h.toFloat()), unit = unit * width / w)
+    }
+
+    fun painter() = TileFaceDrawing(art, w, h, style, unit)
+}
+
+internal fun needsLargeFace(scale: Float) = scale > (1f + FOCUSED_SCALE) / 2f
+
+/** Prioritise the current row and the shelf transition within the existing bitmap budget. */
+internal fun GridMetrics.facePlan(
+    apps: List<AppEntry>, nearby: IntRange, row: Int, density: Float, style: IconStyle,
+    iconScale: Float, shelfScale: Float, reduced: Boolean, budget: Int, column: Int = 0,
+): Set<TileFace> {
+    if (apps.isEmpty() || !density.isFinite() || density <= 0f || budget <= 0) return emptySet()
+    val wanted = linkedSetOf<TileFace>()
+    var remaining = budget.toLong()
+
+    fun include(index: Int, shelf: Boolean = false, focused: Boolean = false, single: Boolean = false) {
+        if (index < 0 || index > apps.lastIndex / columns) return
+        val width = if (shelf) shelfTileW else tileW
+        val height = if (shelf) shelfTileH else tileH
+        val gap = if (shelf) shelfGap else this@facePlan.gap
+        val scale = iconScale * if (shelf) shelfScale else 1f
+        val zoom = if (focused && !reduced) tileFocusZoom(width, gap, iconScale) else 1f
+        val large = needsLargeFace(scale * zoom)
+        if (focused && large == needsLargeFace(scale)) return
+        val w = (width.value * density).roundToInt()
+        val h = (height.value * density).roundToInt()
+        if (w <= 0 || h <= 0) return
+        val start = index * columns
+        val count = minOf(columns, apps.size - start)
+        val first = column.coerceIn(0, count - 1)
+        val slots = if (single) 1 else count
+        for (offset in 0 until slots) {
+            val art = apps[start + (first + offset) % count].art
+            if (art.placeholder) continue
+            val rest = TileFace(art, w, h, style, density)
+            val face = if (large) rest.enlarged() else rest
+            if (face.bytes > remaining) break
+            if (wanted.add(face)) remaining -= face.bytes
+        }
+    }
+
+    // On a 4K display a single lifted face can take most of the cache.
+    include(row, shelf = row == 0, focused = true, single = true)
+    if (row == 0) {
+        include(0, shelf = true)
+        include(0, shelf = true, focused = true)
+        if (apps.size > columns) {
+            include(1)
+            include(0)
+            include(1, focused = true)
+        }
+    } else {
+        include(row)
+        include(row, focused = true)
+        if (row == 1) {
+            include(0)
+            include(0, shelf = true)
+            include(0, shelf = true, focused = true)
+        }
+    }
+    // Near the bottom the focused row can change without changing the scroll offset.
+    for (index in nearby.sortedBy { kotlin.math.abs(it - row) }) {
+        if (index != row && (row > 1 || index > 1)) include(index)
+    }
+    return wanted
+}
+
 /** A bounded cache of pre-rendered faces. The original tile artwork is owned by the catalog. */
 object TileFaces {
     private const val CACHE_BYTES = 8 * 1024 * 1024
-    private data class FaceSize(val w: Int, val h: Int, val style: IconStyle)
-    private data class FaceKey(val art: TileArt, val size: FaceSize)
-    private val made = object : LruCache<FaceKey, ImageBitmap>(CACHE_BYTES) {
-        override fun sizeOf(key: FaceKey, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
+    private val made = object : LruCache<TileFace, ImageBitmap>(CACHE_BYTES) {
+        override fun sizeOf(key: TileFace, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
     }
-    private var rest: FaceSize? = null
     private var generation = 0
     var version by mutableIntStateOf(0); private set
 
+    internal val budget get() = made.maxSize()
     internal fun resize(bytes: Int) = made.resize(bytes)
 
     internal fun coolDown() = synchronized(made) {
@@ -191,14 +265,12 @@ object TileFaces {
         made.evictAll()
     }
 
-    internal fun ready(art: TileArt, w: Int, h: Int, style: IconStyle): ImageBitmap? =
-        made.get(FaceKey(art, FaceSize(w, h, style)))
+    internal fun ready(face: TileFace): ImageBitmap? = made.get(face)
 
-    private fun bake(key: FaceKey, unit: Float, requestedGeneration: Int): Boolean {
+    private fun bake(key: TileFace, requestedGeneration: Int): Boolean {
         if (made.get(key) != null) return false
-        val size = key.size
-        val bitmap = createBitmap(size.w, size.h)
-        TileFaceDrawing(key.art, size.w, size.h, size.style, unit).draw(Canvas(bitmap))
+        val bitmap = createBitmap(key.w, key.h)
+        key.painter().draw(Canvas(bitmap))
         val result = bitmap.frozen().asImageBitmap()
         return synchronized(made) {
             if (generation != requestedGeneration || made.get(key) != null) {
@@ -211,47 +283,19 @@ object TileFaces {
         }
     }
 
-    suspend fun prepare(
-        arts: List<TileArt>, screenW: Int, density: Float, focused: Boolean = false,
-        style: IconStyle = AerialSettings.iconStyle,
-    ) {
-        if (screenW <= 0 || !density.isFinite() || density <= 0f) return
-        val tileW = restTileWidth((screenW / density).dp, AerialSettings.homeColumns).value * density
-        prepareSize(arts, tileW, tileW * 9f / 16f, density, style, focused, grid = true)
-    }
-
-    internal suspend fun prepareSize(
-        arts: List<TileArt>, tileW: Float, tileH: Float, density: Float,
-        style: IconStyle, focused: Boolean, grid: Boolean = false,
-    ) = coroutineScope {
-        if (!tileW.isFinite() || !tileH.isFinite() || density <= 0f || tileW < 1f || tileH < 1f) return@coroutineScope
-        val w = tileW.roundToInt()
-        val h = tileH.roundToInt()
-        val fw = if (focused) focusedPx(tileW) else w
-        val fh = if (focused) focusedPx(tileH) else h
-        if (fw.toLong() * fh * 4 > made.maxSize()) return@coroutineScope
-        val size = FaceSize(fw, fh, style)
-        val unit = density * fw / w
-        val requestedGeneration = synchronized(made) {
-            val next = FaceSize(w, h, style)
-            if (grid && !focused && rest != next) {
-                rest = next
-                trimMemory()
-            }
-            if (grid && rest != next) return@coroutineScope
-            generation
-        }
-        val todo = arts.distinct().map { FaceKey(it, size) }.filter { made.get(it) == null }
+    /** Touch retained entries before inserting new ones. Notify cold tiles once per batch. */
+    internal suspend fun prepare(wanted: Set<TileFace>) = coroutineScope {
+        val requestedGeneration = synchronized(made) { generation }
+        val todo = wanted.filter { made.get(it) == null }
         var added = false
         for (batch in todo.chunked(2)) {
             if (synchronized(made) { generation != requestedGeneration }) break
             val prepared = batch.map { key -> async {
                 ensureActive()
-                runCatching { bake(key, unit, requestedGeneration) }.getOrDefault(false)
+                runCatching { bake(key, requestedGeneration) }.getOrDefault(false)
             } }.awaitAll()
             if (prepared.any { it }) added = true
         }
-        // One invalidation per warm-up, including the two size variants used on the shelf.
-        if (added) withContext(Dispatchers.Main) { version++ }
+        if (added) withContext(Dispatchers.Main.immediate) { version++ }
     }
 }

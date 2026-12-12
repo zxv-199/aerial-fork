@@ -42,9 +42,7 @@ import app.orchard.tv.system.SystemProbe
 import app.orchard.tv.system.TvSource
 import app.orchard.tv.ui.home.PinMode
 import app.orchard.tv.ui.home.ScreensaverSkips
-import app.orchard.tv.ui.home.TileFaces
 import app.orchard.tv.ui.theme.Glyph
-import app.orchard.tv.ui.theme.canvasDensity
 import app.orchard.tv.wallpaper.Wallpapers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -300,11 +298,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         // An app renamed on the phone page.
         viewModelScope.launch { snapshotFlow { AppNames.all }.drop(1).collect { if (loaded) arrange() } }
         viewModelScope.launch { snapshotFlow { AerialSettings.previewApps }.drop(1).collect { if (loaded) arrange() } }
-        viewModelScope.launch { snapshotFlow { AerialSettings.iconStyle }.drop(1).collect { if (loaded) prepareFaces() } }
         // Into or out of Kids and Elders mode, or its tiles chosen: another Home.
         viewModelScope.launch {
             snapshotFlow { listOf(Restricted.active, Restricted.enabled, Restricted.allowed, overlay == Overlay.Kids, AerialSettings.pinSet) }.drop(1).collect {
-                if (loaded) { arrange(); prepareFaces() }
+                if (loaded) arrange()
             }
         }
         // What the mode keeps away or warns of, said at the top of Home.
@@ -314,11 +311,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         viewModelScope.launch { snapshotFlow { Restricted.warning }.drop(1).collect { w -> if (w != null) notify(w.first, Glyph.Kids) } }
-        // Another number of apps a row: the artwork again if four a row wants it larger, else
-        // every face at the new size, before the tiles draw them.
+        // Grid drawing uses the measured size. Reload original art only if it needs more pixels.
         viewModelScope.launch {
             snapshotFlow { AerialSettings.homeColumns }.drop(1).collect {
-                if (TileArtFactory.fitColumns()) reload() else if (loaded) prepareFaces()
+                if (TileArtFactory.fitColumns()) reload()
             }
         }
     }
@@ -391,7 +387,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             // artwork are ready; a slow HDMI/CEC probe used to leave even cached apps invisible.
             val wasLoaded = loaded
             arrange()
-            prepareFaces()
             if (!wasLoaded) {
                 DiagLog.i("Home apps loaded: ${apps.size} tiles in ${SystemClock.uptimeMillis() - started} ms")
                 loaded = true
@@ -406,7 +401,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 val rest = SystemClock.uptimeMillis()
                 all = AppCatalog.load(ctx)
                 arrange()
-                prepareFaces()
                 DiagLog.i("$waiting more tiles in ${SystemClock.uptimeMillis() - rest} ms")
             }
             refreshIconLibrary()
@@ -414,7 +408,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             // Neither the leading tiles nor the remaining app artwork waits for this step.
             sources = probing.await()
             arrange()
-            prepareFaces()
             DiagLog.i("${sources.size} inputs ready in ${SystemClock.uptimeMillis() - started} ms")
         }
     }
@@ -424,43 +417,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val installed = all.mapTo(HashSet()) { it.packageName }
         viewModelScope.launch {
             if (IconLibrary.refresh(installed)) IconLibrary.changed()
-        }
-    }
-
-    private suspend fun prepareFaces(entries: List<AppEntry>, focused: Boolean = false) {
-        val dm = context.resources.displayMetrics
-        withContext(Dispatchers.Default) {
-            TileFaces.prepare(entries.map { it.art }.filterNot { it.placeholder }, dm.widthPixels, canvasDensity(dm), focused)
-        }
-    }
-
-    private var facesJob: Job? = null
-
-    /** Called by Home after scrolling settles, with the requested rows in grid order. */
-    suspend fun prepareGridFaces(from: Int, until: Int, style: app.orchard.tv.settings.IconStyle) {
-        val current = apps
-        if (from >= current.size) return
-        val dm = context.resources.displayMetrics
-        val density = canvasDensity(dm)
-        val arts = current.subList(from, until.coerceAtMost(current.size)).map { it.art }.filterNot { it.placeholder }
-        withContext(Dispatchers.Default) {
-            TileFaces.prepare(arts, dm.widthPixels, density, style = style)
-        }
-    }
-
-    /** Warm the shelf and the grid it opens onto without baking faces for the whole catalog. */
-    private fun prepareFaces() {
-        val columns = AerialSettings.homeColumns
-        val shelf = apps.take(columns)
-        val leading = apps.take(5 * columns)
-        facesJob?.cancel()
-        facesJob = viewModelScope.launch {
-            val started = SystemClock.uptimeMillis()
-            prepareFaces(leading)
-            DiagLog.i("leading tile faces in ${SystemClock.uptimeMillis() - started} ms")
-            delay(1_000)
-            prepareFaces(shelf, focused = true)
-            DiagLog.i("focused shelf faces ready in ${SystemClock.uptimeMillis() - started} ms")
         }
     }
 

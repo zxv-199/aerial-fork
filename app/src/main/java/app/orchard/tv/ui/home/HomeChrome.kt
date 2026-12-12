@@ -20,6 +20,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -814,7 +815,7 @@ fun VpnBadge(color: Color, modifier: Modifier = Modifier, fontSize: TextUnit = 1
 fun StatusPill(
     now: LocalDateTime,
     network: NetworkStatus,
-    showTime: Boolean,
+    showTime: () -> Boolean,
     enabled: Boolean,
     active: Boolean,
     previewing: Boolean,
@@ -859,8 +860,10 @@ fun StatusPill(
             modifier = Modifier
                 .graphicsLayer { alpha = if (visible) 1f else 0f }
                 .clip(shape)
-                .then(if (clear) Modifier else Modifier.background(shine).smoothBorder(
-                    1.dp, edge.copy(alpha = if (focus) .8f else .34f), 18.dp,
+                // A capsule has circular ends. Draw its stroke directly as its width animates,
+                // so each intermediate width no longer allocates and uploads a new mask.
+                .then(if (clear) Modifier else Modifier.background(shine).border(
+                    1.dp, edge.copy(alpha = if (focus) .8f else .34f), shape,
                 ))
                 .height(32.dp)
                 .then(if (reduced) Modifier else Modifier.animateContentSize(tween(165, easing = Motion.EaseOut)))
@@ -884,7 +887,7 @@ fun StatusPill(
                 if (network.vpn) VpnBadge(fg)
                 if (!previewing) StatusDetails(fg)
                 rememberBattery()?.let { BatteryBadge(it, fg) }
-                if (showTime) BasicText(timeText(now), style = Type.Headline.copy(color = fg,
+                if (showTime()) BasicText(timeText(now), style = Type.Headline.copy(color = fg,
                     shadow = if (clear) Shadow(if (bright) Color.White else Color.Black, blurRadius = 5f) else null))
                 GlassDivider(fg)
             }

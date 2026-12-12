@@ -3,6 +3,7 @@ package app.orchard.tv.ui.home
 import app.orchard.tv.settings.SceneProfiles
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
+import android.util.LruCache
 import android.view.KeyEvent as NativeKeyEvent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
@@ -87,7 +88,6 @@ import app.orchard.tv.settings.FocusStyle
 import app.orchard.tv.settings.IconStyle
 import app.orchard.tv.system.Sounds
 import app.orchard.tv.ui.components.isSelect
-import app.orchard.tv.ui.components.baked
 import app.orchard.tv.ui.components.frozen
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
@@ -234,7 +234,7 @@ internal fun AppTile(
     )
     // Let the render node animate the scale. Re-record the face only at the point where its
     // source resolution changes, rather than at every intermediate zoom value.
-    val enlarged by remember(iconScale) { derivedStateOf { scale * iconScale > (1f + FOCUSED_SCALE) / 2f } }
+    val enlarged by remember(iconScale) { derivedStateOf { needsLargeFace(scale * iconScale) } }
     val liftState = animateFloatAsState(
         targetValue = if (highlighted) 1f else 0f,
         animationSpec = spring(dampingRatio = 1f, stiffness = 740f),
@@ -315,8 +315,7 @@ internal fun AppTile(
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     }
                     .drawWithCache {
-                        val shadow = tileShadow(size.width.roundToInt(), size.height.roundToInt(),
-                            iconStyle, density, ShadowBlur.toPx())
+                        val shadow = TileShadows.get(size.width.roundToInt(), size.height.roundToInt(), iconStyle, density)
                         onDrawBehind { translate(-shadow.ext, -shadow.ext) { drawImage(shadow.image) } }
                     },
             )
@@ -467,16 +466,15 @@ internal fun AppTile(
                 val art = app.art
                 val w = size.width.roundToInt().coerceAtLeast(1)
                 val h = size.height.roundToInt().coerceAtLeast(1)
-                val fw = focusedPx(size.width).coerceAtLeast(1)
-                val fh = focusedPx(size.height).coerceAtLeast(1)
-                val scaleUnit = density
-                fun painter(pw: Int, ph: Int) = TileFaceDrawing(art, pw, ph, iconStyle, scaleUnit * pw / w)
-                val restPainter by lazy(LazyThreadSafetyMode.NONE) { painter(w, h) }
-                val focusPainter by lazy(LazyThreadSafetyMode.NONE) { painter(fw, fh) }
+                val rest = TileFace(art, w, h, iconStyle, density)
+                val large = rest.enlarged()
+                val restPainter by lazy(LazyThreadSafetyMode.NONE) { rest.painter() }
+                val focusPainter by lazy(LazyThreadSafetyMode.NONE) { large.painter() }
                 onDrawBehind {
-                    val pw = if (enlarged) fw else w
-                    val ph = if (enlarged) fh else h
-                    val prepared = TileFaces.ready(art, pw, ph, iconStyle)
+                    val face = if (enlarged) large else rest
+                    val pw = face.w
+                    val ph = face.h
+                    val prepared = TileFaces.ready(face)
                     if (prepared == null) {
                         // Redraw if this face becomes available. Cold sizes use the same
                         // artwork and shaders directly without making bitmaps on the UI thread.
@@ -595,10 +593,25 @@ private fun GraphicsLayerScope.zoom(scale: Float, iconScale: Float) {
 }
 
 /** A tile's shadow, soft black under its continuous outline; [ext] px of it lie outside the tile on each side. */
-private class TileShadow(val image: ImageBitmap, val ext: Float)
+internal class TileShadow(val image: ImageBitmap, val ext: Float)
 
-private fun tileShadow(w: Int, h: Int, style: IconStyle, unit: Float, blur: Float): TileShadow =
-    baked(listOf("shadow", w, h, style, unit, blur)) {
+internal object TileShadows {
+    private data class Key(val width: Int, val height: Int, val style: IconStyle, val density: Float)
+
+    // One for the shelf, one for the expanded grid. LruCache.create runs outside the
+    // lock, so precomputing a blur cannot block unrelated masks or the existing shadow.
+    private val cache = object : LruCache<Key, TileShadow>(2) {
+        override fun create(key: Key) = render(key)
+    }
+
+    fun get(w: Int, h: Int, style: IconStyle, density: Float): TileShadow =
+        checkNotNull(cache.get(Key(w, h, style, density)))
+
+    fun clear() = cache.evictAll()
+
+    private fun render(key: Key): TileShadow {
+        val (w, h, style, unit) = key
+        val blur = ShadowBlur.value * unit
         val ext = ceil(blur * 1.5f)
         val bitmap = createBitmap(w + 2 * ext.toInt(), h + 2 * ext.toInt())
         android.graphics.Canvas(bitmap).apply {
@@ -611,5 +624,6 @@ private fun tileShadow(w: Int, h: Int, style: IconStyle, unit: Float, blur: Floa
                 },
             )
         }
-        TileShadow(bitmap.frozen().asImageBitmap(), ext)
+        return TileShadow(bitmap.frozen().asImageBitmap(), ext)
     }
+}

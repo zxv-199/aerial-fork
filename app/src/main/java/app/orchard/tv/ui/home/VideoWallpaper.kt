@@ -114,7 +114,7 @@ internal object VideoSaverFrames {
 
 @Composable
 fun VideoWallpaper(
-    moving: Boolean,
+    shouldMove: () -> Boolean,
     /** False once Home is behind an app, or a screensaver of its own is up: the decoder goes at once. */
     keep: Boolean,
     /** The screensaver carries the film on: it moves whatever the keys and the idle wait say. */
@@ -127,7 +127,7 @@ fun VideoWallpaper(
      * moving under it, keys and all, rather than stopping on a frame (owner, 2026-12-02).
      */
     panel: Boolean = false,
-    lastInputAt: Long,
+    lastInputAt: () -> Long,
     cover: Animatable<Float, *>,
     /** Home has gone behind an app (not a screensaver): the frame may hold the decoder a moment (leaveOnPicture). */
     behindApp: Boolean = false,
@@ -143,7 +143,11 @@ fun VideoWallpaper(
     // The film's width over its height as shown (turned upright), 0 until its first frame says.
     var shape by remember { mutableStateOf(Wallpapers.videoSpot()?.first?.let { filmShapes[it] }) }
     var idle by remember { mutableStateOf(false) }
-    LaunchedEffect(lastInputAt, moving, panel) {
+    val moving = shouldMove()
+    // Only the pending start is postponed by a key. Once playing, sampling checks the
+    // latest input time directly and a press need not recompose the player or the grid.
+    val idleStart = if (moving && !panel && !idle) lastInputAt() else 0L
+    LaunchedEffect(idleStart, moving, panel) {
         if (!moving) {
             idle = false
             return@LaunchedEffect
@@ -345,7 +349,7 @@ fun VideoWallpaper(
     LaunchedEffect(play, showing, panel) {
         if (!play || !showing || panel) return@LaunchedEffect
         sampleGlass({ player }, canTake = { copyGlassPossible }, every = { VIDEO_GLASS_EVERY_MS }, costLimit = 3) {
-            if (android.os.SystemClock.uptimeMillis() - lastInputNow < GLASS_QUIET_MS) null
+            if (android.os.SystemClock.uptimeMillis() - lastInputNow() < GLASS_QUIET_MS) null
             else surface?.let { copyGlass(it) }
         }
     }
@@ -455,7 +459,7 @@ fun VideoWallpaper(
                 // read as Control Center opens or its keys stop and start the film, which on Hisense
                 // VIDAA_TV MTK9652 failed the decoder and left Home black (issue #1251). It gives way
                 // under a frosted panel, into an app, or once no key has come for KEEP_STOPPED_MS.
-                val quiet = if (standInNow && film != null) untilQuietOrLeft({ standInNow && keepNow }, { lastInputNow }) else false
+                val quiet = if (standInNow && film != null) untilQuietOrLeft({ standInNow && keepNow }, { lastInputNow() }) else false
                 if (!keepNow) {
                     // Into an app: on its frame if one comes in time, else let go at once and the
                     // picture catches up behind it.
