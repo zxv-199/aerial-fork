@@ -1,0 +1,26 @@
+<resources>
+    <string name="sg_follow">Follow wallpaper</string>
+    <string name="sg_follow_hint">Use the wallpaper as a starting point. Your picks are kept for manual playback.</string>
+    <string name="sg_gallery">Screensavers</string>
+    <string name="sg_local">TV &amp; USB</string>
+    <string name="sg_online">Online import</string>
+    <string name="sg_preview">Preview</string>
+    <string name="sg_horizon">Horizon</string>
+    <string name="sg_clock_bg">Clock background</string>
+    <string name="sg_interval">Slide duration</string>
+    <string name="sg_seconds">%d s</string>
+    <string name="sg_picked">Selected %1$d of %2$d</string>
+    <string name="sg_selection">%1$d photos  ·  %2$d videos</string>
+    <string name="sg_empty">Add photos or videos for offline playback. Your wallpaper stays the same.</string>
+    <string name="sg_link_hint">Scan to send a direct HTTPS image or video link, or type it below. Check the source before importing.</string>
+    <string name="sg_link">Enter an HTTPS link</string>
+    <string name="sg_confirm">Import and use</string>
+    <string name="sg_loading">Importing</string>
+    <string name="sg_saved">Added to screensaver and enabled</string>
+    <string name="sg_result">Imported %1$d, failed %2$d</string>
+    <string name="sg_invalid">Use a valid direct HTTPS link</string>
+    <string name="sg_format">Choose a supported image or video</string>
+    <string name="sg_space">File too large or insufficient space</string>
+    <string name="sg_transfer">Check the file or connection and try again</string>
+    <string name="sg_auto">No picks uses the default rotation</string>
+</resources>

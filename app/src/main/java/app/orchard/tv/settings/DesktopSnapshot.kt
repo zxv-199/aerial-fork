@@ -18,6 +18,7 @@ internal object DesktopSnapshot {
         "ring_style", "film_frame", "sharp_backdrop", "show_all_names", "show_app_names", "wallpaper_always_moves",
         "show_weather", "pill_on_focus_only", "panel_tint", "panel_style", "surface_style", "icon_style",
         "status_detailed_v2", "screensaver_clock", "screensaver_caption", "ui_sounds_kind", "screensaver_minutes",
+        "horizon_clock", "saver_slide",
         "aerial_quality", "effects", "pill_style", "idle_wallpaper", "timed_skin", "show_rate", "show_accessories",
         "hidden_rows", "control_shortcuts", "source_looks", "app_names", "back_choice", "pinned_sources", "hidden_sources", "manual_scene", "finish",
     )

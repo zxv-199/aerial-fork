@@ -1,0 +1,26 @@
+<resources>
+    <string name="sg_follow">Следовать за обоями</string>
+    <string name="sg_follow_hint">Начать с текущих обоев. Выбор сохранится для ручного режима.</string>
+    <string name="sg_gallery">Заставки</string>
+    <string name="sg_local">ТВ и USB</string>
+    <string name="sg_online">По ссылке</string>
+    <string name="sg_preview">Просмотр</string>
+    <string name="sg_horizon">Горизонт</string>
+    <string name="sg_clock_bg">Фон часов</string>
+    <string name="sg_interval">Смена фото</string>
+    <string name="sg_seconds">%d с</string>
+    <string name="sg_picked">Выбрано %1$d из %2$d</string>
+    <string name="sg_selection">Фото %1$d  ·  Видео %2$d</string>
+    <string name="sg_empty">Добавьте фото или видео для показа без сети. Обои не изменятся.</string>
+    <string name="sg_link_hint">Отсканируйте код или введите прямую HTTPS-ссылку на фото или видео. Проверьте источник.</string>
+    <string name="sg_link">Введите HTTPS-ссылку</string>
+    <string name="sg_confirm">Добавить и включить</string>
+    <string name="sg_loading">Импорт</string>
+    <string name="sg_saved">Заставка добавлена и включена</string>
+    <string name="sg_result">Добавлено %1$d, ошибок %2$d</string>
+    <string name="sg_invalid">Нужна прямая HTTPS-ссылка</string>
+    <string name="sg_format">Нужен поддерживаемый файл фото или видео</string>
+    <string name="sg_space">Файл слишком большой или мало места</string>
+    <string name="sg_transfer">Проверьте файл или сеть и повторите попытку</string>
+    <string name="sg_auto">Без выбора действует обычный порядок</string>
+</resources>

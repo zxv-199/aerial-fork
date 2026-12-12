@@ -60,7 +60,7 @@ import java.io.File
  * into the app's own storage, as a stick is not there the next morning.
  */
 @Composable
-fun LocalImportScreen(onDismiss: () -> Unit) {
+fun LocalImportScreen(onDismiss: () -> Unit, saver: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var granted by remember { mutableStateOf(LocalMedia.granted(context)) }
@@ -177,12 +177,17 @@ fun LocalImportScreen(onDismiss: () -> Unit) {
                                 busy = file.name
                                 note = null
                                 scope.launch {
-                                    val result = withContext(Dispatchers.IO) { importFile(context, file) }
+                                    val result = if (saver) importSaver(context) {
+                                        app.orchard.tv.wallpaper.SaverImport.fromFile(context, file)
+                                    } else withContext(Dispatchers.IO) { importFile(context, file) }
                                     busy = null
                                     note = result.text
                                     // Taken: back to the wallpapers, where it now is, rather than
                                     // left standing in the folders.
-                                    if (result.ok) onDismiss()
+                                    if (result.ok) {
+                                        if (saver) android.widget.Toast.makeText(context, result.text, android.widget.Toast.LENGTH_SHORT).show()
+                                        onDismiss()
+                                    }
                                 }
                             },
                         )

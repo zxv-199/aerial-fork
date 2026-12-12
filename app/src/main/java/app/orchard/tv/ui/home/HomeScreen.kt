@@ -524,6 +524,7 @@ fun HomeScreen(
                     QuickAction.None -> Unit
                     QuickAction.Scenes -> vm.overlay = Overlay.ControlCenter(CcPage.Scenes)
                     QuickAction.Studio -> vm.overlay = Overlay.ControlCenter(CcPage.Looks)
+                    QuickAction.Gallery -> vm.overlay = Overlay.Wallpaper(WallpaperFocus.Saver)
                     QuickAction.ControlCenter -> vm.overlay = Overlay.ControlCenter()
                     QuickAction.QuickPanel -> vm.overlay = Overlay.ControlCenter(CcPage.Quick)
                 }
@@ -986,6 +987,10 @@ fun HomeScreen(
             vm.filmFront && !vm.screenOff && sharpPanel && !vm.screensaverVisible && moving == null &&
                 (AerialSettings.sharpBackdrop || (!inGrid && !pastShelf))
         }
+        val weatherActive = {
+            gridEnabled && vm.resumed && !vm.screenOff && !vm.immersive && !vm.screensaverVisible &&
+                !dragged && moving == null && !inGrid && !scroll.isRunning
+        }
         val sourceInput = Wallpapers.sourceInput
         // Nothing over Home blurs it: a paused film stays (why: at LiveWallpaper below).
         val filmStandsIn = overlay == Overlay.None || overlay is Overlay.ControlCenter || overlay is Overlay.Wallpaper ||
@@ -1143,6 +1148,7 @@ fun HomeScreen(
                 if ((AerialSettings.clockOn || AerialSettings.showWeather) && AerialSettings.largeClock) {
                     ShelfClock(
                         now = now,
+                        weatherActive = weatherActive,
                         alignEnd = clockRight,
                         showTime = AerialSettings.clockOn,
                         modifier = Modifier
@@ -1295,6 +1301,7 @@ fun HomeScreen(
                 if (smallClock && !AerialSettings.clockRight) {
                     CornerClock(
                         now = now,
+                        weatherActive = weatherActive,
                         showTime = true,
                         modifier = Modifier.diagLayer("clock").align(Alignment.CenterStart),
                         toSaver = { toSaver.value },
@@ -1306,6 +1313,7 @@ fun HomeScreen(
                 if (smallClock && AerialSettings.clockRight) {
                     CornerClock(
                         now = now,
+                        weatherActive = weatherActive,
                         showTime = true,
                         modifier = Modifier.diagLayer("clock").padding(end = 14.dp),
                         toSaver = { toSaver.value },
@@ -1314,6 +1322,7 @@ fun HomeScreen(
                 }
                 StatusPill(
                     now = now,
+                    weatherActive = weatherActive,
                     active = (gridEnabled || ccPage == CcPage.Looks) && vm.resumed &&
                         !vm.screenOff && !vm.screensaverVisible && !vm.immersive,
                     previewing = ccPage == CcPage.Looks || ccPage == CcPage.Scenes,

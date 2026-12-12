@@ -23,6 +23,11 @@ class ScreensaverVideosTest {
     private val context: Context = RuntimeEnvironment.getApplication()
     private val root get() = File(context.filesDir, "screensaver-videos")
 
+    @Test fun screensaverImportsRetainTheirOriginAfterReload() {
+        val saved = requireNotNull(ScreensaverVideos.add(context, upload(), "clip.mov", saverOnly = true))
+        assertTrue(ScreensaverVideos.all(context).single { it.id == saved.id }.saverOnly)
+    }
+
     private fun upload(): File = File.createTempFile("video", ".mov", context.cacheDir).apply {
         writeText("uploaded bytes")
         ShadowMediaMetadataRetriever.addMetadata(absolutePath, MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO, "yes")

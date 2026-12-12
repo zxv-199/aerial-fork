@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "1.0.2",
+      "zh": [
+        "新增 9 种天气图标动效，晴天和多云会随昼夜变化。时钟屏保新增「晨昏」，一天中有四种天色。",
+        "在「个性化 → 屏保画廊」中可从电视、U 盘或 HTTPS 直链导入照片和视频，也可以用手机扫码发链接，在电视上确认。",
+        "预览、选片和播放设置同屏显示。屏保选片和桌面壁纸轮换分开管理，可自定义照片换片间隔。",
+        "修复删除或取消删除壁纸后跳回外观工坊的问题，并改善部分电视的文件导入兼容性。"
+      ],
+      "en": [
+        "Nine weather animations and a clock screensaver with four skies that change throughout the day.",
+        "Import photos and videos from the TV, USB storage or direct HTTPS links. Scan the QR code to send a link from a phone and confirm it on the TV.",
+        "Preview, pick media and set slide timing on one screen. Screensaver imports stay out of the existing wallpaper rotation.",
+        "Focus stays on the wallpaper page after a deletion or cancellation. File imports work better on TVs with third-party document providers."
+      ]
+    },
+    {
       "v": "1.0.1",
       "zh": [
         "优化首页展开、上下翻页和左右连按时的焦点切换，减少壁纸和状态栏的重复绘制。",

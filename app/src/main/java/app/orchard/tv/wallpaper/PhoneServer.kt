@@ -115,6 +115,15 @@ class PhoneServer private constructor(private val context: Context, private val 
                 session.method == Method.POST && path == "/api/power/off" -> {
                     json(state().put("saved", HomeGuardService.sleep("phone page")))
                 }
+                session.method == Method.POST && path == "/api/screensaver/link" -> {
+                    val length = session.headers["content-length"]?.toLongOrNull()
+                    if (length == null || length !in 1..16384L) {
+                        return text(Response.Status.BAD_REQUEST, "invalid length").apply { closeConnection(true) }
+                    }
+                    val link = form(session)["link"].orEmpty()
+                    val sent = runBlocking(Dispatchers.Main) { PhoneDesktop.ready() && SaverInbox.offer(link) }
+                    json(JSONObject().put("saved", sent))
+                }
                 session.method == Method.POST && path == "/api/screensaver" -> {
                     val mode = ScreensaverMode.of(form(session)["mode"])
                     onMain { Wallpapers.chooseScreensaver(mode) }

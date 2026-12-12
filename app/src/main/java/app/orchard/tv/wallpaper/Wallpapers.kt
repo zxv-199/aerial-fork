@@ -153,7 +153,8 @@ object Wallpapers {
     /** The films [id] plays behind Home: all the owner's videos, or the one chosen. Call off the main thread. */
     fun videoFilms(id: String = selectedId): List<ScreensaverVideo> {
         val all = ScreensaverVideos.all(app)
-        return if (id.startsWith(VIDEO_PREFIX)) all.filter { it.id == id.removePrefix(VIDEO_PREFIX) } else all
+        return if (id.startsWith(VIDEO_PREFIX)) all.filter { it.id == id.removePrefix(VIDEO_PREFIX) }
+        else all.filterNot { it.saverOnly }.ifEmpty { all }
     }
 
     /** Whether the frame the videos last stopped on is one of [id]'s films. */
@@ -230,6 +231,7 @@ object Wallpapers {
         started = true
         app = context.applicationContext
         measure(context).let { (w, h) -> screenW = w; screenH = h }
+        saverPicks = prefs.getStringSet("saver_picks", null).orEmpty().toSet()
         selectedId = (prefs.getString("selected", LATEST_DAILY) ?: LATEST_DAILY)
             // A built-in wallpaper from before the Mac-style set: its nearest one now.
             .let { if (it.startsWith("grad:")) "grad:" + Gradients.currentKey(it.removePrefix("grad:")) else it }
@@ -285,6 +287,7 @@ object Wallpapers {
     }
 
     internal fun reloadSelection() {
+        saverPicks = prefs.getStringSet("saver_picks", null).orEmpty().toSet()
         val id = prefs.getString("selected", null) ?: LATEST_DAILY
         val valid = id == LIVE || id == LATEST_DAILY || id == AUTO || isVideo(id) || resolve(id) != null
         selectedId = if (valid) id else LATEST_DAILY
@@ -318,19 +321,51 @@ object Wallpapers {
     }
 
     /** The wallpaper's picture, when the photo screensaver starts from it: a picture wallpaper, not the aerial one. */
-    fun screensaverPicture(): Wallpaper? =
-        if (screensaver != ScreensaverMode.Photos || moves() || isSource() || selectedId == AUTO) null else resolve()
+    fun screensaverPicture(): Wallpaper? {
+        if (screensaver != ScreensaverMode.Photos || moves() || isSource() || selectedId == AUTO) return null
+        val photos = pickedMedia(WallpaperKind.Photo)
+        return resolve()?.takeIf { photos.isEmpty() || it in photos }
+    }
 
-    fun chooseScreensaver(mode: ScreensaverMode) {
+    /** The two playlists share the media library, never the active wallpaper selection. */
+    internal var saverPicks by mutableStateOf<Set<String>>(emptySet())
+        private set
+
+    internal fun pickedMedia(kind: WallpaperKind): List<Wallpaper> = if (screensaverFollows) emptyList() else items.filter {
+        it.kind == kind && it.id in saverPicks && it.id != VIDEOS
+    }
+
+    internal fun pickForSaver(id: String, selected: Boolean) {
+        val item = items.firstOrNull { it.id == id && it.id != VIDEOS } ?: return
+        val mode = when (item.kind) {
+            WallpaperKind.Photo -> ScreensaverMode.Photos
+            WallpaperKind.Video -> ScreensaverMode.Videos
+            else -> return
+        }
+        val next = if (selected) saverPicks + id else saverPicks - id
+        if (next != saverPicks) {
+            saverPicks = next
+            prefs.edit { putStringSet("saver_picks", next) }
+        }
+        if (selected && (screensaver != mode || screensaverFollows)) chooseScreensaver(mode)
+    }
+
+    fun chooseScreensaver(mode: ScreensaverMode?) {
         chosenScreensaver = mode
-        prefs.edit { putString("screensaver", mode.key) }
+        prefs.edit { putString("screensaver", mode?.key ?: FOLLOW) }
         GuardSetup.screensaverModeChanged(app)
+    }
+
+    /** Saver imports remain available as individual cards without reordering a running rotation. */
+    internal fun rotatingPhotos(library: List<Wallpaper>): List<Wallpaper> {
+        val photos = library.filter { it.kind == WallpaperKind.Photo }
+        return photos.filterNot { it.id.startsWith("photo:saver-") }.ifEmpty { photos }.sortedBy { it.id }
     }
 
     /** The concrete wallpaper the selection points at today. */
     fun resolve(id: String = selectedId): Wallpaper? = when (id) {
         LATEST_DAILY -> items.firstOrNull { it.kind == WallpaperKind.Daily }
-        ROTATE_PHOTOS -> items.filter { it.kind == WallpaperKind.Photo }.sortedBy { it.id }.let { photos ->
+        ROTATE_PHOTOS -> rotatingPhotos(items).let { photos ->
             if (photos.isEmpty()) resolve(LATEST_DAILY) else photos[Math.floorMod(photoSlot(), photos.size)]
         }
         // Inputs are listed after Home starts; until then the input is taken on trust.
@@ -906,6 +941,13 @@ object Wallpapers {
                 films.map { Wallpaper(VIDEO_PREFIX + it.id, WallpaperKind.Video, it.name.substringBeforeLast('.').ifBlank { it.name }) }
         val inputs = sources.map { (id, name) -> Wallpaper(SOURCE_PREFIX + id, WallpaperKind.Source, name) }
         items = listOf(live) + videos + daily + builtins + photos + auto + inputs
+        if (saverPicks.isNotEmpty()) {
+            val retained = saverPicks.intersect((photos + videos).map { it.id }.toSet())
+            if (retained != saverPicks) {
+                saverPicks = retained
+                prefs.edit { putStringSet("saver_picks", retained) }
+            }
+        }
     }
 
     // ---- daily photos ----
@@ -1025,11 +1067,29 @@ object Wallpapers {
     // ---- uploads ----
 
     /** Stores an uploaded picture, halved until its longer side is under 5120 px, and returns its id. */
-    suspend fun addPhoto(input: InputStream): String? = io.withLock {
-        val id = withContext(Dispatchers.IO) {
+    suspend fun addPhoto(input: InputStream): String? {
+        val staged = withContext(Dispatchers.IO) {
             val tmp = File.createTempFile("upload", ".bin", app.cacheDir)
             try {
                 tmp.outputStream().use { input.copyTo(it) }
+                tmp
+            } catch (e: Throwable) {
+                tmp.delete()
+                throw e
+            }
+        }
+        return try {
+            addPhotoFile(staged, asWallpaper = true)
+        } finally {
+            staged.delete()
+        }
+    }
+
+    /** Reuse the importer's staged file. Only complete, upright JPEGs enter the shared library. */
+    internal suspend fun addPhotoFile(tmp: File, asWallpaper: Boolean): String? = io.withLock {
+        val id = withContext(Dispatchers.IO) {
+            val output = File.createTempFile("photo-", ".part", photoDir)
+            try {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(tmp.path, bounds)
                 if (bounds.outWidth <= 0) return@withContext null
@@ -1043,18 +1103,23 @@ object Wallpapers {
                 while (longest / (sample * 2) >= 2560) sample *= 2
                 val decoded = BitmapFactory.decodeFile(tmp.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return@withContext null
                 val bmp = Images.upright(decoded, orientation)
-                val name = System.currentTimeMillis().toString(36)
-                File(photoDir, "$name.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-                bmp.recycle()
+                val name = (if (asWallpaper) "" else "saver-") + System.currentTimeMillis().toString(36)
+                try {
+                    if (!output.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }) return@withContext null
+                } finally {
+                    bmp.recycle()
+                }
+                val dest = File(photoDir, "$name.jpg")
+                if (dest.exists() || !output.renameTo(dest)) return@withContext null
                 "photo:$name"
             } finally {
-                tmp.delete()
+                output.delete()
             }
         }
         if (id != null) {
-            synchronized(thumbs) { thumbs.remove(ROTATE_PHOTOS) }
+            if (asWallpaper) synchronized(thumbs) { thumbs.remove(ROTATE_PHOTOS) }
             rebuildList()
-            select(id)
+            if (asWallpaper) select(id)
         }
         id
     }

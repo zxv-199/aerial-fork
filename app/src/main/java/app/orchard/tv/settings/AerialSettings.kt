@@ -354,6 +354,9 @@ object AerialSettings {
      * [NEVER] starts none, and switches off the system's while that is Aerial's (issue #333).
      */
     var screensaverMinutes by mutableStateOf(DEFAULT_SCREENSAVER_MINUTES); private set
+    var horizonClock by mutableStateOf(true); private set
+    val slideSeconds = listOf(10, 18, 30, 60)
+    var slideDuration by mutableIntStateOf(18); private set
 
     const val NEVER = 0
 
@@ -441,6 +444,8 @@ object AerialSettings {
         iconStyle = IconStyle.of(prefs.getInt("icon_style", IconStyle.Rounded.id))
         statusDetailed = prefs.getBoolean("status_detailed_v2", true)
         screensaverClock = prefs.getBoolean("screensaver_clock", true)
+        horizonClock = prefs.getBoolean("horizon_clock", true)
+        slideDuration = prefs.getInt("saver_slide", 18).takeIf { it in slideSeconds } ?: 18
         screensaverCaption = prefs.getBoolean("screensaver_caption", true)
         // Before 1.28 this was on or off; on meant whichever sounds Aerial played.
         uiSounds = UiSounds.of(prefs.getString("ui_sounds_kind", null)) ?: when {
@@ -671,6 +676,17 @@ object AerialSettings {
     fun chooseStatusDetailed(on: Boolean) {
         statusDetailed = on
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("status_detailed_v2", on) }
+    }
+
+    fun chooseHorizonClock(on: Boolean) {
+        horizonClock = on
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("horizon_clock", on) }
+    }
+
+    fun chooseSlideDuration(seconds: Int) {
+        if (seconds !in slideSeconds) return
+        slideDuration = seconds
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("saver_slide", seconds) }
     }
 
     fun chooseScreensaverClock(on: Boolean) {

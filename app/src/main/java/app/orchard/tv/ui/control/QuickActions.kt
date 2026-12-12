@@ -143,6 +143,7 @@ private fun next(action: QuickAction): QuickAction = QuickAction.entries[(action
     QuickAction.None -> R.string.quick_off
     QuickAction.Scenes -> R.string.scene_title
     QuickAction.Studio -> R.string.sofa_studio
+    QuickAction.Gallery -> R.string.sg_gallery
     QuickAction.QuickPanel -> R.string.quick_panel
     QuickAction.ControlCenter -> R.string.quick_control_center
 })

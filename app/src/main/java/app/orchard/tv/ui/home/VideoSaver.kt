@@ -33,6 +33,7 @@ import app.orchard.tv.ui.components.FilmSlot
 import app.orchard.tv.system.DiagLog
 import app.orchard.tv.wallpaper.ScreensaverVideo
 import app.orchard.tv.wallpaper.ScreensaverVideos
+import app.orchard.tv.wallpaper.WallpaperKind
 import app.orchard.tv.wallpaper.Wallpapers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -49,11 +50,13 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun VideoSaver(steps: SharedFlow<Int>, leaving: Boolean = false, onUnavailable: () -> Unit) {
     val context = LocalContext.current
-    val start = remember { if (Wallpapers.isVideo()) HomeVideo.start() else null }
-    val wallpaper = remember { Wallpapers.isVideo() }
+    val selected = remember { Wallpapers.pickedMedia(WallpaperKind.Video).map { it.id.removePrefix(Wallpapers.VIDEO_PREFIX) }.toSet() }
+    val wallpaper = remember { selected.isEmpty() && Wallpapers.isVideo() }
+    val start = remember { if (wallpaper) HomeVideo.start() else null }
     val films by produceState<List<ScreensaverVideo>?>(null) {
         value = withContext(Dispatchers.IO) {
-            (if (wallpaper) Wallpapers.videoFilms() else emptyList()).ifEmpty { ScreensaverVideos.all(context).shuffled() }
+            if (wallpaper) Wallpapers.videoFilms().ifEmpty { ScreensaverVideos.all(context).shuffled() }
+            else ScreensaverVideos.all(context).filter { selected.isEmpty() || it.id in selected }.shuffled()
         }
     }
     LocalFilms(films, start, follows = wallpaper, leaving, steps, onUnavailable)

@@ -138,7 +138,8 @@ fun Screensaver(visible: Boolean, apps: List<AppEntry>, now: LocalDateTime, skip
                     },
                 )
                 ScreensaverMode.Photos -> PhotoSaver(now, skips.steps, remember { Wallpapers.screensaverPicture() })
-                ScreensaverMode.Clock, ScreensaverMode.System, ScreensaverMode.Sleep -> ClockSaver(apps, now)
+                ScreensaverMode.Clock -> if (AerialSettings.horizonClock) HorizonClock(now) else ClockSaver(apps, now)
+                ScreensaverMode.System, ScreensaverMode.Sleep -> ClockSaver(apps, now)
                 ScreensaverMode.Videos -> if (videosFailed) PhotoSaver(now, skips.steps) else VideoSaver(skips.steps, leaving = !visible, onUnavailable = { videosFailed = true })
             }
         }
@@ -227,7 +228,7 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDrawingIn(image: ImageB
  */
 fun saverCarriesWallpaper(context: android.content.Context): Boolean = when {
     Wallpapers.selectedId == Wallpapers.LIVE -> Wallpapers.screensaver == ScreensaverMode.Aerial && AerialFormats.screensaverCarriesWallpaper(context)
-    Wallpapers.isVideo() -> Wallpapers.screensaver == ScreensaverMode.Videos
+    Wallpapers.isVideo() -> Wallpapers.screensaver == ScreensaverMode.Videos && Wallpapers.pickedMedia(WallpaperKind.Video).isEmpty()
     else -> false
 }
 
@@ -672,9 +673,10 @@ private fun PhotoSaver(
     carried: SaverCarry.Still? = null,
 ) {
     val reduced = LocalReducedMotion.current
-    val pool = remember(Wallpapers.items) {
+    val pool = remember(Wallpapers.items, Wallpapers.saverPicks, first) {
         // The owner's own photos when there are any, else the daily ones (issue #27).
-        val pictures = Wallpapers.items.filter { it.kind == WallpaperKind.Photo }
+        val pictures = Wallpapers.pickedMedia(WallpaperKind.Photo)
+            .ifEmpty { Wallpapers.items.filter { it.kind == WallpaperKind.Photo } }
             .ifEmpty { Wallpapers.items.filter { it.kind == WallpaperKind.Daily } }
         val rest = (pictures.ifEmpty { Wallpapers.items.filter { it.kind == WallpaperKind.Builtin } }).shuffled()
         if (first == null) rest else listOf(first) + rest.filter { it.id != first.id }
@@ -682,15 +684,15 @@ private fun PhotoSaver(
     var slide by remember { mutableIntStateOf(0) }
     var image by remember { mutableStateOf<Pair<Int, ImageBitmap>?>(null) }
 
-    // Restarts on every slide, so a step from the remote also restarts the 18 s wait.
-    LaunchedEffect(pool, slide) {
+    val seconds = AerialSettings.slideDuration
+    LaunchedEffect(pool, slide, seconds) {
         if (pool.isEmpty()) return@LaunchedEffect
         if (carried == null || slide != 0) {
             val wp = pool[slide.mod(pool.size)]
             val bmp = withContext(Dispatchers.Default) { Wallpapers.saverPicture(wp, Wallpapers.screenW, Wallpapers.screenH)?.asImageBitmap() }
             if (bmp != null) image = slide to bmp
         }
-        delay(18_000)
+        delay(seconds * 1000L)
         slide++
     }
     // Once a photo has crossfaded in over Home's picture, Home can stop drawing it.
@@ -709,7 +711,7 @@ private fun PhotoSaver(
         if (current != null) {
             // Ken Burns: a slow push in, alternating direction slide to slide.
             val push = remember { Animatable(0f) }
-            LaunchedEffect(Unit) { if (!reduced) push.animateTo(1f, tween(20_000, easing = LinearEasing)) }
+            LaunchedEffect(Unit) { if (!reduced) push.animateTo(1f, tween(seconds * 1000 + 2000, easing = LinearEasing)) }
             val dir = if (current.first.mod(2) == 0) 1f else -1f
             Canvas(
                 Modifier.fillMaxSize().graphicsLayer {

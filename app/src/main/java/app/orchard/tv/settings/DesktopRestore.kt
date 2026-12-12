@@ -15,11 +15,11 @@ internal object DesktopRestore {
     private val integers = setOf("hidden_rows", "home_icon_size", "home_shelf_size", "home_columns", "focus_accent",
         "clock_side", "clock_style", "photo_minutes", "plate_border", "plate_style", "ring_style",
         "film_frame", "panel_tint", "panel_style", "surface_style", "icon_style", "screensaver_minutes",
-        "back_choice", "pill_style", "idle_wallpaper")
+        "back_choice", "pill_style", "idle_wallpaper", "saver_slide")
     private val flags = setOf("peek_next_row", "large_clock", "sharp_backdrop", "show_all_names",
         "show_app_names", "wallpaper_always_moves", "show_weather", "pill_on_focus_only", "status_detailed_v2",
         "screensaver_clock", "screensaver_caption", "timed_skin", "show_rate", "show_accessories",
-        "grid", "keep_material", "keep_focus", "initialized")
+        "grid", "keep_material", "keep_focus", "initialized", "horizon_clock")
     private val sets = setOf("pinned_sources", "hidden_sources", "hidden", "use_own", "use_library")
     private val input = Regex("input-[0-9a-f]{40}")
 

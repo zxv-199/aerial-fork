@@ -1,0 +1,26 @@
+<resources>
+    <string name="sg_follow">Тұсқағазға сай</string>
+    <string name="sg_follow_hint">Ағымдағы тұсқағаздан басталады. Таңдалғандар қолмен ойнату үшін сақталады.</string>
+    <string name="sg_gallery">Экран сақтағыш</string>
+    <string name="sg_local">ТВ және USB</string>
+    <string name="sg_online">Онлайн импорт</string>
+    <string name="sg_preview">Қарау</string>
+    <string name="sg_horizon">Көкжиек</string>
+    <string name="sg_clock_bg">Сағат фоны</string>
+    <string name="sg_interval">Ауысу аралығы</string>
+    <string name="sg_seconds">%d с</string>
+    <string name="sg_picked">Таңдалғаны %1$d / %2$d</string>
+    <string name="sg_selection">%1$d фото  ·  %2$d видео</string>
+    <string name="sg_empty">Офлайн көру үшін фото не видео қосыңыз. Тұсқағаз өзгермейді.</string>
+    <string name="sg_link_hint">Кодты сканерлеңіз не фото немесе видеоға HTTPS сілтемесін енгізіңіз. Дереккөзді тексеріңіз.</string>
+    <string name="sg_link">HTTPS сілтемесін енгізіңіз</string>
+    <string name="sg_confirm">Қосу және қолдану</string>
+    <string name="sg_loading">Жүктелуде</string>
+    <string name="sg_saved">Экран сақтағыш қосылды</string>
+    <string name="sg_result">%1$d қосылды, %2$d қате</string>
+    <string name="sg_invalid">Жарамды HTTPS сілтемесін енгізіңіз</string>
+    <string name="sg_format">Қолдау көрсетілетін фото не видео таңдаңыз</string>
+    <string name="sg_space">Файл тым үлкен немесе орын аз</string>
+    <string name="sg_transfer">Файлды не желіні тексеріп, қайталаңыз</string>
+    <string name="sg_auto">Таңдаусыз әдеттегі рет қолданылады</string>
+</resources>

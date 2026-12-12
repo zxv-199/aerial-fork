@@ -33,8 +33,11 @@ class FlagshipControlsTest {
             SofaSettings.init(p)
             assertFalse(SofaSettings.shows(row))
         }
+        p.edit().putBoolean("horizon_clock", false).putInt("saver_slide", 18).apply()
         val data = DesktopSnapshot.metadata(app)
         DesktopRestore.validate(data)
+        assertFalse(data.getJSONObject("settings").getBoolean("horizon_clock"))
+        assertEquals(18, data.getJSONObject("settings").getInt("saver_slide"))
         assertEquals(7, data.getJSONObject("settings").getInt("hidden_rows"))
         assertFalse(data.has("quick_history"))
         rows.forEach(SofaSettings::toggleRow)

@@ -178,8 +178,17 @@ fun WallpaperSheet(
     val hiddenAppsFocus = remember { FocusRequester() }
     val localFocus = remember { FocusRequester() }
     var localOpen by remember { mutableStateOf(false) }
+    val saverLocal = remember { FocusRequester() }
+    val saverOnline = remember { FocusRequester() }
+    var importFiles by remember { mutableStateOf<List<android.net.Uri>?>(null) }
+    var forSaver by remember { mutableStateOf(false) }
+    val pickSaver = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) importFiles = uris
+    }
     // The picture or film asked to be removed, while the question stands.
     var removing by remember { mutableStateOf<Wallpaper?>(null) }
+    val wallpaperReturn = remember { FocusRequester() }
+    val modal = localOpen || importFiles != null || removing != null
     var phoneUrl by remember { mutableStateOf<String?>(null) }
     var qr by remember { mutableStateOf<ImageBitmap?>(null) }
     // "From this TV": the set's own picker, the one that answers a request for a file (on this
@@ -226,16 +235,6 @@ fun WallpaperSheet(
     )
     val settled = visible && !warm && panelSlide < 0.001f
 
-    // Back from the TV's folders to the row that opened them.
-    var localWasOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(localOpen) {
-        if (localOpen) localWasOpen = true
-        else if (localWasOpen) {
-            withFrameNanos { }
-            runCatching { localFocus.requestFocus() }
-        }
-    }
-
     // Hidden apps return to this sheet; wait until its entrance has settled before requesting focus.
     LaunchedEffect(visible, focusTarget, settled) {
         if (!visible || !settled || focusTarget != WallpaperFocus.HiddenApps) return@LaunchedEffect
@@ -273,7 +272,32 @@ fun WallpaperSheet(
             // Focus moves across the rail faster than a page can be built. Wait for it to
             // rest before turning the page, so crossing three items builds one page, not three.
             val pendingPick = remember { arrayOfNulls<Job>(1) }
-            val pickSection: (SheetSection) -> Unit = { page ->
+            // Re-enabling focus after a modal can briefly put focus on the first rail item.
+            // Hold the current section until its subcomposition has attached the return target.
+            var returnFocus by remember { mutableStateOf<FocusRequester?>(null) }
+            LaunchedEffect(visible, modal) {
+                if (!visible) {
+                    returnFocus = null
+                    importFiles = null
+                    removing = null
+                } else if (modal) {
+                    pendingPick[0]?.cancel()
+                    returnFocus = when {
+                        removing != null -> wallpaperReturn
+                        !forSaver -> localFocus
+                        importFiles?.isEmpty() == true -> saverOnline
+                        else -> saverLocal
+                    }
+                } else returnFocus?.let { target ->
+                    repeat(2) { withFrameNanos { } }
+                    if (!runCatching { target.requestFocus() }.getOrDefault(false)) {
+                        railFocuses[section]?.requestFocus()
+                    }
+                    returnFocus = null
+                }
+            }
+            val pickSection: (SheetSection) -> Unit = pick@{ page ->
+                if (modal || returnFocus != null) return@pick
                 pendingPick[0]?.cancel()
                 pendingPick[0] = scope.launch {
                     delay(140)
@@ -285,6 +309,7 @@ fun WallpaperSheet(
                 if (!visible) return@LaunchedEffect
                 section = when (focusTarget) {
                     WallpaperFocus.HiddenApps -> SheetSection.System
+                    WallpaperFocus.Saver -> SheetSection.Saver
                     WallpaperFocus.IconSize, WallpaperFocus.ShelfSize -> SheetSection.Home
                     WallpaperFocus.Default -> SheetSection.Appearance
                 }
@@ -299,7 +324,7 @@ fun WallpaperSheet(
             // Back walks out the way focus came in: the settings on the right return to the rail's
             // current page, a later page returns to the first one, and the first one closes the
             // sheet to Control Center. It never shuts a page the owner is still reading.
-            BackHandler(enabled = visible) {
+            BackHandler(enabled = visible && !modal) {
                 pendingPick[0]?.cancel()
                 val first = SheetSection.entries.first()
                 when {
@@ -322,7 +347,11 @@ fun WallpaperSheet(
                 pageHasFocus = it.hasFocus
             }) {
             RetainedSectionHost(current = section, modifier = Modifier.fillMaxSize()) { page, active ->
-                CompositionLocalProvider(LocalControlsFocusable provides (visible && active)) {
+                // Fit the gallery, its six single-line rows and their contextual note in 492 dp.
+                CompositionLocalProvider(
+                    LocalControlsFocusable provides (visible && active && !modal),
+                    LocalSettingHeight provides if (page == SheetSection.Saver) 43.dp else 51.dp,
+                ) {
                 val pageFirst = firstControls.getValue(page)
                 val pageScroll = remember { ScrollState(0) }
                 LaunchedEffect(active) { if (active) pageScroll.scrollTo(0) }
@@ -333,7 +362,7 @@ fun WallpaperSheet(
                 if (page == SheetSection.Wallpaper) {
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.wp_wallpaper, R.string.wp_wallpaper_hint)
-                WallpaperRows(pageFirst, onRemoveAsk = { removing = it })
+                WallpaperRows(pageFirst, wallpaperReturn, onRemoveAsk = { removing = it })
                 // The TV's own folders, for a picture or a film kept on the set or a stick: chosen
                 // on the TV, where the remote already is (the phone page stays the other way in).
                 Group { note ->
@@ -347,7 +376,10 @@ fun WallpaperSheet(
                                 val shown = runCatching {
                                     pickFile.launch(arrayOf("image/*", "video/*"))
                                 }.isSuccess
-                                if (!shown) localOpen = true
+                                if (!shown) {
+                                    forSaver = false
+                                    localOpen = true
+                                }
                             },
                             focusRequester = localFocus,
                         )
@@ -400,25 +432,45 @@ fun WallpaperSheet(
                         first = !Wallpapers.isVideo() && Wallpapers.selectedId != Wallpapers.ROTATE_PHOTOS,
                     )
                 }
-                GroupTitle(R.string.wp_screensaver)
+                }
+                if (page == SheetSection.Saver) {
+                SaverGallery(
+                    pageFirst, railFocuses[page], saverLocal, saverOnline,
+                    browse = {
+                        forSaver = true
+                        if (runCatching { pickSaver.launch(arrayOf("image/*", "video/*")) }.isFailure) localOpen = true
+                    },
+                    fromLink = { forSaver = true; importFiles = emptyList() },
+                    start = onStartScreensaver,
+                )
                 Group { note ->
                     var focusedMode by remember { mutableStateOf<ScreensaverMode?>(null) }
                     val mode = focusedMode ?: Wallpapers.screensaver
                     SettingRow(
                         R.string.ss_kind,
                         when {
-                            mode == ScreensaverMode.Videos -> stringResource(R.string.ss_videos_hint)
+                            mode == ScreensaverMode.Videos -> stringResource(R.string.sg_auto)
                             mode == ScreensaverMode.System -> stringResource(R.string.ss_system_hint)
                             mode == ScreensaverMode.Sleep -> stringResource(R.string.ss_sleep_hint)
-                            mode == Wallpapers.screensaver && Wallpapers.screensaverFollows -> stringResource(R.string.ss_follow_hint)
+                            mode == Wallpapers.screensaver && Wallpapers.screensaverFollows -> stringResource(R.string.sg_follow_hint)
                             else -> null
                         },
                         note, first = true,
                     ) {
-                        ScreensaverChoice(onStartScreensaver, onFocusMode = { focusedMode = it }, firstFocus = null)
+                        ScreensaverChoice(onFocusMode = { focusedMode = it })
                     }
+                    if (Wallpapers.screensaver == ScreensaverMode.Clock) Choices(
+                        R.string.sg_clock_bg, null, note,
+                        listOf(true to R.string.sg_horizon, false to R.string.wp_wallpaper),
+                        AerialSettings.horizonClock, AerialSettings::chooseHorizonClock,
+                    )
+                    if (Wallpapers.screensaver == ScreensaverMode.Photos) Choices(
+                        R.string.sg_interval, null, note,
+                        AerialSettings.slideSeconds.map { it to stringResource(R.string.sg_seconds, it) },
+                        AerialSettings.slideDuration, AerialSettings::chooseSlideDuration, compact = true,
+                    )
                     val qualities = remember { AerialFormats.supported(context) }
-                    if (qualities.size > 1) {
+                    if (Wallpapers.screensaver == ScreensaverMode.Aerial && qualities.size > 1) {
                         val keeps = stringResource(
                             R.string.ss_aerial_keeps,
                             remember { android.text.format.Formatter.formatShortFileSize(context, AerialStream.keepLimit(context)) },
@@ -459,6 +511,12 @@ fun WallpaperSheet(
                             it to if (it == AerialSettings.NEVER) stringResource(R.string.ss_never) else stringResource(R.string.ss_minutes, it)
                         },
                         AerialSettings.screensaverMinutes, AerialSettings::chooseScreensaverMinutes,
+                    )
+                    Choices(
+                        R.string.sg_follow, stringResource(R.string.sg_follow_hint), note,
+                        listOf(true to R.string.st_on, false to R.string.st_off),
+                        Wallpapers.screensaverFollows,
+                        { follow -> Wallpapers.chooseScreensaver(if (follow) null else Wallpapers.screensaver) },
                     )
                 }
 
@@ -754,8 +812,8 @@ fun WallpaperSheet(
                 Spacer(Modifier.height(4.dp))
                 PhonePage(phoneUrl, qr)
                 }
-                // Room under the last row of any page, now that a page ends where it ends.
-                Spacer(Modifier.height(24.dp))
+                // The gallery already reserves space below its last row for the contextual note.
+                if (page != SheetSection.Saver) Spacer(Modifier.height(24.dp))
                 }
                 }
             }
@@ -772,12 +830,15 @@ fun WallpaperSheet(
                 translationY = panelSlide * size.height
             },
         ) {
-            CompositionLocalProvider(LocalControlsFocusable provides visible) {
+            CompositionLocalProvider(LocalControlsFocusable provides (visible && !modal)) {
                 sheet()
             }
         }
         // Above the sheet, its own full screen: Back comes back to the sheet.
-        if (localOpen) LocalImportScreen(onDismiss = { localOpen = false })
+        if (localOpen) LocalImportScreen(onDismiss = { localOpen = false }, saver = forSaver)
+        if (visible) importFiles?.let { files ->
+            SaverImportPanel(files, phoneUrl) { importFiles = null }
+        }
         removing?.let { wp ->
             RemoveWallpaperDialog(
                 wp = wp,
@@ -805,7 +866,7 @@ fun WallpaperSheet(
  * choice. The focused card's note is under the row, as under a group of settings.
  */
 @Composable
-private fun WallpaperRows(first: FocusRequester, onRemoveAsk: (Wallpaper) -> Unit) {
+private fun WallpaperRows(first: FocusRequester, returnFocus: FocusRequester, onRemoveAsk: (Wallpaper) -> Unit) {
     val items = Wallpapers.items
     val selected = Wallpapers.selectedId
     val dailyTitle = stringResource(R.string.wp_daily_latest)
@@ -829,6 +890,12 @@ private fun WallpaperRows(first: FocusRequester, onRemoveAsk: (Wallpaper) -> Uni
             // The inputs' pictures last: a choice for a home with a set-top box, not the usual one.
             addAll(items.filter { it.kind == WallpaperKind.Source })
         }
+    }
+    // The aggregate "in turn" card can disappear at the same time as a deleted item.
+    // Prefer the original card on cancel, then a surviving neighbour by id, never by stale index.
+    var candidates by remember { mutableStateOf(emptyList<String>()) }
+    val restoreId = remember(list, candidates) {
+        candidates.firstOrNull { id -> list.any { it.id == id } }
     }
     var note by remember { mutableStateOf<String?>(null) }
     // Held OK on something that cannot go says so under the row, instead of doing nothing.
@@ -860,11 +927,19 @@ private fun WallpaperRows(first: FocusRequester, onRemoveAsk: (Wallpaper) -> Uni
             WallpaperCard(
                 wp,
                 if (wp === list.first()) first else null,
+                returnFocus = returnFocus.takeIf { wp.id == restoreId },
                 onFocused = {
                     note = hint
                     message = null
                 },
-                onLongPress = { if (removable) onRemoveAsk(wp) else message = builtinNote },
+                onLongPress = {
+                    if (removable) {
+                        val at = list.indexOf(wp)
+                        candidates = listOfNotNull(wp.id, list.getOrNull(at + 1)?.id, list.getOrNull(at - 1)?.id,
+                            list.getOrNull(at - 2)?.id, list.first().id)
+                        onRemoveAsk(wp)
+                    } else message = builtinNote
+                },
             )
         }
     }
@@ -894,6 +969,7 @@ private val CardCorner = 12.dp
 private fun WallpaperCard(
     wp: Wallpaper,
     focusRequester: FocusRequester?,
+    returnFocus: FocusRequester?,
     onFocused: () -> Unit,
     /** Held OK asks to remove it; null where the card cannot go (see [WallpaperRows]). */
     onLongPress: (() -> Unit)? = null,
@@ -934,7 +1010,7 @@ private fun WallpaperCard(
         focusedScale = 1.08f,
         // The first card is the row's left edge: Left from it is the rail, not a page picked by
         // whatever item happens to sit nearest to the card's height.
-        modifier = Modifier.focusProperties {
+        modifier = Modifier.then(if (returnFocus != null) Modifier.focusRequester(returnFocus) else Modifier).focusProperties {
             if (focusRequester != null) left = railLeft?.invoke() ?: FocusRequester.Cancel
         },
         // A finger held on the card asks as a held OK does (phone or touch screen on the TV).
@@ -1051,7 +1127,8 @@ private fun WallpaperCard(
 /** The pages of this sheet, in the order the rail down the left lists them. */
 private enum class SheetSection(val title: Int, val glyph: Glyph) {
     Appearance(R.string.atelier_title, Glyph.Switches),
-    Wallpaper(R.string.atelier_wall, Glyph.Photo),
+    Wallpaper(R.string.wp_wallpaper, Glyph.Photo),
+    Saver(R.string.sg_gallery, Glyph.Moon),
     Home(R.string.atelier_layout, Glyph.Home),
     Status(R.string.st_status_and_clock, Glyph.Calendar),
     Motion(R.string.atelier_motion, Glyph.Play),
@@ -1065,6 +1142,7 @@ private enum class SystemTab(val title: Int) {
 /** The rail's item for the page on show: Left from a row's first chip lands on it, so the rail is
  * always one press away from the settings it heads (the sheet used to cancel that Left outright). */
 private val LocalRailFocus = compositionLocalOf<(() -> FocusRequester?)?> { null }
+private val LocalSettingHeight = compositionLocalOf { 51.dp }
 
 /** One navigation rail for both panel colours. A right press enters the current page. */
 @Composable
@@ -1301,7 +1379,7 @@ private fun SettingRow(
     hint: String?,
     note: (String?) -> Unit,
     first: Boolean = false,
-    height: Dp = 51.dp,
+    height: Dp = LocalSettingHeight.current,
     control: @Composable () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -1356,7 +1434,7 @@ private fun <T> Choices(
     val lines = if (perLine > 0) options.chunked(perLine) else listOf(options)
     SettingRow(
         label, rowHint, note, first,
-        height = if (lines.size > 1) 44.dp * lines.size + 8.dp * (lines.size - 1) + 18.dp else 51.dp,
+        height = if (lines.size > 1) 44.dp * lines.size + 8.dp * (lines.size - 1) + 18.dp else LocalSettingHeight.current,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             var seen = 0
@@ -1581,41 +1659,18 @@ private fun ActionChip(label: String, glyph: Glyph, onClick: () -> Unit, focusRe
 }
 
 @Composable
-private fun ScreensaverChoice(
-    onStart: () -> Unit,
-    onFocusMode: (ScreensaverMode?) -> Unit,
-    firstFocus: FocusRequester? = null,
-) {
+private fun ScreensaverChoice(onFocusMode: (ScreensaverMode) -> Unit) {
     // Standby only where the guard can put the TV to sleep (issue #1436), or still chosen.
     val sleep = remember { HomeGuardService.canSleep } || Wallpapers.screensaver == ScreensaverMode.Sleep
-    val modes = listOf(
-        ScreensaverMode.Aerial to R.string.ss_aerial,
-        ScreensaverMode.Photos to R.string.ss_photos,
-        ScreensaverMode.Clock to R.string.ss_clock,
-        ScreensaverMode.Videos to R.string.ss_videos,
-        ScreensaverMode.System to R.string.ss_system,
-    ).let { if (sleep) it + (ScreensaverMode.Sleep to R.string.ss_sleep) else it }
-    val hasStart = Wallpapers.screensaver != ScreensaverMode.Sleep
-    // The choice first, then the action that tries it.
-    // Five choices and "Start Now" in words did not fit the row: the chips took the whole width
-    // and the row's label ("类别") was squeezed to one clipped letter, then run over by the first
-    // chip. Every chip here is narrow, and "Start Now" is the play glyph alone — still read out
-    // by its name — so the label keeps its room whatever the TV's own widths are.
+    val modes = ScreensaverMode.entries.filter { sleep || it != ScreensaverMode.Sleep }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        modes.forEachIndexed { index, (mode, label) ->
+        modes.forEachIndexed { index, mode ->
             Chip(
-                stringResource(label), on = Wallpapers.screensaver == mode, compact = true,
+                stringResource(mode.title), on = Wallpapers.screensaver == mode, compact = true,
                 onFocused = { onFocusMode(mode) },
-                rowStart = index == 0, rowEnd = !hasStart && index == modes.lastIndex,
-                focusRequester = if (index == 0) firstFocus else null,
+                rowStart = index == 0, rowEnd = index == modes.lastIndex,
             ) { Wallpapers.chooseScreensaver(mode) }
         }
-        // Nothing to try with Standby: starting it puts the TV to sleep. A chip like the choices
-        // beside it, so the row's Right sweep ends on it instead of stepping over a glyph-only pill.
-        if (hasStart) Chip(
-            stringResource(R.string.ss_start_short), on = false, compact = true,
-            onFocused = { onFocusMode(null) }, rowEnd = true,
-        ) { onStart() }
     }
 }
 

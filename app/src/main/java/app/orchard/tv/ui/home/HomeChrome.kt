@@ -116,7 +116,6 @@ import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.ui.components.diagLayer
 import app.orchard.tv.weather.Weather
 import app.orchard.tv.weather.WeatherKind
-import app.orchard.tv.weather.WeatherNow
 import java.text.SimpleDateFormat
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -494,6 +493,7 @@ fun ShelfClock(
     now: LocalDateTime,
     modifier: Modifier = Modifier,
     alignEnd: Boolean = false,
+    weatherActive: () -> Boolean = { false },
     /** How far the time has moved to the screensaver's place ([toSaverClock]); the date and weather go. */
     toSaver: () -> Float = { 0f },
     /** The screensaver is up over Home, carrying this clock: it wanders as the screensaver's does. */
@@ -643,7 +643,7 @@ fun ShelfClock(
             }
             val detailStyle = remember(subInk, subShadow) { Type.ClockDetail.copy(color = subInk, shadow = subShadow) }
             Row(aside.padding(top = 18.dp).capBox(Type.ClockDetail.fontSize), verticalAlignment = Alignment.CenterVertically) {
-                GlyphIcon(glyphFor(w), Color.White, 18.dp, Modifier.padding(end = 7.dp))
+                WeatherIcon(w, now.minute, 28.dp, weatherActive, Modifier.padding(end = 7.dp))
                 BasicText(weatherLine, style = detailStyle)
             }
         }
@@ -737,7 +737,7 @@ private fun Modifier.capBox(fontSize: TextUnit) = layout { measurable, constrain
     layout(p.width, baseline - top) { p.place(0, -top) }
 }
 
-private fun conditionName(kind: WeatherKind): Int = when (kind) {
+internal fun conditionName(kind: WeatherKind): Int = when (kind) {
     WeatherKind.Clear -> R.string.weather_clear
     WeatherKind.PartlyCloudy -> R.string.weather_partly_cloudy
     WeatherKind.Cloudy -> R.string.weather_cloudy
@@ -755,6 +755,7 @@ private fun conditionName(kind: WeatherKind): Int = when (kind) {
 @Composable
 fun CornerClock(
     now: LocalDateTime,
+    weatherActive: () -> Boolean,
     modifier: Modifier = Modifier,
     toSaver: () -> Float = { 0f },
     saving: Boolean = false,
@@ -776,6 +777,12 @@ fun CornerClock(
             // White too: the skin's secondary label went dark on a dark wallpaper.
             BasicText(dateText(now), style = Type.Callout.copy(color = Color.White.copy(alpha = 0.76f)))
         }
+        if (AerialSettings.showWeather && !saving) {
+            Weather.shown(now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())?.let { w ->
+                WeatherIcon(w, now.minute, 22.dp, weatherActive)
+                BasicText(stringResource(R.string.weather_temperature, w.celsius), style = Type.Callout.copy(color = dim))
+            }
+        }
     }
 }
 
@@ -783,16 +790,6 @@ fun CornerClock(
 @Composable
 fun GlassDivider(color: Color) {
     Box(Modifier.width(1.dp).height(16.dp).drawBehind { drawRect(color.copy(alpha = 0.35f)) })
-}
-
-private fun glyphFor(w: WeatherNow): Glyph = when (w.kind) {
-    WeatherKind.Clear -> if (w.day) Glyph.Sun else Glyph.Moon
-    WeatherKind.PartlyCloudy -> if (w.day) Glyph.CloudSun else Glyph.Cloud
-    WeatherKind.Cloudy -> Glyph.Cloud
-    WeatherKind.Fog -> Glyph.CloudFog
-    WeatherKind.Rain -> Glyph.CloudRain
-    WeatherKind.Snow -> Glyph.CloudSnow
-    WeatherKind.Thunder -> Glyph.CloudBolt
 }
 
 /** "VPN" in a thin frame beside the network glyph while a VPN is up, as iOS's status bar has it (issue #809). */
@@ -816,6 +813,7 @@ fun StatusPill(
     now: LocalDateTime,
     network: NetworkStatus,
     showTime: () -> Boolean,
+    weatherActive: () -> Boolean,
     enabled: Boolean,
     active: Boolean,
     previewing: Boolean,
@@ -873,8 +871,8 @@ fun StatusPill(
         ) {
             if (visible) {
                 val atMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                Weather.shown(atMs)?.takeIf { AerialSettings.showWeather && !AerialSettings.clockOn }?.let { w ->
-                    GlyphIcon(glyphFor(w), fg, 16.dp)
+                Weather.shown(atMs)?.takeIf { AerialSettings.showWeather && !AerialSettings.clockOn && !AerialSettings.largeClock }?.let { w ->
+                    WeatherIcon(w, now.minute, 21.dp, weatherActive)
                     BasicText(stringResource(R.string.weather_temperature, w.celsius), style = Type.Callout.copy(color = fg))
                 }
                 val glyph = when (network.kind) {

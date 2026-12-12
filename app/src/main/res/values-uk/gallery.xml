@@ -1,0 +1,26 @@
+<resources>
+    <string name="sg_follow">Як на шпалерах</string>
+    <string name="sg_follow_hint">Починати з поточних шпалер. Вибір збережеться для ручного режиму.</string>
+    <string name="sg_gallery">Заставки</string>
+    <string name="sg_local">ТБ та USB</string>
+    <string name="sg_online">За посиланням</string>
+    <string name="sg_preview">Перегляд</string>
+    <string name="sg_horizon">Обрій</string>
+    <string name="sg_clock_bg">Тло годинника</string>
+    <string name="sg_interval">Зміна фото</string>
+    <string name="sg_seconds">%d с</string>
+    <string name="sg_picked">Вибрано %1$d із %2$d</string>
+    <string name="sg_selection">Фото %1$d  ·  Відео %2$d</string>
+    <string name="sg_empty">Додайте фото чи відео для показу офлайн. Шпалери не зміняться.</string>
+    <string name="sg_link_hint">Зіскануйте код або введіть пряме HTTPS-посилання на фото чи відео. Перевірте джерело.</string>
+    <string name="sg_link">Введіть HTTPS-посилання</string>
+    <string name="sg_confirm">Додати й увімкнути</string>
+    <string name="sg_loading">Імпорт</string>
+    <string name="sg_saved">Заставку додано й увімкнено</string>
+    <string name="sg_result">Додано %1$d, помилок %2$d</string>
+    <string name="sg_invalid">Потрібне пряме HTTPS-посилання</string>
+    <string name="sg_format">Потрібен підтримуваний файл фото чи відео</string>
+    <string name="sg_space">Завеликий файл або бракує місця</string>
+    <string name="sg_transfer">Перевірте файл чи мережу та повторіть спробу</string>
+    <string name="sg_auto">Без вибору діє звичайний порядок</string>
+</resources>

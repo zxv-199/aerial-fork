@@ -391,6 +391,13 @@
     <button class="item" role="radio" data-mode="sleep" hidden><span class="txt"><span data-i18n="ss_sleep"></span><span class="sub" data-i18n="hint_sleep"></span></span><svg class="tick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
   </div>
   <p class="foot" id="ssFoot"></p>
+  <div class="list" id="saverLinkBox">
+    <form class="item field" id="saverLinkForm">
+      <input id="saverLink" type="url" required maxlength="2048" data-i18n-placeholder="saver_url" data-i18n-aria-label="saver_url" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="link" data-i18n="saver_send"></button>
+    </form>
+  </div>
+  <p class="foot" data-i18n="saver_help"></p>
   <div class="list" id="ssTimeBox" style="margin-top:10px">
     <label class="item"><span class="txt"><span data-i18n="sw_saver_time"></span><span class="sub" data-i18n="sw_saver_time_sub"></span></span><input class="switch" type="checkbox" id="swSaverTime" data-setting="screensaverClock"></label>
     <label class="item"><span class="txt"><span data-i18n="sw_saver_place"></span><span class="sub" data-i18n="sw_saver_place_sub"></span></span><input class="switch" type="checkbox" id="swSaverPlace" data-setting="screensaverCaption"></label>
@@ -1659,6 +1666,12 @@ TEXTS.zh.push(...["桌面首排预览","遥控器 · 仅限 FastTV 前台","批�
 TEXTS.ru.push(...["Предпросмотр","Пульт FastTV","Смена значков","Укажите имя пакета или уникальное название в имени файла.","Совпадений","Сохранено","Комплекты","Копия рабочего стола","Скачать копию","Восстановить из ZIP","До обновления","До восстановления","Заменить раскладку, оформление и значки? Сохраним копию.","Папки, скрытые приложения, оформление и значки. Без PIN, приложений и медиа. Храните архив в тайне.","Откройте и разблокируйте FastTV, проверьте файл.","Назад"]);
 TEXTS.uk.push(...["Перегляд","Пульт FastTV","Зміна значків","Назвіть файл за пакетом чи унікальною назвою застосунку.","Збігів","Збережено","Комплекти","Копія робочого столу","Завантажити копію","Відновити з ZIP","До оновлення","До відновлення","Замінити розкладку, вигляд і значки? Збережемо копію.","Папки, приховані застосунки, вигляд і значки. Без PIN, застосунків і медіа. Бережіть архів.","Відкрийте й розблокуйте FastTV, перевірте файл.","Назад"]);
 TEXTS.kk.push(...["Алдын ала көру","FastTV пульті","Белгішелер","Файл атауы пакет не қолданбаның бірегей атауы болсын.","Сәйкестік","Сақталды","Жинақтар","Жұмыс үстелінің көшірмесі","Көшірмені жүктеу","ZIP файлынан қалпына келтіру","Жаңарту алдында","Қалпына келтірмес бұрын","Орналасу мен белгішелерді алмастыру керек пе? Көшірме сақталады.","Қалталар, жасырын тізім, безендіру, белгішелер. PIN, қолданба мен медиа кірмейді. Мұрағатты сақтаңыз.","FastTV құлпын ашып, файлды тексеріңіз.","Артқа"]);
+KEYS.push("saver_url", "saver_send", "saver_help", "saver_sent", "saver_failed");
+TEXTS.zh.push("图片或视频的 HTTPS 直链", "发送到电视", "在电视的屏保画廊打开「在线导入」，发送链接后用遥控器确认。", "链接已送达，请在电视上确认", "检查链接，确认电视上已打开在线导入");
+TEXTS.en.push("Direct HTTPS image or video URL", "Send to TV", "Open Online import in the TV screensaver gallery, send the link and confirm on the TV.", "Link sent. Confirm on the TV.", "Check the link and open Online import on the TV.");
+TEXTS.ru.push("HTTPS-ссылка на фото или видео", "На ТВ", "Откройте импорт по ссылке в галерее заставок ТВ. Отправьте ссылку и подтвердите на ТВ.", "Ссылка отправлена. Подтвердите на ТВ.", "Проверьте ссылку и откройте импорт на ТВ.");
+TEXTS.uk.push("HTTPS-посилання на фото або відео", "На ТБ", "Відкрийте імпорт за посиланням у галереї заставок ТБ. Надішліть посилання та підтвердьте на ТБ.", "Посилання надіслано. Підтвердьте на ТБ.", "Перевірте посилання й відкрийте імпорт на ТБ.");
+TEXTS.kk.push("Фото не видеоға тікелей HTTPS сілтемесі", "ТВ-ға жіберу", "Теледидардағы экран сақтағыш галереясынан онлайн импортты ашып, сілтемені жіберіңіз де, ТВ-да растаңыз.", "Сілтеме жіберілді. ТВ-да растаңыз.", "Сілтемені тексеріп, ТВ-да импортты ашыңыз.");
 const LANGS = Object.keys(TEXTS);
 const LANG = (() => {
   const asked = new URLSearchParams(location.search).get('lang');
@@ -1923,6 +1936,19 @@ async function sendPhotos(files) {
 }
 
 /* Screensaver tab. */
+$('#saverLinkForm').onsubmit = async e => {
+  e.preventDefault();
+  const field = $('#saverLink');
+  const button = e.currentTarget.querySelector('button');
+  if (!/^https:\/\//i.test(field.value.trim())) { toast(t('saver_failed')); return; }
+  button.disabled = true;
+  try {
+    const reply = await api('api/screensaver/link', {link: field.value.trim()});
+    if (reply.saved) field.value = '';
+    toast(t(reply.saved ? 'saver_sent' : 'saver_failed'));
+  } catch (_) { toast(t('saver_failed')); }
+  finally { button.disabled = false; }
+};
 let sendingVideo = '';
 function renderScreensaver() {
   document.querySelectorAll('#ss [data-mode]').forEach(b => b.setAttribute('aria-checked', b.dataset.mode === state.screensaver ? 'true' : 'false'));
@@ -2880,7 +2906,9 @@ $('#lookImport').onchange = async event => {
 };
 initLangSwitch();
 applyI18n();
+const linkRequested = location.hash === '#screensaver';
 show((location.hash || '').slice(1) || (() => { try { return localStorage.getItem('aerial-tab'); } catch (e) { return null; } })(), true);
+if (linkRequested) requestAnimationFrame(() => $('#saverLinkBox').scrollIntoView({block: 'center'}));
 async function refresh() { try { state = await api('api/state'); render(); } catch (e) {} }
 refresh();
 setInterval(() => { if (!document.hidden && sheet.hidden && !arrDragging) refresh(); }, 6000);
