@@ -57,6 +57,9 @@ internal class LookLibrary(context: Context) {
     }
 
     fun assignments(wallpaper: String, hour: Int): LookAssignments {
+        if (SceneProfiles.manualWallpaper == app.orchard.tv.wallpaper.Wallpapers.selectedId) {
+            return LookAssignments(wallpaper, hour in 7..18, emptyMap())
+        }
         val slots = LookSlot.entries.mapNotNull { slot ->
             val text = prefs.getString(slotKey(slot, wallpaper), null) ?: return@mapNotNull null
             runCatching { LookSelection.fromJson(JSONObject(text)) }.getOrNull()?.let { slot to it }
@@ -65,6 +68,7 @@ internal class LookLibrary(context: Context) {
     }
 
     fun bind(slot: LookSlot, wallpaper: String, value: LookSelection?) = synchronized(writeLock) {
+        if (SceneProfiles.manualWallpaper != null) SceneProfiles.setManual(null)
         val key = slotKey(slot, wallpaper)
         prefs.edit { if (value == null) remove(key) else putString(key, value.toJson().toString()) }
         revision++

@@ -1,0 +1,32 @@
+<resources>
+    <string name="scene_title">场景</string>
+    <string name="scene_daily">日常</string>
+    <string name="scene_film">影院</string>
+    <string name="scene_night">夜间</string>
+    <string name="scene_play">游戏</string>
+    <string name="scene_quiet">沉浸</string>
+    <string name="scene_show">展示</string>
+    <string name="scene_save">保存到%1$s</string>
+    <string name="scene_applied">已应用 · %1$s</string>
+    <string name="scene_saved">已保存 · %1$s</string>
+    <string name="scene_hint">确认键应用场景。点左下角切换保存目标，再选择保存。</string>
+    <string name="scene_wallpaper">含壁纸</string>
+    <string name="scene_light">含亮度</string>
+    <string name="scene_look">含外观</string>
+    <string name="scene_size">含大小</string>
+    <string name="scene_undo">撤销</string>
+    <string name="scene_adjust">精细调整</string>
+    <string name="scene_reset">恢复默认</string>
+    <string name="scene_match">壁纸取色</string>
+    <string name="scene_plate">底板质感</string>
+    <string name="scene_ring">焦点光效</string>
+    <string name="scene_opacity">不透明度</string>
+    <string name="scene_frost">磨砂浓度</string>
+    <string name="scene_reflect">边缘反射</string>
+    <string name="scene_hue">叠色色相</string>
+    <string name="scene_gradient">渐变叠色</string>
+    <string name="scene_width">轮廓粗细</string>
+    <string name="scene_speed">流动速度</string>
+    <string name="scene_glow">发光强度</string>
+    <string name="scene_info">左右键微调，确认键逐档切换。</string>
+</resources>

@@ -1,0 +1,32 @@
+<resources>
+    <string name="scene_title">Сцени</string>
+    <string name="scene_daily">Звична</string>
+    <string name="scene_film">Кіно</string>
+    <string name="scene_night">Ніч</string>
+    <string name="scene_play">Ігри</string>
+    <string name="scene_quiet">Занурення</string>
+    <string name="scene_show">Показ</string>
+    <string name="scene_save">Записати в %1$s</string>
+    <string name="scene_applied">Застосовано · %1$s</string>
+    <string name="scene_saved">Збережено · %1$s</string>
+    <string name="scene_hint">ОК застосовує сцену. Оберіть місце внизу ліворуч.</string>
+    <string name="scene_wallpaper">Шпалери</string>
+    <string name="scene_light">Яскравість</string>
+    <string name="scene_look">Вигляд</string>
+    <string name="scene_size">Розмір</string>
+    <string name="scene_undo">Скасувати</string>
+    <string name="scene_adjust">Налаштувати</string>
+    <string name="scene_reset">Скинути</string>
+    <string name="scene_match">Колір шпалер</string>
+    <string name="scene_plate">Панель</string>
+    <string name="scene_ring">Підсвітка</string>
+    <string name="scene_opacity">Непрозорість</string>
+    <string name="scene_frost">Матування</string>
+    <string name="scene_reflect">Відбиття</string>
+    <string name="scene_hue">Тон</string>
+    <string name="scene_gradient">Змішування</string>
+    <string name="scene_width">Товщина</string>
+    <string name="scene_speed">Швидкість</string>
+    <string name="scene_glow">Світіння</string>
+    <string name="scene_info">Змінюйте за допомогою ← → або ОК.</string>
+</resources>

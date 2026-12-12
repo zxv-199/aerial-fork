@@ -1042,7 +1042,7 @@ fun HomeScreen(
             // Before Android 7 there is no picture of Home under Control Center (issue #466), so the
             // GPU draws every tile again under the panel each frame. Lite there once let the clock and
             // tiles fade out under the veil; Home looked gone behind the panel (issue #823), so they stay.
-            val previewing = ccPage == CcPage.Looks
+            val previewing = ccPage == CcPage.Looks || ccPage == CcPage.Scenes
             val activeIndex = remember(apps, previewing, gridEnabled) {
                 derivedStateOf {
                     when {
@@ -1239,7 +1239,7 @@ fun HomeScreen(
                     now = now,
                     active = (gridEnabled || ccPage == CcPage.Looks) && vm.resumed &&
                         !vm.screenOff && !vm.screensaverVisible && !vm.immersive,
-                    previewing = ccPage == CcPage.Looks,
+                    previewing = ccPage == CcPage.Looks || ccPage == CcPage.Scenes,
                     network = vm.network,
                     showTime = !AerialSettings.clockOn || (if (dragged) pastShelf else inGrid),
                     enabled = gridEnabled && moving == null,

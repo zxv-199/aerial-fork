@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.orchard.tv.settings.PlateArtwork
+import app.orchard.tv.settings.Finish
+import app.orchard.tv.settings.SceneProfiles
 import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.settings.PlateOutline
 import app.orchard.tv.settings.isStudio
@@ -67,7 +69,9 @@ internal fun ArtworkPlate(
     val rasterLock = remember { Mutex() }
     val isCrystal = outline == PlateOutline.CrystalWings
     // Reuse the raster while resizing. Only wallpaper-backed glass samples the new position.
-    val sourceShelf = if (wallpaperSample == null) referenceShelf else shelf
+    val finish = SceneProfiles.finish.copy(weight = 100, speed = 100, glow = 100)
+    val usesGlass = material.frost > 0f || material == PlateMaterial.WaterRipple || finish.frost > 100
+    val sourceShelf = if (wallpaperSample == null || !usesGlass) referenceShelf else shelf
     val sourceScale = sourceShelf.width / referenceShelf.width
     val available = (minOf(referenceShelf.left, screen.width - referenceShelf.right) - 2f * density).coerceAtLeast(0f)
     val clearance = PlateClearance(tileClearance.horizontal * sourceScale, tileClearance.vertical * sourceScale)
@@ -77,7 +81,7 @@ internal fun ArtworkPlate(
     val bottomLimit = if (artwork?.compactRim == true) 8f else 16f
     val top = outsets?.top ?: artwork?.let { minOf(topLimit * density * sourceScale, sourceShelf.height * it.top / (it.bottom - it.top)) } ?: 0f
     val bottom = outsets?.bottom ?: artwork?.let { minOf(bottomLimit * density * sourceScale, sourceShelf.height * (1f - it.bottom) / (it.bottom - it.top)) } ?: 0f
-    val frame by produceState<PlateRaster?>(null, resources, outline, material, sourceShelf, clearance, density, screen, wallpaperSample) {
+    val frame by produceState<PlateRaster?>(null, resources, outline, material, sourceShelf, clearance, density, screen, wallpaperSample, finish) {
         if (screen.width <= 0 || screen.height <= 0 || sourceShelf.width <= 0f || sourceShelf.height <= 0f) return@produceState
         value = rasterLock.withLock {
             withContext(Dispatchers.Default) {
@@ -86,9 +90,9 @@ internal fun ArtworkPlate(
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && it.config == Bitmap.Config.HARDWARE
                 }?.let { PlateSample(it, screen, sourceShelf) }
                 val image = if (artwork == null) {
-                    bakeContourFill(resources, outline, material, sourceShelf, density * sourceScale, sample, outsets)
+                    bakeContourFill(resources, outline, material, sourceShelf, density * sourceScale, sample, outsets, finish)
                 } else {
-                    bakePlateArtwork(resources, artwork, material, sourceShelf, clearance, side, top, bottom, sample)
+                    bakePlateArtwork(resources, artwork, material, sourceShelf, clearance, side, top, bottom, sample, finish)
                 }
                 PlateRaster(image, sourceShelf.width, sourceShelf.height, side, top, bottom, isCrystal)
             }
@@ -161,6 +165,7 @@ internal fun PlateArtwork.frameOutsets(shelfWidth: Float, clearance: PlateCleara
 internal fun bakePlateArtwork(
     resources: Resources, artwork: PlateArtwork, material: PlateMaterial, shelf: Rect,
     clearance: PlateClearance, side: Float, top: Float, bottom: Float, sample: PlateSample?,
+    finish: Finish = Finish(),
 ): ImageBitmap {
     val width = shelf.width + 2f * side
     val height = shelf.height + top + bottom
@@ -207,7 +212,7 @@ internal fun bakePlateArtwork(
     } else null
     if (loop != null) canvas.drawPath(loop, paint) else drawAtlasBand(band)
     val body = RectF(side * scale, top * scale, (side + shelf.width) * scale, (top + shelf.height) * scale)
-    paintPlateFill(canvas, resources, RectF(0f, 0f, w.toFloat(), h.toFloat()), body, material, sample)
+    paintPlateFill(canvas, resources, RectF(0f, 0f, w.toFloat(), h.toFloat()), body, material, sample, finish)
 
     // Treat the entire app row as protected space. Even an irregular leaf or stone shard
     // can only be drawn outside this area. The material remains visible underneath.
@@ -252,7 +257,7 @@ internal fun bakePlateArtwork(
 
 internal fun bakeContourFill(
     resources: Resources, outline: PlateOutline, material: PlateMaterial, shelf: Rect, density: Float, sample: PlateSample?,
-    outsets: PlateOutsets? = null,
+    outsets: PlateOutsets? = null, finish: Finish = Finish(),
 ): ImageBitmap {
     val side = outsets?.side ?: 0f
     val top = outsets?.top ?: 0f
@@ -272,7 +277,7 @@ internal fun bakeContourFill(
     }
     val body = if (outsets == null) bounds else RectF(side * scale, top * scale,
         (side + shelf.width) * scale, (top + shelf.height) * scale)
-    paintPlateFill(canvas, resources, bounds, body, material, sample)
+    paintPlateFill(canvas, resources, bounds, body, material, sample, finish)
     rim?.draw(canvas)
     out.prepareToDraw()
     return out.asImageBitmap()

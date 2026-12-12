@@ -53,11 +53,12 @@ class SofaDashboardTest {
         try {
             fun text(id: Int) = compose.onNodeWithText(context.getString(id))
             for (id in listOf(R.string.cc_network, R.string.cc_brightness, R.string.cc_clean,
-                R.string.cc_icon_size, R.string.cc_shelf_size, R.string.sofa_free_ram, R.string.sofa_tools)) {
+                R.string.cc_icon_size, R.string.cc_shelf_size, R.string.sofa_free_ram, R.string.quick_recent,
+                R.string.scene_title)) {
                 text(id).assertIsDisplayed()
             }
             val title = text(R.string.cc_title).getUnclippedBoundsInRoot()
-            val last = text(R.string.sofa_tools).getUnclippedBoundsInRoot()
+            val last = text(R.string.scene_title).getUnclippedBoundsInRoot()
             assertTrue("keep the controls compact above the shelf", last.bottom - title.top < 350.dp)
         } finally {
             compose.runOnUiThread { host.close() }

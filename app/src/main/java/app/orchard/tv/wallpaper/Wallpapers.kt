@@ -1,5 +1,6 @@
 package app.orchard.tv.wallpaper
 
+import app.orchard.tv.settings.SceneProfiles
 import android.content.Context
 import android.os.Build
 import android.graphics.Bitmap
@@ -284,6 +285,9 @@ object Wallpapers {
     }
 
     fun select(id: String) {
+        if (SceneProfiles.manualWallpaper != null) {
+            SceneProfiles.setManual(null)
+        }
         selectedId = id
         prefs.edit { putString("selected", id) }
         rebuildBackdrop()

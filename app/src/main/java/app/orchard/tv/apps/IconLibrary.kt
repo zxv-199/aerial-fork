@@ -73,11 +73,15 @@ object IconLibrary {
 
     @Synchronized
     fun init(context: Context) {
-        if (::dir.isInitialized) return
-        dir = File(context.filesDir, "library").apply { mkdirs() }
+        val library = File(context.filesDir, "library")
+        if (::dir.isInitialized && dir == library) return
+        dir = library.apply { mkdirs() }
         prefs = context.applicationContext.getSharedPreferences("icon_library", Context.MODE_PRIVATE)
         val text = File(dir, "index.json").takeIf { it.exists() }?.readText()
-        read(text)?.let { (i, c, n) -> index = i; credits = c; names = n }
+        val local = read(text)
+        index = local?.first.orEmpty()
+        credits = local?.second ?: JSONObject()
+        names = local?.third ?: JSONObject()
     }
 
     private fun here(c: Choice): File? = File(dir, c.fileName).takeIf { it.exists() }

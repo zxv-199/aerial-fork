@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "v": "0.94",
+      "zh": [
+        "控制中心增加日常、影院、夜间、游戏、沉浸、展示 6 种场景，支持保存当前搭配和撤销切换。",
+        "可分别选择是否联动外观、尺寸、壁纸与受支持的电视亮度。壁纸和亮度默认不联动，界面配色单独保留。",
+        "新增底板叠色、磨砂、反射及焦点粗细、动速和强度调节，静态壁纸支持取色。"
+      ],
+      "en": [
+        "Six scene presets, local scene slots, opt-in wallpaper and brightness, wallpaper color sampling, shelf finish and animated focus controls."
+      ]
+    },
+    {
       "v": "0.93",
       "zh": [
         "文件夹从实际图标位置展开，长按上下键跨越多行时逐步加速，保留减少动态效果选项。",

@@ -1,0 +1,32 @@
+<resources>
+    <string name="scene_title">Сцены</string>
+    <string name="scene_daily">Обычная</string>
+    <string name="scene_film">Кино</string>
+    <string name="scene_night">Ночь</string>
+    <string name="scene_play">Игры</string>
+    <string name="scene_quiet">Погружение</string>
+    <string name="scene_show">Витрина</string>
+    <string name="scene_save">Записать в %1$s</string>
+    <string name="scene_applied">Применено · %1$s</string>
+    <string name="scene_saved">Сохранено · %1$s</string>
+    <string name="scene_hint">ОК применяет сцену. Слева внизу выберите слот.</string>
+    <string name="scene_wallpaper">Обои</string>
+    <string name="scene_light">Яркость</string>
+    <string name="scene_look">Оформление</string>
+    <string name="scene_size">Размер</string>
+    <string name="scene_undo">Отменить</string>
+    <string name="scene_adjust">Настроить</string>
+    <string name="scene_reset">Сбросить</string>
+    <string name="scene_match">Цвет с обоев</string>
+    <string name="scene_plate">Панель</string>
+    <string name="scene_ring">Подсветка</string>
+    <string name="scene_opacity">Непрозрачность</string>
+    <string name="scene_frost">Матирование</string>
+    <string name="scene_reflect">Отражение</string>
+    <string name="scene_hue">Тон</string>
+    <string name="scene_gradient">Смешивание</string>
+    <string name="scene_width">Толщина</string>
+    <string name="scene_speed">Скорость</string>
+    <string name="scene_glow">Свечение</string>
+    <string name="scene_info">Меняйте с помощью ← → или ОК.</string>
+</resources>

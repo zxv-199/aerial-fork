@@ -194,6 +194,7 @@ fun ControlCenter(
     val panelWidth = when (page) {
         CcPage.Main -> if (Restricted.active) 372.dp else 318.dp
         CcPage.Looks -> 646.dp
+        CcPage.Scenes -> 560.dp
         CcPage.Quick -> 428.dp
         else -> 372.dp
     }
@@ -257,6 +258,7 @@ fun ControlCenter(
                             }
                             CcPage.Looks -> LookStudio(fullPreview, { fullPreview = it }, comparing, { comparing = it }) { back() }
                             CcPage.Quick -> QuickActions(vm, { back() }, onLaunch, onOpen)
+                            CcPage.Scenes -> ScenePanel(vm, iconMax, shelfMax) { back() }
                             CcPage.PanelOptions -> ShortcutOrder { back() }
                             CcPage.IconSize, CcPage.ShelfSize -> SizePanel(vm, page, focus, iconMax, shelfMax) { back() }
                             CcPage.Inputs -> InputsPage(vm, visible && page == p, focusInputSettings, onOpen)

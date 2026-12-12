@@ -1,0 +1,32 @@
+<resources>
+    <string name="scene_title">Scenes</string>
+    <string name="scene_daily">Daily</string>
+    <string name="scene_film">Cinema</string>
+    <string name="scene_night">Night</string>
+    <string name="scene_play">Gaming</string>
+    <string name="scene_quiet">Immersive</string>
+    <string name="scene_show">Showcase</string>
+    <string name="scene_save">Save to %1$s</string>
+    <string name="scene_applied">Applied · %1$s</string>
+    <string name="scene_saved">Saved · %1$s</string>
+    <string name="scene_hint">OK applies a scene. Select a save slot below before saving.</string>
+    <string name="scene_wallpaper">Wallpaper</string>
+    <string name="scene_light">Brightness</string>
+    <string name="scene_look">Appearance</string>
+    <string name="scene_size">Size</string>
+    <string name="scene_undo">Undo</string>
+    <string name="scene_adjust">Fine tune</string>
+    <string name="scene_reset">Reset</string>
+    <string name="scene_match">Match wallpaper</string>
+    <string name="scene_plate">Shelf finish</string>
+    <string name="scene_ring">Focus ring</string>
+    <string name="scene_opacity">Opacity</string>
+    <string name="scene_frost">Frost</string>
+    <string name="scene_reflect">Reflection</string>
+    <string name="scene_hue">Tint hue</string>
+    <string name="scene_gradient">Tint blend</string>
+    <string name="scene_width">Thickness</string>
+    <string name="scene_speed">Speed</string>
+    <string name="scene_glow">Intensity</string>
+    <string name="scene_info">Use ← → to adjust. OK steps forward.</string>
+</resources>

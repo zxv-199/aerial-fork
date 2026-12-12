@@ -183,7 +183,7 @@ object Brightness {
      * On XGIMI the level is the DLP light engine's, stepped by its own single levels (1..10) through
      * the HAL class (see [SystemProbe.setXgimiBrightnessLevel]).
      */
-    fun adjust(context: Context, direction: Int): Float? {
+    fun adjust(context: Context, direction: Int, targetPercent: Int? = null): Float? {
         if (SystemProbe.hidesBrightness(context)) return null
         // The VX5Q uses the serialized writer in HomeViewModel. Never fall through to Android's slider.
         if (DeviceProfile.hisenseLcd) return HisenseLcdPanel.level(context)
@@ -192,12 +192,12 @@ object Brightness {
         // rather than read back: the write goes through the picture service, so the row moves with
         // the picture instead of a poll later.
         HisenseLaserPanel.level(context)?.let { current ->
-            val next = HisenseLaserPanel.step(current, direction)
+            val next = targetPercent?.div(100f) ?: HisenseLaserPanel.step(current, direction)
             HisenseLaserPanel.setLevel(context, next)
             return next
         }
         SystemProbe.xgimiBrightnessLevel()?.let { current ->
-            val next = xgimiStep(current, direction) ?: return current
+            val next = targetPercent?.div(100f) ?: xgimiStep(current, direction) ?: return current
             val level = Math.round(next * SystemProbe.xgimiBrightnessMax)
             // The light engine applies it off this thread, so the new level is reported as asked and
             // Control Center's poll shows what it settled at — including where a TV drops the write.
@@ -205,7 +205,7 @@ object Brightness {
         }
         val current = level(context, probeSkyworth = false) ?: return null
         val percent = Math.round(current * 100)
-        val next = stepPercent(percent, direction)
+        val next = targetPercent ?: stepPercent(percent, direction)
         val r = context.contentResolver
         val changhong = ChanghongPicture.usable(context)
         // The same order as level(): TCL's SDK and picture_backlight come first, so a Xiaomi that
@@ -237,13 +237,13 @@ object Brightness {
                 // Reached only after the original native and picture-settings paths were ruled out.
                 val tianci = TianciBacklight.backlight(context)
                 if (tianci != null) {
-                    TianciBacklight.setBacklight(context, stepPercent(tianci, direction))
+                    TianciBacklight.setBacklight(context, targetPercent ?: stepPercent(tianci, direction))
                     return TianciBacklight.backlight(context)?.let { it / 100f }
                 }
                 if (TianciBacklight.supported) return null
                 val skyworth = SkyworthPicture.backlight(context)
                 if (skyworth != null) {
-                    SkyworthPicture.setBacklight(context, stepPercent(skyworth, direction))
+                    SkyworthPicture.setBacklight(context, targetPercent ?: stepPercent(skyworth, direction))
                     // A void vendor setter may reject a write; never fall through to Android.
                     return SkyworthPicture.backlight(context)?.let { it / 100f }
                 }

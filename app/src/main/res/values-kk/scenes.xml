@@ -1,0 +1,32 @@
+<resources>
+    <string name="scene_title">Сахналар</string>
+    <string name="scene_daily">Күнделікті</string>
+    <string name="scene_film">Кино</string>
+    <string name="scene_night">Түн</string>
+    <string name="scene_play">Ойын</string>
+    <string name="scene_quiet">Тыныштық</string>
+    <string name="scene_show">Көрме</string>
+    <string name="scene_save">%1$s ішіне сақтау</string>
+    <string name="scene_applied">Қолданылды · %1$s</string>
+    <string name="scene_saved">Сақталды · %1$s</string>
+    <string name="scene_hint">OK арқылы қолданыңыз. Сақтау орнын төменнен таңдаңыз.</string>
+    <string name="scene_wallpaper">Тұсқағаз</string>
+    <string name="scene_light">Жарықтық</string>
+    <string name="scene_look">Безендіру</string>
+    <string name="scene_size">Өлшем</string>
+    <string name="scene_undo">Болдырмау</string>
+    <string name="scene_adjust">Баптау</string>
+    <string name="scene_reset">Қайтару</string>
+    <string name="scene_match">Түс алу</string>
+    <string name="scene_plate">Панель</string>
+    <string name="scene_ring">Жарық</string>
+    <string name="scene_opacity">Мөлдірсіздік</string>
+    <string name="scene_frost">Күңгірттік</string>
+    <string name="scene_reflect">Шағылысу</string>
+    <string name="scene_hue">Реңк</string>
+    <string name="scene_gradient">Араластыру</string>
+    <string name="scene_width">Қалыңдық</string>
+    <string name="scene_speed">Жылдамдық</string>
+    <string name="scene_glow">Қарқындылық</string>
+    <string name="scene_info">← → немесе OK арқылы өзгертіңіз.</string>
+</resources>

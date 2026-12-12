@@ -43,7 +43,7 @@ internal fun WithAssignedLook(now: LocalDateTime, restricted: Boolean, content: 
         Wallpapers.ROTATE_PHOTOS, Wallpapers.LATEST_DAILY -> Wallpapers.resolve()?.id ?: selected
         else -> selected
     }
-    val current = remember(library, id, now.hour in 7..18, library.revision, restricted) {
+    val current = remember(library, id, now.hour in 7..18, library.revision, app.orchard.tv.settings.SceneProfiles.manualWallpaper, restricted) {
         val assignment = if (restricted) LookAssignments(id, false, emptyMap()) else library.assignments(id, now.hour)
         AssignedLook(library, assignment)
     }

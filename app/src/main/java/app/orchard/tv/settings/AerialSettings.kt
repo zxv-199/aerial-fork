@@ -383,6 +383,7 @@ object AerialSettings {
         app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         SofaSettings.init(prefs)
+        SceneProfiles.init(prefs)
         chosenFocusStyle = FocusStyle.of(prefs.getString("focus_style", null))
         focusAccent = prefs.getInt("focus_accent", FOCUS_PASTEL).takeIf { it in focusAccents } ?: FOCUS_PASTEL
         pinnedSources = prefs.getStringSet("pinned_sources", null)?.toSet() ?: emptySet()

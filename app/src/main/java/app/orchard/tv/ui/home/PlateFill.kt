@@ -38,18 +38,22 @@ internal fun paintPlateFill(
     body: RectF,
     material: PlateMaterial,
     sample: PlateSample?,
+    finish: app.orchard.tv.settings.Finish = app.orchard.tv.settings.Finish(),
 ) {
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+    paint.alpha = (255 * finish.opacity + 50) / 100
     val layer = canvas.saveLayer(surface, paint)
+    paint.alpha = 255
     paint.xfermode = null
 
-    if (sample != null && (material.frost > 0f || material == PlateMaterial.WaterRipple)) {
+    val frost = (material.frost * finish.frost / 100f + (finish.frost - 100).coerceAtLeast(0) / 100f).coerceIn(0f, 1f)
+    if (sample != null && (frost > 0f || material == PlateMaterial.WaterRipple)) {
         if (material == PlateMaterial.WaterRipple) {
             drawRippleBackdrop(canvas, sample, body, paint)
         } else {
             paint.shader = backdropShader(sample, body)
-            paint.alpha = (255 * material.frost).roundToInt()
+            paint.alpha = (255 * frost).roundToInt()
             canvas.drawRect(surface, paint)
         }
     }
@@ -95,7 +99,14 @@ internal fun paintPlateFill(
         else -> Unit
     }
 
-    if (sample != null) paintReflection(canvas, body, sample, 1f)
+    if (finish.blend > 0) {
+        fun tint(offset: Int) = Color.HSVToColor(floatArrayOf((finish.hue + offset) % 360f, .72f, 1f))
+        paint.shader = LinearGradient(body.left, body.top, body.right, body.bottom,
+            intArrayOf(tint(0), tint(36), tint(82)), null, Shader.TileMode.CLAMP)
+        paint.alpha = 255 * finish.blend / 100
+        canvas.drawRect(surface, paint)
+    }
+    if (sample != null) paintReflection(canvas, body, sample, finish.reflection / 100f)
     canvas.restoreToCount(layer)
     texture?.recycle()
 }

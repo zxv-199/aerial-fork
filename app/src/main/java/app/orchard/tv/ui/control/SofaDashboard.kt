@@ -68,6 +68,7 @@ internal fun CcPage.returnFocus() = when (this) {
     CcPage.Inputs -> ControlCenterFocus.Inputs
     CcPage.Setup -> ControlCenterFocus.Quick
     CcPage.Quick -> ControlCenterFocus.Quick
+    CcPage.Scenes -> ControlCenterFocus.Scenes
     CcPage.PanelOptions -> ControlCenterFocus.Options
     CcPage.IconSize -> ControlCenterFocus.IconSize
     CcPage.ShelfSize -> ControlCenterFocus.ShelfSize
@@ -221,9 +222,13 @@ internal fun SofaDashboard(
         DashboardBrightness(vm, active)
         MemoryCard(vm.cleaner, active)
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            DashboardButton(stringResource(R.string.sofa_tools), Glyph.Play, Modifier.weight(1f),
+            DashboardButton(stringResource(R.string.quick_recent), Glyph.Play, Modifier.weight(1.2f),
                 first.takeIf { initial == ControlCenterFocus.Quick }, compact = true) {
                 vm.overlay = Overlay.ControlCenter(CcPage.Quick)
+            }
+            DashboardButton(stringResource(R.string.scene_title), Glyph.CloudSun, Modifier.weight(1f),
+                first.takeIf { initial == ControlCenterFocus.Scenes }, compact = true) {
+                vm.overlay = Overlay.ControlCenter(CcPage.Scenes)
             }
             DashboardButton(stringResource(R.string.sofa_options), Glyph.Switches, Modifier.width(40.dp),
                 first.takeIf { initial == ControlCenterFocus.Options }, compact = true, iconOnly = true) {

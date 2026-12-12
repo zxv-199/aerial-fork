@@ -19,11 +19,11 @@ internal object DesktopSnapshot {
         "show_weather", "pill_on_focus_only", "panel_tint", "panel_style", "surface_style", "icon_style",
         "status_detailed_v2", "screensaver_clock", "screensaver_caption", "ui_sounds_kind", "screensaver_minutes",
         "aerial_quality", "effects", "pill_style", "idle_wallpaper", "timed_skin", "show_rate", "show_accessories",
-        "control_shortcuts", "app_names", "back_choice", "pinned_sources", "hidden_sources",
+        "control_shortcuts", "app_names", "back_choice", "pinned_sources", "hidden_sources", "manual_scene", "finish",
     )
     val groups = listOf("settings", "layout", "wallpaper", "look_library", "quick_actions")
     fun allowed(group: String, key: String) = when (group) {
-        "settings" -> key in settings
+        "settings" -> key in settings || Scene.entries.any { key == "scene_" + it.name }
         "layout" -> key in setOf("order", "folders", "hidden", "initialized")
         "wallpaper" -> key == "selected" || key == "screensaver"
         "look_library" -> key in setOf("schemes", "previous", "look_history", "grid", "keep_material", "keep_focus",

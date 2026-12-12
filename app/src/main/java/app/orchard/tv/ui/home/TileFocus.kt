@@ -25,9 +25,9 @@ import kotlin.math.sin
 internal class TileFocusCache {
     private var last: TileFocus? = null
 
-    fun get(style: FocusStyle, icon: IconStyle, size: Size, dp: Float, accent: Int): TileFocus {
-        last?.let { if (it.matches(style, icon, size, dp, accent)) return it }
-        return TileFocus(style, icon, Rect(Offset.Zero, size), dp, accent).also { last = it }
+    fun get(style: FocusStyle, icon: IconStyle, size: Size, dp: Float, accent: Int, weight: Int = 100): TileFocus {
+        last?.let { if (it.weight == weight && it.matches(style, icon, size, dp, accent)) return it }
+        return TileFocus(style, icon, Rect(Offset.Zero, size), dp, accent, weight).also { last = it }
     }
 }
 
@@ -38,6 +38,7 @@ internal class TileFocus(
     private val bounds: Rect,
     private val dp: Float,
     private val accent: Int,
+    val weight: Int = 100,
 ) {
     fun matches(style: FocusStyle, icon: IconStyle, size: Size, dp: Float, accent: Int) =
         this.style == style && this.icon == icon && bounds.size == size && this.dp == dp && this.accent == accent
@@ -45,6 +46,7 @@ internal class TileFocus(
     private val width = bounds.width
     private val height = bounds.height
     private val unit = minOf(dp, height / 34f)
+    private val strokeUnit = unit * weight / 100f
     private val edge = tileContour(bounds, icon, dp, 1.2f * unit)
     private val inner = tileContour(bounds, icon, dp, -1.35f * unit)
     private val clip = tileContour(bounds, icon, dp)
@@ -148,7 +150,7 @@ internal class TileFocus(
             FocusStyle.Dew -> {
                 rim(1.8f, .93f)
                 val tide = wave(phase)
-                drawPath(inner, band, alpha = .22f + tide * .54f, style = Stroke(unit))
+                drawPath(inner, band, alpha = .22f + tide * .54f, style = Stroke(strokeUnit))
                 repeat(2) { i ->
                     val center = .16f + i * .5f
                     val reach = .035f + .18f * tide
@@ -229,14 +231,14 @@ internal class TileFocus(
             FocusStyle.TwinRail -> {
                 // Opposite highlights keep both rails legible on white icons and dark glass.
                 rim(1.6f, .97f)
-                drawPath(inner, Color.Black, alpha = .72f, style = Stroke(2.4f * unit))
-                drawPath(inner, second, alpha = .86f, style = Stroke(.95f * unit))
+                drawPath(inner, Color.Black, alpha = .72f, style = Stroke(2.4f * strokeUnit))
+                drawPath(inner, second, alpha = .86f, style = Stroke(.95f * strokeUnit))
                 comet(track, movingPoint, .23f, first, 2.25f)
                 comet(inside, movingPoint + .5f, .20f, second, 1.9f)
             }
             FocusStyle.CrystalLoop -> {
                 rim(2.25f, .97f)
-                drawPath(inner, band, alpha = .69f, style = Stroke(.75f * unit))
+                drawPath(inner, band, alpha = .69f, style = Stroke(.75f * strokeUnit))
                 crystalSegments.forEachIndexed { index, path ->
                     val p = index / 8f
                     val light = .45f + .55f * wave(phase - p + .5f)
@@ -247,7 +249,7 @@ internal class TileFocus(
             }
             FocusStyle.OrbitDial -> {
                 rim(1.05f, .90f)
-                drawPath(ticks, band, alpha = .91f, style = Stroke(.75f * unit, cap = StrokeCap.Round))
+                drawPath(ticks, band, alpha = .91f, style = Stroke(.75f * strokeUnit, cap = StrokeCap.Round))
                 trace(track, movingPoint - .11f, .11f, third, 1.6f)
                 sparkle(track, movingPoint, first, 1.4f)
             }
@@ -268,14 +270,14 @@ internal class TileFocus(
                     }
                     strand.close()
                     val color = if (direction > 0f) first else second
-                    drawPath(strand, color, alpha = .18f, style = Stroke(3.6f * unit))
-                    drawPath(strand, color, style = Stroke(1.05f * unit))
+                    drawPath(strand, color, alpha = .18f, style = Stroke(3.6f * strokeUnit))
+                    drawPath(strand, color, style = Stroke(1.05f * strokeUnit))
                 }
                 sparkle(track, movingPoint, third, 1.35f)
             }
             FocusStyle.Shutter, FocusStyle.Rime, FocusStyle.Caustics, FocusStyle.Fretwork -> {
                 val revealed = wave(phase)
-                drawPath(inner, band, alpha = .64f, style = Stroke(.86f * unit))
+                drawPath(inner, band, alpha = .64f, style = Stroke(.86f * strokeUnit))
                 // Inside the tile and outside its main logo area.
                 clipPath(clip) {
                     when (style) {
@@ -283,14 +285,14 @@ internal class TileFocus(
                         FocusStyle.Rime -> {
                             frost.forEachIndexed { index, path ->
                                 val light = .22f + .74f * wave(phase - (index % 5) * .10f)
-                                drawPath(path, second, alpha = light, style = Stroke(.8f * unit))
+                                drawPath(path, second, alpha = light, style = Stroke(.8f * strokeUnit))
                             }
                             trace(track, .12f, .14f, first, 1.3f)
                             trace(track, .62f, .14f, first, 1.3f)
                         }
                         FocusStyle.Caustics -> caustics(revealed)
                         FocusStyle.Fretwork -> meanders.forEach { track ->
-                            drawPath(track.path, second, alpha = .40f, style = Stroke(.85f * unit))
+                            drawPath(track.path, second, alpha = .40f, style = Stroke(.85f * strokeUnit))
                             val head = .18f + revealed * .80f
                             trace(track, head - .18f, .18f, second, 1.35f)
                             sparkle(track, head, third, 1.25f)
@@ -317,9 +319,9 @@ internal class TileFocus(
     }
 
     private fun DrawScope.rim(thickness: Float, alpha: Float) {
-        drawPath(edge, Color.Black, alpha = .62f, style = Stroke((thickness + 2.3f) * unit))
-        drawPath(edge, band, alpha = .22f, style = Stroke((thickness + 3.4f) * unit))
-        drawPath(edge, band, alpha = alpha, style = Stroke(thickness * unit))
+        drawPath(edge, Color.Black, alpha = .62f, style = Stroke((thickness + 2.3f) * strokeUnit))
+        drawPath(edge, band, alpha = .22f, style = Stroke((thickness + 3.4f) * strokeUnit))
+        drawPath(edge, band, alpha = alpha, style = Stroke(thickness * strokeUnit))
     }
 
     private fun DrawScope.trace(path: Track, start: Float, span: Float, color: Color, width: Float) {
@@ -328,8 +330,8 @@ internal class TileFocus(
     }
 
     private fun DrawScope.trace(path: Path, color: Color, width: Float) {
-        drawPath(path, color, alpha = .30f, style = Stroke((width + 2.3f) * unit, cap = StrokeCap.Round))
-        drawPath(path, color, style = Stroke(width * unit, cap = StrokeCap.Round))
+        drawPath(path, color, alpha = .30f, style = Stroke((width + 2.3f) * strokeUnit, cap = StrokeCap.Round))
+        drawPath(path, color, style = Stroke(width * strokeUnit, cap = StrokeCap.Round))
     }
 
     private fun DrawScope.sparkle(path: Track, point: Float, color: Color, radius: Float = 1.6f) {
@@ -397,7 +399,7 @@ internal class TileFocus(
             strand.moveTo(3f * unit, y - 7f * unit)
             strand.cubicTo(width * .29f, y + 9f * unit, width * (.45f + .10f * progress),
                 y - (9f + i * 4f) * unit, width - 3f * unit, y - 2f * unit)
-            drawPath(strand, lensBrushes[i], style = Stroke(.9f * unit))
+            drawPath(strand, lensBrushes[i], style = Stroke(.9f * strokeUnit))
         }
         val x = width * (.16f + .62f * progress)
         drawCircle(third.copy(alpha = .25f), 3.2f * unit, Offset(x, height - 6f * unit))

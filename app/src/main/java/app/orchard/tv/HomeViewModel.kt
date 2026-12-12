@@ -75,13 +75,13 @@ sealed interface Overlay {
 }
 
 enum class CcPage {
-    Main, Inputs, InputSettings, Update, Setup, Looks, Quick, IconSize, ShelfSize, PanelOptions;
+    Main, Inputs, InputSettings, Update, Setup, Looks, Quick, IconSize, ShelfSize, PanelOptions, Scenes;
 
     val adjusting get() = this == IconSize || this == ShelfSize
-    val livePreview get() = adjusting || this == Looks
+    val livePreview get() = adjusting || this == Looks || this == Scenes
 }
 
-enum class ControlCenterFocus { Default, Personalize, Inputs, Network, Looks, Quick, IconSize, ShelfSize, Options }
+enum class ControlCenterFocus { Default, Personalize, Inputs, Network, Looks, Quick, IconSize, ShelfSize, Options, Scenes }
 
 enum class WallpaperFocus { Default, HiddenApps, IconSize, ShelfSize }
 
@@ -691,6 +691,20 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refreshNetwork() { network = SystemProbe.network(context) }
+
+    internal fun applySceneBrightness(percent: Int) {
+        if (brightness == null || brightnessBoost == true) return
+        val target = percent.coerceIn(0, 100)
+        if (DeviceProfile.hisenseLcd || xgimiBrightness) {
+            val max = if (DeviceProfile.hisenseLcd) HisenseLcdPanel.MAX else SystemProbe.xgimiBrightnessMax
+            val step = Math.round(target * max / 100f).coerceIn(if (DeviceProfile.hisenseLcd) 0 else 1, max)
+            brightness = step / max.toFloat()
+            brightnessActedAt = SystemClock.elapsedRealtime()
+            brightnessSteps.trySend(step)
+        } else {
+            brightness = Brightness.adjust(context, 0, target)
+        }
+    }
 
     fun adjustBrightness(direction: Int) {
         val current = brightness

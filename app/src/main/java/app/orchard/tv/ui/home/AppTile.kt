@@ -1,5 +1,6 @@
 package app.orchard.tv.ui.home
 
+import app.orchard.tv.settings.SceneProfiles
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
 import android.view.KeyEvent as NativeKeyEvent
@@ -263,6 +264,7 @@ internal fun AppTile(
             label = "jiggle-angle",
         )
     } else null
+    val finish = SceneProfiles.finish
     val focusPhase = if (drawTile && animateFocus && highlighted && !reduced && focusStyle.periodMs > 0 &&
         LocalWindowInfo.current.isWindowFocused) {
         // Only the active tile owns a loop. Let the sliding rail land before the first pass.
@@ -270,7 +272,7 @@ internal fun AppTile(
         rememberInfiniteTransition(label = "focus loop").animateFloat(
             initialValue = 0f, targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                tween(focusStyle.periodMs, easing = LinearEasing), initialStartOffset = StartOffset(settle),
+                tween(focusStyle.periodMs * 100 / finish.speed, easing = LinearEasing), initialStartOffset = StartOffset(settle),
             ),
             label = "perimeter position",
         )
@@ -516,12 +518,12 @@ internal fun AppTile(
                         translationX = push.value.x + pitch.toPx() * shelfScale * travel
                         translationY = push.value.y
                         cameraDistance = 14f * density
-                        alpha = (.86f + .14f * ringIn) * opacity()
+                        alpha = (.86f + .14f * ringIn) * opacity() * finish.glow / 100f
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     }
                     .drawWithCache {
-                        val drawing = focusCache?.get(focusStyle, iconStyle, size, density, accent)
-                            ?: TileFocus(focusStyle, iconStyle, Rect(Offset.Zero, size), density, accent)
+                        val drawing = focusCache?.get(focusStyle, iconStyle, size, density, accent, finish.weight)
+                            ?: TileFocus(focusStyle, iconStyle, Rect(Offset.Zero, size), density, accent, finish.weight)
                         val extra = frameMargin.toPx()
                         val limitFrame = frameMargin < FocusFrameOutset
                         onDrawBehind {

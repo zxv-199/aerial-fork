@@ -56,7 +56,7 @@ class SofaSettingsTest {
     }
 
     @Test fun onlyEditingPagesNeedLiveHome() {
-        assertEquals(setOf(CcPage.IconSize, CcPage.ShelfSize, CcPage.Looks),
+        assertEquals(setOf(CcPage.IconSize, CcPage.ShelfSize, CcPage.Looks, CcPage.Scenes),
             CcPage.entries.filter { it.livePreview }.toSet())
     }
 }
