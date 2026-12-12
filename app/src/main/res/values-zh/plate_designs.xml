@@ -1,5 +1,11 @@
 <resources>
     <integer name="plate_design_columns">4</integer>
+    <string name="plate_frame_prism_loop">幻彩回旋</string>
+    <string name="plate_frame_phoenix_flame">丹凤流焰</string>
+    <string name="plate_frame_whale_tide">鲸跃蓝潮</string>
+    <string name="plate_frame_butterfly_bloom">蝶梦花信</string>
+    <string name="plate_frame_eclipse">日蚀天仪</string>
+    <string name="plate_frame_peacock">孔雀鎏翠</string>
     <string name="plate_frame_palace">鎏金宫翼</string>
     <string name="plate_finish_palace">鎏金黑纹</string>
     <string name="plate_frame_ribbon">翠浪缠金</string>
@@ -61,4 +67,10 @@
     <string name="plate_finish_rose_crepe">玫瑰绉纱</string>
     <string name="plate_frame_jade_bi">云雷玉璧</string>
     <string name="plate_finish_malachite">墨绿孔雀石</string>
+    <string name="plate_finish_prism_glass">幻彩琉璃</string>
+    <string name="plate_finish_ember_gold">赤焰鎏金</string>
+    <string name="plate_finish_abyss_blue">深海凝蓝</string>
+    <string name="plate_finish_petal_silk">蝶影轻纱</string>
+    <string name="plate_finish_eclipse_gold">日蚀曜金</string>
+    <string name="plate_finish_peacock_jade">孔雀碧釉</string>
 </resources>

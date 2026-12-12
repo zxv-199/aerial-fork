@@ -81,7 +81,7 @@
     <string name="wx_snow">Сніг</string>
     <string name="wx_thunder">Гроза</string>
     <string name="wp_daily_latest">Завжди сьогоднішнє</string>
-    <string name="wp_live">Аерозйомка · грає на верхньому ряду головного екрана (у дворядному вигляді — на обох рядах)</string>
+    <string name="wp_live">Аерозйомка · грає на верхньому ряду головного екрана</string>
     <string name="wp_photos_rotate">По черзі</string>
     <string name="wp_daily_note">Фото дня від Bing, щодня нове.</string>
     <string name="wp_photos_rotate_note">Ваші фото по черзі: наступне щодня або так часто, як оберете нижче.</string>
@@ -119,7 +119,6 @@
     <string name="ss_aerial_keeps">fastTv зберігає на телевізорі %2$d останні фільми (до %1$s); шпалери й заставка показують їх по черзі, щодня додається новий. У заставці вправо — новий фільм, вліво — попередній.</string>
     <string name="st_focus_style">Стиль фокуса</string>
     <string name="st_home_layout">Головний екран</string>
-    <string name="st_layout">Розкладка</string>
     <string name="st_clock">Годинник</string>
     <string name="st_clock_left">Угорі ліворуч</string>
     <string name="st_clock_right">Угорі праворуч</string>
@@ -139,13 +138,6 @@
     <string name="st_names_hint">Назви під кожним застосунком або лише під вибраним, як на Apple TV.</string>
     <string name="ss_kind">Вигляд</string>
     <string name="wp_weather_city">Місцезнаходження</string>
-    <string name="st_home_standard">Два ряди</string>
-    <string name="st_home_one_row">Один ряд</string>
-    <string name="st_home_layout_hint">«Один ряд» показує на екрані лише верхній ряд, нижче, щоб було видно більше шпалер, наприклад родинного фото. «Два ряди» показує ще верх другого ряду. Натисніть вниз, щоб побачити решту.</string>
-    <string name="st_plate">Верхній ряд</string>
-    <string name="st_plate_hint">Підкладка з матового скла під верхнім рядом, як на Apple TV, або застосунки просто на шпалерах.</string>
-    <string name="st_plate_glass">Скло</string>
-    <string name="st_plate_none">Немає</string>
     <string name="st_sounds">Звуки</string>
     <string name="st_sounds_hint">Звук під час переміщення фокуса, вибору та натискання «Назад», як на Apple TV.</string>
     <string name="st_sounds_tv_hint">Власні звуки клавіш телевізора, як у його меню. Якщо їх вимкнено в налаштуваннях телевізора, звуку не буде: тоді виберіть fastTv.</string>
@@ -239,7 +231,7 @@
     <string name="st_peek">Другий ряд</string>
     <string name="st_peek_show">Визирає</string>
     <string name="st_peek_hide">Прихований</string>
-    <string name="st_peek_hint">З одним рядом верх другого ряду визирає з-під першого, показуючи, що нижче є ще. «Прихований» ховає його, доки ви не натиснете вниз.</string>
+    <string name="st_peek_hint">Верх другого ряду визирає з-під першого, показуючи, що нижче є ще. «Прихований» ховає його, доки ви не натиснете вниз.</string>
     <string name="menu_boot_on">Відкривати під час увімкнення ТБ</string>
     <string name="menu_boot_off">Не відкривати під час увімкнення ТБ</string>
     <string name="cc_boot">Під час увімкнення ТБ</string>
@@ -260,7 +252,7 @@
     <string name="st_play">Відтворення</string>
     <string name="st_play_still">У спокої</string>
     <string name="st_play_always">Завжди</string>
-    <string name="st_play_hint">У спокої: через 10 секунд на верхньому ряду (у дворядному вигляді — на будь-якому з двох); будь-яка кнопка зупиняє. Завжди: кнопки не зупиняють, тло трохи затемнене; зупиняється, коли ви переходите до застосунків нижче.</string>
+    <string name="st_play_hint">У спокої: через 10 секунд на верхньому ряду; будь-яка кнопка зупиняє. Завжди: кнопки не зупиняють, тло трохи затемнене; зупиняється, коли ви переходите до застосунків нижче.</string>
     <string name="ss_show_time">Час</string>
     <string name="ss_show_time_hint">Час на заставках з аерозйомкою і фото. Час і назва місця час від часу трохи зсуваються, щоб екран не вигорав.</string>
     <string name="ss_show_caption">Місце</string>

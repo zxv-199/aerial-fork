@@ -1,5 +1,11 @@
 <resources>
     <integer name="plate_design_columns">2</integer>
+    <string name="plate_frame_prism_loop">Райдужний вихор</string>
+    <string name="plate_frame_phoenix_flame">Полум’я фенікса</string>
+    <string name="plate_frame_whale_tide">Приплив китів</string>
+    <string name="plate_frame_butterfly_bloom">Танець метеликів</string>
+    <string name="plate_frame_eclipse">Сонячне затемнення</string>
+    <string name="plate_frame_peacock">Золотий павич</string>
     <string name="plate_frame_palace">Палацові крила</string>
     <string name="plate_finish_palace">Золотий мармур</string>
     <string name="plate_frame_ribbon">Нефритові стрічки</string>
@@ -61,4 +67,10 @@
     <string name="plate_finish_rose_crepe">Рожевий креп</string>
     <string name="plate_frame_jade_bi">Нефритовий диск</string>
     <string name="plate_finish_malachite">Смугастий малахіт</string>
+    <string name="plate_finish_prism_glass">Скло-призма</string>
+    <string name="plate_finish_ember_gold">Вогняне золото</string>
+    <string name="plate_finish_abyss_blue">Глибина океану</string>
+    <string name="plate_finish_petal_silk">Шовк пелюсток</string>
+    <string name="plate_finish_eclipse_gold">Чорне золото</string>
+    <string name="plate_finish_peacock_jade">Павичевий нефрит</string>
 </resources>

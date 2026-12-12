@@ -532,10 +532,7 @@ class Personalize(
 
         col.add(section(R.string.st_home_layout), top = 6f)
         group {
-            choices(R.string.st_layout, string(R.string.st_home_layout_hint), listOf(true to R.string.st_home_one_row, false to R.string.st_home_standard),
-                LiteSettings.oneRowHome) { LiteSettings.chooseOneRowHome(it); onLayout() }
-            // Two rows show the second row whole; only one row has a peek to hide.
-            if (LiteSettings.oneRowHome) choices(R.string.st_peek, string(R.string.st_peek_hint), listOf(true to R.string.st_peek_show, false to R.string.st_peek_hide),
+            choices(R.string.st_peek, string(R.string.st_peek_hint), listOf(true to R.string.st_peek_show, false to R.string.st_peek_hide),
                 LiteSettings.peekNextRow) { LiteSettings.choosePeekNextRow(it); onLayout() }
             choices(R.string.st_columns, string(R.string.st_columns_hint), LiteSettings.HOME_COLUMNS.map { it to it.toString() },
                 LiteSettings.homeColumns) { LiteSettings.chooseHomeColumns(it); onLayout() }

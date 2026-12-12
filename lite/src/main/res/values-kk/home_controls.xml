@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cc_muted">Дыбыс өшірулі</string>
+    <string name="st_plate">Бірінші қатардың сөресі</string>
+    <string name="st_plate_hint">Қолданбалардың бірінші қатарының артында шыны сөрені көрсету.</string>
+    <string name="st_plate_glass">Шыны</string>
+    <string name="st_plate_none">Жоқ</string>
+    <string name="st_focus_high">Жоғары контраст</string>
+    <string name="st_focus_standard">Стандартты</string>
+    <string name="st_focus_high_hint">Таңдалған қолданбаның айналасындағы ақ жақтау, бөлменің арғы шетінен де жақсы көрінеді.</string>
+    <string name="st_focus_standard_hint">Apple TV-дің бастапқы күйіндей: таңдалған қолданба тек көтеріледі.</string>
+</resources>

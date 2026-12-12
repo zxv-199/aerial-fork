@@ -13,6 +13,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import androidx.compose.ui.geometry.Rect
@@ -72,6 +73,9 @@ internal fun paintPlateFill(
     canvas.drawRect(surface, paint)
 
     when (material) {
+        PlateMaterial.PrismGlass, PlateMaterial.EmberGold, PlateMaterial.AbyssBlue,
+        PlateMaterial.PetalSilk, PlateMaterial.EclipseGold, PlateMaterial.PeacockJade ->
+            drawGlassLight(canvas, body, material, paint)
         PlateMaterial.WaterRipple -> drawRippleHighlights(canvas, body, paint)
         PlateMaterial.IridescentFilm -> {
             val colorsAtEdge = intArrayOf(0x66AA87F9, 0x00AA87F9, 0x297DF3EB, 0x00A0D2EF, 0x70FFD0AA)
@@ -87,6 +91,54 @@ internal fun paintPlateFill(
 
     canvas.restoreToCount(layer)
     texture?.recycle()
+}
+
+/** Reflections are baked inside the same material mask, so light still follows a different rim. */
+private fun drawGlassLight(canvas: Canvas, body: RectF, material: PlateMaterial, paint: Paint) {
+    // Normalized ellipses let the reflections extend softly beyond the nominal plate body.
+    val layer = canvas.save()
+    canvas.translate(body.left, body.top)
+    canvas.scale(body.width(), body.height())
+    fun light(x: Float, y: Float, rx: Float, ry: Float, argb: Int) {
+        val checkpoint = canvas.save()
+        canvas.translate(x, y)
+        canvas.scale(rx, ry)
+        paint.shader = RadialGradient(0f, 0f, 1f, argb, argb and 0xFFFFFF, Shader.TileMode.CLAMP)
+        canvas.drawRect(-1f, -1f, 1f, 1f, paint)
+        canvas.restoreToCount(checkpoint)
+    }
+    when (material) {
+        PlateMaterial.PrismGlass -> {
+            light(.08f, .08f, .42f, .84f, 0x8400DCFF.toInt())
+            light(.51f, 1.07f, .43f, .40f, 0x88856BFF.toInt())
+            light(.96f, .52f, .33f, .84f, 0x77FF39B4)
+        }
+        PlateMaterial.EmberGold -> {
+            light(.5f, 1.15f, .55f, .62f, 0xB8FF6E19.toInt())
+            light(.12f, 0f, .31f, .43f, 0x97FFBE5B.toInt())
+            light(.88f, 0f, .31f, .43f, 0x97FFBE5B.toInt())
+        }
+        PlateMaterial.AbyssBlue -> {
+            light(.42f, -.08f, .70f, .62f, 0x832DB6FF.toInt())
+            light(.67f, 1.09f, .53f, .38f, 0x9D1EFFF3.toInt())
+        }
+        PlateMaterial.PetalSilk -> {
+            light(.15f, .88f, .45f, .88f, 0x88C771FF.toInt())
+            light(.50f, -.14f, .43f, .52f, 0x86FFE3DA.toInt())
+            light(.87f, .72f, .38f, .92f, 0x81FF60B1.toInt())
+        }
+        PlateMaterial.EclipseGold -> {
+            light(.50f, -.1f, .36f, .76f, 0xAAFFAB42.toInt())
+            light(.50f, .99f, .46f, .22f, 0x66FAC074)
+        }
+        PlateMaterial.PeacockJade -> {
+            light(.13f, .40f, .33f, .72f, 0x790190FC)
+            light(.50f, 1.05f, .46f, .65f, 0xA109E198.toInt())
+            light(.87f, .40f, .33f, .72f, 0x790190FC)
+        }
+        else -> Unit
+    }
+    canvas.restoreToCount(layer)
 }
 
 private fun PlateSample.wallpaperRect(body: RectF): RectF {

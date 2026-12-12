@@ -81,7 +81,7 @@
     <string name="wx_snow">Қар</string>
     <string name="wx_thunder">Нөсер</string>
     <string name="wp_daily_latest">Әрқашан бүгінгісі</string>
-    <string name="wp_live">Аэрожиын · басты экранның жоғарғы қатарында ойнайды (екі қатарлы көріністе — екі қатарда да)</string>
+    <string name="wp_live">Аэрожиын · басты экранның жоғарғы қатарында ойнайды</string>
     <string name="wp_photos_rotate">Кезекпен</string>
     <string name="wp_daily_note">Bing күн суреті, күн сайын жаңасына ауысады.</string>
     <string name="wp_photos_rotate_note">Фотоларыңыз кезекпен: келесісі күн сайын немесе төменде таңдағаныңыздай жиі.</string>
@@ -119,7 +119,6 @@
     <string name="ss_aerial_keeps">fastTv теледидарда соңғы %2$d фильмді сақтайды (ең көбі %1$s); тұсқағаз бен скринсейвер оларды кезекпен ойнатады, күн сайын жаңасы қосылады. Скринсейверде оңға — жаңа фильм, солға — алдыңғысы.</string>
     <string name="st_focus_style">Фокус стилі</string>
     <string name="st_home_layout">Басты экран</string>
-    <string name="st_layout">Орналасу</string>
     <string name="st_clock">Сағат</string>
     <string name="st_clock_left">Жоғарғы сол жақ</string>
     <string name="st_clock_right">Жоғарғы оң жақ</string>
@@ -139,13 +138,6 @@
     <string name="st_names_hint">Атаулар әр қолданбаның астында немесе тек таңдалғанның астында, Apple TV сияқты.</string>
     <string name="ss_kind">Түрі</string>
     <string name="wp_weather_city">Орналасқан жер</string>
-    <string name="st_home_standard">Екі қатар</string>
-    <string name="st_home_one_row">Бір қатар</string>
-    <string name="st_home_layout_hint">«Бір қатар» экранда тек жоғарғы қатарды төменірек көрсетеді, сонда түсқағаздың, мысалы отбасылық фотоның, көбірек бөлігі көрінеді. «Екі қатар» екінші қатардың жоғарғы жағын да көрсетеді. Қалғанын көру үшін төмен басыңыз.</string>
-    <string name="st_plate">Жоғарғы қатар</string>
-    <string name="st_plate_hint">Жоғарғы қатардың астындағы күңгірт шыны тақта, Apple TV сияқты, немесе қолданбалар тікелей түсқағазда.</string>
-    <string name="st_plate_glass">Шыны</string>
-    <string name="st_plate_none">Жоқ</string>
     <string name="st_sounds">Дыбыстар</string>
     <string name="st_sounds_hint">Фокус жылжығанда, таңдағанда және «Артқа» басқанда дыбыс шығады, Apple TV сияқты.</string>
     <string name="st_sounds_tv_hint">Теледидардың өз түйме дыбыстары, мәзірлеріндегідей. Теледидар параметрлерінде өшірулі болса, дыбыс болмайды: онда fastTv таңдаңыз.</string>
@@ -239,7 +231,7 @@
     <string name="st_peek">Екінші қатар</string>
     <string name="st_peek_show">Көрінеді</string>
     <string name="st_peek_hide">Жасырын</string>
-    <string name="st_peek_hint">Бір қатар болғанда екінші қатардың жоғарғы жиегі біріншінің астынан көрініп, төменде тағы бар екенін білдіреді. «Жасырын» төмен басқанша оны көрсетпейді.</string>
+    <string name="st_peek_hint">Екінші қатардың жоғарғы жиегі біріншінің астынан көрініп, төменде тағы бар екенін білдіреді. «Жасырын» төмен басқанша оны көрсетпейді.</string>
     <string name="menu_boot_on">Теледидар қосылғанда ашу</string>
     <string name="menu_boot_off">Теледидар қосылғанда ашпау</string>
     <string name="cc_boot">Теледидар қосылғанда</string>
@@ -260,7 +252,7 @@
     <string name="st_play">Ойнату</string>
     <string name="st_play_still">Тыныштықта</string>
     <string name="st_play_always">Әрдайым</string>
-    <string name="st_play_hint">Тыныштықта: жоғарғы қатарда (екі қатарлы көріністе — екеуінің кез келгенінде) 10 секундтан кейін; кез келген түйме тоқтатады. Әрдайым: түймелер тоқтатпайды, фон сәл күңгірттенеді; төмендегі қолданбаларға өткенде тоқтайды.</string>
+    <string name="st_play_hint">Тыныштықта: жоғарғы қатарда 10 секундтан кейін; кез келген түйме тоқтатады. Әрдайым: түймелер тоқтатпайды, фон сәл күңгірттенеді; төмендегі қолданбаларға өткенде тоқтайды.</string>
     <string name="ss_show_time">Уақыт</string>
     <string name="ss_show_time_hint">Аэрожиын және фото экран қорғауыштарындағы уақыт. Экран күйіп қалмас үшін уақыт пен орын атауы анда-санда сәл жылжиды.</string>
     <string name="ss_show_caption">Орын</string>

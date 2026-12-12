@@ -1,5 +1,11 @@
 <resources>
     <integer name="plate_design_columns">2</integer>
+    <string name="plate_frame_prism_loop">Iridescent Swirl</string>
+    <string name="plate_frame_phoenix_flame">Phoenix Flame</string>
+    <string name="plate_frame_whale_tide">Whale Tide</string>
+    <string name="plate_frame_butterfly_bloom">Butterfly Bloom</string>
+    <string name="plate_frame_eclipse">Solar Eclipse</string>
+    <string name="plate_frame_peacock">Gilded Peacock</string>
     <string name="plate_frame_palace">Gilded Palace</string>
     <string name="plate_finish_palace">Gilded Marble</string>
     <string name="plate_frame_ribbon">Jade Ribbons</string>
@@ -61,4 +67,10 @@
     <string name="plate_finish_rose_crepe">Rose Crêpe</string>
     <string name="plate_frame_jade_bi">Jade Medallion</string>
     <string name="plate_finish_malachite">Banded Malachite</string>
+    <string name="plate_finish_prism_glass">Prism Glass</string>
+    <string name="plate_finish_ember_gold">Ember Gold</string>
+    <string name="plate_finish_abyss_blue">Deep Ocean</string>
+    <string name="plate_finish_petal_silk">Petal Silk</string>
+    <string name="plate_finish_eclipse_gold">Eclipse Gold</string>
+    <string name="plate_finish_peacock_jade">Peacock Jade</string>
 </resources>

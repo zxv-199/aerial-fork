@@ -6,6 +6,30 @@ import app.orchard.tv.R
 enum class PlateOutline(
     val id: Int, val label: Int, val matchingMaterial: PlateMaterial, val artwork: PlateArtwork?,
 ) {
+    PrismLoop(
+        140, R.string.plate_frame_prism_loop, PlateMaterial.PrismGlass,
+        PlateArtwork.colorfulFrame(R.drawable.plate_frame_prism_loop, 358, 345, 87, 272),
+    ),
+    PhoenixFlame(
+        141, R.string.plate_frame_phoenix_flame, PlateMaterial.EmberGold,
+        PlateArtwork.colorfulFrame(R.drawable.plate_frame_phoenix_flame, 557, 191, 242, 422),
+    ),
+    WhaleTide(
+        142, R.string.plate_frame_whale_tide, PlateMaterial.AbyssBlue,
+        PlateArtwork.colorfulFrame(R.drawable.plate_frame_whale_tide, 529, 264, 236, 401),
+    ),
+    ButterflyBloom(
+        143, R.string.plate_frame_butterfly_bloom, PlateMaterial.PetalSilk,
+        PlateArtwork.colorfulFrame(R.drawable.plate_frame_butterfly_bloom, 542, 311, 210, 403),
+    ),
+    Eclipse(
+        144, R.string.plate_frame_eclipse, PlateMaterial.EclipseGold,
+        PlateArtwork.colorfulFrame(R.drawable.plate_frame_eclipse, 686, 224, 266, 463),
+    ),
+    Peacock(
+        145, R.string.plate_frame_peacock, PlateMaterial.PeacockJade,
+        PlateArtwork.colorfulFrame(R.drawable.plate_frame_peacock, 545, 282, 178, 356),
+    ),
     NeonPrism(
         100, R.string.plate_frame_neon_prism, PlateMaterial.ClearGlass,
         PlateArtwork(R.drawable.plate_frame_neon_prism, .123f, .205f, .876f, .885f, compactRim = true),
@@ -85,14 +109,28 @@ enum class PlateOutline(
     }
 }
 
-/** The frame bitmap and its central opening, in fractional image coordinates. */
+/**
+ * The frame bitmap and its central opening, in fractional image coordinates.
+ * A positive [frameAspect] preserves the proportions of the decorative ends.
+ */
 data class PlateArtwork(
     val drawable: Int, val left: Float, val top: Float, val right: Float, val bottom: Float,
     val compactRim: Boolean = false,
+    val frameAspect: Float = 0f,
 ) {
     companion object {
         /** All engraved frames share the same 1000 × 144 design grid and icon-safe opening. */
         fun ornament(drawable: Int) = PlateArtwork(drawable, .110f, .125f, .890f, .875f, compactRim = true)
+
+        /** Each colorful frame band is 2172 px wide, with a centered opening. */
+        fun colorfulFrame(drawable: Int, bandHeight: Int, insetX: Int, top: Int, bottom: Int): PlateArtwork {
+            val width = 2172f
+            return PlateArtwork(
+                drawable, insetX / width, top.toFloat() / bandHeight,
+                (width - insetX) / width, bottom.toFloat() / bandHeight,
+                frameAspect = width / bandHeight,
+            )
+        }
     }
 }
 
@@ -100,6 +138,36 @@ enum class PlateMaterial(
     val id: Int, val label: Int, val texture: Int?, val colors: List<Color>, val opacity: Int = 255,
     val frost: Float = 0f, val horizontalGradient: Boolean = false,
 ) {
+    PrismGlass(
+        140, R.string.plate_finish_prism_glass, null,
+        listOf(Color(0xAE104668), Color(0xBF201951), Color(0xA856174F)),
+        horizontalGradient = true,
+    ),
+    EmberGold(
+        141, R.string.plate_finish_ember_gold, null,
+        listOf(Color(0xBC711811), Color(0xCF331525), Color(0xC429111D), Color(0xBC781D0C)),
+        horizontalGradient = true,
+    ),
+    AbyssBlue(
+        142, R.string.plate_finish_abyss_blue, null,
+        listOf(Color(0xA50A5374), Color(0xBE082746), Color(0xC20B2351), Color(0xA108577A)),
+        horizontalGradient = true,
+    ),
+    PetalSilk(
+        143, R.string.plate_finish_petal_silk, null,
+        listOf(Color(0xA54D2459), Color(0xAD382049), Color(0xA450214D), Color(0xA9562A5C)),
+        horizontalGradient = true,
+    ),
+    EclipseGold(
+        144, R.string.plate_finish_eclipse_gold, null,
+        listOf(Color(0xC638231A), Color(0xE010111C), Color(0xD91C1418), Color(0xC538241E)),
+        horizontalGradient = true,
+    ),
+    PeacockJade(
+        145, R.string.plate_finish_peacock_jade, null,
+        listOf(Color(0xB0064349), Color(0xBA05352F), Color(0xC00A243A), Color(0xAD074746)),
+        horizontalGradient = true,
+    ),
     ClearGlass(
         88, R.string.plate_finish_clear_glass, null,
         listOf(Color(0x36D9EDFA), Color(0x0EBCD7E7), Color(0x36172230), Color(0x50A0B7CB)),

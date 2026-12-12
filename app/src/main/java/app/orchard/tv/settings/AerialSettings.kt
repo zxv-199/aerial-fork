@@ -96,12 +96,6 @@ object AerialSettings {
     var bootApp by mutableStateOf<String?>(null); private set
 
     /**
-     * Only the top row on Home, low on the screen, so the wallpaper (a family photo) shows above it,
-     * as tvOS does under a full-screen top shelf. The rest of the grid is one press down.
-     */
-    var oneRowHome by mutableStateOf(true); private set
-
-    /**
      * Apps a row on Home: [HOME_COLUMNS], five by default as Aerial always had, six as tvOS 26 lays
      * them out, four for bigger tiles from the sofa. Folders follow it.
      */
@@ -112,9 +106,9 @@ object AerialSettings {
 
     const val DEFAULT_SCALE_PERCENT = 100
     const val APP_ICON_SIZE_MIN = 60
-    const val APP_ICON_SIZE_MAX = 108
+    const val APP_ICON_SIZE_MAX = 150
     const val SHELF_SIZE_MIN = 70
-    const val SHELF_SIZE_MAX = 104
+    const val SHELF_SIZE_MAX = 150
     private var chosenIconSize by mutableIntStateOf(DEFAULT_SCALE_PERCENT)
     val iconSizePercent: Int get() = if (Restricted.active) DEFAULT_SCALE_PERCENT else chosenIconSize
     private var chosenShelfSize by mutableIntStateOf(DEFAULT_SCALE_PERCENT)
@@ -127,7 +121,7 @@ object AerialSettings {
      */
     var previewApps by mutableIntStateOf(0)
 
-    /** In one-row mode, the top of the second row peeking under the first; off hides it until you go down. */
+    /** Preview the top of the next row until the user moves down. */
     var peekNextRow by mutableStateOf(true); private set
 
     /** Interface sounds (system/Sounds), as tvOS plays them on every press. */
@@ -143,25 +137,6 @@ object AerialSettings {
      * Unlocking asks for the parental PIN when one is set.
      */
     var homeLocked by mutableStateOf(false); private set
-
-    /** The Liquid Glass plate under the top row; some prefer the apps straight on the wallpaper (#151). */
-    var homePlate by mutableStateOf(true); private set
-
-    /**
-     * The plate narrowed to the row's middle, the first and last columns standing on the wallpaper
-     * (the owner, 2026-12-02: as an iOS Home Screen, a shorter centred bar).
-     */
-    var plateNarrow by mutableStateOf(false); private set
-
-    /**
-     * The centred plate kept wider than [plateNarrow]: half a column off each end instead of a
-     * whole one, so the bar and the apps on it both stand larger (the owner, 2026-12-02: "one more
-     * scheme, the centred bar and the apps a bit bigger").
-     */
-    var plateWide by mutableStateOf(false); private set
-
-    /** Additional top-row arrangements: docked left/right, enlarged cinema and staggered stage. */
-    var plateArrangement by mutableIntStateOf(PLATE_GLASS); private set
 
     var plateStyle by mutableStateOf(PlateMaterial.ClearGlass); private set
 
@@ -223,25 +198,6 @@ object AerialSettings {
     const val RING_BLACK = 8
 
     val ringStyles = RING_ICE..RING_BLACK
-
-    /** Glass across the row, a narrower bar centred on it, a wider one centred, or none (the "First row plate" row). */
-    const val PLATE_GLASS = 0
-    const val PLATE_NARROW = 1
-    const val PLATE_NONE = 2
-    const val PLATE_WIDE = 3
-    const val PLATE_LEFT = 4
-    const val PLATE_RIGHT = 5
-    const val PLATE_CINEMA = 6
-    const val PLATE_CASCADE = 7
-
-    val plateMode: Int
-        get() = when {
-            !homePlate -> PLATE_NONE
-            plateArrangement in PLATE_LEFT..PLATE_CASCADE -> plateArrangement
-            plateNarrow -> PLATE_NARROW
-            plateWide -> PLATE_WIDE
-            else -> PLATE_GLASS
-        }
 
     /**
      * The grid's background: the whole screen frosted, as on tvOS (false), or the wallpaper left
@@ -458,7 +414,6 @@ object AerialSettings {
         pinHash = prefs.getString("pin_hash", null)
         pinSet = pinHash != null
         pinArrows = prefs.getBoolean("pin_arrows", false)
-        oneRowHome = prefs.getBoolean("one_row_home", true)
         peekNextRow = prefs.getBoolean("peek_next_row", true)
         chosenColumns = prefs.getInt("home_columns", DEFAULT_HOME_COLUMNS).takeIf { it in HOME_COLUMNS } ?: DEFAULT_HOME_COLUMNS
         chosenIconSize = prefs.getInt("home_icon_size", DEFAULT_SCALE_PERCENT)
@@ -475,11 +430,6 @@ object AerialSettings {
         clockHours = ClockHours.of(prefs.getString("clock_hours", null))
         homeLocked = prefs.getBoolean("home_locked", false)
         photoMinutes = prefs.getInt("photo_minutes", DAY_MINUTES).takeIf { it in PHOTO_MINUTES } ?: DAY_MINUTES
-        homePlate = prefs.getBoolean("home_plate", true)
-        plateNarrow = prefs.getBoolean("plate_narrow", false)
-        plateWide = prefs.getBoolean("plate_wide", false)
-        plateArrangement = prefs.getInt("plate_arrangement", PLATE_GLASS)
-            .takeIf { it in PLATE_LEFT..PLATE_CASCADE } ?: PLATE_GLASS
         val savedOutline = prefs.getInt("plate_border", PlateOutline.CrystalWings.id)
         val savedMaterial = prefs.getInt("plate_style", -1)
         plateBorder = PlateOutline.fromId(savedOutline) ?: PlateOutline.CrystalWings
@@ -578,11 +528,6 @@ object AerialSettings {
     private fun hash(pin: String): String =
         MessageDigest.getInstance("SHA-256").digest("aerial:$pin".toByteArray()).joinToString("") { "%02x".format(it) }
 
-    fun chooseOneRowHome(on: Boolean) {
-        oneRowHome = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("one_row_home", on) }
-    }
-
     fun chooseHomeColumns(columns: Int) {
         if (columns !in HOME_COLUMNS) return
         chosenColumns = columns
@@ -611,24 +556,6 @@ object AerialSettings {
     fun chooseUiSounds(kind: UiSounds) {
         uiSounds = kind
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("ui_sounds_kind", kind.key) }
-    }
-
-    fun chooseHomePlate(on: Boolean) {
-        homePlate = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("home_plate", on) }
-    }
-
-    /** The "First row plate" row: a narrower bar centred on the row, a wider one, or none. */
-    fun choosePlateMode(mode: Int) {
-        chooseHomePlate(mode != PLATE_NONE)
-        plateNarrow = mode == PLATE_NARROW
-        plateWide = mode == PLATE_WIDE
-        plateArrangement = mode.takeIf { it in PLATE_LEFT..PLATE_CASCADE } ?: PLATE_GLASS
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
-            putBoolean("plate_narrow", plateNarrow)
-            putBoolean("plate_wide", plateWide)
-            putInt("plate_arrangement", plateArrangement)
-        }
     }
 
     fun choosePlateStyle(style: PlateMaterial) {

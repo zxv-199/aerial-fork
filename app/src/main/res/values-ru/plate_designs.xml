@@ -1,5 +1,11 @@
 <resources>
     <integer name="plate_design_columns">2</integer>
+    <string name="plate_frame_prism_loop">Радужный вихрь</string>
+    <string name="plate_frame_phoenix_flame">Пламя феникса</string>
+    <string name="plate_frame_whale_tide">Прилив китов</string>
+    <string name="plate_frame_butterfly_bloom">Танец бабочек</string>
+    <string name="plate_frame_eclipse">Солнечное затмение</string>
+    <string name="plate_frame_peacock">Золотой павлин</string>
     <string name="plate_frame_palace">Дворцовые крылья</string>
     <string name="plate_finish_palace">Золотой мрамор</string>
     <string name="plate_frame_ribbon">Нефритовые ленты</string>
@@ -61,4 +67,10 @@
     <string name="plate_finish_rose_crepe">Розовый креп</string>
     <string name="plate_frame_jade_bi">Нефритовый диск</string>
     <string name="plate_finish_malachite">Полосчатый малахит</string>
+    <string name="plate_finish_prism_glass">Стекло-призма</string>
+    <string name="plate_finish_ember_gold">Огненное золото</string>
+    <string name="plate_finish_abyss_blue">Глубина океана</string>
+    <string name="plate_finish_petal_silk">Шёлк лепестков</string>
+    <string name="plate_finish_eclipse_gold">Чёрное золото</string>
+    <string name="plate_finish_peacock_jade">Павлиний нефрит</string>
 </resources>

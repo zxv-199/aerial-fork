@@ -1,0 +1,112 @@
+package app.orchard.tv.ui.home
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.RectF
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.asAndroidBitmap
+import app.orchard.tv.settings.PlateMaterial
+import app.orchard.tv.settings.PlateOutline
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ColorfulOutlineTest {
+    private val designs = PlateOutline.entries.filter { it.id in 140..145 }
+
+    @Test fun pairedGlassFinishesAlsoFitLegacyFrames() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        val legacy = requireNotNull(PlateOutline.Iris.artwork)
+        val midpoints = mutableSetOf<Int>()
+        for (outline in designs) {
+            val glass = outline.matchingMaterial
+            assertEquals(outline.id, glass.id)
+            assertEquals(glass, PlateMaterial.fromId(glass.id))
+            val raster = bakePlateArtwork(resources, legacy, glass, Rect(0f, 0f, 600f, 108f),
+                PlateClearance(12f, 8f), 42f, 7f, 8f, null).asAndroidBitmap()
+            val center = raster.getPixel(raster.width / 2, raster.height / 2)
+            assertTrue(Color.alpha(center) in 1..254)
+            assertTrue(midpoints.add(center))
+            assertEquals(0, Color.alpha(raster.getPixel(0, 0)))
+            raster.recycle()
+        }
+    }
+
+    @Test fun decorativeBandsScaleWithTheWidthOfTheOpening() {
+        assertEquals((140..145).toList(), designs.map { it.id }.sorted())
+        for (outline in designs) {
+            val art = requireNotNull(outline.artwork)
+            val gap = PlateClearance(-4f, -2f)
+            for (width in listOf(350f, 900f, 1800f)) {
+                val (side, top, bottom) = art.frameOutsets(width, gap)
+                val outer = width + 2f * side
+                assertTrue(art.frameAspect > 0f && side > 0f && top > 0f && bottom > 0f)
+                assertEquals(width - 2f * gap.horizontal, outer * (art.right - art.left), .001f)
+                assertEquals(top + gap.vertical, outer * art.top / art.frameAspect, .001f)
+                assertEquals(bottom + gap.vertical, outer * (1f - art.bottom) / art.frameAspect, .001f)
+            }
+        }
+    }
+
+    @Test fun outlinesKeepTheIconRowClearAndAllowMaterialChanges() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        for (outline in designs) {
+            val artwork = requireNotNull(outline.artwork)
+            for ((width, height) in listOf(350f to 80f, 900f to 108.25f, 900f to 230f)) {
+                val shelf = Rect(0f, 0f, width, height)
+                val clearance = if (width == 350f) PlateClearance(-4f, -2f) else PlateClearance(1.32f, 6f)
+                val (side, top, bottom) = artwork.frameOutsets(width, clearance)
+                for (material in listOf(PlateMaterial.ClearGlass, PlateMaterial.Lagoon, outline.matchingMaterial)) {
+                    val frame = bakePlateArtwork(resources, artwork, material, shelf, clearance,
+                        side, top, bottom, null).asAndroidBitmap()
+                    assertEquals("${outline.name} corner", 0, Color.alpha(frame.getPixel(0, 0)))
+                    assertEquals("${outline.name} corner", 0, Color.alpha(frame.getPixel(frame.width - 1, 0)))
+
+                    // Compare the protected focus strip with an unobstructed material sample.
+                    val expected = Bitmap.createBitmap(frame.width, frame.height, Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(expected)
+                    val surface = RectF(0f, 0f, frame.width.toFloat(), frame.height.toFloat())
+                    canvas.drawColor(Color.WHITE)
+                    paintPlateFill(canvas, resources, surface,
+                        RectF(side, top, side + width, top + shelf.height), material, null)
+                    for (y in (top + clearance.vertical + 4).toInt()..(top + shelf.height - clearance.vertical - 4).toInt() step 5) {
+                        for (x in (side + clearance.horizontal + 4).toInt()..(side + width - clearance.horizontal - 4).toInt() step 5) {
+                            assertEquals("${outline.name}, $material at ($x,$y)", expected.getPixel(x, y), frame.getPixel(x, y))
+                        }
+                    }
+                    val middleAlpha = Color.alpha(frame.getPixel(frame.width / 2, (top + shelf.height / 2).toInt()))
+                    if (material == PlateMaterial.Lagoon) assertEquals(255, middleAlpha)
+                    else assertTrue(middleAlpha in 1..254)
+
+                    // The transparent material alone cannot account for opaque detail on either end.
+                    if (material == PlateMaterial.ClearGlass) {
+                        val edgeWidth = (side + clearance.horizontal).toInt()
+                        val pixels = IntArray(edgeWidth * frame.height)
+                        for (x in listOf(0, frame.width - edgeWidth)) {
+                            frame.getPixels(pixels, 0, edgeWidth, x, 0, edgeWidth, frame.height)
+                            assertTrue("${outline.name} missing rim at $x", pixels.count { Color.alpha(it) > 160 } > 20)
+                        }
+                    }
+                    val preview = System.getenv("FASTTV_PLATE_PREVIEWS")
+                    if (preview != null && height == 108.25f && material == outline.matchingMaterial) {
+                        File(preview, "${outline.name}.png").outputStream().use {
+                            frame.compress(Bitmap.CompressFormat.PNG, 100, it)
+                        }
+                    }
+                    expected.recycle()
+                    frame.recycle()
+                }
+            }
+        }
+    }
+}

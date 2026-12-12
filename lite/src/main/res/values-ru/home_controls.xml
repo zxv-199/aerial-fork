@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cc_muted">Звук выключен</string>
+    <string name="st_plate">Полка первого ряда</string>
+    <string name="st_plate_hint">Показывать стеклянную полку за первым рядом приложений.</string>
+    <string name="st_plate_glass">Стекло</string>
+    <string name="st_plate_none">Нет</string>
+    <string name="st_focus_high">Высокий контраст</string>
+    <string name="st_focus_standard">Стандартный</string>
+    <string name="st_focus_high_hint">Белая рамка вокруг выбранного приложения, хорошо заметная с другого конца комнаты.</string>
+    <string name="st_focus_standard_hint">Как на Apple TV из коробки: выбранное приложение лишь приподнимается.</string>
+</resources>

@@ -32,8 +32,8 @@ import kotlinx.coroutines.launch
  *   ... --ei kids_used_minutes 55   (count that many minutes as watched today, for trying the
  *                                   limits and their warnings without waiting)
  *   ... --ei kids_continuous_minutes 28  (that many minutes watched since the last break)
- *   ... --ez large_clock true --ez clock_right false --ez one_row_home true
- *       --ez peek_next_row false --ez home_plate true --ez show_all_names false --ei home_columns 6
+ *   ... --ez large_clock true --ez clock_right false
+ *       --ez peek_next_row false --ez show_all_names false --ei home_columns 6
  *                                   (Home's layout, as in Personalize; for screenshots of each)
  *   ... --ez screensaver_clock false --ez screensaver_caption false
  *                                   (the time and the place name over the aerial and photo
@@ -129,9 +129,7 @@ class ConfigReceiver : BroadcastReceiver() {
         val layout = mapOf<String, (Boolean) -> Unit>(
             "large_clock" to AerialSettings::chooseLargeClock,
             "clock_right" to AerialSettings::chooseClockRight,
-            "one_row_home" to AerialSettings::chooseOneRowHome,
             "peek_next_row" to AerialSettings::choosePeekNextRow,
-            "home_plate" to AerialSettings::chooseHomePlate,
             "show_all_names" to AerialSettings::chooseShowAllNames,
             "screensaver_clock" to AerialSettings::chooseScreensaverClock,
             "screensaver_caption" to AerialSettings::chooseScreensaverCaption,

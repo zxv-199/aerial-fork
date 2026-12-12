@@ -644,41 +644,12 @@ fun WallpaperSheet(
                 GroupTitle(R.string.st_group_plate)
                 Group { note ->
                     Choices(
-                        R.string.st_plate, stringResource(R.string.st_plate_hint), note,
-                        listOf(
-                            AerialSettings.PLATE_NARROW to R.string.st_plate_narrow,
-                            AerialSettings.PLATE_WIDE to R.string.st_plate_wide,
-                            AerialSettings.PLATE_GLASS to R.string.st_plate_full,
-                            AerialSettings.PLATE_LEFT to R.string.st_plate_left,
-                            AerialSettings.PLATE_RIGHT to R.string.st_plate_right,
-                            AerialSettings.PLATE_CINEMA to R.string.st_plate_cinema,
-                            AerialSettings.PLATE_CASCADE to R.string.st_plate_cascade,
-                            AerialSettings.PLATE_NONE to R.string.st_plate_none,
-                        ),
-                        AerialSettings.plateMode, AerialSettings::choosePlateMode, first = true,
-                        perLine = 4,
-                        hintOf = {
-                            stringResource(
-                                when (it) {
-                                    AerialSettings.PLATE_NARROW -> R.string.st_plate_narrow_hint
-                                    AerialSettings.PLATE_WIDE -> R.string.st_plate_wide_hint
-                                    AerialSettings.PLATE_LEFT -> R.string.st_plate_left_hint
-                                    AerialSettings.PLATE_RIGHT -> R.string.st_plate_right_hint
-                                    AerialSettings.PLATE_CINEMA -> R.string.st_plate_cinema_hint
-                                    AerialSettings.PLATE_CASCADE -> R.string.st_plate_cascade_hint
-                                    AerialSettings.PLATE_NONE -> R.string.st_plate_none_hint
-                                    else -> R.string.st_plate_full_hint
-                                },
-                            )
-                        },
-                    )
-                    if (AerialSettings.homePlate) Choices(
                         R.string.st_plate_border, stringResource(R.string.st_plate_border_hint), note,
                         remember { PlateOutline.entries.map { it to it.label } },
-                        AerialSettings.plateBorder, AerialSettings::choosePlateBorder,
+                        AerialSettings.plateBorder, AerialSettings::choosePlateBorder, first = true,
                         compact = true, perLine = integerResource(R.integer.plate_design_columns),
                     )
-                    if (AerialSettings.homePlate) Choices(
+                    Choices(
                         R.string.st_plate_effect, stringResource(R.string.st_plate_effect_hint), note,
                         remember { PlateMaterial.entries.map { it to it.label } },
                         AerialSettings.plateStyle, AerialSettings::choosePlateStyle,
@@ -717,15 +688,9 @@ fun WallpaperSheet(
                 // What is on Home and where; then the clock; then how the remote feels.
                 Group { note ->
                     Choices(
-                        R.string.st_layout, stringResource(R.string.st_home_layout_hint), note,
-                        listOf(true to R.string.st_home_one_row, false to R.string.st_home_standard),
-                        AerialSettings.oneRowHome, AerialSettings::chooseOneRowHome, first = true, focusRequester = pageFirst,
-                    )
-                    // Two rows show the second row whole; only one row has a peek to hide.
-                    if (AerialSettings.oneRowHome) Choices(
                         R.string.st_peek, stringResource(R.string.st_peek_hint), note,
                         listOf(true to R.string.st_peek_show, false to R.string.st_peek_hide),
-                        AerialSettings.peekNextRow, AerialSettings::choosePeekNextRow,
+                        AerialSettings.peekNextRow, AerialSettings::choosePeekNextRow, first = true, focusRequester = pageFirst,
                     )
                     Choices(
                         R.string.st_columns, stringResource(R.string.st_columns_hint), note,

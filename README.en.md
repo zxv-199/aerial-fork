@@ -38,7 +38,7 @@ This repository is a personal fork of the open-source project [Aerial](https://g
 - **Control Center**: press up from the top row. Inputs, network, settings, volume, brightness and personalisation.
 - **Screensaver**: aerial films, photos, a clock, or your own videos pushed from the phone.
 - **Wallpaper**: Bing daily picks, built-in wallpapers, photos and videos from the phone, or aerial footage playing behind the tiles while you sit on home.
-- **Personalisation**: 4, 5 or 6 apps per row, one or two rows, plate visibility and finish, app labels, focus style, key sounds.
+- **Personalisation**: A single centred shelf with 3 to 7 apps per row. Choose the outline, material, labels, focus style and key sounds. Resize icons and the shelf independently in Control Center.
 
 ## What 0.16 added
 

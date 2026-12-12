@@ -29,12 +29,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import app.orchard.tv.settings.PlateArtwork
 import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.settings.PlateOutline
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+
+internal val ArtworkSide = 56.dp
 
 @Composable
 internal fun ArtworkPlate(
@@ -48,7 +51,6 @@ internal fun ArtworkPlate(
     progress: () -> Float,
     scroll: () -> Float,
     collapse: Float,
-    lift: () -> Float,
     toSaver: () -> Float,
 ) {
     val resources = LocalContext.current.resources
@@ -60,12 +62,13 @@ internal fun ArtworkPlate(
     val sourceShelf = if (wallpaperSample == null) referenceShelf else shelf
     val sourceScale = sourceShelf.width / referenceShelf.width
     val available = (minOf(referenceShelf.left, screen.width - referenceShelf.right) - 2f * density).coerceAtLeast(0f)
-    val side = if (artwork == null) 0f else minOf(56f * density, available) * sourceScale
+    val clearance = PlateClearance(tileClearance.horizontal * sourceScale, tileClearance.vertical * sourceScale)
+    val outsets = artwork?.takeIf { it.frameAspect > 0f }?.frameOutsets(sourceShelf.width, clearance)
+    val side = outsets?.side ?: if (artwork == null) 0f else minOf(ArtworkSide.value * density, available) * sourceScale
     val topLimit = if (artwork?.compactRim == true) 7f else 27f
     val bottomLimit = if (artwork?.compactRim == true) 8f else 16f
-    val top = artwork?.let { minOf(topLimit * density * sourceScale, sourceShelf.height * it.top / (it.bottom - it.top)) } ?: 0f
-    val bottom = artwork?.let { minOf(bottomLimit * density * sourceScale, sourceShelf.height * (1f - it.bottom) / (it.bottom - it.top)) } ?: 0f
-    val clearance = PlateClearance(tileClearance.horizontal * sourceScale, tileClearance.vertical * sourceScale)
+    val top = outsets?.top ?: artwork?.let { minOf(topLimit * density * sourceScale, sourceShelf.height * it.top / (it.bottom - it.top)) } ?: 0f
+    val bottom = outsets?.bottom ?: artwork?.let { minOf(bottomLimit * density * sourceScale, sourceShelf.height * (1f - it.bottom) / (it.bottom - it.top)) } ?: 0f
     val frame by produceState<PlateRaster?>(null, resources, outline, material, sourceShelf, clearance, density, screen, wallpaperSample) {
         if (screen.width <= 0 || screen.height <= 0 || sourceShelf.width <= 0f || sourceShelf.height <= 0f) return@produceState
         value = withContext(Dispatchers.Default) {
@@ -84,15 +87,20 @@ internal fun ArtworkPlate(
     Canvas(Modifier.fillMaxSize().onSizeChanged { screen = it }) {
         val raster = frame ?: return@Canvas
         val distance = scroll()
-        val p = (distance / (collapse * .55f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        // Tall pendants must fade before the shelf expands into the incoming grid row.
+        val fadeEnd = if (outsets != null) .20f else .55f
+        val p = (distance / (collapse * fadeEnd).coerceAtLeast(1f)).coerceIn(0f, 1f)
         val fade = p * p * (3f - 2f * p)
         val alpha = (1f - fade) * (1f - toSaver())
         if (alpha < .01f) return@Canvas
         val rect = if (shelf == expanded) shelf else lerp(shelf, expanded, progress().coerceIn(0f, 1f))
-        val body = rect.translate(0f, -distance - lift()).inflate(14f * density * fade)
+        val growth = if (outsets != null) 0f else 14f * density * fade
+        val body = rect.translate(0f, -distance).inflate(growth)
         val xScale = body.width / raster.width
         val yScale = body.height / raster.height
-        val outerSide = minOf(raster.side * xScale, body.left, size.width - body.right).coerceAtLeast(0f)
+        // During expansion, squeezing the ends into the viewport would push them over the apps.
+        val outerSide = if (outsets != null) raster.side * xScale
+            else minOf(raster.side * xScale, body.left, size.width - body.right).coerceAtLeast(0f)
         drawImage(
             raster.image,
             dstOffset = IntOffset((body.left - outerSide).roundToInt(), (body.top - raster.top * yScale).roundToInt()),
@@ -114,14 +122,29 @@ private data class PlateRaster(
 /** Space already reserved by the layout outside the enlarged app tiles and their focus ring. */
 internal data class PlateClearance(val horizontal: Float, val vertical: Float)
 
-/** Both atlas halves use the same nine sections, so the glass follows the rendered inner edge. */
+internal data class PlateOutsets(val side: Float, val top: Float, val bottom: Float)
+
+/** Match the atlas opening to the focused row. Only the middle band grows for app names. */
+internal fun PlateArtwork.frameOutsets(shelfWidth: Float, clearance: PlateClearance): PlateOutsets {
+    val width = (shelfWidth - 2f * clearance.horizontal) / (right - left)
+    val height = width / frameAspect
+    return PlateOutsets(
+        (width - shelfWidth) / 2f,
+        height * top - clearance.vertical,
+        height * (1f - bottom) - clearance.vertical,
+    )
+}
+
+/** Use the same section boundaries for the frame and the material, including shelves with app names. */
 internal fun bakePlateArtwork(
     resources: Resources, artwork: PlateArtwork, material: PlateMaterial, shelf: Rect,
     clearance: PlateClearance, side: Float, top: Float, bottom: Float, sample: PlateSample?,
 ): ImageBitmap {
     val width = shelf.width + 2f * side
     val height = shelf.height + top + bottom
-    val scale = minOf(1f, 1440f / width, 512f / height)
+    // Keep fine filaments at display resolution on a 1080p TV. Bound the raster on 4K sets.
+    val scale = if (artwork.frameAspect > 0f) minOf(1f, 1920f / width, 768f / height)
+        else minOf(1f, 1440f / width, 512f / height)
     val w = (width * scale).roundToInt().coerceAtLeast(4)
     val h = (height * scale).roundToInt().coerceAtLeast(4)
     val art = decodePlateBitmap(resources, artwork.drawable)
@@ -131,7 +154,7 @@ internal fun bakePlateArtwork(
     // The rim surrounds the focus area. Its outer decorative sections can contract at the
     // screen edge without stretching into the first or last app.
     val safeX = (side + clearance.horizontal).coerceIn(0f, width / 2f)
-    val safeY = clearance.vertical.coerceIn(0f, shelf.height / 2f)
+    val safeY = if (artwork.frameAspect > 0f) clearance.vertical else clearance.vertical.coerceIn(0f, shelf.height / 2f)
     val xTarget = sliceEdges(w, (safeX * scale - 1f), ((width - safeX) * scale + 1f))
     val yTarget = sliceEdges(h, (top + safeY) * scale, (top + shelf.height - safeY) * scale)
     val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

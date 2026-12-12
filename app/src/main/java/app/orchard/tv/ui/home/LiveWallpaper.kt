@@ -143,7 +143,7 @@ class LiveFilm {
 
 /**
  * The aerial wallpaper (issue #216): Apple's film plays behind the tiles while Home is on the top
- * row (in two rows, either row: both are on the shelf, #810), keys and all; going down into the
+ * row, keys and all. Going down into the
  * grid stops it on the frame it was showing. That frame
  * becomes the wallpaper's picture (Wallpapers.useLiveFrame), so the glass plate, the grid's frosted
  * background and the next start all match what was on screen. The film starts again from that

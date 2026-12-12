@@ -424,7 +424,7 @@ class PhoneServer private constructor(private val context: Context, private val 
         appendLine("Screen      ${Ui.screenW}x${Ui.screenH}")
         appendLine("Output      ${OutputDevice.describe(context)}")
         appendLine("Wallpaper   ${Wallpapers.selectedId}  screensaver=${Wallpapers.screensaver.key}  after=${LiteSettings.screensaverMinutes}")
-        appendLine("Settings    focus=${LiteSettings.focusStyle.key} one_row=${LiteSettings.oneRowHome} columns=${LiteSettings.homeColumns} peek=${LiteSettings.peekNextRow} plate=${LiteSettings.homePlate} names=${LiteSettings.showAllNames} effects=${LiteSettings.effects.key} boot_app=${LiteSettings.bootApp}")
+        appendLine("Settings    focus=${LiteSettings.focusStyle.key} columns=${LiteSettings.homeColumns} peek=${LiteSettings.peekNextRow} plate=${LiteSettings.homePlate} names=${LiteSettings.showAllNames} effects=${LiteSettings.effects.key} boot_app=${LiteSettings.bootApp}")
         appendLine("Apps        ${loaded().size}")
     }
 

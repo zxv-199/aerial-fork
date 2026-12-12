@@ -1,5 +1,11 @@
 <resources>
     <integer name="plate_design_columns">2</integer>
+    <string name="plate_frame_prism_loop">Кемпірқосақ иірімі</string>
+    <string name="plate_frame_phoenix_flame">Феникс жалыны</string>
+    <string name="plate_frame_whale_tide">Кит толқыны</string>
+    <string name="plate_frame_butterfly_bloom">Көбелек биі</string>
+    <string name="plate_frame_eclipse">Күн тұтылуы</string>
+    <string name="plate_frame_peacock">Алтын тауыс</string>
     <string name="plate_frame_palace">Сарай қанаттары</string>
     <string name="plate_finish_palace">Алтын мәрмәр</string>
     <string name="plate_frame_ribbon">Нефрит таспалары</string>
@@ -61,4 +67,10 @@
     <string name="plate_finish_rose_crepe">Раушан түсті креп</string>
     <string name="plate_frame_jade_bi">Нефрит тұмар</string>
     <string name="plate_finish_malachite">Жолақты малахит</string>
+    <string name="plate_finish_prism_glass">Призма әйнегі</string>
+    <string name="plate_finish_ember_gold">Жалынды алтын</string>
+    <string name="plate_finish_abyss_blue">Тұңғиық көк</string>
+    <string name="plate_finish_petal_silk">Гүл жібегі</string>
+    <string name="plate_finish_eclipse_gold">Қара алтын</string>
+    <string name="plate_finish_peacock_jade">Тауыс нефриті</string>
 </resources>

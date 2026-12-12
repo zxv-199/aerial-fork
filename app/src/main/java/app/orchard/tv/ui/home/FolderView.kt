@@ -58,6 +58,7 @@ fun FolderView(
     enabled: Boolean,
     /** The app being moved inside this folder, which follows the remote; null when none is. */
     movingKey: String? = null,
+    iconPercent: Int,
     tileW: Dp,
     tileH: Dp,
     gap: Dp,
@@ -148,6 +149,7 @@ fun FolderView(
                         row.forEach { app ->
                             AppTile(
                                 app = app,
+                                iconPercent = iconPercent,
                                 width = tileW,
                                 height = tileH,
                                 gap = gap,

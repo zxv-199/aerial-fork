@@ -101,7 +101,28 @@ import kotlin.math.roundToInt
 // D-pad remotes give no tilt to follow, so the lift itself has to read from across the room.
 internal const val FOCUSED_SCALE = 1.15f
 private const val PRESSED_SCALE = 1.05f
-private val FocusFrameOutset = 7.dp
+internal val FocusFrameOutset = 7.dp
+// Keep the standard lift through the original scale range. Above it only the extra
+// magnification yields to the available pitch, so a complete ring always fits.
+private const val ReferenceIconScale = 1.08f
+private const val MinFocusZoom = 1.025f
+
+internal fun tileIconLimit(width: Dp, gap: Dp): Int {
+    val pair = width + (width + FocusFrameOutset * 2) * MinFocusZoom
+    return ((width + gap - .5.dp) * 2 / pair * AerialSettings.DEFAULT_SCALE_PERCENT).toInt()
+        .coerceIn(AerialSettings.DEFAULT_SCALE_PERCENT, AerialSettings.APP_ICON_SIZE_MAX)
+}
+
+internal fun tileFocusZoom(width: Dp, gap: Dp, scale: Float): Float {
+    val focusRoom = (width + gap - .5.dp) * (2f / maxOf(ReferenceIconScale, scale)) - width
+    return (focusRoom / (width + FocusFrameOutset * 2)).coerceIn(1f, FOCUSED_SCALE)
+}
+
+// A focused tile reaches its widest point where the lift starts giving way to the pitch.
+internal fun tileRingScale(width: Dp, gap: Dp, limit: Int): Float {
+    val peak = minOf(ReferenceIconScale, limit.toFloat() / AerialSettings.DEFAULT_SCALE_PERCENT)
+    return peak * tileFocusZoom(width, gap, peak)
+}
 
 private fun Rect.scaledAboutCenter(scale: Float): Rect {
     val dx = width * (scale - 1f) / 2f
@@ -155,18 +176,15 @@ fun AppTile(
     drawTile: Boolean = true,
     /** The shelf scales the art, state effects and name together. */
     shelfScale: Float = 1f,
+    iconPercent: Int,
 ) {
     val reduced = LocalReducedMotion.current
     val focusStyle = AerialSettings.focusStyle
     val iconStyle = AerialSettings.iconStyle
-    val requestedScale = AerialSettings.iconSizePercent.toFloat() / AerialSettings.DEFAULT_SCALE_PERCENT
+    val requestedScale = iconPercent.toFloat() / AerialSettings.DEFAULT_SCALE_PERCENT
     val iconScale = shelfScale * requestedScale
-    val maxIconScale = AerialSettings.APP_ICON_SIZE_MAX.toFloat() / AerialSettings.DEFAULT_SCALE_PERCENT
-    // Use one focus lift throughout the slider range. Every step then changes the resting
-    // and focused tile by the same proportion, even with a narrow dock.
     val pitch = width + gap
-    val focusRoom = pitch * (2f / maxIconScale) - width
-    val focusZoom = (focusRoom / (width + FocusFrameOutset * 2)).coerceIn(1f, FOCUSED_SCALE)
+    val focusZoom = tileFocusZoom(width, gap, requestedScale)
     val frameMargin = ((pitch / requestedScale - width / 2) / focusZoom - width / 2).coerceAtLeast(0.dp)
     val faceClip = remember(iconStyle) {
         RoundedCornerShape(if (iconStyle == IconStyle.Obsidian) 0.dp else iconStyle.cornerDp.dp)

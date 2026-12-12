@@ -53,7 +53,6 @@ object LiteSettings {
     private var chosenFocusStyle = FocusStyle.HighContrast
     /** As chosen; always the white frame in Elders mode (Kids), as in the full app. */
     val focusStyle: FocusStyle get() = if (Kids.active && Kids.kind == KidsKind.Elders) FocusStyle.HighContrast else chosenFocusStyle
-    var oneRowHome = true; private set
     var peekNextRow = true; private set
     /** Apps a row on Home and in folders, as the full app's: four, five or six. */
     private var chosenColumns = 5
@@ -96,7 +95,6 @@ object LiteSettings {
         if (::prefs.isInitialized) return
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         chosenFocusStyle = FocusStyle.of(prefs.getString("focus_style", null))
-        oneRowHome = prefs.getBoolean("one_row_home", true)
         peekNextRow = prefs.getBoolean("peek_next_row", true)
         chosenColumns = prefs.getInt("home_columns", 5).takeIf { it in HOME_COLUMNS } ?: 5
         homePlate = prefs.getBoolean("home_plate", true)
@@ -125,7 +123,6 @@ object LiteSettings {
     private fun put(block: SharedPreferences.Editor.() -> Unit) = prefs.edit(action = block)
 
     fun chooseFocusStyle(v: FocusStyle) { chosenFocusStyle = v; put { putString("focus_style", v.key) } }
-    fun chooseOneRowHome(v: Boolean) { oneRowHome = v; put { putBoolean("one_row_home", v) } }
     fun chooseHomeColumns(v: Int) { if (v in HOME_COLUMNS) { chosenColumns = v; put { putInt("home_columns", v) } } }
     fun choosePeekNextRow(v: Boolean) { peekNextRow = v; put { putBoolean("peek_next_row", v) } }
     fun chooseHomePlate(v: Boolean) { homePlate = v; put { putBoolean("home_plate", v) } }

@@ -33,7 +33,7 @@ internal class CrystalWingFrame(private val wing: Painter, private val clasp: Pa
     )
 
     fun draw(scope: DrawScope, r: Rect, alpha: Float, zoom: Float, referenceClearance: Float) = with(scope) {
-        // A two-row shelf extends its side posts; its jewels keep their single-row proportions.
+        // Extend the side posts on tall shelves while keeping the jewels in proportion.
         val unit = minOf(r.height / 392f, 120.dp.toPx() * zoom / 392f, r.width / 1000f)
         val room = minOf(r.left, size.width - r.right) - 2.dp.toPx()
         val clearance = if (zoom < 1f) minOf(room, referenceClearance * zoom) else room

@@ -143,6 +143,8 @@ fun ControlCenter(
     page: CcPage,
     vm: HomeViewModel,
     now: LocalDateTime,
+    iconMax: Int,
+    shelfMax: Int,
     onOpen: (android.content.Intent) -> Unit,
     onClose: () -> Unit,
     /** Draw the closed panel once, nearly transparent, so that its first opening is not its first draw (HomeScreen). */
@@ -238,7 +240,7 @@ fun ControlCenter(
                             CcPage.Main -> if (Restricted.active) {
                                 KidsPage(vm, now, visible)
                             } else {
-                                MainPage(vm, now, takeFocus = visible, focus = focus, poll = visible, onOpen = onOpen)
+                                MainPage(vm, now, iconMax, shelfMax, takeFocus = visible, focus = focus, poll = visible, onOpen = onOpen)
                             }
                             CcPage.Inputs -> InputsPage(vm, visible && page == p, focusInputSettings, onOpen)
                             CcPage.InputSettings -> InputSettingsPage(vm, visible && page == p)
@@ -292,6 +294,8 @@ private fun KidsPage(vm: HomeViewModel, now: LocalDateTime, takeFocus: Boolean) 
 private fun MainPage(
     vm: HomeViewModel,
     now: LocalDateTime,
+    iconMax: Int,
+    shelfMax: Int,
     takeFocus: Boolean,
     focus: ControlCenterFocus = ControlCenterFocus.Default,
     /** The row polls the picture service, so only the copy that is on screen may do it. */
@@ -467,20 +471,18 @@ private fun MainPage(
         ScaleRow(
             glyph = Glyph.Move,
             label = stringResource(R.string.cc_icon_size),
-            range = AerialSettings.APP_ICON_SIZE_MIN..AerialSettings.APP_ICON_SIZE_MAX,
+            range = AerialSettings.APP_ICON_SIZE_MIN..iconMax,
             readSize = { AerialSettings.iconSizePercent },
             chooseSize = AerialSettings::chooseIconSize,
         )
-        if (AerialSettings.homePlate) {
-            Spacer(Modifier.height(6.dp))
-            ScaleRow(
-                glyph = Glyph.ShelfSize,
-                label = stringResource(R.string.cc_shelf_size),
-                range = AerialSettings.SHELF_SIZE_MIN..AerialSettings.SHELF_SIZE_MAX,
-                readSize = { AerialSettings.shelfSizePercent },
-                chooseSize = AerialSettings::chooseShelfSize,
-            )
-        }
+        Spacer(Modifier.height(6.dp))
+        ScaleRow(
+            glyph = Glyph.ShelfSize,
+            label = stringResource(R.string.cc_shelf_size),
+            range = AerialSettings.SHELF_SIZE_MIN..shelfMax,
+            readSize = { AerialSettings.shelfSizePercent },
+            chooseSize = AerialSettings::chooseShelfSize,
+        )
 
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -910,19 +912,24 @@ private fun ScaleRow(
     readSize: () -> Int,
     chooseSize: (Int) -> Unit,
 ) {
-    val size = readSize()
+    val size = readSize().coerceIn(range)
     val normal = AerialSettings.DEFAULT_SCALE_PERCENT
-    val step = 2
+    // A narrow upper range needs single-percent steps so both limits are reachable.
+    val step = if (range.last - normal < 20) 1 else 2
     // Keep the reference size centred even when the two sides have different ranges.
     val span = if (size < normal) normal - range.first else range.last - normal
     val value = stringResource(R.string.cc_scale_value, size)
     SliderRow(
         glyph = glyph,
         label = label,
-        level = 0.5f + (size - normal).toFloat() / (2 * span),
+        level = 0.5f + (size - normal).toFloat() / (2 * span.coerceAtLeast(1)),
         value = value,
         steps = (range.last - range.first) / step,
-        onStep = { direction -> chooseSize(readSize() + direction * step) },
+        onStep = { direction ->
+            val current = readSize().coerceIn(range)
+            val next = current + direction * step
+            chooseSize(if ((current - normal) * (next - normal) < 0) normal else next.coerceIn(range))
+        },
         modifier = Modifier.semantics { stateDescription = value },
         showLabel = true,
         onClick = { chooseSize(normal) },

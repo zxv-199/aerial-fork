@@ -258,8 +258,6 @@ internal fun HomeBackground(
     saverImage: ImageBitmap? = null,
     saverReveal: () -> Float = { 0f },
     saverPush: () -> Float = { 0f },
-    /** How far Home is lifted on its shelf, apart from [scroll]: the plate goes up with the row, nothing fades. */
-    lift: () -> Float = { 0f },
     /** The chosen wallpaper: a new [frosted] of the same one waits for the top row (see Pictures). */
     wallpaper: String? = null,
     /**
@@ -299,7 +297,7 @@ internal fun HomeBackground(
                 ArtworkPlate(
                     AerialSettings.plateBorder, material,
                     plate, referencePlate ?: plate, expandedPlate ?: plate, plateClearance, sample,
-                    plateProgress, scroll, collapse, lift, toSaver,
+                    plateProgress, scroll, collapse, toSaver,
                 )
             }
         }
