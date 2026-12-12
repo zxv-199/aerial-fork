@@ -8,6 +8,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -77,32 +78,26 @@ object Palette {
     /** Applied from MainActivity; reading Accent remains ordinary Compose state everywhere. */
     fun applyAccent(theme: Int) {
         currentAccent = theme
-        rainbowState.value = theme == 4
-        val dark = skinState.value == 0
-        val (accent, dim) = when (theme) {
-            1 -> if (dark) Color(0xFF67CFFF) to Color(0xFF24465A) else Color(0xFF087EA4) to Color(0xFFDCEBF2)
-            2 -> if (dark) Color(0xFFFFC66E) to Color(0xFF5C4728) else Color(0xFF9A5B00) to Color(0xFFF3E8D6)
-            3 -> if (dark) Color(0xFFC7A0FF) to Color(0xFF483A5E) else Color(0xFF7450A6) to Color(0xFFEAE2F3)
-            4 -> if (dark) Color(0xFFE8C8FF) to Color(0xFF493754) else Color(0xFF76508C) to Color(0xFFEDE4F2)
-            else -> if (dark) Color(0xFF48E58A) to Color(0xFF244D34) else Color(0xFF16714A) to Color(0xFFDCE9DF)
-        }
+        val tone = PanelTone.fromId(theme)
+        val light = lightPanels
+        val accent = tone.accent(light)
+        val panel = tone.surface(light)
+        rainbowState.value = tone == PanelTone.Rainbow
         accentState.value = accent
-        accentDimState.value = dim
+        accentDimState.value = lerp(panel, accent, if (light) .12f else .24f)
+        panelState.value = panel
+        cardState.value = tone.card(light)
+        cardFocusedState.value = lerp(panel, accent, .13f)
+        inkState.value = if (light) Color.White else lerp(tone.base, Color.Black, .6f)
+        labelState.value = if (light) lerp(tone.base, Color.Black, .23f) else Color.White
+        secondaryLabelState.value = labelState.value.copy(.78f)
+        tertiaryLabelState.value = labelState.value.copy(.64f)
+        hairlineState.value = accent.copy(.18f)
+        glassState.value = panel.copy(if (light) .95f else .91f)
     }
 
-    /** 0 is the dark console; 1 is warm white glass with forest-green selection. */
     fun applyPanelSkin(skin: Int) {
-        val light = skin == 1
-        skinState.value = if (light) 1 else 0
-        inkState.value = if (light) Color(0xFFF4F2EC) else Color(0xFF080B09)
-        panelState.value = if (light) Color(0xFFE8E6DF) else Color(0xFF101511)
-        cardState.value = if (light) Color(0xFFFFFFFF) else Color(0xFF191F1B)
-        cardFocusedState.value = if (light) Color(0xFFE2EEE5) else Color(0xFF202A22)
-        labelState.value = if (light) Color(0xFF17251C) else Color(0xFFFFFFFF)
-        secondaryLabelState.value = if (light) Color(0xA64B463D) else Color(0x99EBEBF5)
-        tertiaryLabelState.value = if (light) Color(0x735B554A) else Color(0x4DEBEBF5)
-        hairlineState.value = if (light) Color(0x24000000) else Color(0x1AFFFFFF)
-        glassState.value = if (light) Color(0xF2F4F2EC) else Color(0xE6202022)
+        skinState.value = if (skin == 1) 1 else 0
         applyAccent(currentAccent)
     }
 

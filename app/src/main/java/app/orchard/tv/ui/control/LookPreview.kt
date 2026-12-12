@@ -75,7 +75,23 @@ private class LookPlateImage(
 
 private data class LookPlateKey(val outline: PlateOutline?, val material: PlateMaterial)
 
-private val plateImages = LruCache<LookPlateKey, LookPlateImage>(32)
+private val plateImages = object : LruCache<LookPlateKey, LookPlateImage>(3 * 1024 * 1024) {
+    override fun sizeOf(key: LookPlateKey, value: LookPlateImage) = value.bitmap.width * value.bitmap.height * 4
+}
+
+internal fun trimLookPreviews() = plateImages.trimToSize(384 * 1024)
+
+internal suspend fun prepareLookPreview(resources: Resources, outline: PlateOutline?, material: PlateMaterial) {
+    loadLookPlate(resources, LookPlateKey(outline, material))
+}
+
+private suspend fun loadLookPlate(resources: Resources, key: LookPlateKey): LookPlateImage =
+    plateImages.get(key) ?: withContext(Dispatchers.Default) {
+        plateRenderer.withLock {
+            plateImages.get(key) ?: renderLookPlate(resources, key).also { plateImages.put(key, it) }
+        }
+    }
+
 private val plateRenderer = Mutex()
 @Volatile
 private var crystalWings: Pair<ImageBitmap, ImageBitmap>? = null
@@ -91,13 +107,7 @@ internal fun LookPlatePreview(
     val key = LookPlateKey(outline, material)
     val plate by produceState(plateImages.get(key), resources, key) {
         value = plateImages.get(key)
-        if (value == null) {
-            value = withContext(Dispatchers.Default) {
-                plateRenderer.withLock {
-                    plateImages.get(key) ?: renderLookPlate(resources, key).also { plateImages.put(key, it) }
-                }
-            }
-        }
+        if (value == null) value = loadLookPlate(resources, key)
     }
     val wings by produceState(crystalWings, resources, outline) {
         if (outline == PlateOutline.CrystalWings) {

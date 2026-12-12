@@ -84,7 +84,6 @@ import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.FocusStyle
 import app.orchard.tv.settings.IconStyle
-import app.orchard.tv.settings.LookStudioState
 import app.orchard.tv.system.Sounds
 import app.orchard.tv.ui.components.isSelect
 import app.orchard.tv.ui.components.baked
@@ -186,10 +185,10 @@ internal fun AppTile(
     focusCache: TileFocusCache? = null,
 ) {
     val reduced = LocalReducedMotion.current
-    val preview = LookStudioState.preview
-    val focusStyle = preview?.focusStyle ?: AerialSettings.focusStyle
-    val iconStyle = preview?.iconStyle ?: AerialSettings.iconStyle
-    val accent = preview?.focusAccent ?: AerialSettings.focusAccent
+    val look = LocalAssignedLook.current
+    val focusStyle = look.focus
+    val iconStyle = look.icon
+    val accent = look.accent
     val requestedScale = iconPercent.toFloat() / AerialSettings.DEFAULT_SCALE_PERCENT
     val iconScale = shelfScale * requestedScale
     val pitch = width + gap
@@ -203,7 +202,7 @@ internal fun AppTile(
     val focusManager = LocalFocusManager.current
 
     var focused by remember { mutableStateOf(false) }
-    val highlighted = if (preview != null) previewFocus else focused || moving
+    val highlighted = previewFocus || focused || moving
     var pressed by remember { mutableStateOf(false) }
     // Click and long-press callbacks need the latest bounds, but they do not need Compose state.
     val bounds = remember { TileBounds() }

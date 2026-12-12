@@ -84,6 +84,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.orchard.tv.CcPage
+import app.orchard.tv.WallpaperFocus
 import app.orchard.tv.ControlCenterFocus
 import app.orchard.tv.BuildConfig
 import app.orchard.tv.HomeViewModel
@@ -142,10 +143,15 @@ fun ControlCenter(
     focus: ControlCenterFocus = ControlCenterFocus.Default,
 ) {
     val reduced = LocalReducedMotion.current
+    var fullPreview by remember(page, visible) { mutableStateOf(false) }
+    var comparing by remember(fullPreview) { mutableStateOf(false) }
     fun back() {
         if (page == CcPage.Looks) LookStudioState.dismiss()
         when (page) {
             CcPage.Main -> onClose()
+            CcPage.IconSize, CcPage.ShelfSize -> vm.overlay = if (focus == ControlCenterFocus.Personalize) {
+                Overlay.Wallpaper(if (page == CcPage.IconSize) WallpaperFocus.IconSize else WallpaperFocus.ShelfSize)
+            } else Overlay.ControlCenter(focus = page.returnFocus())
             CcPage.Looks -> vm.overlay = if (focus == ControlCenterFocus.Personalize) {
                 Overlay.Wallpaper()
             } else Overlay.ControlCenter(focus = ControlCenterFocus.Looks)
@@ -187,19 +193,32 @@ fun ControlCenter(
     val centered = page.livePreview || page == CcPage.Quick || page == CcPage.PanelOptions
     val panelWidth = when (page) {
         CcPage.Main -> if (Restricted.active) 372.dp else 318.dp
-        CcPage.Looks -> 516.dp
+        CcPage.Looks -> 646.dp
         CcPage.Quick -> 428.dp
         else -> 372.dp
     }
     Box(Modifier.fillMaxSize().padding(top = 24.dp, start = 28.dp, end = 28.dp),
         contentAlignment = if (centered) Alignment.TopCenter else Alignment.TopEnd) {
+        if (fullPreview) {
+            var showHint by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) {
+                delay(3400)
+                showHint = false
+            }
+            if (showHint || comparing) BasicText(
+                stringResource(if (comparing) R.string.atelier_original else R.string.atelier_compare),
+                Modifier.align(Alignment.TopCenter).background(Color(0xCF0A1221), RoundedCornerShape(18.dp))
+                    .padding(horizontal = 17.dp, vertical = 8.dp),
+                style = Type.Callout.copy(color = Color.White),
+            )
+        }
         // Composed once and kept composed, off the right of the screen when closed, instead of
         // being composed afresh on the opening frame: that first composition was 90 ms of
         // main-thread work and about 300 ms of frames. Drawn once at 1% first, for the glyphs
         // and shaders.
         Box(
             Modifier.graphicsLayer {
-                alpha = if (warm && !visible) 0.01f else panelIn
+                alpha = if (fullPreview) 0f else if (warm && !visible) 0.01f else panelIn
                 scaleX = if (warm && !visible) 1f else panelScale
                 scaleY = if (warm && !visible) 1f else panelScale
                 transformOrigin = TransformOrigin(if (centered) .5f else .95f, .04f)
@@ -236,10 +255,10 @@ fun ControlCenter(
                             } else {
                                 SofaDashboard(vm, now, iconMax, shelfMax, visible, focus, onClose, onOpen)
                             }
-                            CcPage.Looks -> LookStudio { back() }
+                            CcPage.Looks -> LookStudio(fullPreview, { fullPreview = it }, comparing, { comparing = it }) { back() }
                             CcPage.Quick -> QuickActions(vm, { back() }, onLaunch, onOpen)
                             CcPage.PanelOptions -> ShortcutOrder { back() }
-                            CcPage.IconSize, CcPage.ShelfSize -> SizePanel(vm, page, iconMax, shelfMax) { back() }
+                            CcPage.IconSize, CcPage.ShelfSize -> SizePanel(vm, page, focus, iconMax, shelfMax) { back() }
                             CcPage.Inputs -> InputsPage(vm, visible && page == p, focusInputSettings, onOpen)
                             CcPage.InputSettings -> InputSettingsPage(vm, visible && page == p)
                             CcPage.Update -> UpdatePage(vm, visible)
@@ -597,6 +616,7 @@ private fun SliderRow(
 private fun SizePanel(
     vm: HomeViewModel,
     page: CcPage,
+    focus: ControlCenterFocus,
     iconMax: Int,
     shelfMax: Int,
     back: () -> Unit,
@@ -614,7 +634,10 @@ private fun SizePanel(
             level = control.fraction(), value = value, focusRequester = first,
             steps = (control.max - control.min) / control.step, onStep = control::adjust,
             modifier = Modifier.semantics { stateDescription = value },
-            switchRow = { vm.overlay = Overlay.ControlCenter(if (page == CcPage.IconSize) CcPage.ShelfSize else CcPage.IconSize) },
+            switchRow = {
+                val next = if (page == CcPage.IconSize) CcPage.ShelfSize else CcPage.IconSize
+                vm.overlay = Overlay.ControlCenter(next, focus = focus)
+            },
             onClick = { control.set(AerialSettings.DEFAULT_SCALE_PERCENT) },
         )
         BasicText(stringResource(R.string.sofa_size_hint), style = Type.Callout.copy(

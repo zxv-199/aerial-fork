@@ -97,7 +97,6 @@ import app.orchard.tv.settings.ClockHours
 import app.orchard.tv.wallpaper.Images
 import app.orchard.tv.system.NetKind
 import app.orchard.tv.settings.SofaSettings
-import app.orchard.tv.settings.LookStudioState
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.animation.animateContentSize
@@ -289,8 +288,8 @@ internal fun HomeBackground(
         }
         if (plate != null) {
             Box(Modifier.fillMaxSize().diagLayer("plate").graphicsLayer { alpha = foreground() }) {
-                val preview = LookStudioState.preview
-                val material = preview?.material ?: AerialSettings.plateStyle
+                val look = LocalAssignedLook.current
+                val material = look.material
                 val sample = when {
                     Wallpapers.moves() || shadeMoving -> null
                     material == PlateMaterial.WaterRipple -> backdrop
@@ -298,7 +297,7 @@ internal fun HomeBackground(
                     else -> null
                 }
                 ArtworkPlate(
-                    preview?.outline ?: AerialSettings.plateBorder, material,
+                    look.outline, material,
                     plate, referencePlate ?: plate, expandedPlate ?: plate, plateClearance, sample,
                     plateProgress, scroll, collapse, toSaver,
                 )
@@ -824,7 +823,7 @@ fun StatusPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val style = LookStudioState.preview?.statusStyle ?: SofaSettings.statusStyle
+    val style = LocalAssignedLook.current.status
     val tint = Palette.Accent
     val minimal = style == SofaSettings.MINIMAL
     val offline = network.kind == NetKind.Offline

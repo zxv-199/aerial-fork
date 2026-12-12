@@ -83,7 +83,7 @@ enum class CcPage {
 
 enum class ControlCenterFocus { Default, Personalize, Inputs, Network, Looks, Quick, IconSize, ShelfSize, Options }
 
-enum class WallpaperFocus { Default, HiddenApps }
+enum class WallpaperFocus { Default, HiddenApps, IconSize, ShelfSize }
 
 /**
  * Tiles a cold start reads whole before showing Home (two rows and a half, as many as can show);

@@ -1,6 +1,9 @@
 package app.orchard.tv.settings
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import org.json.JSONArray
 import org.json.JSONException
@@ -8,11 +11,83 @@ import org.json.JSONObject
 
 internal data class LookScheme(val name: String, val selection: LookSelection)
 
-internal enum class LookKind { OUTLINE, MATERIAL }
+internal enum class LookKind { SET, OUTLINE, MATERIAL }
+
+internal enum class LookSlot { Wallpaper, Day, Night }
+
+internal data class LookAssignments(
+    val wallpaperId: String, val isDay: Boolean, val bySlot: Map<LookSlot, LookSelection>,
+) {
+    val active: LookSlot? = listOf(LookSlot.Wallpaper, if (isDay) LookSlot.Day else LookSlot.Night)
+        .firstOrNull { it in bySlot }
+    val selection: LookSelection? get() = bySlot[active]
+}
+
+internal data class StudioOptions(
+    val grid: Boolean = false, val keepMaterial: Boolean = false, val keepFocus: Boolean = false,
+) {
+    fun combine(base: LookSelection, next: LookSelection) = next.copy(
+        material = if (keepMaterial) base.material else next.material,
+        focusStyle = if (keepFocus) base.focusStyle else next.focusStyle,
+        focusAccent = if (keepFocus) base.focusAccent else next.focusAccent,
+    )
+}
 
 /** Saved looks, favorites and the history of actually applied selections. */
 internal class LookLibrary(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("look_library", Context.MODE_PRIVATE)
+
+    var revision by mutableIntStateOf(0)
+        private set
+
+    var options: StudioOptions
+        get() = StudioOptions(prefs.getBoolean("grid", false), prefs.getBoolean("keep_material", false),
+            prefs.getBoolean("keep_focus", false))
+        set(value) = prefs.edit {
+            putBoolean("grid", value.grid)
+            putBoolean("keep_material", value.keepMaterial)
+            putBoolean("keep_focus", value.keepFocus)
+        }
+
+    // Assignments are snapshots, local to this TV. They never travel with exported schemes.
+    private fun slotKey(slot: LookSlot, wallpaper: String) = when (slot) {
+        LookSlot.Wallpaper -> "wall:$wallpaper"
+        LookSlot.Day -> "at_day"
+        LookSlot.Night -> "at_night"
+    }
+
+    fun assignments(wallpaper: String, hour: Int): LookAssignments {
+        val slots = LookSlot.entries.mapNotNull { slot ->
+            val text = prefs.getString(slotKey(slot, wallpaper), null) ?: return@mapNotNull null
+            runCatching { LookSelection.fromJson(JSONObject(text)) }.getOrNull()?.let { slot to it }
+        }
+        return LookAssignments(wallpaper, hour in 7..18, slots.toMap())
+    }
+
+    fun bind(slot: LookSlot, wallpaper: String, value: LookSelection?) = synchronized(writeLock) {
+        val key = slotKey(slot, wallpaper)
+        prefs.edit { if (value == null) remove(key) else putString(key, value.toJson().toString()) }
+        revision++
+    }
+
+    fun rename(name: String, newName: String): Boolean = synchronized(writeLock) {
+        val next = newName.trim()
+        val list = schemes
+        if (!validName(next) || list.none { it.name == name } || list.any { it.name == next && next != name }) return false
+        writeSchemes(list.map { if (it.name == name) it.copy(name = next) else it })
+        true
+    }
+
+    val history: List<LookSelection>
+        get() {
+            val stored = prefs.getString("look_history", null) ?: return listOfNotNull(previous)
+            return runCatching {
+                val array = JSONArray(stored)
+                (0 until minOf(MAX_RECENT, array.length())).mapNotNull { index ->
+                    array.optJSONObject(index)?.let(LookSelection::fromJson)
+                }
+            }.getOrDefault(emptyList())
+        }
 
     val schemes: List<LookScheme>
         get() = prefs.getString("schemes", null)
@@ -79,11 +154,17 @@ internal class LookLibrary(context: Context) {
     }
 
     /** Apply from a committed UI action, so browsing never changes the undo point or recent items. */
-    fun apply(selection: LookSelection) = synchronized(writeLock) {
-        val before = LookSelection.capture()
-        selection.apply()
+    fun apply(selection: LookSelection, assignments: LookAssignments? = null) = synchronized(writeLock) {
+        val before = assignments?.selection ?: LookSelection.capture()
+        val slot = assignments?.active
+        if (slot != null) bind(slot, assignments.wallpaperId, selection) else selection.apply()
         prefs.edit {
-            if (before != selection) putString("previous", before.toJson().toString())
+            if (before != selection) {
+                val recent = (listOf(before) + history).distinct().filterNot { it == selection }.take(MAX_RECENT)
+                putString("previous", before.toJson().toString())
+                putString("look_history", JSONArray(recent.map { it.toJson() }).toString())
+            }
+            if (LookSet.entries.any { it.outline == selection.outline }) putRecent(LookKind.SET, selection.outline.id)
             putRecent(LookKind.OUTLINE, selection.outline.id)
             putRecent(LookKind.MATERIAL, selection.material.id)
         }

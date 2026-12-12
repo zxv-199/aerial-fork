@@ -1,5 +1,9 @@
 package app.orchard.tv.settings
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import app.orchard.tv.ui.control.controlInk
+import app.orchard.tv.ui.theme.PanelTone
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -30,13 +34,13 @@ class LookLibraryTest {
     }
 
     @Test
-    fun previewAndApplyKeepAllFivePanelSwatchesIndependent() {
+    fun previewAndApplyKeepAllPanelSwatchesIndependent() {
         val prefs = context.getSharedPreferences("settings", 0)
         prefs.edit().putInt("panel_tint", 5).commit()
         AerialSettings.init(context)
         assertEquals(AerialSettings.ACCENT_ICE, AerialSettings.accentTheme)
         assertEquals(AerialSettings.ACCENT_ICE, prefs.getInt("panel_tint", -1))
-        assertEquals(5, AerialSettings.accentThemes.count())
+        assertEquals(12, AerialSettings.accentThemes.count())
         val owner = Any()
         for (tint in AerialSettings.accentThemes) {
             AerialSettings.chooseAccentTheme(tint)
@@ -52,6 +56,104 @@ class LookLibraryTest {
                 assertEquals(tint, prefs.getInt("panel_tint", -1))
             }
         }
+    }
+
+    @Test
+    fun everyPanelToneHasDistinctStorageAndLegibleSelectionText() {
+        fun contrast(a: Color, b: Color): Float {
+            val x = a.luminance()
+            val y = b.luminance()
+            return (maxOf(x, y) + .05f) / (minOf(x, y) + .05f)
+        }
+        assertEquals(AerialSettings.accentThemes.toList(), PanelTone.entries.map { it.id })
+        assertEquals(PanelTone.Ice, PanelTone.fromId(5))
+        for (tone in PanelTone.entries) {
+            assertEquals(tone, PanelTone.fromId(tone.id))
+            for (light in listOf(true, false)) {
+                val accent = tone.accent(light)
+                assertTrue(tone.name, contrast(accent, controlInk(accent)) >= 4.5f)
+                assertTrue(tone.name, contrast(accent, tone.surface(light)) >= 4.5f)
+                assertTrue(tone.name, contrast(accent, tone.card(light)) >= 4.5f)
+            }
+        }
+    }
+
+    @Test
+    fun matchingSuggestionsStartWithTheOriginalRecipeAndStayDistinct() {
+        for (outline in PlateOutline.entries) {
+            val materials = outline.suggestedMaterials()
+            assertEquals(outline.matchingMaterial, materials.first())
+            assertEquals(4, materials.distinct().size)
+            val focus = outline.suggestedFocus()
+            assertEquals(4, focus.distinctBy { it.first }.size)
+            assertTrue(focus.all { it.second in AerialSettings.focusAccents })
+        }
+        for (set in LookSet.entries) {
+            assertEquals(set.focus to set.accent, set.outline.suggestedFocus().first())
+        }
+    }
+
+    @Test
+    fun automaticLooksAreOptInAndWallpaperWinsWithoutChangingManualSettings() {
+        AerialSettings.init(context)
+        val original = LookSelection.capture()
+        val library = LookLibrary(context)
+        assertNull(library.assignments("photo:a", 10).selection)
+        library.bind(LookSlot.Day, "photo:a", first)
+        assertNull(library.assignments("photo:a", 6).selection)
+        library.bind(LookSlot.Night, "photo:a", second)
+        for (hour in 0..23) {
+            assertEquals(if (hour in 7..18) first else second, library.assignments("photo:b", hour).selection)
+        }
+        val pinned = LookSet.Moonbay.wearing(second)
+        library.bind(LookSlot.Wallpaper, "photo:a", pinned)
+        assertEquals(pinned, LookLibrary(context).assignments("photo:a", 7).selection)
+        assertEquals(pinned, library.assignments("photo:a", 19).selection)
+        assertEquals(second, library.assignments("photo:b", 19).selection)
+        library.apply(first, library.assignments("photo:a", 19))
+        assertEquals(first, library.assignments("photo:a", 19).selection)
+        assertEquals(pinned, library.history.first())
+        library.bind(LookSlot.Wallpaper, "photo:a", null)
+        assertEquals(second, library.assignments("photo:a", 19).selection)
+        library.bind(LookSlot.Night, "photo:a", null)
+        assertNull(library.assignments("photo:a", 19).selection)
+        assertEquals(original, LookSelection.capture())
+    }
+
+    @Test
+    fun switchesPersistAndPreserveOnlyLockedParts() {
+        val library = LookLibrary(context)
+        assertEquals(StudioOptions(), library.options)
+        val next = LookSet.Space.wearing(first)
+        for (material in listOf(true, false)) for (focus in listOf(true, false)) {
+            val options = StudioOptions(grid = true, keepMaterial = material, keepFocus = focus)
+            library.options = options
+            assertEquals(options, LookLibrary(context).options)
+            val mixed = options.combine(first, next)
+            assertEquals(next.outline, mixed.outline)
+            assertEquals(if (material) first.material else next.material, mixed.material)
+            assertEquals(if (focus) first.focusStyle else next.focusStyle, mixed.focusStyle)
+            assertEquals(if (focus) first.focusAccent else next.focusAccent, mixed.focusAccent)
+        }
+    }
+
+    @Test
+    fun historyIsUniqueAndBoundedAndNamesCannotCollide() {
+        val library = LookLibrary(context)
+        library.bind(LookSlot.Day, "screen", first)
+        for (set in LookSet.entries) library.apply(set.wearing(first), library.assignments("screen", 7))
+        assertEquals(12, library.history.distinct().size)
+        assertEquals(LookSet.Vinyl.wearing(first), library.history.first())
+        assertEquals(12, library.recent(LookKind.SET).size)
+        library.toggleFavorite(LookKind.SET, LookSet.Space.outline.id)
+        assertTrue(library.favorites(LookKind.OUTLINE).isEmpty())
+        assertTrue(library.save("A", first))
+        assertTrue(library.save("B", second))
+        assertFalse(library.rename("A", " B "))
+        assertFalse(library.rename("A", " "))
+        assertFalse(library.rename("A", "X".repeat(37)))
+        assertTrue(library.rename("A", " Dawn "))
+        assertEquals(listOf(LookScheme("Dawn", first), LookScheme("B", second)), library.schemes)
     }
 
     @Test

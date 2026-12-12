@@ -59,7 +59,6 @@ enum class ClockHours(val key: String) {
 /** Aerial's own preferences. Compose state, written on the main thread only. */
 object AerialSettings {
     private const val PREFS = "settings"
-    private var started = false
     private lateinit var app: Context
 
     private var chosenFocusStyle by mutableStateOf(FocusStyle.Underline)
@@ -262,7 +261,8 @@ object AerialSettings {
     const val ACCENT_GOLD = 2
     const val ACCENT_VIOLET = 3
     const val ACCENT_RAINBOW = 4
-    val accentThemes = ACCENT_GREEN..ACCENT_RAINBOW
+    // ID 5 was "follow dock" in development builds. Do not reuse a retired preference.
+    val accentThemes = (ACCENT_GREEN..ACCENT_RAINBOW) + (6..12)
     var accentTheme by mutableIntStateOf(ACCENT_ICE); private set
 
     /** Opacity of the large Control Center and Personalize surfaces, not their text. */
@@ -379,8 +379,7 @@ object AerialSettings {
     private const val DEFAULT_HOME_COLUMNS = 5
 
     fun init(context: Context) {
-        if (started) return
-        started = true
+        if (::app.isInitialized && app === context.applicationContext) return
         app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         SofaSettings.init(prefs)

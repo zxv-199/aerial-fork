@@ -17,6 +17,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewResponder
@@ -69,7 +70,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -96,7 +96,11 @@ import app.orchard.tv.system.HomeStatus
 import app.orchard.tv.update.Updates
 import app.orchard.tv.guard.HomeGuardService
 import app.orchard.tv.settings.AerialSettings
-import app.orchard.tv.settings.LookSelection
+import app.orchard.tv.CcPage
+import app.orchard.tv.ui.control.DashboardButton
+import app.orchard.tv.ui.control.sizeControl
+import app.orchard.tv.ui.home.appliedLook
+import app.orchard.tv.ui.theme.PanelTone
 import app.orchard.tv.ui.control.LookPlatePreview
 import app.orchard.tv.ui.control.controlAccent
 import app.orchard.tv.ui.control.controlInk
@@ -150,6 +154,9 @@ import kotlin.math.roundToInt
 @Composable
 fun WallpaperSheet(
     onStudio: () -> Unit,
+    iconMax: Int,
+    shelfMax: Int,
+    onSize: (CcPage) -> Unit,
     visible: Boolean,
     focusTarget: WallpaperFocus = WallpaperFocus.Default,
     onDismiss: () -> Unit,
@@ -246,7 +253,9 @@ fun WallpaperSheet(
     // Keep the first page warm while the panel is offscreen.
     val sheet: @Composable () -> Unit = {
         val railFocuses = remember { mutableStateMapOf<SheetSection, FocusRequester>() }
-        val pageFirst = remember { FocusRequester() }
+        val firstControls = remember { SheetSection.entries.associateWith { FocusRequester() } }
+        val shelfSizeFocus = remember { FocusRequester() }
+        var systemTab by remember { mutableStateOf(SystemTab.Info) }
         // Whether the page's settings have the focus, so Back knows which side it is leaving.
         var pageHasFocus by remember { mutableStateOf(false) }
         var section by remember { mutableStateOf(SheetSection.Appearance) }
@@ -274,10 +283,17 @@ fun WallpaperSheet(
             LaunchedEffect(visible, focusTarget) {
                 pendingPick[0]?.cancel()
                 if (!visible) return@LaunchedEffect
-                section = if (focusTarget == WallpaperFocus.HiddenApps) SheetSection.Family else SheetSection.Appearance
-                if (focusTarget == WallpaperFocus.Default) {
+                section = when (focusTarget) {
+                    WallpaperFocus.HiddenApps -> SheetSection.System
+                    WallpaperFocus.IconSize, WallpaperFocus.ShelfSize -> SheetSection.Home
+                    WallpaperFocus.Default -> SheetSection.Appearance
+                }
+                if (focusTarget == WallpaperFocus.HiddenApps) {
+                    systemTab = SystemTab.Family
+                } else {
                     withFrameNanos { }
-                    pageFirst.requestFocus()
+                    if (focusTarget == WallpaperFocus.ShelfSize) shelfSizeFocus.requestFocus()
+                    else firstControls.getValue(section).requestFocus()
                 }
             }
             // Back walks out the way focus came in: the settings on the right return to the rail's
@@ -300,13 +316,14 @@ fun WallpaperSheet(
                     else -> onDismiss()
                 }
             }
-            SheetRail(section, pickSection, railFocuses, pageFirst)
+            SheetRail(section, pickSection, railFocuses, firstControls.getValue(section))
             Box(Modifier.width(1.dp).fillMaxHeight().background(Palette.Hairline))
             Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 20.dp).onFocusChanged {
                 pageHasFocus = it.hasFocus
             }) {
             RetainedSectionHost(current = section, modifier = Modifier.fillMaxSize()) { page, active ->
                 CompositionLocalProvider(LocalControlsFocusable provides (visible && active)) {
+                val pageFirst = firstControls.getValue(page)
                 val pageScroll = remember { ScrollState(0) }
                 LaunchedEffect(active) { if (active) pageScroll.scrollTo(0) }
                 Column(
@@ -448,7 +465,7 @@ fun WallpaperSheet(
                 }
                 if (page == SheetSection.Appearance) {
                     Spacer(Modifier.height(19.dp))
-                    SectionTitle(R.string.st_appearance)
+                    SectionTitle(R.string.atelier_title)
                     StudioEntry(pageFirst, onStudio)
                     Spacer(Modifier.height(15.dp))
                     Group { note ->
@@ -475,34 +492,32 @@ fun WallpaperSheet(
                             ),
                             AerialSettings.panelStyle, AerialSettings::choosePanelStyle, compact = true,
                         )
-                        Choices(
-                            R.string.st_effects, null, note,
-                            listOf(Effects.Auto to R.string.st_effects_auto, Effects.Full to R.string.st_effects_full, Effects.Lite to R.string.st_effects_lite),
-                            AerialSettings.effects, AerialSettings::chooseEffects,
-                            hintOf = {
-                                // One line of explanation per tier, not one long sentence for the row:
-                                // the note held two lines and the old text ran past them.
-                                stringResource(
-                                    when {
-                                        it == Effects.Full -> R.string.st_effects_full_hint
-                                        it == Effects.Lite -> R.string.st_effects_lite_hint
-                                        AerialSettings.lowEnd -> R.string.st_effects_auto_lite_hint
-                                        else -> R.string.st_effects_auto_hint
-                                    },
-                                )
-                            },
-                        )
                     }
                 }
                 if (page == SheetSection.Home) {
                 Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.st_home_layout)
-                // What is on Home and where; then the clock; then how the remote feels.
+                SectionTitle(R.string.atelier_layout)
+                val rail = LocalRailFocus.current
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(CcPage.IconSize, CcPage.ShelfSize).forEach { target ->
+                        val control = sizeControl(target, iconMax, shelfMax)
+                        val first = target == CcPage.IconSize
+                        DashboardButton(
+                            stringResource(control.label), control.glyph,
+                            Modifier.weight(1f).height(54.dp).focusProperties {
+                                if (first) left = rail?.invoke() ?: FocusRequester.Cancel
+                            },
+                            requester = if (first) pageFirst else shelfSizeFocus,
+                            value = stringResource(R.string.cc_scale_value, control.current()),
+                        ) { onSize(target) }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
                 Group { note ->
                     Choices(
                         R.string.st_peek, stringResource(R.string.st_peek_hint), note,
                         listOf(true to R.string.st_peek_show, false to R.string.st_peek_hide),
-                        AerialSettings.peekNextRow, AerialSettings::choosePeekNextRow, first = true, focusRequester = pageFirst,
+                        AerialSettings.peekNextRow, AerialSettings::choosePeekNextRow, first = true,
                     )
                     Choices(
                         R.string.st_columns, stringResource(R.string.st_columns_hint), note,
@@ -520,12 +535,15 @@ fun WallpaperSheet(
                         perLine = 3,
                     )
                 }
-                GroupTitle(R.string.st_group_actions)
+                }
+                if (page == SheetSection.Motion) {
+                Spacer(Modifier.height(22.dp))
+                SectionTitle(R.string.atelier_motion)
                 Group { note ->
                     Choices(
                         R.string.st_sounds, null, note,
                         listOf(UiSounds.Tv to R.string.st_sounds_tv, UiSounds.Aerial to R.string.st_sounds_aerial, UiSounds.Off to R.string.st_off),
-                        AerialSettings.uiSounds, { AerialSettings.chooseUiSounds(it); Sounds.prepare() }, first = true,
+                        AerialSettings.uiSounds, { AerialSettings.chooseUiSounds(it); Sounds.prepare() }, first = true, focusRequester = pageFirst,
                         hintOf = {
                             when (it) {
                                 UiSounds.Tv -> stringResource(R.string.st_sounds_tv_hint)
@@ -547,6 +565,23 @@ fun WallpaperSheet(
                             AerialSettings.BACK_FIRST_APP to R.string.ss_back_first,
                         ),
                         AerialSettings.backChoice, AerialSettings::chooseBackChoice,
+                    )
+                    Choices(
+                        R.string.st_effects, null, note,
+                        listOf(Effects.Auto to R.string.st_effects_auto, Effects.Full to R.string.st_effects_full, Effects.Lite to R.string.st_effects_lite),
+                        AerialSettings.effects, AerialSettings::chooseEffects,
+                        hintOf = {
+                            // One line of explanation per tier, not one long sentence for the row:
+                            // the note held two lines and the old text ran past them.
+                            stringResource(
+                                when {
+                                    it == Effects.Full -> R.string.st_effects_full_hint
+                                    it == Effects.Lite -> R.string.st_effects_lite_hint
+                                    AerialSettings.lowEnd -> R.string.st_effects_auto_lite_hint
+                                    else -> R.string.st_effects_auto_hint
+                                },
+                            )
+                        },
                     )
                 }
                 }
@@ -625,7 +660,19 @@ fun WallpaperSheet(
                 }
 
                 }
-                if (page == SheetSection.Family) {
+                if (page == SheetSection.System) {
+                    Spacer(Modifier.height(22.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SystemTab.entries.forEach { tab ->
+                            Chip(
+                                stringResource(tab.title), systemTab == tab,
+                                focusRequester = if (tab == systemTab) pageFirst else null,
+                                rowStart = tab == SystemTab.Info, rowEnd = tab == SystemTab.Phone,
+                            ) { systemTab = tab }
+                        }
+                    }
+                }
+                if (page == SheetSection.System && systemTab == SystemTab.Family) {
                 // The PIN, the modes that keep others out, and the apps taken off Home: what the
                 // family, rather than the owner, decides.
                 Spacer(Modifier.height(22.dp))
@@ -657,7 +704,7 @@ fun WallpaperSheet(
                     }
                 }
                 }
-                if (page == SheetSection.System) {
+                if (page == SheetSection.System && systemTab == SystemTab.Info) {
                 // About Aerial, last (issue #1606): Control Center shows only a new version.
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.st_section_system)
@@ -701,7 +748,7 @@ fun WallpaperSheet(
                 }
                 // The phone page answers what the remote cannot: pictures, icons, the weather's
                 // city. A page of its own, at the end of the rail.
-                if (page == SheetSection.Phone) {
+                if (page == SheetSection.System && systemTab == SystemTab.Phone) {
                 Spacer(Modifier.height(22.dp))
                 SectionTitle(R.string.st_section_phone)
                 Spacer(Modifier.height(4.dp))
@@ -1003,22 +1050,21 @@ private fun WallpaperCard(
 
 /** The pages of this sheet, in the order the rail down the left lists them. */
 private enum class SheetSection(val title: Int, val glyph: Glyph) {
-    Appearance(R.string.st_appearance, Glyph.Switches),
-    Wallpaper(R.string.wp_wallpaper, Glyph.Photo),
-    Home(R.string.st_home_layout, Glyph.Home),
+    Appearance(R.string.atelier_title, Glyph.Switches),
+    Wallpaper(R.string.atelier_wall, Glyph.Photo),
+    Home(R.string.atelier_layout, Glyph.Home),
     Status(R.string.st_status_and_clock, Glyph.Calendar),
-    Family(R.string.st_section_family, Glyph.Shield),
-    System(R.string.st_section_system, Glyph.Info),
-    Phone(R.string.st_section_phone, Glyph.Globe),
+    Motion(R.string.atelier_motion, Glyph.Play),
+    System(R.string.atelier_system, Glyph.Gear),
+}
+
+private enum class SystemTab(val title: Int) {
+    Info(R.string.st_section_system), Family(R.string.st_section_family), Phone(R.string.st_section_phone),
 }
 
 /** The rail's item for the page on show: Left from a row's first chip lands on it, so the rail is
  * always one press away from the settings it heads (the sheet used to cancel that Left outright). */
 private val LocalRailFocus = compositionLocalOf<(() -> FocusRequester?)?> { null }
-
-private val PAGE_FIRST_SECTIONS = setOf(
-    SheetSection.Appearance, SheetSection.Home, SheetSection.Wallpaper, SheetSection.Status,
-)
 
 /** One navigation rail for both panel colours. A right press enters the current page. */
 @Composable
@@ -1046,13 +1092,13 @@ private fun SheetRail(
                 Pressable(
                     onClick = {
                         onPick(page)
-                        if (selected && page in PAGE_FIRST_SECTIONS) pageFirst.requestFocus()
+                        if (selected) pageFirst.requestFocus()
                     },
                     modifier = Modifier.fillMaxWidth().height(46.dp)
                         .onFocusChanged { if (it.isFocused) onPick(page) }
                         .focusProperties {
                             left = FocusRequester.Cancel
-                            if (selected && page in PAGE_FIRST_SECTIONS) right = pageFirst
+                            if (selected) right = pageFirst
                         },
                     focusRequester = item, focusedScale = 1.025f,
                 ) { state ->
@@ -1083,7 +1129,7 @@ private fun SheetRail(
 /** The summary is a single focus target. The studio owns all editors and its preview session. */
 @Composable
 private fun StudioEntry(first: FocusRequester, onStudio: () -> Unit) {
-    val look = LookSelection.capture()
+    val look = appliedLook()
     val rail = LocalRailFocus.current
     val tint = controlAccent()
     Pressable(
@@ -1129,32 +1175,35 @@ private fun StudioEntry(first: FocusRequester, onStudio: () -> Unit) {
 @Composable
 private fun PanelTintRow(note: (String?) -> Unit) {
     val rail = LocalRailFocus.current
-    val colors = listOf(
-        AerialSettings.ACCENT_GREEN to SolidColor(Color(0xFF48E58A)),
-        AerialSettings.ACCENT_ICE to SolidColor(Color(0xFF67CFFF)),
-        AerialSettings.ACCENT_GOLD to SolidColor(Color(0xFFFFC66E)),
-        AerialSettings.ACCENT_VIOLET to SolidColor(Color(0xFFC7A0FF)),
-        AerialSettings.ACCENT_RAINBOW to Brush.horizontalGradient(Palette.Rainbow),
-    )
-    val labels = listOf(R.string.st_accent_green, R.string.st_accent_ice, R.string.st_accent_gold,
-        R.string.st_accent_violet, R.string.st_accent_rainbow)
-    SettingRow(R.string.look_tint, stringResource(R.string.look_tint_hint), note) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            colors.forEachIndexed { i, (id, brush) ->
-                val chosen = AerialSettings.accentTheme == id
+    val chosen = PanelTone.fromId(AerialSettings.accentTheme)
+    val selected = remember { FocusRequester() }
+    var hover by remember { mutableStateOf<PanelTone?>(null) }
+    val hint = stringResource((hover ?: chosen).label) + "  ·  " + stringResource(R.string.atelier_hint)
+    SettingRow(R.string.look_tint, hint, note) {
+        Row(Modifier.focusProperties { onEnter = { selected.requestFocus() } }.focusGroup(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            PanelTone.entries.forEachIndexed { i, tone ->
+                val brush = remember(tone) {
+                    if (tone == PanelTone.Rainbow) Brush.linearGradient(Palette.Rainbow)
+                    else Brush.linearGradient(listOf(tone.bright, tone.bright, tone.deep))
+                }
                 Pressable(
-                    onClick = { AerialSettings.chooseAccentTheme(id) },
-                    modifier = Modifier.size(36.dp).focusProperties {
+                    onClick = { AerialSettings.chooseAccentTheme(tone.id) },
+                    focusRequester = if (chosen == tone) selected else null,
+                    modifier = Modifier.size(34.dp).onFocusChanged {
+                        if (it.isFocused) hover = tone else if (hover == tone) hover = null
+                    }.focusProperties {
                         if (i == 0) left = rail?.invoke() ?: FocusRequester.Cancel
-                        if (i == colors.lastIndex) right = FocusRequester.Cancel
+                        if (i == PanelTone.entries.lastIndex) right = FocusRequester.Cancel
                     },
-                    label = stringResource(labels[i]),
+                    label = stringResource(tone.label),
                 ) { state ->
                     Box(Modifier.fillMaxSize()
-                        .smoothBorder(2.dp, if (state.focused) Palette.Label else Color.Transparent, 18.dp),
+                        .smoothBorder(2.dp, if (state.focused) Palette.Label else Color.Transparent, 11.dp),
                         contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(24.dp).clip(CircleShape).background(brush), contentAlignment = Alignment.Center) {
-                            if (chosen) GlyphIcon(Glyph.Check, Color(0xFF092039), 15.dp)
+                        Box(Modifier.size(26.dp).background(brush, RoundedCornerShape(8.dp)),
+                            contentAlignment = Alignment.Center) {
+                            if (chosen == tone) GlyphIcon(Glyph.Check, Color(0xFF092039), 16.dp)
                         }
                     }
                 }

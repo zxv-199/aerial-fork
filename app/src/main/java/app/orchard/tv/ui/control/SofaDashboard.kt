@@ -59,6 +59,7 @@ import app.orchard.tv.ui.theme.GlyphIcon
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
+import app.orchard.tv.ui.theme.PanelTone
 import app.orchard.tv.ui.theme.Type
 import java.time.LocalDateTime
 
@@ -73,10 +74,12 @@ internal fun CcPage.returnFocus() = when (this) {
     else -> ControlCenterFocus.Personalize
 }
 
-internal fun panelGradient(tint: Color, light: Boolean, alpha: Float): Brush {
-    val start = if (light) Color(0xFFFCFEFF) else Color(0xFF10243D)
-    val end = if (light) Color(0xFFEBEEF4) else Color(0xFF071224)
-    return Brush.linearGradient(listOf(lerp(start, tint, .15f).copy(alpha = alpha), end.copy(alpha = alpha)))
+internal fun panelGradient(tone: PanelTone, light: Boolean, alpha: Float): Brush {
+    val body = tone.surface(light)
+    val top = if (light) lerp(body, Color.White, .78f) else lerp(body, tone.bright, .12f)
+    val end = if (light) lerp(body, tone.deep, .048f) else lerp(body, Color.Black, .48f)
+    val middle = if (tone == PanelTone.Rainbow) lerp(body, Color(0xFF388AB6), .16f) else body
+    return Brush.linearGradient(listOf(top, middle, end).map { it.copy(alpha = alpha) })
 }
 
 /** Shared glass and hairline for both settings surfaces. */
@@ -90,7 +93,8 @@ internal fun Modifier.controlSurface(): Modifier {
         AerialSettings.PANEL_OPAQUE -> 1f
         else -> .90f
     }
-    val fill = remember(tint, light, opacity) { panelGradient(tint, light, opacity) }
+    val tone = PanelTone.fromId(AerialSettings.accentTheme)
+    val fill = remember(tone, light, opacity) { panelGradient(tone, light, opacity) }
     return clip(RoundedCornerShape(22.dp)).background(fill)
         .smoothBorder(1.dp, if (light) Color.White.copy(alpha = .72f) else tint.copy(alpha = .32f), 22.dp)
 }
@@ -249,10 +253,7 @@ internal fun ShortcutOrder(back: () -> Unit) {
 }
 
 @Composable
-internal fun controlAccent(): Color {
-    val tint = Palette.Accent
-    return if (Palette.lightPanels) lerp(tint, Color(0xFF082342), .74f) else tint
-}
+internal fun controlAccent(): Color = Palette.Accent
 
 internal fun controlInk(accent: Color) = if (accent.luminance() > .34f) Color(0xFF041429) else Color.White
 

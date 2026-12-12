@@ -67,6 +67,11 @@ internal data class LookSelection(
         .put("statusStyle", statusStyle)
 
     companion object {
+        fun defaults() = LookSelection(
+            PlateOutline.CrystalWings, PlateMaterial.ClearGlass, IconStyle.Rounded,
+            FocusStyle.Underline, AerialSettings.FOCUS_PASTEL, SofaSettings.AUTO,
+        )
+
         fun capture() = LookSelection(
             AerialSettings.plateBorder,
             AerialSettings.plateStyle,
@@ -96,9 +101,9 @@ internal object LookStudioState {
 
     private var session: Any? = null
 
-    fun begin(owner: Any) {
+    fun begin(owner: Any, initial: LookSelection = LookSelection.capture()) {
         session = owner
-        preview = LookSelection.capture()
+        preview = initial
     }
 
     fun update(owner: Any, value: LookSelection) {

@@ -85,7 +85,6 @@ import app.orchard.tv.Overlay
 import app.orchard.tv.WallpaperFocus
 import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings
-import app.orchard.tv.settings.LookStudioState
 import app.orchard.tv.settings.PlateOutline
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.guard.KidsWatch
@@ -675,6 +674,7 @@ fun HomeScreen(
         }
     }
 
+    WithAssignedLook(now, Restricted.active) {
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -752,8 +752,8 @@ fun HomeScreen(
         val plateNames = AerialSettings.showAppNames && AerialSettings.showAllNames
         val peek = AerialSettings.peekNextRow
         val largeClock = AerialSettings.largeClock
-        val preview = LookStudioState.preview
-        val outline = preview?.outline ?: AerialSettings.plateBorder
+        val look = LocalAssignedLook.current
+        val outline = look.outline
         val selectedName = AerialSettings.showAppNames && !plateNames
         val metrics = remember(maxWidth, maxHeight, columns, plateNames, peek, largeClock, apps.size, outline, selectedName) {
             GridMetrics(maxWidth, maxHeight, columns, plateNames, peek, largeClock, apps.size, outline, selectedName)
@@ -1037,7 +1037,7 @@ fun HomeScreen(
             // Before Android 7 there is no picture of Home under Control Center (issue #466), so the
             // GPU draws every tile again under the panel each frame. Lite there once let the clock and
             // tiles fade out under the veil; Home looked gone behind the panel (issue #823), so they stay.
-            val previewing = preview != null
+            val previewing = ccPage == CcPage.Looks
             val activeIndex = remember(apps, previewing, gridEnabled) {
                 derivedStateOf {
                     when {
@@ -1062,7 +1062,7 @@ fun HomeScreen(
                 ShelfAccent(
                     metrics, shelfZoom, activeIndex, travel,
                     label = { column -> apps.getOrNull(column)?.label?.takeIf { selectedName } },
-                    accent = preview?.focusAccent ?: AerialSettings.focusAccent,
+                    accent = look.accent,
                     opacity = { (1f - gridOpacity) * (1f - toSaver.value) },
                 )
                 val clockRight = AerialSettings.clockRight
@@ -1428,6 +1428,9 @@ fun HomeScreen(
         )
 
         WallpaperSheet(
+            iconMax = metrics.iconMax,
+            shelfMax = metrics.shelfMax,
+            onSize = { vm.overlay = Overlay.ControlCenter(it, focus = ControlCenterFocus.Personalize) },
             onStudio = { vm.overlay = Overlay.ControlCenter(CcPage.Looks, focus = ControlCenterFocus.Personalize) },
             visible = overlay is Overlay.Wallpaper,
             focusTarget = (overlay as? Overlay.Wallpaper)?.focus ?: WallpaperFocus.Default,
@@ -1472,6 +1475,5 @@ fun HomeScreen(
             },
         )
     }
+    }
 }
-
-
