@@ -399,10 +399,15 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private var facesJob: Job? = null
 
     /** Called by Home after scrolling settles, with the requested rows in grid order. */
-    suspend fun prepareGridFaces(from: Int, until: Int) {
+    suspend fun prepareGridFaces(from: Int, until: Int, style: app.orchard.tv.settings.IconStyle) {
         val current = apps
         if (from >= current.size) return
-        prepareFaces(current.subList(from, until.coerceAtMost(current.size)))
+        val dm = context.resources.displayMetrics
+        val density = canvasDensity(dm)
+        val arts = current.subList(from, until.coerceAtMost(current.size)).map { it.art }.filterNot { it.placeholder }
+        withContext(Dispatchers.Default) {
+            TileFaces.prepare(arts, dm.widthPixels, density, style = style)
+        }
     }
 
     /** Warm the shelf and the grid it opens onto without baking faces for the whole catalog. */

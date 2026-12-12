@@ -333,7 +333,9 @@ object AppCatalog {
             val now = android.os.SystemClock.uptimeMillis()
             lastTiming = longArrayOf(started, queried, now)
             loaded = it
-            TileDiskCache.keepOnly(it.mapTo(HashSet()) { app -> app.packageName })
+            val installed = it.mapTo(HashSet()) { app -> app.packageName }
+            synchronized(cache) { cache.keys.retainAll(installed) }
+            TileDiskCache.keepOnly(installed)
         }
     }
 

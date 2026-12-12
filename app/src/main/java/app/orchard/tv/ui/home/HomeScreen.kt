@@ -324,7 +324,7 @@ internal class ShelfZoom(val scale: Float, private val anchor: DpOffset, private
 private fun GridTileSlot(
     metrics: GridMetrics,
     index: Int,
-    inGrid: Boolean,
+    gridGapOffset: () -> Int,
     zoom: ShelfZoom,
     shelfFraction: () -> Float,
     saverFade: () -> Float,
@@ -351,11 +351,11 @@ private fun GridTileSlot(
             translationY = (lerp(startY, endY, k) - height / 2 + 18.dp * saverFade()).roundToPx().toFloat()
         })
     } else {
-        val slot = metrics.slot(index, onTop = !inGrid)
+        val slot = metrics.slot(index, onTop = false)
         val target = with(LocalDensity.current) { IntOffset(slot.x.roundToPx(), slot.y.roundToPx()) }
         val at = animateIntOffsetAsState(target, spring(dampingRatio = 1f, stiffness = 190f), label = "slot")
         content(metrics.tileW, metrics.tileH, metrics.gap, 1f, Modifier.offset {
-            at.value + IntOffset(0, (saverFade() * 18.dp.toPx()).roundToInt())
+            at.value + IntOffset(0, gridGapOffset() + (saverFade() * 18.dp.toPx()).roundToInt())
         })
     }
 }
@@ -802,7 +802,22 @@ fun HomeScreen(
                 scroll.animateTo(target, spring(dampingRatio = 1f, stiffness = response))
             }
         }
-        LaunchedEffect(inGrid, target, dragged, apps, metrics, density, gridEnabled, AerialSettings.iconStyle) {
+        // Home and the expanded grid have different measured sizes. Warm the exact shelf
+        // dimensions after a pause, including styles supplied by a wallpaper assignment.
+        val shelfStyle = look.icon
+        val warmShelf = gridEnabled && !inGrid && vm.resumed && !vm.screenOff && !vm.screensaverVisible
+        LaunchedEffect(warmShelf, apps, metrics, density, shelfStyle, iconSize, shelfSize) {
+            if (!warmShelf) return@LaunchedEffect
+            delay(320)
+            val arts = apps.take(columns).map { it.art }.filterNot { it.placeholder }
+            val w = with(density) { metrics.shelfTileW.toPx() }
+            val h = with(density) { metrics.shelfTileH.toPx() }
+            withContext(Dispatchers.Default) {
+                TileFaces.prepareSize(arts, w, h, density.density, shelfStyle, focused = false)
+                TileFaces.prepareSize(arts, w, h, density.density, shelfStyle, focused = true)
+            }
+        }
+        LaunchedEffect(inGrid, target, dragged, apps, metrics, density, gridEnabled, shelfStyle) {
             if (!inGrid || dragged || !gridEnabled) return@LaunchedEffect
             // During a burst of keys the visible faces can be drawn directly. Once focus rests,
             // prepare only the nearby rows and let further navigation cancel pending work.
@@ -810,7 +825,7 @@ fun HomeScreen(
                 if (!scrolling) {
                     delay(150)
                     val nearby = nearbyRows.value
-                    if (!nearby.isEmpty()) vm.prepareGridFaces(nearby.first * columns, (nearby.last + 1) * columns)
+                    if (!nearby.isEmpty()) vm.prepareGridFaces(nearby.first * columns, (nearby.last + 1) * columns, shelfStyle)
                 }
             }
         }
@@ -1086,7 +1101,7 @@ fun HomeScreen(
                             // No offscreen buffer while it fades: it would be the clock's capBox, and the
                             // Chinese, the icon and the shadows above and below it were cut off (#727).
                             .graphicsLayer {
-                                alpha = 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
+                                alpha = if (ccPage == CcPage.Scenes) 0f else 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
                             },
                         toSaver = { clockToSaver.value },
@@ -1095,12 +1110,17 @@ fun HomeScreen(
                     )
                 }
 
+                // Only rearranged apps need separate springs. All other rows share the name gap.
+                val gridGap = animateFloatAsState(
+                    if (inGrid) 0f else with(density) { metrics.firstGap.toPx() },
+                    spring(dampingRatio = 1f, stiffness = 190f), label = "grid-name-gap",
+                )
                 val focusCache = remember { TileFocusCache() }
                 val hiddenFrom = if (peek) Int.MAX_VALUE else columns
                 apps.forEachIndexed { index, app ->
                     key(app.key) {
                         val saverFade = { ((toSaver.value - 0.05f * (index % columns)) / 0.6f).coerceIn(0f, 1f) }
-                        GridTileSlot(metrics, index, inGrid, shelfZoom, { shelfK }, saverFade) { tileW, tileH, tileGap, tileScale, placement ->
+                        GridTileSlot(metrics, index, { gridGap.value.roundToInt() }, shelfZoom, { shelfK }, saverFade) { tileW, tileH, tileGap, tileScale, placement ->
                             val activeTile by remember(index, activeIndex) {
                                 derivedStateOf { activeIndex.value == index }
                             }

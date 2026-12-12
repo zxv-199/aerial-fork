@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "v": "0.96",
+      "zh": [
+        "按实际首排尺寸和所用图标样式预绘，减少上下连按时的重复绘制，统一处理各行名称间距变化。",
+        "进入后台 30 秒后缩减可重建缓存，低内存时释放预览和图标图层，清除不再安装的应用缓存引用。",
+        "兼容显示尺寸暂时不可用的启动与切屏过程，场景面板打开时避开大时钟。"
+      ],
+      "en": [
+        "Warm shelf faces at measured dimensions, share grid spacing motion, handle transient display metrics and reclaim idle caches."
+      ]
+    },
+    {
       "v": "0.95",
       "zh": [
         "手机管理页新增首排布局预览、方向键遥控、套装速选和按应用包名或唯一名称批量替换图标。遥控仅在 FastTV 位于前台且已解锁时生效。",

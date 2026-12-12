@@ -180,6 +180,11 @@ object TileFaces {
 
     internal fun resize(bytes: Int) = made.resize(bytes)
 
+    internal fun coolDown() = synchronized(made) {
+        generation++
+        made.trimToSize(made.maxSize() / 2)
+    }
+
     fun trimMemory() = synchronized(made) {
         generation++
         // A display list may still refer to an evicted bitmap.
@@ -206,33 +211,47 @@ object TileFaces {
         }
     }
 
-    suspend fun prepare(arts: List<TileArt>, screenW: Int, density: Float, focused: Boolean = false) = coroutineScope {
+    suspend fun prepare(
+        arts: List<TileArt>, screenW: Int, density: Float, focused: Boolean = false,
+        style: IconStyle = AerialSettings.iconStyle,
+    ) {
+        if (screenW <= 0 || !density.isFinite() || density <= 0f) return
         val tileW = restTileWidth((screenW / density).dp, AerialSettings.homeColumns).value * density
-        val tileH = tileW * 9f / 16f
+        prepareSize(arts, tileW, tileW * 9f / 16f, density, style, focused, grid = true)
+    }
+
+    internal suspend fun prepareSize(
+        arts: List<TileArt>, tileW: Float, tileH: Float, density: Float,
+        style: IconStyle, focused: Boolean, grid: Boolean = false,
+    ) = coroutineScope {
+        if (!tileW.isFinite() || !tileH.isFinite() || density <= 0f || tileW < 1f || tileH < 1f) return@coroutineScope
         val w = tileW.roundToInt()
         val h = tileH.roundToInt()
         val fw = if (focused) focusedPx(tileW) else w
         val fh = if (focused) focusedPx(tileH) else h
-        val style = AerialSettings.iconStyle
+        if (fw.toLong() * fh * 4 > made.maxSize()) return@coroutineScope
         val size = FaceSize(fw, fh, style)
         val unit = density * fw / w
         val requestedGeneration = synchronized(made) {
             val next = FaceSize(w, h, style)
-            if (!focused && rest != next) {
+            if (grid && !focused && rest != next) {
                 rest = next
                 trimMemory()
             }
-            if (rest != next) return@coroutineScope
+            if (grid && rest != next) return@coroutineScope
             generation
         }
         val todo = arts.distinct().map { FaceKey(it, size) }.filter { made.get(it) == null }
-        for (batch in todo.chunked(3)) {
+        var added = false
+        for (batch in todo.chunked(2)) {
             if (synchronized(made) { generation != requestedGeneration }) break
             val prepared = batch.map { key -> async {
                 ensureActive()
                 runCatching { bake(key, unit, requestedGeneration) }.getOrDefault(false)
             } }.awaitAll()
-            if (prepared.any { it }) withContext(Dispatchers.Main) { version++ }
+            if (prepared.any { it }) added = true
         }
+        // One invalidation per warm-up, including the two size variants used on the shelf.
+        if (added) withContext(Dispatchers.Main) { version++ }
     }
 }

@@ -136,6 +136,8 @@ private fun glyphImage(data: String?, w: Int, h: Int): ImageBitmap {
     return immutable.asImageBitmap()
 }
 
+internal fun releaseGlyphs() = glyphImages.evictAll()
+
 private val glyphImages = object : LruCache<Triple<String?, Int, Int>, ImageBitmap>(2 * 1024 * 1024) {
     override fun sizeOf(key: Triple<String?, Int, Int>, value: ImageBitmap) = value.width * value.height * 4
 }

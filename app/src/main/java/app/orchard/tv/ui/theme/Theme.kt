@@ -25,7 +25,9 @@ import app.orchard.tv.R
  * this too, so it stays as sharp as the text drawn live.
  */
 fun canvasDensity(metrics: android.util.DisplayMetrics): Float =
-    minOf(metrics.widthPixels, metrics.heightPixels * 16 / 9) / 960f
+    if (metrics.widthPixels > 0 && metrics.heightPixels > 0) {
+        minOf(metrics.widthPixels, metrics.heightPixels * 16 / 9) / 960f
+    } else metrics.density.takeIf { it.isFinite() && it > 0f } ?: 1f
 
 /** tvOS dark appearance. Values follow Apple's system colors for the dark, elevated context. */
 object Palette {

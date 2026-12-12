@@ -470,12 +470,26 @@ class MainActivity : ComponentActivity() {
         // Home out of sight (UI_HIDDEN, every time an app opens): keep the shelf cache for the return.
         if (level < TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_UI_HIDDEN) return
         DiagLog.i("trim memory, level $level")
+        releaseCaches(urgent = true)
+    }
+
+    private val coolBackground = Runnable { releaseCaches(urgent = false) }
+
+    private fun releaseCaches(urgent: Boolean) {
         Wallpapers.trimMemory()
-        TileFaces.trimMemory()
+        if (urgent) TileFaces.trimMemory() else TileFaces.coolDown()
         app.orchard.tv.ui.control.releaseLookPreviews()
+        app.orchard.tv.ui.theme.releaseGlyphs()
+    }
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        releaseCaches(urgent = true)
     }
 
     override fun onDestroy() {
+        idleHandler.removeCallbacksAndMessages(null)
         if (locked) runCatching { unregisterReceiver(unlocked) }
         runCatching { unregisterReceiver(screenOnReceiver) }
         runCatching { unregisterReceiver(externalAppsReceiver) }
@@ -1050,6 +1064,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        idleHandler.removeCallbacks(coolBackground)
         if (locked) return
         startWork()
     }
@@ -1224,6 +1239,9 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (locked) return
+        // Keep the last shelf hot through quick input switches. Give the player room on long visits.
+        idleHandler.removeCallbacks(coolBackground)
+        idleHandler.postDelayed(coolBackground, 30_000L)
         DiagLog.i("onStop")
         // When the set took the screen away: a return from an input is told by this, see onResume.
         awayAt = SystemClock.uptimeMillis()

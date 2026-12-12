@@ -17,7 +17,8 @@ internal data class RenderBudget(val faces: Int, val previews: Int, val thumbnai
 
         fun configure(context: Context) {
             val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return
-            val budget = forDevice(am.memoryClass, am.isLowRamDevice)
+            val budget = runCatching { forDevice(am.memoryClass, am.isLowRamDevice) }
+                .getOrElse { forDevice(128, true) }
             TileFaces.resize(budget.faces)
             resizeLookPreviews(budget.previews)
             Wallpapers.thumbnailLimit = budget.thumbnails
