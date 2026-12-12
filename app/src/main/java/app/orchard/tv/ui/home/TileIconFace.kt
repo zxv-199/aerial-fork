@@ -170,6 +170,8 @@ object TileFaces {
     private var generation = 0
     var version by mutableIntStateOf(0); private set
 
+    internal fun resize(bytes: Int) = made.resize(bytes)
+
     fun trimMemory() = synchronized(made) {
         generation++
         // A display list may still refer to an evicted bitmap.

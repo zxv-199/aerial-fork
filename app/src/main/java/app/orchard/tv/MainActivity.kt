@@ -293,6 +293,7 @@ class MainActivity : ComponentActivity() {
         SourceLooks.init(this)
         AppNames.init(this)
         AerialSettings.init(this)
+        app.orchard.tv.ui.home.RenderBudget.configure(this)
         Restricted.init(this)
         KidsWatch.start(this)
         // After the settings: the artwork's size follows the number of apps a row.
@@ -470,6 +471,7 @@ class MainActivity : ComponentActivity() {
         DiagLog.i("trim memory, level $level")
         Wallpapers.trimMemory()
         TileFaces.trimMemory()
+        app.orchard.tv.ui.control.releaseLookPreviews()
     }
 
     override fun onDestroy() {

@@ -80,6 +80,8 @@ private val plateImages = object : LruCache<LookPlateKey, LookPlateImage>(3 * 10
 }
 
 internal fun trimLookPreviews() = plateImages.trimToSize(384 * 1024)
+internal fun resizeLookPreviews(bytes: Int) = plateImages.resize(bytes)
+internal fun releaseLookPreviews() = plateImages.evictAll()
 
 internal suspend fun prepareLookPreview(resources: Resources, outline: PlateOutline?, material: PlateMaterial) {
     loadLookPlate(resources, LookPlateKey(outline, material))

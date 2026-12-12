@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import app.orchard.tv.BuildConfig
+import app.orchard.tv.settings.DesktopSnapshot
 import app.orchard.tv.guard.GuardSetup
 import app.orchard.tv.system.DiagLog
 import app.orchard.tv.system.HomeStatus
@@ -29,6 +30,9 @@ import app.orchard.tv.system.SystemProbe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -63,6 +67,7 @@ object Updates {
         "https://cdn.jsdelivr.net/gh/$REPO@main/download/version.txt",
     )
     private val NOTES_URLS = listOf(
+        "https://raw.githubusercontent.com/$REPO/main/download/notes.json",
         "https://fastly.jsdelivr.net/gh/$REPO@main/download/notes.json",
         "https://cdn.jsdelivr.net/gh/$REPO@main/download/notes.json",
     )
@@ -167,7 +172,9 @@ object Updates {
                 json = runCatching { withContext(Dispatchers.IO) { read(url) } }
                     .onFailure { Log.i(TAG, "release notes from $url: ${it.javaClass.simpleName}") }
                     .getOrNull()
-                if (json != null) break
+                if (json != null && runCatching {
+                        ReleaseNotesParser.parse(requireNotNull(json), current, latest, zh).firstOrNull()?.version == latest
+                    }.getOrDefault(false)) break
             }
             readingNotes = false
             val parsed = json?.let { runCatching { ReleaseNotesParser.parse(it, current, latest, zh) }.getOrNull() }
@@ -201,28 +208,18 @@ object Updates {
         }
     }
 
-    /**
-     * The latest version of this fork: the release tag from the releases API (JSON), else the
-     * plain version file. Returns a bare version ("0.11"), the form [UpdateCheck] validates.
-     */
-    private fun readVersion(): String {
-        var failure: Exception? = null
-        for (url in VERSION_FILE_URLS + VERSION_URL) {
-            try {
-                val body = read(url).trim()
-                val tag = if (body.startsWith("{")) {
-                    Regex("\"tag_name\"\\s*:\\s*\"([^\"]*)\"").find(body)?.groupValues?.get(1)
-                } else {
-                    body
+    private suspend fun readVersion(): String = coroutineScope {
+        val responses = (listOf(VERSION_URL) + VERSION_FILE_URLS).map { url ->
+            async(Dispatchers.IO) {
+                try {
+                    read(url)
+                } catch (e: java.io.IOException) {
+                    Log.i(TAG, "version from $url: ${e.javaClass.simpleName}")
+                    null
                 }
-                if (tag.isNullOrBlank()) throw IllegalStateException("no version in $url")
-                return tag.removePrefix("v")
-            } catch (e: Exception) {
-                failure = e
-                Log.w(TAG, "version from $url failed", e)
             }
-        }
-        throw failure ?: IllegalStateException("no version source")
+        }.awaitAll()
+        ReleaseFeed.newest(responses) ?: error("No valid FastTV release")
     }
 
     // ---- Installing the new version from Control Center ----
@@ -291,13 +288,14 @@ object Updates {
             // it through or ask themselves, so the download goes ahead and the installer decides.
             Log.i(TAG, "not allowed to install and no page to allow it on; trying the installer anyway")
         }
+        val target = available ?: current
         install = Install.Downloading(0f)
         scope.launch {
             val file = apkFile(app)
             val ready = withContext(Dispatchers.IO) {
                 // A download kept from a moment ago, when the owner backed out of the installer.
-                verify(app, file)?.takeIf { testApk == null && it.versionName?.substringBefore('-') == available }
-                    ?: downloadFrom(app, file)
+                verify(app, file)?.takeIf { testApk == null && matchesTarget(app, it, target) }
+                    ?: downloadFrom(app, file, target)
             }
             val failure = when {
                 ready == null -> Failure.Download
@@ -310,6 +308,10 @@ object Updates {
                 if (failure != Failure.Download) file.delete()
                 install = Install.Failed(failure)
                 return@launch
+            }
+            withContext(Dispatchers.IO) {
+                runCatching { DesktopSnapshot.beforeUpdate(app) }
+                    .onFailure { Log.w(TAG, "Desktop checkpoint unavailable", it) }
             }
             val opened = if (Build.VERSION.SDK_INT >= 28) installBySession(app, file) else openInstaller(context, app, file)
             if (!opened) install = Install.Failed(Failure.Blocked)
@@ -633,7 +635,11 @@ object Updates {
     @Volatile var testApk: File? = null
 
     /** The website first (reachable in China), then GitHub. Returns the APK's info once it parses. */
-    private suspend fun downloadFrom(context: Context, file: File): PackageInfo? {
+    private fun matchesTarget(context: Context, info: PackageInfo, target: String) =
+        ReleaseFeed.matches(target, info.versionName, versionCode(info).toLong(), BuildConfig.VERSION_CODE) &&
+            sameSigner(context, info)
+
+    private suspend fun downloadFrom(context: Context, file: File, target: String): PackageInfo? {
         testApk?.takeIf { it.isFile }?.let { test ->
             file.parentFile?.mkdirs()
             test.copyTo(file, overwrite = true)
@@ -645,7 +651,7 @@ object Updates {
         // The release tag pins every source to one build. Fastly's jsDelivr route is the most
         // reliable on the owner's Chinese TV network; the standard CDN and GitHub are fallbacks.
         // The old asset name remains as a final alias so older update clients can use the release too.
-        val tag = "v${available ?: current}"
+        val tag = "v$target"
         val sources = listOf(
             "https://fastly.jsdelivr.net/gh/$REPO@$tag/download/$legacyName",
             "https://cdn.jsdelivr.net/gh/$REPO@$tag/download/$legacyName",
@@ -656,7 +662,7 @@ object Updates {
             val ok = runCatching { download(url, file) }
                 .onFailure { Log.w(TAG, "could not download $url", it) }
                 .isSuccess
-            if (ok) verify(context, file)?.let { return it }
+            if (ok) verify(context, file)?.takeIf { matchesTarget(context, it, target) }?.let { return it }
             file.delete()
         }
         return null

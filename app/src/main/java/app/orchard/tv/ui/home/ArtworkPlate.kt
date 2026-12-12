@@ -38,6 +38,9 @@ import app.orchard.tv.settings.PlateOutline
 import app.orchard.tv.settings.isStudio
 import app.orchard.tv.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -61,6 +64,7 @@ internal fun ArtworkPlate(
     val density = LocalDensity.current.density
     var screen by remember { mutableStateOf(IntSize.Zero) }
     val artwork = outline.artwork
+    val rasterLock = remember { Mutex() }
     val isCrystal = outline == PlateOutline.CrystalWings
     // Reuse the raster while resizing. Only wallpaper-backed glass samples the new position.
     val sourceShelf = if (wallpaperSample == null) referenceShelf else shelf
@@ -75,16 +79,19 @@ internal fun ArtworkPlate(
     val bottom = outsets?.bottom ?: artwork?.let { minOf(bottomLimit * density * sourceScale, sourceShelf.height * (1f - it.bottom) / (it.bottom - it.top)) } ?: 0f
     val frame by produceState<PlateRaster?>(null, resources, outline, material, sourceShelf, clearance, density, screen, wallpaperSample) {
         if (screen.width <= 0 || screen.height <= 0 || sourceShelf.width <= 0f || sourceShelf.height <= 0f) return@produceState
-        value = withContext(Dispatchers.Default) {
-            val sample = wallpaperSample?.asAndroidBitmap()?.takeUnless {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && it.config == Bitmap.Config.HARDWARE
-            }?.let { PlateSample(it, screen, sourceShelf) }
-            val image = if (artwork == null) {
-                bakeContourFill(resources, outline, material, sourceShelf, density * sourceScale, sample, outsets)
-            } else {
-                bakePlateArtwork(resources, artwork, material, sourceShelf, clearance, side, top, bottom, sample)
+        value = rasterLock.withLock {
+            withContext(Dispatchers.Default) {
+                ensureActive()
+                val sample = wallpaperSample?.asAndroidBitmap()?.takeUnless {
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && it.config == Bitmap.Config.HARDWARE
+                }?.let { PlateSample(it, screen, sourceShelf) }
+                val image = if (artwork == null) {
+                    bakeContourFill(resources, outline, material, sourceShelf, density * sourceScale, sample, outsets)
+                } else {
+                    bakePlateArtwork(resources, artwork, material, sourceShelf, clearance, side, top, bottom, sample)
+                }
+                PlateRaster(image, sourceShelf.width, sourceShelf.height, side, top, bottom, isCrystal)
             }
-            PlateRaster(image, sourceShelf.width, sourceShelf.height, side, top, bottom, isCrystal)
         }
     }
     val crystal = if (isCrystal || frame?.crystal == true) rememberCrystalWingFrame() else null

@@ -121,8 +121,9 @@ object Wallpapers {
     private val bakedDir by lazy { File(app.filesDir, "backdrop").apply { mkdirs() } }
     // The gallery may contain hundreds of photos. Retain a few screens of full-quality cards;
     // an evicted bitmap may still belong to a visible card, so let its last owner release it.
+    @Volatile internal var thumbnailLimit = 24
     private val thumbs = object : LinkedHashMap<String, Bitmap>(32, .75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?) = size > 32
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?) = size > thumbnailLimit
     }
 
     var items by mutableStateOf<List<Wallpaper>>(emptyList()); private set
