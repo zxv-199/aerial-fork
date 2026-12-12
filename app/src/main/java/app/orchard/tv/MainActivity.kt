@@ -1130,8 +1130,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        PhoneDesktop.attach(this)
         if (locked) return
+        PhoneDesktop.attach(this)
         // Back from an input: the set can leave the input's last frame standing over Home — a block
         // of it in a corner, the wallpaper black (the owner, 2026-12-03). Nothing is told to the
         // app, but the activity is stopped while the input shows and started on the way back, so the

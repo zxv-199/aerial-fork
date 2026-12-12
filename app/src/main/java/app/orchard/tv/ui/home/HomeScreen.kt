@@ -424,6 +424,13 @@ fun HomeScreen(
     val gridEnabled = overlay == Overlay.None && kidsLock == null
     val normalHome = gridEnabled && !Restricted.active && moving == null && vm.resumed &&
         !vm.screenOff && !vm.screensaverVisible
+    val reminder = vm.breakAt
+    LaunchedEffect(reminder, normalHome, vm.immersive) {
+        if (reminder > 0 && normalHome && !vm.immersive) {
+            delay((reminder - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+            vm.deliverReminder(reminder)
+        }
+    }
     val menuGesture = remember(appContext, vm) {
         QuickGestureDetector(appContext, onSingle = {
             if (vm.overlay != Overlay.None || Restricted.active || !vm.resumed) return@QuickGestureDetector
@@ -438,6 +445,8 @@ fun HomeScreen(
             if (vm.overlay == Overlay.None && !Restricted.active && vm.resumed) {
                 when (action) {
                     QuickAction.None -> Unit
+                    QuickAction.Scenes -> vm.overlay = Overlay.ControlCenter(CcPage.Scenes)
+                    QuickAction.Studio -> vm.overlay = Overlay.ControlCenter(CcPage.Looks)
                     QuickAction.ControlCenter -> vm.overlay = Overlay.ControlCenter()
                     QuickAction.QuickPanel -> vm.overlay = Overlay.ControlCenter(CcPage.Quick)
                 }

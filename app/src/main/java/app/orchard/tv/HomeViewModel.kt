@@ -26,6 +26,8 @@ import app.orchard.tv.apps.TileArtFactory
 import app.orchard.tv.apps.folderEntry
 import app.orchard.tv.apps.sourceEntry
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.LaunchHistory
+import app.orchard.tv.settings.BreakReminder
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.system.XgimiBoost
 import app.orchard.tv.system.Brightness
@@ -100,21 +102,57 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private var store = LayoutStore(app)
     private var all: List<AppEntry> = emptyList()
     private val quickPrefs = app.getSharedPreferences("quick_history", android.content.Context.MODE_PRIVATE)
-    private var recentKeys by mutableStateOf(quickPrefs.getString("recent", "").orEmpty().split('\n').filter { it.isNotBlank() }.take(12))
+    private var history by mutableStateOf(LaunchHistory.read(quickPrefs.getString("recent", null)))
+    var keepHistory by mutableStateOf(quickPrefs.getBoolean("enabled", true))
+        private set
     private var undoOrder by mutableStateOf<LayoutStore.OrderSnapshot?>(null)
     private var moveStart: LayoutStore.OrderSnapshot? = null
     val canUndoMove: Boolean get() = undoOrder != null
-    val recentApps: List<AppEntry>
-        get() = if (Restricted.active) emptyList() else recentKeys.mapNotNull(::entry)
-            .filter { it.source == null && !it.key.startsWith(FOLDER_KEY_PREFIX) }
+
+    private fun historyApps(keys: List<String>): List<AppEntry> {
+        if (Restricted.active || !keepHistory) return emptyList()
+        val shown = (apps + folderApps.values.flatten()).associateBy { it.key }
+        return keys.mapNotNull(shown::get).filter { it.source == null && it.folder == null }
+    }
+    val recentApps get() = historyApps(history.recent())
+    val frequentApps get() = historyApps(history.frequent()).take(6)
+
+    fun setHistoryEnabled(enabled: Boolean) {
+        keepHistory = enabled
+        quickPrefs.edit().putBoolean("enabled", enabled).apply()
+    }
+
+    fun clearLaunchHistory() {
+        history = LaunchHistory(emptyList())
+        quickPrefs.edit().remove("recent").apply()
+    }
 
     /** Record only successful launches made through the ordinary launcher path. */
     fun recordAppLaunch(key: String) {
-        if (Restricted.active) return
+        if (Restricted.active || !keepHistory) return
         val app = entry(key) ?: return
         if (app.source != null || key.startsWith(FOLDER_KEY_PREFIX)) return
-        recentKeys = (listOf(key) + recentKeys.filter { it != key }).take(12)
-        quickPrefs.edit().putString("recent", recentKeys.joinToString("\n")).apply()
+        history = history.record(key)
+        quickPrefs.edit().putString("recent", history.keys.joinToString("\n")).apply()
+    }
+
+    var breakAt by mutableLongStateOf(0L)
+        private set
+
+    fun setReminder(minutes: Int) {
+        if (minutes == 0) {
+            breakAt = 0L
+            notify(context.getString(R.string.cc_timer_off), Glyph.Moon)
+        } else if (minutes in BreakReminder.intervals) {
+            breakAt = SystemClock.elapsedRealtime() + minutes * 60_000L
+            notify(context.getString(R.string.cc_saved_timer, minutes), Glyph.Moon)
+        }
+    }
+
+    fun deliverReminder(deadline: Long) {
+        if (deadline == 0L || deadline != breakAt || deadline > SystemClock.elapsedRealtime()) return
+        breakAt = 0L
+        notify(context.getString(R.string.cc_pause_due), Glyph.Moon)
     }
 
     fun undoLastMove(): Boolean {

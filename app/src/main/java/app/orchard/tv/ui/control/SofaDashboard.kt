@@ -171,7 +171,13 @@ internal fun SofaDashboard(
 ) {
     val context = LocalContext.current
     val first = remember { FocusRequester() }
-    val initial = if (focus == ControlCenterFocus.Default) ControlCenterFocus.IconSize else focus
+    val sizes = SofaSettings.shows(SofaSettings.SIZES)
+    val initial = when {
+        !sizes && focus in listOf(ControlCenterFocus.Default, ControlCenterFocus.IconSize, ControlCenterFocus.ShelfSize) ->
+            SofaSettings.shortcuts.first().focus
+        focus == ControlCenterFocus.Default -> ControlCenterFocus.IconSize
+        else -> focus
+    }
     LaunchedEffect(active, initial) {
         if (active) {
             first.requestFocus()
@@ -180,6 +186,10 @@ internal fun SofaDashboard(
     }
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         PanelHeader(stringResource(R.string.cc_title), close) {
+            if (vm.breakAt > 0L) {
+                GlyphIcon(Glyph.Moon, Palette.Accent, 15.dp)
+                Spacer(Modifier.width(7.dp))
+            }
             BasicText(timeText(now), style = Type.Headline.copy(fontSize = 15.sp))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -207,7 +217,7 @@ internal fun SofaDashboard(
                 }
             }
         }
-        for (page in listOf(CcPage.IconSize, CcPage.ShelfSize)) {
+        if (sizes) for (page in listOf(CcPage.IconSize, CcPage.ShelfSize)) {
             val control = sizeControl(page, iconMax, shelfMax)
             DashboardButton(
                 stringResource(control.label), control.glyph, Modifier.fillMaxWidth(),
@@ -219,8 +229,8 @@ internal fun SofaDashboard(
                 },
             ) { vm.overlay = Overlay.ControlCenter(page) }
         }
-        DashboardBrightness(vm, active)
-        MemoryCard(vm.cleaner, active)
+        if (SofaSettings.shows(SofaSettings.BRIGHTNESS)) DashboardBrightness(vm, active)
+        if (SofaSettings.shows(SofaSettings.MEMORY)) MemoryCard(vm.cleaner, active)
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             DashboardButton(stringResource(R.string.quick_recent), Glyph.Play, Modifier.weight(1.2f),
                 first.takeIf { initial == ControlCenterFocus.Quick }, compact = true) {
@@ -251,9 +261,24 @@ internal fun ShortcutOrder(back: () -> Unit) {
                 SofaSettings.chooseShortcut(i, items[(index + direction + items.size) % items.size])
             }
             DashboardButton(stringResource(R.string.sofa_slot, i + 1), item.glyph, Modifier.fillMaxWidth(),
-                first.takeIf { i == 0 }, value = stringResource(item.label), step = ::cycle) { cycle(1) }
+                first.takeIf { i == 0 }, compact = true, value = stringResource(item.label), step = ::cycle) { cycle(1) }
         }
         BasicText(stringResource(R.string.sofa_slot_hint), style = Type.Caption.copy(color = Palette.SecondaryLabel))
+        val sections = listOf(
+            SofaSettings.SIZES to R.string.cc_size_rows,
+            SofaSettings.BRIGHTNESS to R.string.cc_brightness,
+            SofaSettings.MEMORY to R.string.cc_clean,
+        )
+        BasicText(stringResource(R.string.cc_edit_rows), style = Type.Caption.copy(color = Palette.SecondaryLabel))
+        sections.forEach { (row, label) ->
+            val shown = SofaSettings.shows(row)
+            DashboardButton(stringResource(label), if (shown) Glyph.Check else Glyph.EyeSlash,
+                Modifier.fillMaxWidth(), compact = true,
+                value = stringResource(if (shown) R.string.cc_show else R.string.cc_hide)) {
+                SofaSettings.toggleRow(row)
+            }
+        }
+        BasicText(stringResource(R.string.cc_rows_hint), style = Type.Caption.copy(color = Palette.SecondaryLabel))
     }
 }
 

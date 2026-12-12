@@ -1,0 +1,19 @@
+<resources>
+    <string name="cc_edit_rows">Видимые элементы</string>
+    <string name="cc_size_rows">Размеры</string>
+    <string name="cc_history">История запуска</string>
+    <string name="cc_history_clear">Очистить</string>
+    <string name="cc_history_reset">Очистить историю запусков?</string>
+    <string name="cc_frequent">Часто используемые</string>
+    <string name="cc_show">Показать</string>
+    <string name="cc_hide">Скрыть</string>
+    <string name="cc_allow">Вкл</string>
+    <string name="cc_break">Напоминание</string>
+    <string name="cc_minutes">%1$d мин</string>
+    <string name="cc_pause_due">Пора сделать перерыв</string>
+    <string name="cc_break_hint">Выберите время и нажмите ОК. Только на главном экране.</string>
+    <string name="cc_stop_timer">Отменить напоминание</string>
+    <string name="cc_saved_timer">Напоминание через %1$d мин</string>
+    <string name="cc_timer_off">Напоминание отменено</string>
+    <string name="cc_rows_hint">Вернуть строки можно здесь. Настройки всегда доступны.</string>
+</resources>

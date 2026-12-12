@@ -12,7 +12,7 @@ import java.util.zip.ZipFile
 /** Parse the entire bounded archive in a private staging directory before touching live files. */
 internal object DesktopRestore {
     const val MAX_BYTES = 128L * 1024 * 1024
-    private val integers = setOf("home_icon_size", "home_shelf_size", "home_columns", "focus_accent",
+    private val integers = setOf("hidden_rows", "home_icon_size", "home_shelf_size", "home_columns", "focus_accent",
         "clock_side", "clock_style", "photo_minutes", "plate_border", "plate_style", "ring_style",
         "film_frame", "panel_tint", "panel_style", "surface_style", "icon_style", "screensaver_minutes",
         "back_choice", "pill_style", "idle_wallpaper")

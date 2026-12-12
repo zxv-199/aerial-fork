@@ -35,23 +35,20 @@ This repository is a personal fork of the open-source project [Aerial](https://g
 - **Home**: your favourite apps on a plate at the bottom, everything else below. System apps that are hidden from the stock launcher show up too.
 - **Organise**: long-press OK (or the menu key) to move, group into folders, hide, uninstall or set "open on boot". HDMI tiles can carry an Apple TV, PlayStation, Switch, Xbox or PC icon.
 - **Phone remote**: scan the QR code and get the same grid on your phone — drag to sort, tap to rename, change icon, group or hide.
-- **Control Center**: press up from the top row. Inputs, network, settings, volume, brightness and personalisation.
+- **Control Center**: press up from the top row. Inputs, network, settings, scenes, brightness and personalisation.
 - **Screensaver**: aerial films, photos, a clock, or your own videos pushed from the phone.
 - **Wallpaper**: Bing daily picks, built-in wallpapers, photos and videos from the phone, or aerial footage playing behind the tiles while you sit on home.
 - **Personalisation**: A single centred shelf with 3 to 7 apps per row. Choose the outline, material, labels, focus style and key sounds. Resize icons and the shelf independently in Control Center.
 
-## What 0.16 added
+## Using FastTV 1.0
 
-<p align="center">
-  <img src="site/img/control-center.jpg" width="49%" alt="Control Center">
-  <img src="site/img/columns.jpg" width="49%" alt="Personalisation: apps per row">
-</p>
+**Scenes** — Press Up from the first row, then OK. In Scenes, choose one of six presets or use the lower left selector to pick a slot and save your setup. Wallpaper and brightness are opt-in. Panel colours remain independent. Fine tune adjusts the shelf finish and focus effects.
 
-- **Panel style** (Appearance, right under panel opacity): dark glass or warm white. Warm white swaps the whole surface of Control Center, Personalize and the status bar, and turns labels, icons, progress tracks and accents to dark tones; opacity stays separate.
-- **Plate border** (Home, above plate finish): none, ice double line, aurora gradient, liquid metal, champagne, orbit points. Borders only — the plate material is unchanged.
-- **App icon style** (Home, above app labels): native, rounded, glass, neon, porcelain, carbon. Applies to every app, changing only the corner radius and an overlay; the artwork stays.
+**Control Center** — Use the lower right button to reorder shortcuts or hide rows. Recent apps includes menu key shortcuts, launch history controls and an optional break reminder. Reminders appear on Home only and expire when the launcher process exits.
 
-All borders and glows are static vector drawing with no looping animation, so weak boxes keep up. Every new option defaults to the previous behaviour.
+**Phone management** — Scan the QR code under Settings → System → Phone from the same local network. Keep the URL private. Name icon files after the package or unique app label and check the matches before uploading. Directional controls work only while the unlocked launcher is in front.
+
+**Backups** — Use the wallpaper tab on your phone to save a ZIP of the layout, folders, hidden list, styles, scenes and custom icons. Importing it replaces these items and leaves a downloadable rollback copy. Keep your photos and videos separately. The archive excludes installed app binaries, PINs, media and launch history.
 
 ## Install
 
@@ -71,16 +68,16 @@ The TV's IP is under Settings → Network → connected network. Accept "always 
 
 ### 2. Install
 
-Grab [aerial-standard.apk](https://github.com/zxv-199/aerial-fork/releases/latest/download/aerial-standard.apk), or pick a version from [Releases](https://github.com/zxv-199/aerial-fork/releases).
+Grab [fastTv-standard.apk](https://github.com/zxv-199/aerial-fork/releases/latest/download/fastTv-standard.apk), or pick a version from [Releases](https://github.com/zxv-199/aerial-fork/releases).
 
 ```bash
 adb connect 192.168.1.20:5555
-adb install -r aerial-standard.apk
+adb install -r fastTv-standard.apk
 adb shell pm grant app.fasttv.launcher android.permission.WRITE_SECURE_SETTINGS
-adb shell cmd notification allow_listener app.orchard.tv/app.orchard.tv.guard.RevivalListener
+adb shell cmd notification allow_listener app.fasttv.launcher/app.orchard.tv.guard.RevivalListener
 adb shell appops set app.fasttv.launcher SYSTEM_ALERT_WINDOW allow
-adb shell am start -n app.fasttv.launcher/.MainActivity
-adb shell cmd package compile -m speed -f app.orchard.tv
+adb shell am start -n app.fasttv.launcher/app.orchard.tv.MainActivity
+adb shell cmd package compile -m speed -f app.fasttv.launcher
 ```
 
 The last line speeds fastTv up on the TV; run it about 5 seconds after the UI appears, and expect it to take a while.
@@ -93,7 +90,7 @@ Then press Home: on stock Android TV pick fastTv and "Always". On most Chinese T
 
 ### Restore
 
-TV Settings → Apps → fastTv → clear default, then pick your old launcher on Home; or `adb uninstall app.orchard.tv`.
+TV Settings → Apps → fastTv → clear default, then pick your old launcher on Home; or `adb uninstall app.fasttv.launcher`.
 
 ## How it keeps the home screen
 
@@ -115,9 +112,12 @@ Architecture in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), per-device notes i
 
 | Version | What |
 |---|---|
-| 0.16 | Panel style (dark glass / warm white), six plate borders, six app icon styles |
-| 0.15 | Focus reduced to six light-bar styles, separate focus colour, status pill follows panel opacity |
-| 0.14 | Personalize page rebuilt, accent themes, three panel opacity levels, full status bar mode |
+| [1.0](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0) | Custom control rows, frequent apps, break reminders and shortcuts |
+| [0.96](https://github.com/zxv-199/aerial-fork/releases/tag/v0.96) | Shelf prewarming, background memory management and display compatibility |
+| [0.95](https://github.com/zxv-199/aerial-fork/releases/tag/v0.95) | Phone remote, batch icons and desktop backup and restore |
+| [0.94](https://github.com/zxv-199/aerial-fork/releases/tag/v0.94) | Six scenes, wallpaper colour sampling, shelf and focus controls |
+| [0.93](https://github.com/zxv-199/aerial-fork/releases/tag/v0.93) | Folder and scroll motion, glass highlights and reflections |
+| [0.92](https://github.com/zxv-199/aerial-fork/releases/tag/v0.92) | Update checks, package verification and pre-update backups |
 
 Full history on [Releases](https://github.com/zxv-199/aerial-fork/releases).
 

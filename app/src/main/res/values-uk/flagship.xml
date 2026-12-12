@@ -1,0 +1,19 @@
+<resources>
+    <string name="cc_edit_rows">Видимі елементи</string>
+    <string name="cc_size_rows">Розміри</string>
+    <string name="cc_history">Історія запусків</string>
+    <string name="cc_history_clear">Очистити</string>
+    <string name="cc_history_reset">Очистити історію запусків?</string>
+    <string name="cc_frequent">Часто вживані</string>
+    <string name="cc_show">Показати</string>
+    <string name="cc_hide">Приховати</string>
+    <string name="cc_allow">Увімк</string>
+    <string name="cc_break">Нагадування</string>
+    <string name="cc_minutes">%1$d хв</string>
+    <string name="cc_pause_due">Час зробити перерву</string>
+    <string name="cc_break_hint">Виберіть час і натисніть ОК. Лише на головному екрані.</string>
+    <string name="cc_stop_timer">Скасувати нагадування</string>
+    <string name="cc_saved_timer">Нагадування через %1$d хв</string>
+    <string name="cc_timer_off">Нагадування скасовано</string>
+    <string name="cc_rows_hint">Рядки можна повернути тут. Налаштування завжди доступні.</string>
+</resources>

@@ -1,0 +1,19 @@
+<resources>
+    <string name="cc_edit_rows">Shown controls</string>
+    <string name="cc_size_rows">Size controls</string>
+    <string name="cc_history">Launch history</string>
+    <string name="cc_history_clear">Clear history</string>
+    <string name="cc_history_reset">Clear recent and frequent app history?</string>
+    <string name="cc_frequent">Frequently used</string>
+    <string name="cc_show">Show</string>
+    <string name="cc_hide">Hide</string>
+    <string name="cc_allow">On</string>
+    <string name="cc_break">Break reminder</string>
+    <string name="cc_minutes">%1$d min</string>
+    <string name="cc_pause_due">Time for a screen break</string>
+    <string name="cc_break_hint">Choose with ← → and press OK. Reminders appear on Home only.</string>
+    <string name="cc_stop_timer">Cancel reminder</string>
+    <string name="cc_saved_timer">Reminder in %1$d min</string>
+    <string name="cc_timer_off">Reminder canceled</string>
+    <string name="cc_rows_hint">Restore hidden rows here. The settings button stays available.</string>
+</resources>

@@ -1,0 +1,19 @@
+<resources>
+    <string name="cc_edit_rows">Көрінетін жолдар</string>
+    <string name="cc_size_rows">Өлшемдер</string>
+    <string name="cc_history">Іске қосу тарихы</string>
+    <string name="cc_history_clear">Тазалау</string>
+    <string name="cc_history_reset">Тарих тазалансын ба?</string>
+    <string name="cc_frequent">Жиі қолданылатын</string>
+    <string name="cc_show">Көрсету</string>
+    <string name="cc_hide">Жасыру</string>
+    <string name="cc_allow">Қосулы</string>
+    <string name="cc_break">Демалыс еске салуы</string>
+    <string name="cc_minutes">%1$d мин</string>
+    <string name="cc_pause_due">Демалатын уақыт келді</string>
+    <string name="cc_break_hint">Уақытты таңдап, OK басыңыз. Тек басты экранда.</string>
+    <string name="cc_stop_timer">Еске салуды тоқтату</string>
+    <string name="cc_saved_timer">%1$d мин кейін еске салу</string>
+    <string name="cc_timer_off">Еске салу тоқтатылды</string>
+    <string name="cc_rows_hint">Жолдарды осында қайтаруға болады. Баптау әрқашан қолжетімді.</string>
+</resources>

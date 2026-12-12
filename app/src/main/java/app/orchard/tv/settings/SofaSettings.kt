@@ -29,6 +29,18 @@ internal enum class PanelShortcut {
 
 /** Home-only choices, kept separate from the wallpaper and screensaver lifetimes. */
 internal object SofaSettings {
+    const val SIZES = 1
+    const val BRIGHTNESS = 2
+    const val MEMORY = 4
+    private const val ALL_ROWS = SIZES or BRIGHTNESS or MEMORY
+    private var hidden by mutableIntStateOf(0)
+    fun shows(row: Int) = hidden and row == 0
+
+    fun toggleRow(row: Int) {
+        hidden = hidden xor (row and ALL_ROWS)
+        prefs.edit { putInt("hidden_rows", hidden) }
+    }
+
     const val ICE = 0
     const val DARK = 1
     const val MINIMAL = 2
@@ -44,6 +56,7 @@ internal object SofaSettings {
 
     fun init(source: SharedPreferences) {
         prefs = source
+        hidden = prefs.getInt("hidden_rows", 0) and ALL_ROWS
         statusStyle = prefs.getInt("pill_style", AUTO).takeIf { it in ICE..AUTO } ?: AUTO
         idle = prefs.getInt("idle_wallpaper", 0).takeIf { it in idleSeconds } ?: 0
         timedSkin = prefs.getBoolean("timed_skin", false)

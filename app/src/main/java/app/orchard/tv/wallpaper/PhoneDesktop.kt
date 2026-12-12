@@ -14,7 +14,12 @@ import java.lang.ref.WeakReference
 internal object PhoneDesktop {
     private var foreground = WeakReference<MainActivity>(null)
 
-    fun attach(activity: MainActivity) { foreground = WeakReference(activity) }
+    private var pendingReload = false
+
+    fun attach(activity: MainActivity) {
+        foreground = WeakReference(activity)
+        if (pendingReload) reload()
+    }
     fun detach(activity: MainActivity) {
         if (foreground.get() === activity) foreground.clear()
     }
@@ -50,5 +55,10 @@ internal object PhoneDesktop {
         return true
     }
 
-    fun reload() { foreground.get()?.reloadDesktop() }
+    fun reload() {
+        // The owner may have left Home while a large backup was being committed.
+        val activity = foreground.get()
+        pendingReload = activity == null
+        activity?.reloadDesktop()
+    }
 }

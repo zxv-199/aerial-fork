@@ -9,7 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-enum class QuickAction { None, QuickPanel, ControlCenter }
+enum class QuickAction { None, QuickPanel, ControlCenter, Scenes, Studio }
 
 /** The original menu behavior is retained until a gesture is explicitly assigned. */
 class QuickBindings(context: Context) {

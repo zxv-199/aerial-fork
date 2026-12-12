@@ -72,7 +72,7 @@ internal fun StatusDetails(fg: Color) {
             while (true) {
                 free = withContext(Dispatchers.IO) {
                     Memory.read(context)?.let { (total, available) ->
-                        if (total > 0) (100L * available / total).toInt() else null
+                        if (total > 0) (100L * available / total).toInt().coerceIn(0, 100) else null
                     }
                 }
                 delay(10_000)
@@ -83,11 +83,12 @@ internal fun StatusDetails(fg: Color) {
     if (SofaSettings.showRate) {
         var rate by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(context) {
-            var previous = TrafficStats.getTotalRxBytes()
+            fun received() = runCatching { TrafficStats.getTotalRxBytes() }.getOrDefault(-1L)
+            var previous = received()
             var then = SystemClock.elapsedRealtime()
             while (previous >= 0L) {
                 delay(2500)
-                val current = TrafficStats.getTotalRxBytes()
+                val current = received()
                 val now = SystemClock.elapsedRealtime()
                 rate = if (current >= previous && now > then)
                     Formatter.formatShortFileSize(context, (current - previous) * 1000 / (now - then)) else null

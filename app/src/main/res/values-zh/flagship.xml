@@ -1,0 +1,19 @@
+<resources>
+    <string name="cc_edit_rows">面板显示项</string>
+    <string name="cc_size_rows">尺寸调节</string>
+    <string name="cc_history">记录使用情况</string>
+    <string name="cc_history_clear">清空记录</string>
+    <string name="cc_history_reset">清空最近和常用应用记录？</string>
+    <string name="cc_frequent">常用应用</string>
+    <string name="cc_show">显示</string>
+    <string name="cc_hide">隐藏</string>
+    <string name="cc_allow">开启</string>
+    <string name="cc_break">休息提醒</string>
+    <string name="cc_minutes">%1$d 分钟</string>
+    <string name="cc_pause_due">到时间了，让眼睛休息一会儿吧</string>
+    <string name="cc_break_hint">左右键选择时间，确认键启用或关闭。提醒仅在回到桌面时显示。</string>
+    <string name="cc_stop_timer">取消提醒</string>
+    <string name="cc_saved_timer">已设定 %1$d 分钟后提醒</string>
+    <string name="cc_timer_off">提醒已取消</string>
+    <string name="cc_rows_hint">随时可在这里重新显示，右下角设置入口会保留。</string>
+</resources>

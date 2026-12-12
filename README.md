@@ -35,23 +35,22 @@
 - **首页**：常用的一排 App 放在屏幕下方的底板上，往下是全部 App。系统里藏起来的 App 也在。
 - **整理**：长按 OK 键（或按菜单键）移动、放进文件夹、隐藏、卸载，或设成「开机时打开」。固定到主屏幕的 HDMI 可以选接的是 Apple TV、PlayStation、Switch、Xbox、电脑等。
 - **用手机整理**：扫电视上的二维码，手机上就是和电视一样的图标网格：拖动排序，点一下改名、换图标、放进文件夹或隐藏。
-- **控制中心**：在第一排按上键到右上角打开，有信号源、网络、设置、音量、亮度和个性化。
+- **控制中心**：在第一排按上键到右上角打开，有信号源、网络、设置、场景、亮度和个性化。
 - **屏保**：航拍影片、照片、时钟，或从手机添加的本地视频。
 - **壁纸**：必应每日精选、内置壁纸、手机扫上传的照片和视频，或者航拍：停在主屏幕后在磁贴后面播放。
 - **个性化**：主屏幕单排显示，每排可选 3 到 7 个 App。底板居中加宽，轮廓、材质、App 名称和焦点样式可自由搭配。控制中心可分别调节图标和底板大小。
 
-## 0.16 新增的外观能力
+## 1.0 使用指南
 
-<p align="center">
-  <img src="site/img/control-center.jpg" width="49%" alt="控制中心">
-  <img src="site/img/columns.jpg" width="49%" alt="个性化：每排 App">
-</p>
+**切换场景**　在桌面首排按上，再按确认打开控制中心。进入「场景」可选日常、影院、夜间、游戏、沉浸或展示。用左下角选定保存位置，再按「保存到…」即可记录当前搭配。切换时默认保留壁纸和电视亮度，控制中心与个性化的配色始终独立。
 
-- **面板样式**（外观页，紧跟面板透明度）：深色玻璃 / 暖白自然。暖白会整套替换控制中心、个性化页面和右上状态栏的背景，文字、图标、进度条轨道与强调色同步转成深色系，透明度仍可单独调。
-- **底板样式**（主屏幕页，在底板效果上方）：无边框 / 冰晶双线 / 极光渐变 / 液态金属 / 香槟金边 / 星轨光点，只画边框，不影响底板本身的材质填充。
-- **App 图标样式**（主屏幕页，在 App 名称上方）：原生 / 圆润 / 冰晶玻璃 / 霓虹描边 / 瓷白 / 碳黑，统一作用于所有 App，只改圆角与叠加层，保留原图标内容。
+**精细调整**　在场景页右上角调节底板反射、透明度、磨砂与渐变色，或切换到焦点光效。左右键逐档微调，底部可撤销。电视可用的亮度功能取决于硬件。
 
-边框与光效均为静态矢量绘制，没有循环动画，老电视也扛得住。所有新增项默认值等于旧版行为。
+**自定义控制中心**　右下角开关图标可调整快捷位顺序，隐藏不常用的调节行。「最近使用」里可设置长按或双击菜单键、休息提醒和本机历史记录。提醒只会在桌面显示，进程退出后失效。
+
+**手机管理**　在「设置 → 系统设置 → 手机」扫码，用同一局域网内的手机打开。批量换图标时，将文件命名为应用包名或唯一显示名称，确认匹配结果后上传。方向键只在 FastTV 前台且桌面已解锁时生效。请勿分享二维码或网址。
+
+**备份与恢复**　在手机页的壁纸标签下载桌面 ZIP，包含排序、文件夹、隐藏列表、外观、场景和自定义图标。恢复时使用同一页面选择 ZIP 并确认。恢复会替换这些项目，成功后可下载恢复前的副本。应用本体、PIN、照片、视频和使用记录不在备份里。请另存媒体原件。
 
 ## 安装
 
@@ -77,10 +76,10 @@
 adb connect 192.168.1.20:5555
 adb install -r fastTv-standard.apk
 adb shell pm grant app.fasttv.launcher android.permission.WRITE_SECURE_SETTINGS
-adb shell cmd notification allow_listener app.orchard.tv/app.orchard.tv.guard.RevivalListener
+adb shell cmd notification allow_listener app.fasttv.launcher/app.orchard.tv.guard.RevivalListener
 adb shell appops set app.fasttv.launcher SYSTEM_ALERT_WINDOW allow
-adb shell am start -n app.fasttv.launcher/.MainActivity
-adb shell cmd package compile -m speed -f app.orchard.tv
+adb shell am start -n app.fasttv.launcher/app.orchard.tv.MainActivity
+adb shell cmd package compile -m speed -f app.fasttv.launcher
 ```
 
 最后一条让 fastTv 在电视上更流畅：等界面出来、过 5 秒再运行，要几十秒。
@@ -93,7 +92,7 @@ adb shell cmd package compile -m speed -f app.orchard.tv
 
 ### 还原
 
-在电视上 设置 → 应用 → fastTv → 清除默认设置，再按主页键选原来的桌面；或者 `adb uninstall app.orchard.tv`。
+在电视上 设置 → 应用 → fastTv → 清除默认设置，再按主页键选原来的桌面；或者 `adb uninstall app.fasttv.launcher`。
 
 ## 它怎么接管桌面
 
@@ -115,9 +114,12 @@ adb shell cmd package compile -m speed -f app.orchard.tv
 
 | 版本 | 内容 |
 |---|---|
-| 0.16 | 面板样式（深色玻璃 / 暖白自然）、底板样式六种边框、App 图标样式六种 |
-| 0.15 | 焦点样式改为六种光条与光标，新增独立焦点颜色，右上状态胶囊接入统一透明度 |
-| 0.14 | 个性化页面重排，新增焦点主题色、面板透明度三档、状态栏完整模式 |
+| [1.0](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0) | 控制中心显示项、常用应用、休息提醒及菜单键直达场景和试搭 |
+| [0.96](https://github.com/zxv-199/aerial-fork/releases/tag/v0.96) | 首排图标预绘、后台缓存回收及显示尺寸兼容 |
+| [0.95](https://github.com/zxv-199/aerial-fork/releases/tag/v0.95) | 手机遥控、批量图标、桌面备份与恢复 |
+| [0.94](https://github.com/zxv-199/aerial-fork/releases/tag/v0.94) | 六种场景、壁纸取色、材质和焦点精细调整 |
+| [0.93](https://github.com/zxv-199/aerial-fork/releases/tag/v0.93) | 文件夹展开动效、连续滚动和环境反射 |
+| [0.92](https://github.com/zxv-199/aerial-fork/releases/tag/v0.92) | 更新源比对、安装包校验和升级前快照 |
 
 完整记录见 [Releases](https://github.com/zxv-199/aerial-fork/releases)。
 

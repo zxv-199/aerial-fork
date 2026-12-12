@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "v": "1.0",
+      "zh": [
+        "控制中心自定义显示尺寸、亮度和内存清理。关闭尺寸行后，焦点自动落到第一个快捷位。",
+        "最近使用页增加常用应用、历史记录开关和确认清空。记录仅留在本机，隐藏应用与儿童模式不会显示在这里。",
+        "可将长按或双击菜单键设置为打开场景或外观试搭。新增 5 到 120 分钟的休息提醒，只在 FastTV 桌面提示。",
+        "改进桌面恢复后的刷新，更新中英文使用说明和标准版下载地址。"
+      ],
+      "en": [
+        "FastTV 1.0 brings adjustable control rows, private frequent apps, shortcut gestures, optional break reminders and improved backup refresh."
+      ]
+    },
+    {
       "v": "0.96",
       "zh": [
         "按实际首排尺寸和所用图标样式预绘，减少上下连按时的重复绘制，统一处理各行名称间距变化。",
