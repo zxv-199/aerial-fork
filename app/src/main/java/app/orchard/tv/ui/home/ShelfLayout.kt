@@ -70,7 +70,7 @@ internal fun ShelfAccent(
     if (column !in 0 until grid.columns) return
     val tile = grid.shelfSlot(column)
     val center = zoom.x(tile.x + grid.shelfTileW / 2)
-    val pitch = (grid.shelfTileW + grid.shelfGap) * zoom.scale
+    val pitch = grid.shelfPitch * zoom.scale
     val plate = grid.shelfPlate
     val left = zoom.x(plate.left + grid.clearanceH)
     val top = zoom.y(plate.top + grid.clearanceV)

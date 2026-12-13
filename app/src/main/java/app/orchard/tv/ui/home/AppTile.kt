@@ -133,6 +133,13 @@ private fun Rect.scaledAboutCenter(scale: Float): Rect {
     return Rect(left - dx, top - dy, right + dx, bottom + dy)
 }
 
+/** Use spare space in a centred, isolated logo. Keep banners and offset artwork intact. */
+internal fun Rect.fitTileLogo(): Rect {
+    if (isEmpty || center.x !in 0.46f..0.54f || center.y !in 0.46f..0.54f) return this
+    val factor = minOf(1.10f, .64f / width, .72f / height)
+    return if (factor > 1f) scaledAboutCenter(factor) else this
+}
+
 /** Half a sine wave, so a back-and-forth eases through each turn. */
 private val SineEasing = Easing { t -> (1f - cos(PI * t).toFloat()) / 2f }
 private class TileBounds {
@@ -474,6 +481,7 @@ internal fun AppTile(
                     val outline = tileContour(box, iconStyle, face.unit)
                     return { drawPath(outline, brush) }
                 }
+                val at = art.foreAt.fitTileLogo()
                 val restLight = light(rest)
                 val largeLight = light(large)
                 val restPainter by lazy(LazyThreadSafetyMode.NONE) { rest.painter() }
@@ -494,7 +502,6 @@ internal fun AppTile(
                         }
                         art.fore?.let { fore ->
                             (if (face === large) largeLight else restLight)?.invoke(this)
-                            val at = art.foreAt
                             val px = if (AerialSettings.lite) 0f else leanY.value / 7f * pw * .035f
                             val py = if (AerialSettings.lite) 0f else -leanX.value / 7f * ph * .035f
                             drawImage(fore,

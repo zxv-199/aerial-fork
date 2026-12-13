@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -73,6 +74,49 @@ class EditionNavigationTest {
                 compose.runOnUiThread { Editions.choose(style) }
                 compose.mainClock.advanceTimeBy(550)
                 compose.onNodeWithText(context.getString(label(style))).assertIsFocused()
+            }
+        } finally {
+            compose.runOnUiThread { host.close() }
+        }
+    }
+
+    @Test fun wallpaperEntryRestoresAnOffscreenPageAndAcceptsOk() {
+        val context = RuntimeEnvironment.getApplication()
+        val host = openSheet(Edition.Classic)
+        try {
+            for (style in Edition.entries.filter { it.custom }) {
+                compose.runOnUiThread { Editions.choose(style) }
+                compose.mainClock.advanceTimeBy(550)
+                fun press(code: Int) {
+                    compose.runOnUiThread {
+                        host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+                        host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+                    }
+                    compose.mainClock.advanceTimeBy(300)
+                }
+                val tab = context.getString(SheetSection.Wallpaper.title)
+                fun open() {
+                    compose.onNode(hasText(tab) and hasClickAction()).performClick()
+                    compose.mainClock.advanceTimeBy(450)
+                }
+                open()
+                // Walk far enough for the initial cover to leave the lazy row, then return.
+                val goal = Wallpapers.items.first { it.id == "grad:aurora" }
+                for (i in 0..20) {
+                    if (compose.onAllNodes(hasText(goal.title) and isFocused()).fetchSemanticsNodes().isNotEmpty()) break
+                    press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                }
+                compose.onNodeWithText(goal.title).assertIsFocused()
+                compose.runOnUiThread { host.get().onBackPressedDispatcher.onBackPressed() }
+                compose.mainClock.advanceTimeBy(400)
+                open()
+                // Pine replaces its directory and builds a new row on every visit.
+                val expected = if (style == Edition.Pine) {
+                    Wallpapers.items.first { it.id == style.covers.first().id }
+                } else goal
+                compose.onNodeWithText(expected.title).assertIsFocused()
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertEquals(expected.id, Wallpapers.selectedId)
             }
         } finally {
             compose.runOnUiThread { host.close() }

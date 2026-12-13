@@ -1,5 +1,6 @@
 package app.orchard.tv.ui.home
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.PlateOutline
@@ -107,6 +108,46 @@ class ShelfLayoutTest {
             assertTrue(grid.scrollFor(1, 2) >= grid.collapse)
             if (peek) assertEquals(528f, grid.slot(columns, onTop = true).y.value, .001f)
         }
+    }
+
+    @Test fun smallCentredMarksGrowWithoutCroppingBannersOrMovingTheLogo() {
+        val logo = Rect(.32f, .25f, .68f, .75f)
+        val larger = logo.fitTileLogo()
+        assertEquals(logo.center.x, larger.center.x, .0001f)
+        assertEquals(logo.center.y, larger.center.y, .0001f)
+        assertEquals(1.10f, larger.height / logo.height, .001f)
+        assertEquals(larger.width / logo.width, larger.height / logo.height, .001f)
+        for (fixed in listOf(Rect.Zero, Rect(0f, 0f, 1f, 1f), Rect(.1f, .2f, .4f, .8f))) {
+            assertEquals(fixed, fixed.fitTileLogo())
+        }
+    }
+
+    @Test fun evenSpacingCentresShortRowsAndKeepsTheLargestRingInsideTheOpening() {
+        for (outline in PlateOutline.entries) for (columns in 3..7) for (count in 1..columns) {
+            for (w in listOf(920, 960, 1024)) for (names in listOf(false, true)) {
+                val grid = GridMetrics(w.dp, 540.dp, columns, names, true, true, count, outline)
+                val plate = grid.shelfPlate
+                val start = grid.shelfSlot(0).x + grid.shelfTileW / 2
+                val end = grid.shelfSlot(count - 1).x + grid.shelfTileW / 2
+                assertEquals(w.toFloat(), (start + end).value, .001f)
+                val ring = tileRingScale(grid.shelfTileW, grid.shelfGap, grid.iconMax)
+                val radius = (grid.shelfTileW / 2 + FocusFrameOutset) * ring
+                assertTrue(start - radius >= plate.left + grid.clearanceH - .001.dp)
+                assertTrue(end + radius <= plate.right - grid.clearanceH + .001.dp)
+                if (count > 1) {
+                    val pitch = grid.shelfSlot(1).x - grid.shelfSlot(0).x
+                    assertTrue(pitch >= grid.shelfTileW + grid.shelfGap - .001.dp)
+                    assertEquals((pitch * (count - 1)).value, (end - start).value, .001f)
+                }
+            }
+        }
+    }
+
+    @Test fun rubyUsesSideRoomWithoutEnlargingTheTiles() {
+        fun metrics(outline: PlateOutline) = GridMetrics(960.dp, 540.dp, 6, false, false, true, 6, outline)
+        val ruby = metrics(PlateOutline.Ruby)
+        assertEquals(metrics(PlateOutline.Frost).shelfTileW, ruby.shelfTileW)
+        assertTrue(ruby.shelfPitch > (ruby.shelfTileW + ruby.shelfGap) * 1.05f)
     }
 
     @Test fun scaleLimitsKeepEveryColumnAndLeaveSpaceForTheWholeRing() {

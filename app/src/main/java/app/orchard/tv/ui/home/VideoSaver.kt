@@ -27,7 +27,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import app.orchard.tv.ui.components.FilmSlot
 import app.orchard.tv.system.DiagLog
@@ -78,10 +77,7 @@ private fun LocalFilms(
         // As AerialSaver does: Home's wallpaper film starts again as Home resumes for a moment
         // under the dream, and would hold the decoder this film needs (TCL MT5879).
         LiveFilm.onHome?.letDecoderGo()
-        ExoPlayer.Builder(context).setLoadControl(
-            DefaultLoadControl.Builder().setTargetBufferBytes(12 * 1024 * 1024)
-                .setBufferDurationsMs(5_000, 15_000, 500, 1_000).build(),
-        ).build().apply {
+        ExoPlayer.Builder(context).setLoadControl(localVideoLoadControl()).build().apply {
             volume = 0f
             trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
             repeatMode = Player.REPEAT_MODE_ALL

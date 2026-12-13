@@ -29,6 +29,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import app.orchard.tv.ui.components.FilmSlot
 import app.orchard.tv.ui.components.FilmTextureSlot
@@ -188,7 +189,7 @@ fun VideoWallpaper(
         // The first film's shape, where it has played before: the view and the scaling are right
         // from its first frame, not after it (TCL MT5879 showed a turned film squeezed for a moment).
         if (first >= 0) filmShapes[films[first].id]?.let { shape = it }
-        return ExoPlayer.Builder(context).build().apply {
+        return ExoPlayer.Builder(context).setLoadControl(localVideoLoadControl()).build().apply {
             volume = 0f
             trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
             repeatMode = Player.REPEAT_MODE_ALL
@@ -630,3 +631,10 @@ private fun reportAhead(windows: Int, from: Long, to: Long, worst: Long, lost: I
             "from $from ms to $to ms, $lost frames dropped" + if (panel) " (under a menu)" else "",
     )
 }
+
+// Wallpaper and saver both read local files. Give each player its own bounded queue of
+// compressed samples; the decoder, resolution, playback speed and output stay unchanged.
+internal fun localVideoLoadControl() = DefaultLoadControl.Builder()
+    .setTargetBufferBytes(12 * 1024 * 1024)
+    .setBufferDurationsMs(5_000, 15_000, 500, 1_000)
+    .build()

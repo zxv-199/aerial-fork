@@ -220,6 +220,12 @@ object Wallpapers {
     var pictureVersion by mutableIntStateOf(0); private set
 
     private var backdropJob: Job? = null
+    // Native decodes and JPEG writes cannot be cancelled mid-call. Bound peak memory on
+    // rapid selections and keep the three files of a saved backdrop from interleaving.
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val backdropDecoder = Dispatchers.Default.limitedParallelism(1)
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val backdropWriter = Dispatchers.IO.limitedParallelism(1)
     private var started = false
 
     /**
@@ -551,7 +557,7 @@ object Wallpapers {
             // swapping it again for a second decode only made the first frame change under the
             // owner's eyes (2026-12-04).
             if (key != null && key == bakedKey && backdrop != null) return@launch
-            val baked = withContext(Dispatchers.Default) {
+            val baked = withContext(backdropDecoder) {
                 val picture = wp?.let { picture(it, screenW, screenH) }
                 // Frosted from the picture before the home shading: the glass sits low on the
                 // screen, where the shading is darkest, and would read as a grey slab.
@@ -565,7 +571,9 @@ object Wallpapers {
             backdrop = baked.first?.asImageBitmap()
             frosted = baked.second?.asImageBitmap()
             windowBackdrop = baked.third?.asImageBitmap()
-            if (key != null && baked.first != null && baked.second != null) saveBaked(key, baked.first!!, baked.second!!)
+            if (key != null && baked.first != null && baked.second != null) {
+                saveBaked(key, baked.first!!, baked.second!!, baked.third)
+            }
         }
     }
 
@@ -622,9 +630,9 @@ object Wallpapers {
         }.onFailure { Log.w(TAG, "could not read the baked backdrop", it) }
     }
 
-    private suspend fun saveBaked(key: String, home: Bitmap, frost: Bitmap) {
+    private suspend fun saveBaked(key: String, home: Bitmap, frost: Bitmap, window: Bitmap? = null) {
         bakedKey = key
-        withContext(Dispatchers.IO) {
+        withContext(backdropWriter) {
             runCatching {
                 // The key last, so a write cut short is never taken for a good one.
                 File(bakedDir, "key").delete()
@@ -633,7 +641,7 @@ object Wallpapers {
                 // at a sixth of the bytes and a read that costs a few milliseconds less.
                 File(bakedDir, "frost.jpg").outputStream().use { frost.compress(Bitmap.CompressFormat.JPEG, 90, it) }
                 // The window's copy: 320×180, a few KB, read first at the next start.
-                File(bakedDir, "window.jpg").outputStream().use { Images.windowCopy(home).compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                File(bakedDir, "window.jpg").outputStream().use { (window ?: Images.windowCopy(home)).compress(Bitmap.CompressFormat.JPEG, 88, it) }
                 // Installs from before this kept the glass as a PNG, and 0.49 a stand-in: nothing reads them now.
                 File(bakedDir, "frost.png").delete()
                 File(bakedDir, "preview.jpg").delete()

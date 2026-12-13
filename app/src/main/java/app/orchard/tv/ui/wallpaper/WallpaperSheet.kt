@@ -68,6 +68,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -966,8 +967,10 @@ private fun WallpaperRows(first: FocusRequester, returnFocus: FocusRequester, on
     val builtinNote = stringResource(R.string.wp_remove_builtin)
     // A row clips to its bounds, and the focused card grows by 8%: room on the left for that,
     // with the row moved back by as much so the cards still line up with the titles.
+    // The first card leaves composition when scrolled away. Keep the page entry on the
+    // row and restore the last card by key, falling back to a placed card after removal.
     LazyRow(
-        modifier = Modifier.offset(x = (-10).dp).drawWithContent {
+        modifier = Modifier.focusRequester(first).focusRestorer().offset(x = (-10).dp).drawWithContent {
             // Keep the cards out of the phone column on old GPUs (#557), independently of the
             // scroll layer's clip. Leave vertical room for the focused card's 8% zoom.
             val focusRoom = 16.dp.toPx()
@@ -989,7 +992,7 @@ private fun WallpaperRows(first: FocusRequester, returnFocus: FocusRequester, on
             }
             WallpaperCard(
                 wp,
-                if (wp === list.first()) first else null,
+                firstInRow = wp.id == list.first().id,
                 returnFocus = returnFocus.takeIf { wp.id == restoreId },
                 onFocused = {
                     note = hint
@@ -1031,7 +1034,7 @@ private val CardCorner = 12.dp
 @Composable
 private fun WallpaperCard(
     wp: Wallpaper,
-    focusRequester: FocusRequester?,
+    firstInRow: Boolean,
     returnFocus: FocusRequester?,
     onFocused: () -> Unit,
     /** Held OK asks to remove it; null where the card cannot go (see [WallpaperRows]). */
@@ -1051,7 +1054,12 @@ private fun WallpaperCard(
     val cardW = with(density) { width.roundToPx() }
     val cardH = with(density) { height.roundToPx() }
     val corner = with(density) { CardCorner.toPx() }
-    val thumb by produceState<ImageBitmap?>(null, wp.id, Wallpapers.items, picture, cardW, cardH) {
+    // Only aggregate cards can change picture when a different library item is added.
+    val library = when (wp.id) {
+        Wallpapers.LATEST_DAILY, Wallpapers.ROTATE_PHOTOS, Wallpapers.VIDEOS -> Wallpapers.items
+        else -> null
+    }
+    val thumb by produceState<ImageBitmap?>(null, wp, library, picture, cardW, cardH) {
         value = withContext(Dispatchers.Default) {
             Wallpapers.thumbnail(wp.id)?.let { smoothCut(it, cardW, cardH, corner).asImageBitmap() }
         }
@@ -1072,12 +1080,11 @@ private fun WallpaperCard(
     val railLeft = LocalRailFocus.current
     Pressable(
         onClick = { Wallpapers.select(wp.id) },
-        focusRequester = focusRequester,
         focusedScale = 1.08f,
         // The first card is the row's left edge: Left from it is the rail, not a page picked by
         // whatever item happens to sit nearest to the card's height.
         modifier = Modifier.then(if (returnFocus != null) Modifier.focusRequester(returnFocus) else Modifier).focusProperties {
-            if (focusRequester != null) left = railLeft?.invoke() ?: FocusRequester.Cancel
+            if (firstInRow) left = railLeft?.invoke() ?: FocusRequester.Cancel
         },
         // A finger held on the card asks as a held OK does (phone or touch screen on the TV).
         onLongPress = onLongPress,

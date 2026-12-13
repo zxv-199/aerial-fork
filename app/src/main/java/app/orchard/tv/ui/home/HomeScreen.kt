@@ -201,7 +201,16 @@ internal class GridMetrics(
     private val gridOverhang = tileH * ((tileRingScale(tileW, gap, iconMax) + iconMax / 100f - 2f) / 2)
     val pitchY = tileH + maxOf(50.dp, gridOverhang + 40.dp)
     private val ringScale = tileRingScale(shelfTileW, shelfGap, iconMax)
-    val clearanceH = shelfPadH + shelfTileW / 2 - (shelfTileW / 2 + FocusFrameOutset) * ringScale
+    private val ringWidth = (shelfTileW + FocusFrameOutset * 2) * ringScale
+    private val rowWidth = shelfRowW - shelfTileW + ringWidth
+    private val sideSpace = rowWidth * outline.artwork.extraSide
+    val clearanceH = shelfPadH + (shelfTileW - ringWidth) / 2 - sideSpace
+    // Spread the available glass across the gaps. Keep a short row together and centre
+    // it. The zoom slider still scales only the tiles and never changes their centres.
+    val shelfPitch = minOf(
+        (shelfTileW + shelfGap) * 1.16f,
+        (rowWidth + sideSpace * 2 - ringWidth) / (shelfCount - 1).coerceAtLeast(1),
+    )
     val clearanceV = shelfPadV + shelfTileH / 2 - (shelfTileH / 2 + FocusFrameOutset) * ringScale
 
     /**
@@ -288,7 +297,7 @@ internal class GridMetrics(
 
     /** The shrunk top row's slot: centred on the plate, its tiles level with the row's middle. */
     fun shelfSlot(index: Int) = DpOffset(
-        shelfStartX + (shelfTileW + shelfGap) * (index % columns),
+        (screenW - shelfTileW) / 2 + shelfPitch * ((index % columns) - (shelfCount - 1) / 2f),
         topRowY + (tileH - shelfTileH) / 2,
     )
 
@@ -424,12 +433,17 @@ private fun GridScrollEffects(
         if (width < 1 || height < 1) return@LaunchedEffect
         withContext(Dispatchers.Default) {
             if (warmShadow) TileShadows.get(width, height, style, density.density).image.prepareToDraw()
-            for (i in columns until minOf(columns * 2, apps.size)) {
+            // Both rows switch to grid faces on the first Down. Prime only their actual
+            // resting resolution; a shelf face for the same app is a different texture.
+            val large = needsLargeFace(iconScale)
+            for (i in 0 until minOf(columns * 2, apps.size)) {
                 ensureActive()
                 val art = apps[i].art
                 if (art.placeholder) continue
-                wanted.firstOrNull { it.art === art }?.let { TileFaces.ready(it)?.prepareToDraw() }
-                art.fore?.prepareToDraw()
+                val rest = TileFace(art, width, height, style, density.density)
+                val face = if (large) rest.enlarged() else rest
+                if (face in wanted) TileFaces.ready(face)?.prepareToDraw()
+                if (i >= columns) art.fore?.prepareToDraw()
             }
         }
     }
@@ -1082,8 +1096,8 @@ fun HomeScreen(
                     } else drawContent()
                 },
         ) {
-            // The glass plate under the top row (tvOS 26), the row's full width however few apps
-            // there are, which sit at its left: sized to three apps it read as a stray panel (#284).
+            // Keep the plate at full width for a short row (#284). Only the group of tiles
+            // is centred within the opening, so the glass still lines up with the grid.
             val (plate, referencePlate, expandedPlate) = remember(metrics, shelfZoom, density, apps.isEmpty()) {
                 if (apps.isEmpty()) return@remember Triple(null, null, null)
                 with(density) {
