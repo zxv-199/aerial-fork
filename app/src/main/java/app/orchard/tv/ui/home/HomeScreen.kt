@@ -274,8 +274,12 @@ internal class GridMetrics(
     val shelfMax = (fit / baseline * AerialSettings.DEFAULT_SCALE_PERCENT + .001f).toInt()
         .coerceAtMost(AerialSettings.SHELF_SIZE_MAX)
 
-    fun shelfZoom(percent: Int): ShelfZoom {
-        val scale = baseline * percent.coerceIn(AerialSettings.SHELF_SIZE_MIN, shelfMax) / AerialSettings.DEFAULT_SCALE_PERCENT
+    fun shelfZoom(percent: Int, previewTop: Dp = 0.dp): ShelfZoom {
+        val requested = baseline * percent.coerceIn(AerialSettings.SHELF_SIZE_MIN, shelfMax) / AerialSettings.DEFAULT_SCALE_PERCENT
+        // Only the live fitting room reserves space for its controls, including tall wing tips.
+        val scale = if (previewTop > topLimit && previewTop < bottomLimit) {
+            minOf(requested, (bottomLimit - previewTop) / (plateHeight + topRoom + bottomRoom))
+        } else requested
         val bottom = bottomLimit - bottomRoom * scale
         return ShelfZoom(scale, DpOffset(screenW / 2, shelfPlate.bottom), DpOffset(0.dp, bottom - shelfPlate.bottom))
     }
@@ -847,7 +851,9 @@ fun HomeScreen(
         }
         val iconSize = AerialSettings.iconSizePercent.coerceAtMost(metrics.iconMax)
         val shelfSize = AerialSettings.shelfSizePercent.coerceAtMost(metrics.shelfMax)
-        val shelfZoom = remember(metrics, shelfSize) { metrics.shelfZoom(shelfSize) }
+        val ccPage = (overlay as? Overlay.ControlCenter)?.page
+        var previewTop by remember(ccPage) { mutableStateOf(0.dp) }
+        val shelfZoom = remember(metrics, shelfSize, previewTop) { metrics.shelfZoom(shelfSize, previewTop) }
         val collapsePx = with(density) { metrics.collapse.toPx() }
         // The shelf gives way as the picture travels, not when a threshold is crossed: the top row
         // shrinks onto the plate by as much as the scroll has moved. A boolean at 55% flipped a
@@ -918,7 +924,6 @@ fun HomeScreen(
         val openFolder = (overlay as? Overlay.Folder)?.id ?: (overlay as? Overlay.AppMenu)?.inFolder
         val folderOpen = overlay is Overlay.HiddenApps || openFolder != null
         val ccOpen = overlay is Overlay.ControlCenter
-        val ccPage = (overlay as? Overlay.ControlCenter)?.page
         val livePreview = ccPage?.livePreview == true
         val cacheHome = ccOpen && !livePreview
         ImmersiveTimer(vm) { normalHome && !inGrid && !pastShelf && !pillFocused && !dragged }
@@ -929,10 +934,14 @@ fun HomeScreen(
         )
         val wallpaperOpen = overlay is Overlay.Wallpaper
         var sheetWarm by remember { mutableStateOf(false) }
-        // Folders open on Home frosted, as on tvOS; Control Center keeps Home sharp, dimmed.
+        // Use the existing wallpaper frost. The fitting room must keep the real background visible.
         val backdropFrost by animateFloatAsState(
-            if (folderOpen) 1f else 0f,
-            tween(320, easing = Motion.EaseOut), label = "backdrop-frost",
+            when {
+                folderOpen -> 1f
+                cacheHome || wallpaperOpen -> .72f
+                else -> 0f
+            },
+            tween(if (reduced) 0 else 240, easing = Motion.EaseOut), label = "backdrop-frost",
         )
         val backdropVeil by animateFloatAsState(
             // One continuous veil for Control Center and Personalize. Keeping the target unchanged
@@ -1079,38 +1088,6 @@ fun HomeScreen(
             val clip = if (Wallpapers.selectedId == Wallpapers.LIVE) liveFilm.film?.id ?: pictureClip else null
             LaunchedEffect(clip) { Wallpapers.showClipGlass(clip) }
             val clipGlass = Wallpapers.clipGlass?.takeIf { it.first == clip }?.second
-            HomeBackground(
-                // The chosen wallpaper; in "Follow App" mode, light from the focused app.
-                backdrop = Wallpapers.backdrop ?: (apps.getOrNull(focusedIndex) ?: apps.firstOrNull())?.art?.backdrop,
-                frosted = Wallpapers.frosted.takeIf { Wallpapers.backdrop != null },
-                plate = plate,
-                referencePlate = referencePlate,
-                expandedPlate = expandedPlate,
-                plateProgress = { shelfK },
-                scroll = { scroll.value },
-                collapse = collapsePx,
-                cover = { filmCover.value },
-                // An input's picture gets the shade a picture has; in the grid it gives way to the
-                // glass, as any wallpaper does (it cannot be blurred). Not a film, moving or not
-                // (the owner, 2026-10-29): since the aerial wallpaper keeps moving under keys
-                // (Wallpapers.keepsMoving) it was still shaded here, a full-screen draw each frame
-                // (Xiaomi MiTV-MFTR0: GPU 9.8 -> 6.9 ms a frame moving focus over the film).
-                shadeMoving = sourceInput != null,
-                foreground = { foreground },
-                filmStopped = { filmStopped },
-                toSaver = { toSaver.value },
-                filmGlass = (Wallpapers.filmFrost ?: Wallpapers.frosted).takeIf { Wallpapers.moves() && Wallpapers.backdrop != null },
-                saverImage = saverImage,
-                saverReveal = { saverReveal.value },
-                saverPush = { saverPush.value },
-                wallpaper = Wallpapers.selectedId,
-                glassAwaitsStop = Wallpapers.selectedId == Wallpapers.LIVE && clipGlass == null,
-                gridGlass = clipGlass,
-                plateClearance = with(density) {
-                    PlateClearance(metrics.clearanceH.toPx(), metrics.clearanceV.toPx())
-                },
-            )
-
             // Before Android 7 there is no picture of Home under Control Center (issue #466), so the
             // GPU draws every tile again under the panel each frame. Lite there once let the clock and
             // tiles fade out under the veil; Home looked gone behind the panel (issue #823), so they stay.
@@ -1126,6 +1103,48 @@ fun HomeScreen(
             }
             val travel = rememberShelfTravel(activeIndex, columns, reduced || moving != null)
             val animateFocus = vm.resumed && !vm.immersive && !vm.screenOff && !vm.screensaverVisible
+            val rimFocus = remember(activeIndex, metrics, animateFocus, reduced, moving != null) {
+                derivedStateOf {
+                    val i = activeIndex.value
+                    if (!animateFocus || reduced || moving != null || i !in 0 until columns || scroll.value > 1f) -1f
+                    else (metrics.shelfSlot(i).x + metrics.shelfTileW / 2 - metrics.shelfPlate.left) /
+                        (metrics.shelfPlate.right - metrics.shelfPlate.left)
+                }
+            }
+            val trial = rememberStudioWallpaper()
+            HomeBackground(
+                // The chosen wallpaper; in "Follow App" mode, light from the focused app.
+                backdrop = trial?.home ?: Wallpapers.backdrop ?: (apps.getOrNull(focusedIndex) ?: apps.firstOrNull())?.art?.backdrop,
+                frosted = trial?.frost ?: Wallpapers.frosted.takeIf { Wallpapers.backdrop != null },
+                plate = plate,
+                rimFocus = rimFocus,
+                referencePlate = referencePlate,
+                expandedPlate = expandedPlate,
+                plateProgress = { shelfK },
+                scroll = { scroll.value },
+                collapse = collapsePx,
+                cover = { if (trial == null) filmCover.value else 0f },
+                // An input's picture gets the shade a picture has; in the grid it gives way to the
+                // glass, as any wallpaper does (it cannot be blurred). Not a film, moving or not
+                // (the owner, 2026-10-29): since the aerial wallpaper keeps moving under keys
+                // (Wallpapers.keepsMoving) it was still shaded here, a full-screen draw each frame
+                // (Xiaomi MiTV-MFTR0: GPU 9.8 -> 6.9 ms a frame moving focus over the film).
+                shadeMoving = trial == null && sourceInput != null,
+                foreground = { foreground },
+                filmStopped = { filmStopped },
+                toSaver = { toSaver.value },
+                filmGlass = (Wallpapers.filmFrost ?: Wallpapers.frosted).takeIf { Wallpapers.moves() && Wallpapers.backdrop != null },
+                saverImage = saverImage,
+                saverReveal = { saverReveal.value },
+                saverPush = { saverPush.value },
+                wallpaper = trial?.id ?: Wallpapers.selectedId,
+                glassAwaitsStop = Wallpapers.selectedId == Wallpapers.LIVE && clipGlass == null,
+                gridGlass = clipGlass.takeIf { trial == null },
+                plateClearance = with(density) {
+                    PlateClearance(metrics.clearanceH.toPx(), metrics.clearanceV.toPx())
+                },
+            )
+
             Box(
                 Modifier
                     .fillMaxSize()
@@ -1159,7 +1178,7 @@ fun HomeScreen(
                             // No offscreen buffer while it fades: it would be the clock's capBox, and the
                             // Chinese, the icon and the shadows above and below it were cut off (#727).
                             .graphicsLayer {
-                                alpha = if (ccPage == CcPage.Scenes) 0f else 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
+                                alpha = if (ccPage == CcPage.Scenes || previewTop > 0.dp) 0f else 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
                             },
                         toSaver = { clockToSaver.value },
@@ -1291,7 +1310,7 @@ fun HomeScreen(
                 .height(48.dp)
                 .padding(start = metrics.margin, top = 18.dp, end = 32.dp)
                 .graphicsLayer {
-                    alpha = if (overlay != Overlay.None && ccPage != CcPage.Looks) 0f
+                    alpha = if (overlay != Overlay.None && (ccPage != CcPage.Looks || previewTop > 0.dp)) 0f
                         else foreground * (1f - (toSaver.value * 2f).coerceIn(0f, 1f))
                 },
             verticalAlignment = Alignment.CenterVertically,
@@ -1384,6 +1403,7 @@ fun HomeScreen(
             onLaunch = { vm.overlay = Overlay.None; onLaunch(it, null) },
             onClose = { vm.overlay = Overlay.None },
             warm = ccWarm,
+            onPreviewTop = { previewTop = it },
             iconMax = metrics.iconMax,
             shelfMax = metrics.shelfMax,
             focusInputSettings = (overlay as? Overlay.ControlCenter)?.focusInputSettings == true,
@@ -1528,7 +1548,9 @@ fun HomeScreen(
             visible = overlay is Overlay.Wallpaper,
             focusTarget = (overlay as? Overlay.Wallpaper)?.focus ?: WallpaperFocus.Default,
             warm = sheetWarm,
-            onDismiss = { vm.overlay = Overlay.ControlCenter(CcPage.Main, focus = ControlCenterFocus.Personalize) },
+            onDismiss = {
+                vm.overlay = Overlay.ControlCenter(focus = ControlCenterFocus.Personalize)
+            },
             hiddenCount = vm.hiddenApps.size,
             onHiddenApps = { vm.whenUnlocked { vm.overlay = Overlay.HiddenApps } },
             // Locking needs nothing; unlocking, the PIN where one is set.

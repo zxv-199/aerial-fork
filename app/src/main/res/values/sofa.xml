@@ -9,7 +9,8 @@
     <string name="sofa_try_hint">Preview with the arrows. Select to apply, Back to cancel.</string>
     <string name="sofa_tools">Recent apps and shortcuts</string>
     <string name="sofa_options">Edit controls</string>
-    <string name="sofa_settings">Settings</string>
+    <string name="sofa_icon_size">Icon size</string>
+    <string name="sofa_shelf_size">Dock size</string>
     <string name="sofa_system">TV settings</string>
     <string name="sofa_slot">Slot %1$d</string>
     <string name="sofa_slot_hint">Use left and right to switch or swap controls</string>

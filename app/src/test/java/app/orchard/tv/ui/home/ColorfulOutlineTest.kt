@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.RectF
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.unit.IntSize
 import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.settings.PlateOutline
 import org.junit.Assert.assertEquals
@@ -23,6 +24,26 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ColorfulOutlineTest {
     private val designs = PlateOutline.entries.filter { it.id in 140..145 }
+
+    @Test fun reflectedLightRespondsToTheBackdropWithoutChangingCoverage() {
+        val image = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888)
+        val light = Bitmap.createBitmap(8, 4, Bitmap.Config.ARGB_8888)
+        val sample = PlateSample(light, IntSize(64, 32), Rect(0f, 0f, 64f, 32f))
+        val canvas = Canvas(image)
+        val bounds = RectF(0f, 0f, 64f, 32f)
+        fun reflected(background: Int): Int {
+            image.eraseColor(Color.TRANSPARENT)
+            canvas.drawRoundRect(bounds, 10f, 10f, android.graphics.Paint().apply { color = 0x90707070.toInt() })
+            light.eraseColor(background)
+            lightPlate(canvas, bounds, sample, 100)
+            assertEquals(0, image.getPixel(0, 0))
+            return image.getPixel(32, 15).also { assertEquals(144, Color.alpha(it)) }
+        }
+        val warm = reflected(Color.RED)
+        val cool = reflected(Color.BLUE)
+        assertTrue(Color.red(warm) > Color.red(cool))
+        assertTrue(Color.blue(cool) > Color.blue(warm))
+    }
 
     @Test fun pairedGlassFinishesAlsoFitLegacyFrames() {
         val resources = RuntimeEnvironment.getApplication().resources

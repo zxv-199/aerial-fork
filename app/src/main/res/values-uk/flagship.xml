@@ -15,5 +15,5 @@
     <string name="cc_stop_timer">Скасувати нагадування</string>
     <string name="cc_saved_timer">Нагадування через %1$d хв</string>
     <string name="cc_timer_off">Нагадування скасовано</string>
-    <string name="cc_rows_hint">Рядки можна повернути тут. Налаштування завжди доступні.</string>
+    <string name="cc_rows_hint">Тут можна повернути приховані елементи.</string>
 </resources>

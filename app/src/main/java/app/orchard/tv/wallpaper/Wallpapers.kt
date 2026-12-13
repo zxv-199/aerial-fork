@@ -1,7 +1,10 @@
 package app.orchard.tv.wallpaper
 
+import app.orchard.tv.R
+import app.orchard.tv.settings.LookSet
 import app.orchard.tv.settings.SceneProfiles
 import android.content.Context
+import android.content.res.Resources
 import android.os.Build
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -414,7 +417,7 @@ object Wallpapers {
 
     /** Full picture at [w]×[h] without shading, for the photo screensaver. Call off the main thread. */
     fun picture(wp: Wallpaper, w: Int, h: Int): Bitmap? = when (wp.kind) {
-        WallpaperKind.Builtin -> Gradients.byKey(wp.id.removePrefix("grad:"))?.let { Gradients.render(it, w, h) }
+        WallpaperKind.Builtin -> builtinPicture(app.resources, wp.id, w, h)
         WallpaperKind.Daily, WallpaperKind.Photo -> fileFor(wp)?.takeIf { it.exists() }?.let { Images.decodeCover(it, w, h) }
         WallpaperKind.Auto -> null
         // Until a film has stopped on a frame, the first built-in stands in.
@@ -925,10 +928,28 @@ object Wallpapers {
         if (selectedId == LIVE && before != null) frosted = before
     }
 
+    private val illustrated = mapOf(LookSet.Bamboo to R.drawable.set_bamboo, LookSet.Wisteria to R.drawable.set_wisteria)
+
+    internal fun builtinPicture(resources: Resources, id: String, w: Int, h: Int): Bitmap? {
+        if (id.startsWith("grad:")) return Gradients.byKey(id.removePrefix("grad:"))?.let { Gradients.render(it, w, h) }
+        val res = illustrated.entries.firstOrNull { it.key.wallpaperId == id }?.value ?: return null
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeResource(resources, res, options)
+        options.inJustDecodeBounds = false
+        options.inMutable = true
+        options.inSampleSize = 1
+        while (options.outWidth / (2 * options.inSampleSize) >= w.coerceAtLeast(1) &&
+            options.outHeight / (2 * options.inSampleSize) >= h.coerceAtLeast(1)) options.inSampleSize *= 2
+        val bitmap = BitmapFactory.decodeResource(resources, res, options) ?: return null
+        if (w >= bitmap.width && h >= bitmap.height) return bitmap
+        return Bitmap.createScaledBitmap(bitmap, w, h, true).also { if (it !== bitmap) bitmap.recycle() }
+    }
+
     private fun rebuildList() {
         val daily = readDailyIndex().map { Wallpaper("daily:${it.first}", WallpaperKind.Daily, it.second, it.third) }
         val zh = Locale.getDefault().language == "zh"
-        val builtins = Gradients.presets.map { Wallpaper("grad:${it.key}", WallpaperKind.Builtin, if (zh) it.nameZh else it.nameEn) }
+        val builtins = Gradients.presets.map { Wallpaper("grad:${it.key}", WallpaperKind.Builtin, if (zh) it.nameZh else it.nameEn) } +
+            illustrated.keys.map { Wallpaper(it.wallpaperId, WallpaperKind.Builtin, app.getString(it.outline.label)) }
         val photos = (photoDir.listFiles { f -> f.extension == "jpg" } ?: emptyArray())
             .sortedByDescending { it.lastModified() }
             .map { Wallpaper("photo:${it.nameWithoutExtension}", WallpaperKind.Photo, if (zh) "我的照片" else "My Photo") }

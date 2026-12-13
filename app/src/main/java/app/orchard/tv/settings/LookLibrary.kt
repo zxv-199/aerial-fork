@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import app.orchard.tv.wallpaper.Wallpapers
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -24,7 +25,7 @@ internal data class LookAssignments(
 }
 
 internal data class StudioOptions(
-    val grid: Boolean = false, val keepMaterial: Boolean = false, val keepFocus: Boolean = false,
+    val grid: Boolean = true, val keepMaterial: Boolean = false, val keepFocus: Boolean = false,
 ) {
     fun combine(base: LookSelection, next: LookSelection) = next.copy(
         material = if (keepMaterial) base.material else next.material,
@@ -41,7 +42,7 @@ internal class LookLibrary(context: Context) {
         private set
 
     var options: StudioOptions
-        get() = StudioOptions(prefs.getBoolean("grid", false), prefs.getBoolean("keep_material", false),
+        get() = StudioOptions(prefs.getBoolean("grid", true), prefs.getBoolean("keep_material", false),
             prefs.getBoolean("keep_focus", false))
         set(value) = prefs.edit {
             putBoolean("grid", value.grid)
@@ -57,7 +58,7 @@ internal class LookLibrary(context: Context) {
     }
 
     fun assignments(wallpaper: String, hour: Int): LookAssignments {
-        if (SceneProfiles.manualWallpaper == app.orchard.tv.wallpaper.Wallpapers.selectedId) {
+        if (SceneProfiles.manualWallpaper == Wallpapers.selectedId) {
             return LookAssignments(wallpaper, hour in 7..18, emptyMap())
         }
         val slots = LookSlot.entries.mapNotNull { slot ->
@@ -70,7 +71,7 @@ internal class LookLibrary(context: Context) {
     fun bind(slot: LookSlot, wallpaper: String, value: LookSelection?) = synchronized(writeLock) {
         if (SceneProfiles.manualWallpaper != null) SceneProfiles.setManual(null)
         val key = slotKey(slot, wallpaper)
-        prefs.edit { if (value == null) remove(key) else putString(key, value.toJson().toString()) }
+        prefs.edit { if (value == null) remove(key) else putString(key, value.copy(wallpaperId = null).toJson().toString()) }
         revision++
     }
 
@@ -159,9 +160,22 @@ internal class LookLibrary(context: Context) {
 
     /** Apply from a committed UI action, so browsing never changes the undo point or recent items. */
     fun apply(selection: LookSelection, assignments: LookAssignments? = null) = synchronized(writeLock) {
-        val before = assignments?.selection ?: LookSelection.capture()
+        val target = selection.wallpaperId?.takeIf { id ->
+            id == Wallpapers.LATEST_DAILY || id == Wallpapers.ROTATE_PHOTOS || Wallpapers.items.any { it.id == id }
+        }
+        val current = assignments?.selection ?: LookSelection.capture()
+        val before = if (target == null) current else current.copy(wallpaperId = Wallpapers.selectedId)
         val slot = assignments?.active
-        if (slot != null) bind(slot, assignments.wallpaperId, selection) else selection.apply()
+        when {
+            target != null -> {
+                // A deliberate set takes priority without overwriting the old wallpaper's bindings.
+                selection.apply()
+                if (target != Wallpapers.selectedId) Wallpapers.select(target)
+                SceneProfiles.setManual(target)
+            }
+            slot != null -> bind(slot, assignments.wallpaperId, selection)
+            else -> selection.apply()
+        }
         prefs.edit {
             if (before != selection) {
                 val recent = (listOf(before) + history).distinct().filterNot { it == selection }.take(MAX_RECENT)

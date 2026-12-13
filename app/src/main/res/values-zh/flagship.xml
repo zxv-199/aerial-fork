@@ -15,5 +15,5 @@
     <string name="cc_stop_timer">取消提醒</string>
     <string name="cc_saved_timer">已设定 %1$d 分钟后提醒</string>
     <string name="cc_timer_off">提醒已取消</string>
-    <string name="cc_rows_hint">随时可在这里重新显示，右下角设置入口会保留。</string>
+    <string name="cc_rows_hint">隐藏的控件可随时在这里重新开启。</string>
 </resources>

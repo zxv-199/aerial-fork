@@ -81,6 +81,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.orchard.tv.CcPage
@@ -137,6 +140,7 @@ fun ControlCenter(
     onOpen: (android.content.Intent) -> Unit,
     onLaunch: (AppEntry) -> Unit,
     onClose: () -> Unit,
+    onPreviewTop: (Dp) -> Unit,
     /** Draw the closed panel once, nearly transparent, so that its first opening is not its first draw (HomeScreen). */
     warm: Boolean = false,
     focusInputSettings: Boolean = false,
@@ -192,13 +196,15 @@ fun ControlCenter(
 
     val centered = page.livePreview || page == CcPage.Quick || page == CcPage.PanelOptions
     val panelWidth = when (page) {
-        CcPage.Main -> if (Restricted.active) 372.dp else 318.dp
-        CcPage.Looks -> 646.dp
+        CcPage.Main -> if (Restricted.active) 372.dp else 352.dp
+        CcPage.Looks -> 920.dp
         CcPage.Scenes -> 560.dp
         CcPage.Quick -> 428.dp
         else -> 372.dp
     }
-    Box(Modifier.fillMaxSize().padding(top = 24.dp, start = 28.dp, end = 28.dp),
+    val panelTop = if (page == CcPage.Looks) 10.dp else 24.dp
+    val sideInset = if (page == CcPage.Looks) 20.dp else 28.dp
+    Box(Modifier.fillMaxSize().padding(top = panelTop, start = sideInset, end = sideInset),
         contentAlignment = if (centered) Alignment.TopCenter else Alignment.TopEnd) {
         if (fullPreview) {
             var showHint by remember { mutableStateOf(true) }
@@ -246,7 +252,8 @@ fun ControlCenter(
                     label = "cc-page",
                 ) { p ->
                     // Keep room for focused rows inside the fade layer so their scaled edges are not clipped.
-                    Box(Modifier.padding(14.dp)) pageContent@{
+                    val inset = if (p == CcPage.Looks) 11.dp else 14.dp
+                    Box(Modifier.padding(horizontal = if (p == CcPage.Looks) 20.dp else inset, vertical = inset)) pageContent@{
                         // Closing sets the page back to Main while the panel fades out; that page must
                         // not take focus from the tile Home has just put it back on.
                         if (p != page && !(p == CcPage.IconSize && page.adjusting)) return@pageContent
@@ -256,7 +263,16 @@ fun ControlCenter(
                             } else {
                                 SofaDashboard(vm, now, iconMax, shelfMax, visible, focus, onClose, onOpen)
                             }
-                            CcPage.Looks -> LookStudio(fullPreview, { fullPreview = it }, comparing, { comparing = it }) { back() }
+                            CcPage.Looks -> {
+                                val density = LocalDensity.current
+                                var contentHeight by remember { mutableStateOf(0.dp) }
+                                LaunchedEffect(fullPreview, contentHeight) {
+                                    onPreviewTop(if (fullPreview) 0.dp else panelTop + inset * 2 + contentHeight + 8.dp)
+                                }
+                                Box(Modifier.onSizeChanged { contentHeight = with(density) { it.height.toDp() } }) {
+                                    LookStudio(fullPreview, { fullPreview = it }, comparing, { comparing = it }) { back() }
+                                }
+                            }
                             CcPage.Quick -> QuickActions(vm, { back() }, onLaunch, onOpen)
                             CcPage.Scenes -> ScenePanel(vm, iconMax, shelfMax) { back() }
                             CcPage.PanelOptions -> ShortcutOrder { back() }
@@ -310,9 +326,14 @@ private fun KidsPage(vm: HomeViewModel, now: LocalDateTime, takeFocus: Boolean) 
 }
 
 @Composable
+internal fun dashboardHasBrightness(): Boolean {
+    val context = LocalContext.current
+    return remember(context) { OutputDevice.showsBrightness() && !SystemProbe.hidesBrightness(context) }
+}
+
+@Composable
 internal fun DashboardBrightness(vm: HomeViewModel, active: Boolean) {
     val context = LocalContext.current
-    if (!remember(context) { OutputDevice.showsBrightness() && !SystemProbe.hidesBrightness(context) }) return
     val laser = remember(context) { HisenseLaserPanel.usable(context) }
     PollBrightness(vm, laser, enabled = active)
     BrightnessRow(vm, laser)
@@ -520,7 +541,7 @@ private fun SetupPage(vm: HomeViewModel, takeFocus: Boolean, onOpen: (android.co
  * and a sideways drag steps the level, [steps] steps across the width of the row.
  */
 @Composable
-private fun SliderRow(
+internal fun SliderRow(
     glyph: Glyph,
     /** A spoken name for rows represented by a glyph. */
     label: String,
@@ -561,7 +582,8 @@ private fun SliderRow(
     ) { state ->
         val accent = controlAccent()
         val fg = if (state.focused) accent else Palette.Label
-        val fraction by animateFloatAsState(level, spring(dampingRatio = 1f, stiffness = 700f), label = "slider-level")
+        val fraction by animateFloatAsState(level.coerceIn(0f, 1f),
+            spring(dampingRatio = 1f, stiffness = 700f), label = "slider-level")
         Row(
             Modifier
                 .fillMaxWidth()
@@ -591,6 +613,11 @@ private fun SliderRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             GlyphIcon(glyph, fg, 18.dp, level = level)
+            if (switchRow == null) BasicText(
+                label, Modifier.widthIn(max = 96.dp),
+                style = Type.Callout.copy(color = fg, fontSize = 13.sp),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
             Canvas(Modifier.weight(1f).height(6.dp)) {
                 val r = CornerRadius(size.height / 2)
                 drawRoundRect(Palette.Label.copy(alpha = 0.12f), cornerRadius = r)
@@ -602,8 +629,10 @@ private fun SliderRow(
                 }
                 if (switchRow != null) {
                     drawCircle(Palette.Label.copy(alpha = .5f), radius = 1.dp.toPx(), center = center)
-                    drawCircle(fg, radius = 5.dp.toPx(), center = Offset(levelSize.width, center.y))
                 }
+                val knob = Offset(levelSize.width, center.y)
+                drawCircle(accent.copy(.2f), radius = 8.dp.toPx(), center = knob)
+                drawCircle(fg, radius = 5.dp.toPx(), center = knob)
             }
             if (switchRow == null) BasicText(
                 value,
@@ -704,7 +733,7 @@ private fun BrightnessRow(vm: HomeViewModel, laser: Boolean) {
                 DeviceProfile.hisenseLcd -> HisenseLcdPanel.notch(level).toString() + " / " + HisenseLcdPanel.MAX
                 vm.brightnessBoost == true -> "10+"
                 laser -> Math.round(level * HisenseLaserPanel.LEVEL_MAX).toString()
-                else -> Math.round(level * 100).toString()
+                else -> stringResource(R.string.cc_scale_value, Math.round(level * 100))
             },
             // Brightness.adjust moves 5% a step, and stops at 1%; XGIMI steps its own levels and a
             // Hisense laser set its own 11 notches. Only the drag pitch follows this; a key is one

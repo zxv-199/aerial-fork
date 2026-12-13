@@ -15,5 +15,5 @@
     <string name="cc_stop_timer">Отменить напоминание</string>
     <string name="cc_saved_timer">Напоминание через %1$d мин</string>
     <string name="cc_timer_off">Напоминание отменено</string>
-    <string name="cc_rows_hint">Вернуть строки можно здесь. Настройки всегда доступны.</string>
+    <string name="cc_rows_hint">Здесь можно вернуть скрытые элементы.</string>
 </resources>

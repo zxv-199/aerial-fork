@@ -5,26 +5,28 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** A set changes only the coordinated pieces. Icon masks, status and wallpaper stay personal. */
+/** Interactive sets include a wallpaper. Scheduled scenes only borrow the coordinated finishes. */
 internal enum class LookSet(
-    val outline: PlateOutline, val focus: FocusStyle, val accent: Int = AerialSettings.FOCUS_PASTEL,
+    val outline: PlateOutline, val wallpaperId: String, val focus: FocusStyle, val accent: Int = AerialSettings.FOCUS_PASTEL,
 ) {
-    Ice(PlateOutline.Glacier, FocusStyle.Refraction),
-    Gold(PlateOutline.Kintsugi, FocusStyle.GiltThread),
-    Jade(PlateOutline.Porcelain, FocusStyle.Dew),
-    Silk(PlateOutline.Chiffon, FocusStyle.Ribbons),
-    Space(PlateOutline.Gravity, FocusStyle.Meteor),
-    Sport(PlateOutline.Velocity, FocusStyle.Ignition),
-    Moonbay(PlateOutline.Moonbay, FocusStyle.TidalAurora, AerialSettings.FOCUS_CYAN),
-    Monarch(PlateOutline.Monarch, FocusStyle.SolarCorona, AerialSettings.FOCUS_CHAMPAGNE),
-    IceLace(PlateOutline.IceLace, FocusStyle.Rime, AerialSettings.FOCUS_FROST),
-    Bamboo(PlateOutline.Bamboo, FocusStyle.FireflyArc, AerialSettings.FOCUS_MINT),
-    Afterglow(PlateOutline.Afterglow, FocusStyle.Shutter, AerialSettings.FOCUS_CYBER),
-    Compass(PlateOutline.Compass, FocusStyle.OrbitDial, AerialSettings.FOCUS_CHAMPAGNE),
-    RoseWindow(PlateOutline.RoseWindow, FocusStyle.CrystalLoop, AerialSettings.FOCUS_SAKURA),
-    Auspice(PlateOutline.Auspice, FocusStyle.Fretwork, AerialSettings.FOCUS_CHAMPAGNE),
-    Vinyl(PlateOutline.Vinyl, FocusStyle.TwinRail, AerialSettings.FOCUS_ICE),
-    Wisteria(PlateOutline.Wisteria, FocusStyle.SilkLoop, AerialSettings.FOCUS_VIOLET);
+    Ice(PlateOutline.Glacier, "grad:sea_clear", FocusStyle.Refraction),
+    Gold(PlateOutline.Kintsugi, "grad:dunes_gold", FocusStyle.GiltThread),
+    Jade(PlateOutline.Porcelain, "grad:hills_mist", FocusStyle.Dew),
+    Silk(PlateOutline.Chiffon, "grad:glow_pink", FocusStyle.Ribbons),
+    Space(PlateOutline.Gravity, "grad:dunes_moon", FocusStyle.Meteor),
+    Sport(PlateOutline.Velocity, "grad:waves_coral", FocusStyle.Ignition),
+    Moonbay(PlateOutline.Moonbay, "grad:waves_blue", FocusStyle.TidalAurora, AerialSettings.FOCUS_CYAN),
+    Monarch(PlateOutline.Monarch, "grad:sea_sunset", FocusStyle.SolarCorona, AerialSettings.FOCUS_CHAMPAGNE),
+    IceLace(PlateOutline.IceLace, "grad:aurora", FocusStyle.Rime, AerialSettings.FOCUS_FROST),
+    Bamboo(PlateOutline.Bamboo, "set:bamboo", FocusStyle.FireflyArc, AerialSettings.FOCUS_MINT),
+    Afterglow(PlateOutline.Afterglow, "grad:hills_dawn", FocusStyle.Shutter, AerialSettings.FOCUS_CYBER),
+    Compass(PlateOutline.Compass, "grad:hills_night", FocusStyle.OrbitDial, AerialSettings.FOCUS_CHAMPAGNE),
+    RoseWindow(PlateOutline.RoseWindow, "grad:waves_violet", FocusStyle.CrystalLoop, AerialSettings.FOCUS_SAKURA),
+    Auspice(PlateOutline.Auspice, "grad:hills_dusk", FocusStyle.Fretwork, AerialSettings.FOCUS_CHAMPAGNE),
+    Vinyl(PlateOutline.Vinyl, "grad:glow_lime", FocusStyle.TwinRail, AerialSettings.FOCUS_ICE),
+    Wisteria(PlateOutline.Wisteria, "set:wisteria", FocusStyle.SilkLoop, AerialSettings.FOCUS_VIOLET);
+
+    fun complete(base: LookSelection) = wearing(base).copy(wallpaperId = wallpaperId)
 
     fun wearing(base: LookSelection) = base.copy(
         outline = outline, material = outline.matchingMaterial,
@@ -42,6 +44,8 @@ internal data class LookSelection(
     val focusStyle: FocusStyle,
     val focusAccent: Int,
     val statusStyle: Int,
+    // Absent in older schemes and single-piece edits. Never infer a wallpaper from an outline.
+    val wallpaperId: String? = null,
 ) {
     fun withOutline(value: PlateOutline) = copy(
         outline = value,
@@ -65,6 +69,7 @@ internal data class LookSelection(
         .put("focusStyle", focusStyle.key)
         .put("focusAccent", focusAccent)
         .put("statusStyle", statusStyle)
+        .put("wallpaper", wallpaperId)
 
     companion object {
         fun defaults() = LookSelection(
@@ -89,7 +94,7 @@ internal data class LookSelection(
             val accent = (json.opt("focusAccent") as? Int)?.takeIf { it in AerialSettings.focusAccents } ?: return null
             val status = (json.opt("statusStyle") as? Int)?.takeIf { it in SofaSettings.ICE..SofaSettings.AUTO }
                 ?: return null
-            return LookSelection(outline, material, icon, focus, accent, status)
+            return LookSelection(outline, material, icon, focus, accent, status, json.opt("wallpaper") as? String)
         }
     }
 }

@@ -9,7 +9,8 @@
     <string name="sofa_try_hint">左右预览，确定应用，返回取消。</string>
     <string name="sofa_tools">最近使用与快捷操作</string>
     <string name="sofa_options">自定义控制中心</string>
-    <string name="sofa_settings">设置</string>
+    <string name="sofa_icon_size">图标大小</string>
+    <string name="sofa_shelf_size">底板大小</string>
     <string name="sofa_system">系统设置</string>
     <string name="sofa_slot">快捷位 %1$d</string>
     <string name="sofa_slot_hint">左右切换功能，重复的功能会自动交换位置</string>

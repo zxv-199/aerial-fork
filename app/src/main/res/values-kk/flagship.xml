@@ -15,5 +15,5 @@
     <string name="cc_stop_timer">Еске салуды тоқтату</string>
     <string name="cc_saved_timer">%1$d мин кейін еске салу</string>
     <string name="cc_timer_off">Еске салу тоқтатылды</string>
-    <string name="cc_rows_hint">Жолдарды осында қайтаруға болады. Баптау әрқашан қолжетімді.</string>
+    <string name="cc_rows_hint">Жасырын басқару элементтерін осында қайтаруға болады.</string>
 </resources>

@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -55,11 +56,64 @@ import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.drawGlyph
+import app.orchard.tv.wallpaper.Wallpapers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+
+/** One shared six-strip backdrop, independent of the live wallpaper and of plate rendering. */
+@Composable
+internal fun rememberStudioScenery(): ImageBitmap? {
+    val resources = LocalContext.current.resources
+    val atlas by produceState<ImageBitmap?>(null, resources) {
+        value = withContext(Dispatchers.Default) {
+            BitmapFactory.decodeResource(resources, R.drawable.studio_landscapes).asImageBitmap().apply { prepareToDraw() }
+        }
+    }
+    return atlas
+}
+
+@Composable
+internal fun Modifier.studioBackdrop(atlas: ImageBitmap?, outline: PlateOutline, wallpaper: String?): Modifier {
+    val resources = LocalContext.current.resources
+    if (wallpaper == null) return scenery(atlas, outline, null)
+    val picture by key(wallpaper) {
+        produceState<ImageBitmap?>(null, resources) {
+            value = withContext(Dispatchers.Default) {
+                plateRenderer.withLock { Wallpapers.builtinPicture(resources, wallpaper, 384, 216)?.asImageBitmap() }
+            }
+        }
+    }
+    return scenery(atlas, outline, picture)
+}
+
+private fun Modifier.scenery(atlas: ImageBitmap?, outline: PlateOutline, picture: ImageBitmap?): Modifier = drawWithCache {
+    val band = when (outline) {
+        PlateOutline.WhaleTide, PlateOutline.Moonbay, PlateOutline.Mariner, PlateOutline.Peacock -> 0
+        PlateOutline.CrystalWings, PlateOutline.Glacier, PlateOutline.IceLace, PlateOutline.SilverRime, PlateOutline.SnowIce -> 1
+        PlateOutline.Cloud, PlateOutline.PhoenixFlame, PlateOutline.Palace, PlateOutline.Auspice, PlateOutline.GiltFan -> 2
+        PlateOutline.Wisteria, PlateOutline.ButterflyBloom, PlateOutline.RoseWindow, PlateOutline.Rosette, PlateOutline.Iris -> 3
+        PlateOutline.NeonPrism, PlateOutline.ArcTraces, PlateOutline.PrismLoop, PlateOutline.Velocity -> 4
+        PlateOutline.LunarCrescent, PlateOutline.StardustStream, PlateOutline.Eclipse, PlateOutline.Gravity -> 5
+        else -> null
+    }
+    val shade = Brush.verticalGradient(listOf(Color(0x1608162B), Color(0x79061124)))
+    val height = (atlas?.height ?: 0) / 6
+    val target = IntSize(size.width.roundToInt(), size.height.roundToInt())
+    onDrawBehind {
+        if (picture != null) {
+            val crop = (picture.width * size.height / size.width.coerceAtLeast(1f)).roundToInt().coerceIn(1, picture.height)
+            drawImage(picture, srcOffset = IntOffset(0, (picture.height - crop) / 2),
+                srcSize = IntSize(picture.width, crop), dstSize = target)
+        } else if (atlas != null && band != null) {
+            drawImage(atlas, srcOffset = IntOffset(0, band * height + 1),
+                srcSize = IntSize(atlas.width, height - 2), dstSize = target)
+        } else drawRect(Color(0xFF263E56))
+        drawRect(shade)
+    }
+}
 
 private class LookPlateImage(
     val bitmap: ImageBitmap,
@@ -110,9 +164,11 @@ internal fun LookPlatePreview(
 ) {
     val resources = LocalContext.current.resources
     val key = LookPlateKey(outline, material)
-    val plate by produceState(plateImages.get(key), resources, key) {
-        value = plateImages.get(key)
-        if (value == null) value = loadLookPlate(resources, key)
+    // A reused grid cell must never flash the previous page's artwork under a new name.
+    val plate by key(key) {
+        produceState(plateImages.get(key), resources) {
+            if (value == null) value = loadLookPlate(resources, key)
+        }
     }
     val wings by produceState(crystalWings, resources, outline) {
         if (outline == PlateOutline.CrystalWings) {

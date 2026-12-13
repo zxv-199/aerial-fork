@@ -15,6 +15,16 @@ class SofaSettingsTest {
         assertEquals(PanelShortcut.defaults, PanelShortcut.decode("Device,Network,Looks,Inputs"))
     }
 
+    @Test fun retiredShortcutsAreReplacedInPlace() {
+        assertEquals(PanelShortcut.defaults, PanelShortcut.decode("Looks,Personalize,Wallpaper,System"))
+        assertEquals(
+            listOf(PanelShortcut.Inputs, PanelShortcut.Looks, PanelShortcut.Network, PanelShortcut.Personalize),
+            PanelShortcut.decode("Inputs,Wallpaper,Network,System"),
+        )
+        assertEquals(PanelShortcut.defaults, PanelShortcut.decode("Looks,Personalize,System,System"))
+        assertEquals(PanelShortcut.entries.toSet(), PanelShortcut.defaults.toSet())
+    }
+
     @Test fun clockDoesNotOverwriteManualChoice() {
         for (hour in 0..23) {
             for (manual in AerialSettings.surfaceStyles) {

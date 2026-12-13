@@ -268,6 +268,7 @@ internal fun HomeBackground(
     /** The grid's own glass, where it is not the picture's ([frosted]): the aerial film's (Wallpapers.clipGlass). */
     gridGlass: ImageBitmap? = null,
     plateClearance: PlateClearance,
+    rimFocus: State<Float>,
     foreground: () -> Float,
 ) {
     val shade = remember { Images.homeShade.asImageBitmap() }
@@ -291,7 +292,7 @@ internal fun HomeBackground(
                 val look = LocalAssignedLook.current
                 val material = look.material
                 val sample = when {
-                    Wallpapers.moves() || shadeMoving -> null
+                    (wallpaper == Wallpapers.selectedId && Wallpapers.moves()) || shadeMoving -> null
                     material == PlateMaterial.WaterRipple -> backdrop
                     material.frost > 0f -> frosted
                     else -> frosted ?: backdrop
@@ -299,7 +300,7 @@ internal fun HomeBackground(
                 ArtworkPlate(
                     look.outline, material,
                     plate, referencePlate ?: plate, expandedPlate ?: plate, plateClearance, sample,
-                    plateProgress, scroll, collapse, toSaver,
+                    plateProgress, scroll, collapse, toSaver, rimFocus,
                 )
             }
         }

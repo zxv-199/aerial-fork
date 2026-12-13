@@ -48,4 +48,6 @@
     <string name="atelier_clear">Unlink</string>
     <string name="atelier_saved_tab">Saved</string>
     <string name="atelier_edit">Keep editing</string>
+    <string name="studio_apply_outline">Apply outline</string>
+    <string name="studio_apply_set">Apply set</string>
 </resources>

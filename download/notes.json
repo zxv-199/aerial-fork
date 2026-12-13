@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "1.0.3",
+      "zh": [
+        "控制中心采用一体式玻璃面板，保留深浅配色。壁纸和系统设置统一从「个性化」进入。",
+        "图标和底板大小改为两个圆形按钮。按确定打开浮窗，左右调节，上下切换，再按确定恢复 100%。",
+        "试搭中可直接浏览轮廓缩略图，移动焦点同步预览。应用整套时，壁纸、轮廓、材质和焦点一起切换。",
+        "切换焦点时，底板轮廓会短暂亮起，动效结束后停止绘制动画。"
+      ],
+      "en": [
+        "Control Center now uses a single glass panel with light and dark themes. Find wallpaper and system settings in Personalize.",
+        "Open either circular size control with OK. Press Left or Right to adjust, Up or Down to switch, or OK to reset to 100%.",
+        "Browse outline thumbnails with a live dock preview. Applying a full set changes the wallpaper, outline, material and focus style together.",
+        "Brief highlights trace the dock edge when focus moves and stop when the animation finishes."
+      ]
+    },
+    {
       "v": "1.0.2",
       "zh": [
         "新增 9 种天气图标动效，晴天和多云会随昼夜变化。时钟屏保新增「晨昏」，一天中有四种天色。",

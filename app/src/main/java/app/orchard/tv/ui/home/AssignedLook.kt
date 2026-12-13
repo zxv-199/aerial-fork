@@ -5,7 +5,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.LookAssignments
@@ -13,7 +17,17 @@ import app.orchard.tv.settings.LookLibrary
 import app.orchard.tv.settings.LookSelection
 import app.orchard.tv.settings.LookStudioState
 import app.orchard.tv.settings.SofaSettings
+import app.orchard.tv.wallpaper.Images
+import app.orchard.tv.wallpaper.WallpaperKind
 import app.orchard.tv.wallpaper.Wallpapers
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
 
 /** Automatic selection is a display override. A rotation never rewrites the manual look. */
@@ -48,4 +62,40 @@ internal fun WithAssignedLook(now: LocalDateTime, restricted: Boolean, content: 
         AssignedLook(library, assignment)
     }
     CompositionLocalProvider(LocalAssignedLook provides current, content = content)
+}
+
+internal data class StudioWallpaper(val id: String, val home: ImageBitmap, val frost: ImageBitmap)
+
+/** One bounded, cancellable render. No change to the wallpaper picker, film or boot cache. */
+@Composable
+internal fun rememberStudioWallpaper(): StudioWallpaper? {
+    val requested by remember { derivedStateOf { LookStudioState.preview?.wallpaperId } }
+    val id = requested?.takeUnless { it == Wallpapers.selectedId }
+    val renderer = remember { Mutex() }
+    val result by produceState<StudioWallpaper?>(null, id) {
+        val item = id?.let { Wallpapers.resolve(it) }
+        if (item == null || item.kind == WallpaperKind.Auto || item.kind == WallpaperKind.Source) {
+            // A commit starts the full-resolution bake asynchronously. Bridge it with the
+            // matching preview, but always reveal the original immediately on cancel.
+            if (value?.id == Wallpapers.selectedId) {
+                val previous = Wallpapers.backdrop
+                withTimeoutOrNull(800) { snapshotFlow { Wallpapers.backdrop }.first { it !== previous } }
+            }
+            value = null
+            return@produceState
+        }
+        delay(48)
+        value = withContext(Dispatchers.Default) {
+            renderer.withLock {
+                ensureActive()
+                val image = Wallpapers.picture(item, 960, 540) ?: return@withLock null
+                ensureActive()
+                val frost = Images.frost(image)
+                val home = if (item.kind == WallpaperKind.Video || item.kind == WallpaperKind.Live) image
+                    else Images.shadeForHome(image)
+                StudioWallpaper(id, home.asImageBitmap(), frost.asImageBitmap())
+            }
+        }
+    }
+    return result?.takeIf { id != null || it.id == Wallpapers.selectedId }
 }

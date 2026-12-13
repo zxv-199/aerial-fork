@@ -27,6 +27,12 @@ internal class CrystalWingFrame(private val wing: Painter, private val clasp: Pa
     private val wingSize = Size(301f, 516f)
     private val claspSize = Size(405f, 95f)
     private val railFinish = Color(0xFF96A3B5)
+    // Soft caustics beneath each socket tie the clear wing to the glass without recoloring it.
+    private val prism = Brush.radialGradient(
+        0f to Color(0x88E9F9FF), .27f to Color(0x556FDEFF),
+        .58f to Color(0x336997F0), 1f to Color(0x00876AE1),
+        center = Offset.Zero, radius = 1f,
+    )
     private val glints = Brush.horizontalGradient(
         0f to Color.Transparent, .11f to Color.White, .22f to Color.Transparent,
         .78f to Color.Transparent, .89f to Color.White, 1f to Color.Transparent,
@@ -57,6 +63,12 @@ internal class CrystalWingFrame(private val wing: Painter, private val clasp: Pa
                 scale(direction, 1f, Offset.Zero)
             }) {
                 val middle = r.center.y - 8f * unit
+                if (featherScale > 0f) {
+                    withTransform({
+                        translate(-65f * featherScale, middle)
+                        scale(235f * featherScale, 193f * unit, Offset.Zero)
+                    }) { drawCircle(prism, 1f, Offset.Zero, alpha) }
+                }
                 fun postAndClasp(y: Float, inward: Float) {
                     val shoulder = Offset(15f * unit, y + inward * 56f * unit)
                     val socket = Offset(4f * unit, middle)

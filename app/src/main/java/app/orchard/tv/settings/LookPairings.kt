@@ -1,7 +1,7 @@
 package app.orchard.tv.settings
 
 /** These are suggestions only. A manual choice always has the full catalogue available. */
-private enum class Harmony(
+internal enum class Harmony(
     val accent: Int, val effect: FocusStyle, val glass: PlateMaterial, val solid: PlateMaterial,
 ) {
     Frost(AerialSettings.FOCUS_FROST, FocusStyle.Rime, PlateMaterial.CoolMist, PlateMaterial.BlueIce),
@@ -14,7 +14,7 @@ private enum class Harmony(
     Prism(AerialSettings.FOCUS_CYBER, FocusStyle.Shutter, PlateMaterial.IridescentFilm, PlateMaterial.VioletNeon),
 }
 
-private fun PlateOutline.harmony() = when (this) {
+internal fun PlateOutline.harmony() = when (this) {
     PlateOutline.Glacier, PlateOutline.IceLace, PlateOutline.CrystalWings, PlateOutline.SilverRime,
     PlateOutline.SnowIce, PlateOutline.DecoGallery -> Harmony.Frost
     PlateOutline.Kintsugi, PlateOutline.Monarch, PlateOutline.Compass, PlateOutline.Auspice, PlateOutline.Eclipse,

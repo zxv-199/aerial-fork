@@ -11,12 +11,24 @@ internal enum class PanelShortcut {
     Looks, Inputs, Network, Personalize;
 
     companion object {
-        val defaults = listOf(Looks, Inputs, Network, Personalize)
-        fun decode(value: String?): List<PanelShortcut> =
-            value?.split(',')?.map { name ->
-                if (name == "Device") Network else entries.firstOrNull { it.name == name } ?: return defaults
+        val defaults = listOf(Looks, Personalize, Inputs, Network)
+
+        fun decode(value: String?): List<PanelShortcut> {
+            val slots = value?.split(',') ?: return defaults
+            if (slots.size != defaults.size || slots.distinct().size != slots.size) return defaults
+            // Keep custom positions and only refill retired shortcuts.
+            val order = slots.map { name ->
+                when (name) {
+                    "Device" -> Network
+                    "Wallpaper", "System" -> null
+                    else -> entries.firstOrNull { it.name == name } ?: return defaults
+                }
             }
-                ?.takeIf { it.size == defaults.size && it.distinct().size == it.size } ?: defaults
+            val kept = order.filterNotNull()
+            if (kept.distinct().size != kept.size) return defaults
+            val missing = (defaults - kept.toSet()).iterator()
+            return order.map { it ?: missing.next() }
+        }
 
         fun replace(row: List<PanelShortcut>, slot: Int, next: PanelShortcut): List<PanelShortcut> =
             row.mapIndexed { i, item -> when {

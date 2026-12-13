@@ -48,4 +48,6 @@
     <string name="atelier_clear">Ажырату</string>
     <string name="atelier_saved_tab">Сақталған</string>
     <string name="atelier_edit">Таңдауға оралу</string>
+    <string name="studio_apply_outline">Жиекті қолдану</string>
+    <string name="studio_apply_set">Жиынды қолдану</string>
 </resources>

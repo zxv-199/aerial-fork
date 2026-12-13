@@ -5,6 +5,7 @@ import android.view.KeyEvent as NativeKey
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,10 +80,14 @@ internal fun CcPage.returnFocus() = when (this) {
 
 internal fun panelGradient(tone: PanelTone, light: Boolean, alpha: Float): Brush {
     val body = tone.surface(light)
-    val top = if (light) lerp(body, Color.White, .78f) else lerp(body, tone.bright, .12f)
+    val top = if (light) lerp(body, Color.White, .82f) else lerp(body, tone.bright, .16f)
     val end = if (light) lerp(body, tone.deep, .048f) else lerp(body, Color.Black, .48f)
     val middle = if (tone == PanelTone.Rainbow) lerp(body, Color(0xFF388AB6), .16f) else body
-    return Brush.linearGradient(listOf(top, middle, end).map { it.copy(alpha = alpha) })
+    val gleam = lerp(middle, if (light) Color.White else tone.bright, if (light) .66f else .11f)
+    return Brush.linearGradient(
+        0f to top.copy(alpha), .29f to middle.copy(alpha), .55f to end.copy(alpha),
+        .76f to gleam.copy(alpha), 1f to end.copy(alpha),
+    )
 }
 
 /** Shared glass and hairline for both settings surfaces. */
@@ -96,8 +103,15 @@ internal fun Modifier.controlSurface(): Modifier {
     }
     val tone = PanelTone.fromId(AerialSettings.accentTheme)
     val fill = remember(tone, light, opacity) { panelGradient(tone, light, opacity) }
-    return clip(RoundedCornerShape(22.dp)).background(fill)
-        .smoothBorder(1.dp, if (light) Color.White.copy(alpha = .72f) else tint.copy(alpha = .32f), 22.dp)
+    val glass = remember(tint, light) {
+        val shine = if (light) Color.White else lerp(tint, Color.White, .65f)
+        Brush.linearGradient(
+            0f to shine.copy(.98f), .24f to tint.copy(.32f), .55f to shine.copy(.15f),
+            .89f to tint.copy(.5f), 1f to shine.copy(.86f),
+        )
+    }
+    val shape = RoundedCornerShape(22.dp)
+    return clip(shape).background(fill).border(1.dp, glass, shape)
 }
 
 internal class DockScale(
@@ -147,14 +161,14 @@ private val PanelShortcut.label get() = when (this) {
     PanelShortcut.Looks -> R.string.sofa_try
     PanelShortcut.Inputs -> R.string.cc_inputs
     PanelShortcut.Network -> R.string.cc_network
-    PanelShortcut.Personalize -> R.string.sofa_settings
+    PanelShortcut.Personalize -> R.string.wp_title
 }
 
 private val PanelShortcut.glyph get() = when (this) {
-    PanelShortcut.Looks -> Glyph.Photo
+    PanelShortcut.Looks -> Glyph.Wand
     PanelShortcut.Inputs -> Glyph.Input
     PanelShortcut.Network -> Glyph.Wifi
-    PanelShortcut.Personalize -> Glyph.Gear
+    PanelShortcut.Personalize -> Glyph.Palette
 }
 
 private val PanelShortcut.focus get() = when (this) {
@@ -169,13 +183,13 @@ internal fun SofaDashboard(
     vm: HomeViewModel, now: LocalDateTime, iconMax: Int, shelfMax: Int,
     active: Boolean, focus: ControlCenterFocus, close: () -> Unit, onOpen: (Intent) -> Unit,
 ) {
-    val context = LocalContext.current
     val first = remember { FocusRequester() }
+    val shortcuts = SofaSettings.shortcuts
+    val brightness = SofaSettings.shows(SofaSettings.BRIGHTNESS) && dashboardHasBrightness()
     val sizes = SofaSettings.shows(SofaSettings.SIZES)
     val initial = when {
-        !sizes && focus in listOf(ControlCenterFocus.Default, ControlCenterFocus.IconSize, ControlCenterFocus.ShelfSize) ->
-            SofaSettings.shortcuts.first().focus
-        focus == ControlCenterFocus.Default -> ControlCenterFocus.IconSize
+        focus == ControlCenterFocus.Default -> shortcuts.first().focus
+        !sizes && (focus == ControlCenterFocus.IconSize || focus == ControlCenterFocus.ShelfSize) -> shortcuts.first().focus
         else -> focus
     }
     LaunchedEffect(active, initial) {
@@ -184,52 +198,46 @@ internal fun SofaDashboard(
             vm.refreshSources()
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        PanelHeader(stringResource(R.string.cc_title), close) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(stringResource(R.string.cc_title), Modifier.weight(1f).padding(start = 4.dp),
+                style = Type.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (vm.breakAt > 0L) {
                 GlyphIcon(Glyph.Moon, Palette.Accent, 15.dp)
                 Spacer(Modifier.width(7.dp))
             }
-            BasicText(timeText(now), style = Type.Headline.copy(fontSize = 15.sp))
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            for (button in SofaSettings.shortcuts) {
-                val network = button == PanelShortcut.Network
-                val icon = if (!network) button.glyph else when (vm.network.kind) {
-                    NetKind.Wifi -> Glyph.Wifi
-                    NetKind.Ethernet -> Glyph.Ethernet
-                    NetKind.Offline -> Glyph.Offline
-                }
-                DashboardButton(stringResource(button.label), icon, Modifier.weight(1f),
-                    first.takeIf { button.focus == initial }, tile = true,
-                    level = if (network) vm.network.level else 1f) {
-                    when (button) {
-                        PanelShortcut.Looks -> vm.overlay = Overlay.ControlCenter(CcPage.Looks)
-                        PanelShortcut.Inputs -> vm.overlay = if (vm.sources.isEmpty() && SystemProbe.openInputPicker(context))
-                            Overlay.None else Overlay.ControlCenter(CcPage.Inputs)
-                        PanelShortcut.Network -> vm.whenUnlocked {
-                            val pages = SystemProbe.networkSettingsIntents(context, ethernet = vm.network.kind == NetKind.Ethernet)
-                            LaunchFallback.arm(pages.drop(1))
-                            onOpen(pages.first())
-                        }
-                        PanelShortcut.Personalize -> vm.overlay = Overlay.Wallpaper()
-                    }
+            BasicText(timeText(now), style = Type.Headline)
+            Spacer(Modifier.width(12.dp))
+            Pressable(onClick = close, label = stringResource(R.string.sofa_back)) { state ->
+                val ink = if (state.focused) controlInk(Palette.Accent) else Palette.Label
+                val fill = if (state.focused) Palette.Accent else Palette.Label.copy(.09f)
+                Box(Modifier.size(28.dp).background(fill, CircleShape), contentAlignment = Alignment.Center) {
+                    GlyphIcon(Glyph.Close, ink, 13.dp)
                 }
             }
         }
-        if (sizes) for (page in listOf(CcPage.IconSize, CcPage.ShelfSize)) {
-            val control = sizeControl(page, iconMax, shelfMax)
-            DashboardButton(
-                stringResource(control.label), control.glyph, Modifier.fillMaxWidth(),
-                first.takeIf { page.returnFocus() == initial }, compact = true,
-                value = stringResource(R.string.cc_scale_value, control.current()),
-                step = { dir ->
-                    control.adjust(dir)
-                    vm.overlay = Overlay.ControlCenter(page)
-                },
-            ) { vm.overlay = Overlay.ControlCenter(page) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (i in 0..1) {
+                val button = shortcuts[i]
+                PanelAction(button, vm, first.takeIf { button.focus == initial }, Modifier.weight(1f), i, onOpen)
+            }
         }
-        if (SofaSettings.shows(SofaSettings.BRIGHTNESS)) DashboardBrightness(vm, active)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (i in 2..3) {
+                val button = shortcuts[i]
+                PanelAction(button, vm, first.takeIf { button.focus == initial }, Modifier.weight(1f), i, onOpen)
+            }
+            if (sizes) for (page in listOf(CcPage.IconSize, CcPage.ShelfSize)) {
+                val control = sizeControl(page, iconMax, shelfMax)
+                val caption = if (page == CcPage.IconSize) R.string.sofa_icon_size else R.string.sofa_shelf_size
+                DashboardButton(
+                    stringResource(caption), control.glyph, Modifier.weight(1f),
+                    first.takeIf { page.returnFocus() == initial }, tile = true,
+                    value = stringResource(R.string.cc_scale_value, control.current()),
+                ) { vm.overlay = Overlay.ControlCenter(page) }
+            }
+        }
+        if (brightness) DashboardBrightness(vm, active)
         if (SofaSettings.shows(SofaSettings.MEMORY)) MemoryCard(vm.cleaner, active)
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             DashboardButton(stringResource(R.string.quick_recent), Glyph.Play, Modifier.weight(1.2f),
@@ -245,6 +253,44 @@ internal fun SofaDashboard(
                 vm.overlay = Overlay.ControlCenter(CcPage.PanelOptions)
             }
         }
+    }
+}
+
+@Composable
+private fun PanelAction(
+    button: PanelShortcut, vm: HomeViewModel, requester: FocusRequester?, modifier: Modifier,
+    slot: Int, onOpen: (Intent) -> Unit,
+) {
+    val context = LocalContext.current
+    val network = button == PanelShortcut.Network
+    val icon = if (!network) button.glyph else when (vm.network.kind) {
+        NetKind.Wifi -> Glyph.Wifi
+        NetKind.Ethernet -> Glyph.Ethernet
+        NetKind.Offline -> Glyph.Offline
+    }
+    val level = if (network) vm.network.level else 1f
+    val title = stringResource(button.label)
+    val target = if (network) {
+        val status = stringResource(if (vm.network.kind == NetKind.Offline) R.string.net_offline else R.string.input_connected)
+        modifier.semantics { stateDescription = status }
+    } else modifier
+    val open: () -> Unit = {
+        when (button) {
+            PanelShortcut.Looks -> vm.overlay = Overlay.ControlCenter(CcPage.Looks)
+            PanelShortcut.Inputs -> vm.overlay = if (vm.sources.isEmpty() && SystemProbe.openInputPicker(context))
+                Overlay.None else Overlay.ControlCenter(CcPage.Inputs)
+            PanelShortcut.Network -> vm.whenUnlocked {
+                val pages = SystemProbe.networkSettingsIntents(context, ethernet = vm.network.kind == NetKind.Ethernet)
+                LaunchFallback.arm(pages.drop(1))
+                onOpen(pages.first())
+            }
+            PanelShortcut.Personalize -> vm.overlay = Overlay.Wallpaper()
+        }
+    }
+    if (slot < 2) {
+        FeatureTile(title, icon, level, slot == 0, target, requester, open)
+    } else {
+        DashboardButton(title, icon, target, requester, tile = true, level = level, click = open)
     }
 }
 
@@ -319,21 +365,38 @@ internal fun DashboardButton(
             !enabled -> Palette.SecondaryLabel
             else -> Palette.Label
         }
-        val radius = if (tile) 14.dp else 13.dp
+        if (tile) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                val rim = if (state.focused) Color.White.copy(.9f) else Palette.Label.copy(.16f)
+                Box(
+                    Modifier.size(51.dp).background(fill, CircleShape)
+                        .border(if (state.focused) 2.dp else 1.dp, rim, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (value == null) {
+                        GlyphIcon(glyph, if (!state.focused && glyph == Glyph.Offline) Palette.Red else ink, 23.dp, level = level)
+                    } else {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            GlyphIcon(glyph, ink, 17.dp)
+                            BasicText(value, style = Type.Headline.copy(fontSize = 11.sp, color = ink), maxLines = 1)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(5.dp))
+                BasicText(title, style = Type.Callout.copy(
+                    color = if (state.focused) accent else Palette.Label, fontSize = 12.sp, textAlign = TextAlign.Center,
+                ), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            return@Pressable
+        }
+        val radius = 13.dp
         Box(
-            Modifier.fillMaxWidth().height(if (tile) 54.dp else if (compact) 35.dp else 43.dp)
+            Modifier.fillMaxWidth().height(if (compact) 35.dp else 43.dp)
                 .background(fill, RoundedCornerShape(radius))
                 .smoothBorder(1.dp, if (state.focused) Color.White.copy(.4f) else Palette.Hairline, radius),
             contentAlignment = Alignment.Center,
         ) {
-            if (tile) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    GlyphIcon(glyph, if (!state.focused && glyph == Glyph.Offline) Palette.Red else ink, 20.dp, level = level)
-                    Spacer(Modifier.height(4.dp))
-                    BasicText(title, style = Type.Callout.copy(color = ink, fontSize = 12.sp, textAlign = TextAlign.Center),
-                        modifier = Modifier.padding(horizontal = 3.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            } else if (iconOnly) {
+            if (iconOnly) {
                 GlyphIcon(glyph, ink, 17.dp)
             } else Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 GlyphIcon(glyph, ink, 17.dp)
@@ -341,7 +404,7 @@ internal fun DashboardButton(
                 BasicText(title, style = Type.Callout.copy(color = ink, fontSize = if (compact) 13.sp else 14.sp),
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (value != null) BasicText(
-                    value, Modifier.widthIn(max = 160.dp),
+                    value, Modifier.widthIn(max = if (glyph == Glyph.Wifi || glyph == Glyph.Offline || glyph == Glyph.Ethernet) 71.dp else 160.dp),
                     style = Type.Headline.copy(color = ink, fontSize = if (glyph == Glyph.Sun) 12.sp else 14.sp),
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )

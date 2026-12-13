@@ -1,0 +1,109 @@
+package app.orchard.tv.ui.control
+
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import app.orchard.tv.R
+import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.LookAssignments
+import app.orchard.tv.settings.LookLibrary
+import app.orchard.tv.settings.LookSelection
+import app.orchard.tv.settings.LookSlot
+import app.orchard.tv.settings.LookSet
+import app.orchard.tv.wallpaper.Wallpapers
+import app.orchard.tv.settings.LookStudioState
+import app.orchard.tv.settings.PlateOutline
+import app.orchard.tv.ui.home.AssignedLook
+import app.orchard.tv.ui.home.LocalAssignedLook
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], qualifiers = "zh-rCN-w960dp-h540dp-land-xhdpi")
+class LookStudioGridTest {
+    @get:Rule val compose = createEmptyComposeRule()
+
+    @Test fun movingThroughTheGridChangesOnlyTheLiveShelf() {
+        val context = RuntimeEnvironment.getApplication()
+        AerialSettings.init(context)
+        val before = LookSelection.capture()
+        val base = before.withOutline(PlateOutline.WhaleTide)
+        val assignment = LookAssignments("", true, mapOf(LookSlot.Day to base))
+        val look = AssignedLook(LookLibrary(context), assignment)
+        val host = compose.runOnUiThread {
+            Robolectric.buildActivity(ComponentActivity::class.java).setup().also { controller ->
+                controller.get().setContent {
+                    CompositionLocalProvider(LocalAssignedLook provides look) {
+                        Box(Modifier.width(880.dp)) {
+                            LookStudio(false, {}, false, {}) { error("Navigation must not commit") }
+                        }
+                    }
+                }
+                controller.windowFocusChanged(true)
+            }
+        }
+        try {
+            fun text(id: Int) = compose.onNodeWithText(context.getString(id))
+            fun press(code: Int) {
+                compose.runOnUiThread {
+                    host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+                    host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+                }
+                compose.waitForIdle()
+            }
+            val featured = listOf(PlateOutline.WhaleTide, PlateOutline.CrystalWings, PlateOutline.Cloud,
+                PlateOutline.Wisteria, PlateOutline.NeonPrism, PlateOutline.LunarCrescent)
+            for (outline in featured) text(outline.label).assertIsDisplayed()
+            val bottom = text(R.string.studio_apply_outline).getUnclippedBoundsInRoot().bottom
+            assertTrue("Leave room for the actual shelf", bottom < 306.dp)
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            compose.mainClock.advanceTimeBy(90)
+            compose.runOnIdle { assertEquals(PlateOutline.CrystalWings, look.outline) }
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            compose.mainClock.advanceTimeBy(90)
+            compose.runOnIdle { assertEquals(PlateOutline.NeonPrism, look.outline) }
+            repeat(2) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            compose.mainClock.advanceTimeBy(90)
+            compose.runOnIdle {
+                assertEquals(PlateOutline.Glacier, look.outline)
+                assertEquals(before, LookSelection.capture())
+                assertNull(LookStudioState.preview?.wallpaperId)
+            }
+            val original = Wallpapers.selectedId
+            text(R.string.look_sets).performClick()
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            compose.mainClock.advanceTimeBy(100)
+            compose.runOnIdle {
+                assertEquals(LookSet.Ice.wallpaperId, LookStudioState.preview?.wallpaperId)
+                assertEquals(original, Wallpapers.selectedId)
+                assertEquals(before, LookSelection.capture())
+            }
+            text(R.string.look_outlines).performClick()
+            compose.mainClock.advanceTimeBy(100)
+            compose.runOnIdle { assertNull(LookStudioState.preview?.wallpaperId) }
+        } finally {
+            compose.runOnUiThread { host.close() }
+        }
+        assertNull(LookStudioState.preview)
+        assertEquals(base.outline, look.outline)
+    }
+}

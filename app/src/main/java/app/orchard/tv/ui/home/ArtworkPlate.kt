@@ -8,12 +8,15 @@ import android.graphics.LinearGradient
 import android.graphics.Shader
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Rect as PixelRect
 import android.graphics.RectF
 import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -39,6 +42,7 @@ import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.settings.PlateOutline
 import app.orchard.tv.settings.isStudio
 import app.orchard.tv.R
+import app.orchard.tv.wallpaper.boxBlur
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
@@ -61,6 +65,7 @@ internal fun ArtworkPlate(
     scroll: () -> Float,
     collapse: Float,
     toSaver: () -> Float,
+    rimFocus: State<Float>,
 ) {
     val resources = LocalContext.current.resources
     val density = LocalDensity.current.density
@@ -94,11 +99,17 @@ internal fun ArtworkPlate(
                 } else {
                     bakePlateArtwork(resources, artwork, material, sourceShelf, clearance, side, top, bottom, sample, finish)
                 }
-                PlateRaster(image, sourceShelf.width, sourceShelf.height, side, top, bottom, isCrystal)
+                ensureActive()
+                val inset = (side + clearance.horizontal) / (sourceShelf.width + 2 * side)
+                val height = sourceShelf.height + top + bottom
+                val opening = Rect(inset, (top + clearance.vertical) / height,
+                    1f - inset, 1f - (bottom + clearance.vertical) / height)
+                val (spill, track) = plateSpill(image, opening, isCrystal)
+                PlateRaster(image, spill, sourceShelf.width, sourceShelf.height, side, top, bottom, outline, track)
             }
         }
     }
-    val crystal = if (isCrystal || frame?.crystal == true) rememberCrystalWingFrame() else null
+    val crystal = if (isCrystal || frame?.outline == PlateOutline.CrystalWings) rememberCrystalWingFrame() else null
     Canvas(Modifier.fillMaxSize().onSizeChanged { screen = it }) {
         val raster = frame ?: return@Canvas
         val distance = scroll()
@@ -116,23 +127,80 @@ internal fun ArtworkPlate(
         // During expansion, squeezing the ends into the viewport would push them over the apps.
         val outerSide = if (outsets != null) raster.side * xScale
             else minOf(raster.side * xScale, body.left, size.width - body.right).coerceAtLeast(0f)
+        val x = (body.left - outerSide).roundToInt()
+        val y = (body.top - raster.top * yScale).roundToInt()
+        val w = (body.width + 2f * outerSide).roundToInt()
+        val h = (body.height + (raster.top + raster.bottom) * yScale).roundToInt()
+        val padX = (w * SPILL_PAD.toFloat() / (raster.spill.width - 2 * SPILL_PAD)).roundToInt()
+        val padY = (h * SPILL_PAD.toFloat() / (raster.spill.height - 2 * SPILL_PAD)).roundToInt()
         drawImage(
-            raster.image,
-            dstOffset = IntOffset((body.left - outerSide).roundToInt(), (body.top - raster.top * yScale).roundToInt()),
-            dstSize = IntSize((body.width + 2f * outerSide).roundToInt(), (body.height + (raster.top + raster.bottom) * yScale).roundToInt()),
+            raster.spill, dstOffset = IntOffset(x - padX, y - padY),
+            dstSize = IntSize(w + 2 * padX, h + 2 * padY), alpha = alpha, filterQuality = FilterQuality.Low,
+        )
+        drawImage(
+            raster.image, dstOffset = IntOffset(x, y), dstSize = IntSize(w, h),
             alpha = alpha, filterQuality = FilterQuality.Low,
         )
-        if (raster.crystal) {
+        if (raster.outline == PlateOutline.CrystalWings) {
             val zoom = rect.width / referenceShelf.width
             crystal?.draw(this, body, alpha, zoom, available)
         }
     }
+    val current = frame
+    if (current != null && current.outline == outline) {
+        val dx = minOf(current.side * shelf.width / current.width, shelf.left, screen.width - shelf.right)
+        val dy = shelf.height / current.height
+        val bounds = Rect(shelf.left - dx, shelf.top - current.top * dy,
+            shelf.right + dx, shelf.bottom + current.bottom * dy)
+        RimMotion(outline, current.track, bounds, shelf, rimFocus)
+    }
 }
 
 private data class PlateRaster(
-    val image: ImageBitmap, val width: Float, val height: Float,
-    val side: Float, val top: Float, val bottom: Float, val crystal: Boolean,
+    val image: ImageBitmap, val spill: ImageBitmap, val width: Float, val height: Float,
+    val side: Float, val top: Float, val bottom: Float, val outline: PlateOutline, val track: RimTrack,
 )
+
+private const val SPILL_PAD = 12
+
+/** Bake the actual silhouette at low resolution. No live blur or rectangular drop shadow. */
+private fun plateSpill(image: ImageBitmap, opening: Rect, crystal: Boolean): Pair<ImageBitmap, RimTrack> {
+    val width = minOf(384, image.width)
+    val height = (image.height * width.toFloat() / image.width).roundToInt().coerceAtLeast(1)
+    val w = width + 2 * SPILL_PAD
+    val h = height + 2 * SPILL_PAD
+    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val canvas = BitmapCanvas(out)
+    val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    val area = PixelRect(SPILL_PAD, SPILL_PAD, w - SPILL_PAD, h - SPILL_PAD)
+    val frame = image.asAndroidBitmap()
+    canvas.drawBitmap(frame, null, area, paint)
+    val pixels = IntArray(w * h)
+    out.getPixels(pixels, 0, w, 0, 0, w, h)
+    val track = RimTrack(pixels, width, height, SPILL_PAD, opening, crystal)
+    // Spread light from bright facets only. Normalizing by coverage avoids dark fringes.
+    for (i in pixels.indices) {
+        val color = pixels[i]
+        val peak = maxOf(Color.red(color), Color.green(color), Color.blue(color))
+        val a = Color.alpha(color) * (peak - 80).coerceAtLeast(0) / 175
+        pixels[i] = Color.argb(a, Color.red(color) * a / 255, Color.green(color) * a / 255, Color.blue(color) * a / 255)
+    }
+    boxBlur(pixels, w, h, radius = 3, passes = 3)
+    for (i in pixels.indices) {
+        val color = pixels[i]
+        val a = Color.alpha(color)
+        if (a > 0) pixels[i] = Color.argb(a.coerceAtMost(130), Color.red(color) * 255 / a,
+            Color.green(color) * 255 / a, Color.blue(color) * 255 / a)
+    }
+    out.setPixels(pixels, 0, w, 0, 0, w, h)
+    paint.setShadowLayer(3.5f, 0f, 2f, 0x99020816.toInt())
+    canvas.drawBitmap(frame, null, area, paint)
+    paint.clearShadowLayer()
+    paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+    repeat(2) { canvas.drawBitmap(frame, null, area, paint) }
+    out.prepareToDraw()
+    return out.asImageBitmap() to track
+}
 
 /** Space already reserved by the layout outside the enlarged app tiles and their focus ring. */
 internal data class PlateClearance(val horizontal: Float, val vertical: Float)
@@ -250,6 +318,7 @@ internal fun bakePlateArtwork(
         canvas.drawPath(loop, paint)
     }
     canvas.restore()
+    lightPlate(canvas, body, sample, finish.reflection)
     art.recycle()
     out.prepareToDraw()
     return out.asImageBitmap()
@@ -279,6 +348,7 @@ internal fun bakeContourFill(
         (side + shelf.width) * scale, (top + shelf.height) * scale)
     paintPlateFill(canvas, resources, bounds, body, material, sample, finish)
     rim?.draw(canvas)
+    lightPlate(canvas, body, sample, finish.reflection)
     out.prepareToDraw()
     return out.asImageBitmap()
 }

@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import app.orchard.tv.ui.control.controlInk
 import app.orchard.tv.ui.theme.PanelTone
+import app.orchard.tv.wallpaper.Wallpapers
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -16,6 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
@@ -163,6 +165,51 @@ class LookLibraryTest {
         assertNull(LookSelection.fromJson(json.put("outline", 999)))
         assertNull(LookSelection.fromJson(first.toJson().put("statusStyle", "1")))
         assertNull(LookSelection.fromJson(first.toJson().put("focusStyle", "retired")))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun interactiveSetsHaveDistinctPicturesAndBindingsNeverChangeTheWallpaper() {
+        val library = LookLibrary(context)
+        assertEquals(LookSet.entries.size, LookSet.entries.map { it.wallpaperId }.distinct().size)
+        val original = Wallpapers.selectedId
+        for (set in LookSet.entries) {
+            val complete = set.complete(first)
+            assertEquals(set.wearing(first), complete.copy(wallpaperId = null))
+            assertEquals(complete, LookSelection.fromJson(complete.toJson()))
+            assertEquals(set.wallpaperId, complete.wallpaperId)
+            val image = requireNotNull(Wallpapers.builtinPicture(context.resources, set.wallpaperId, 320, 180))
+            assertEquals(320, image.width)
+            assertEquals(180, image.height)
+            image.recycle()
+            library.bind(LookSlot.Day, "day", complete)
+            assertEquals(set.wearing(first), library.assignments("day", 9).selection)
+        }
+        assertEquals(original, Wallpapers.selectedId)
+        assertNull(first.withOutline(PlateOutline.Glacier).wallpaperId)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    // Isolate the process-scoped wallpaper loader from the API 28 screensaver fixture.
+    @Config(sdk = [33], application = android.app.Application::class)
+    fun applyingASetAndUndoingItRestoresTheWallpaperWithoutRewritingBindings() {
+        val original = "grad:hills_night"
+        context.getSharedPreferences("wallpaper", 0).edit().putString("selected", original).commit()
+        AerialSettings.init(context)
+        Wallpapers.init(context)
+        val library = LookLibrary(context)
+        library.bind(LookSlot.Wallpaper, original, first)
+        val next = LookSet.Wisteria.complete(first)
+        library.apply(next, library.assignments(original, 10))
+        assertEquals(next.wallpaperId, Wallpapers.selectedId)
+        assertEquals(next.copy(wallpaperId = null), LookSelection.capture())
+        assertEquals(first.copy(wallpaperId = original), library.previous)
+        assertTrue(library.restorePrevious())
+        assertEquals(original, Wallpapers.selectedId)
+        assertEquals(first, LookSelection.capture())
+        SceneProfiles.setManual(null)
+        assertEquals(first, library.assignments(original, 10).selection)
     }
 
     @Test

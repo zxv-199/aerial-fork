@@ -35,7 +35,7 @@ This repository is a personal fork of the open-source project [Aerial](https://g
 - **Home**: your favourite apps on a plate at the bottom, everything else below. System apps that are hidden from the stock launcher show up too.
 - **Organise**: long-press OK (or the menu key) to move, group into folders, hide, uninstall or set "open on boot". HDMI tiles can carry an Apple TV, PlayStation, Switch, Xbox or PC icon.
 - **Phone remote**: scan the QR code and get the same grid on your phone — drag to sort, tap to rename, change icon, group or hide.
-- **Control Center**: press up from the top row. Inputs, network, settings, scenes, brightness and personalisation.
+- **Control Center** opens when you press Up from the top row and then OK. Select Icon size or Dock size and press OK. Use Left and Right to adjust, Up and Down to switch, and OK to reset to 100%. Wallpaper and system settings are in Personalize.
 - **Screensavers** lets you import photos and videos from the TV, USB storage or a direct HTTPS link. Scan the QR code to send a link from your phone. Open Personalize → Screensavers to choose media, adjust the slide interval or preview the new clock.
 - **Wallpaper**: Bing daily picks, built-in wallpapers, photos and videos from the phone, or aerial footage playing behind the tiles while you sit on home.
 - **Personalisation**: A single centred shelf with 3 to 7 apps per row. Choose the outline, material, labels, focus style and key sounds. Resize icons and the shelf independently in Control Center.
@@ -112,6 +112,7 @@ Architecture in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), per-device notes i
 
 | Version | What |
 |---|---|
+| [1.0.3](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0.3) | Glass Control Center, pop-up size controls, live outline previews, animated dock edges and matching wallpapers |
 | [1.0.2](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0.2) | Animated weather icons, a clock that changes with the time of day, local and online screensaver imports, and a fix for focus after wallpaper removal |
 | [1.0.1](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0.1) | Smoother grid navigation, priority caching for focused icons and reuse of shadows and focus outlines |
 | [1.0](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0) | Custom control rows, frequent apps, break reminders and shortcuts |

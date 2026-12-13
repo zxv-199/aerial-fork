@@ -33,7 +33,7 @@ import kotlin.math.roundToInt
  * closest to SF Symbols among icons an Android app may ship (SF Symbols are licensed for Apple
  * platforms only). Vector paths, rasterized at each UI size, in a square box.
  */
-enum class Glyph { Folder, Pencil, Wifi, Ethernet, Offline, Gear, Input, Speaker, SpeakerMuted, Switches, EyeSlash, Move, ShelfSize, Info, Trash, ChevronRight, ChevronLeft, Check, Hdmi, Antenna, Av, Sun, Photo, Play, Bag, CloudSun, Calendar, Cast, Shield, Globe, Moon, Cloud, CloudRain, CloudSnow, CloudFog, CloudBolt, Download, Power, Usb, Home, Kids, Mic }
+enum class Glyph { Folder, Pencil, Wifi, Ethernet, Offline, Gear, Input, Speaker, SpeakerMuted, Switches, EyeSlash, Move, ShelfSize, Info, Trash, ChevronRight, ChevronLeft, Check, Hdmi, Antenna, Av, Sun, Photo, Play, Bag, CloudSun, Calendar, Cast, Shield, Globe, Moon, Cloud, CloudRain, CloudSnow, CloudFog, CloudBolt, Download, Power, Usb, Home, Kids, Mic, Wand, Palette, Heart, Close }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, color: Color, size: Dp, modifier: Modifier = Modifier, level: Float = 1f) {
@@ -52,6 +52,10 @@ fun DrawScope.drawGlyph(glyph: Glyph, color: Color, level: Float = 1f) = drawGly
 
 private fun glyphPath(glyph: Glyph, level: Float): String? {
     return when (glyph) {
+        Glyph.Heart -> GlyphPaths.HEART
+        Glyph.Close -> GlyphPaths.CLOSE
+        Glyph.Wand -> GlyphPaths.WAND
+        Glyph.Palette -> GlyphPaths.PALETTE
         Glyph.Wifi -> when {
             level < 0.34f -> GlyphPaths.WIFI_1
             level < 0.67f -> GlyphPaths.WIFI_2

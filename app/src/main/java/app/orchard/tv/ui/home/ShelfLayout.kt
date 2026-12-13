@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,7 +60,7 @@ internal fun rememberShelfTravel(focus: State<Int>, columns: Int, reduced: Boole
     }
 }
 
-/** The light moves under the apps. Its layer never extends into the ornamental border. */
+/** A single moving layer under the apps lights the glass and grazes the two rails. */
 @Composable
 internal fun ShelfAccent(
     grid: GridMetrics, zoom: ShelfZoom, focus: State<Int>, travel: () -> Float,
@@ -77,11 +78,13 @@ internal fun ShelfAccent(
     val height = zoom.y(plate.bottom - grid.clearanceV - grid.firstGap) - top
     if (!AerialSettings.lite && DiagLayers.shows("plate")) {
         val color = FocusInk.color(accent)
-        Box(Modifier.offset(left, top).size(width, height).clipToBounds()) {
+        val feather = height * .16f
+        val span = height + feather * 2
+        Box(Modifier.offset(left - pitch * .35f, top - feather).size(width + pitch * .7f, span).clipToBounds()) {
             Spacer(
-                Modifier.size(pitch * 1.55f, height)
+                Modifier.size(pitch * 1.55f, span)
                     .graphicsLayer {
-                        translationX = (center - left).toPx() + pitch.toPx() * travel() - size.width / 2
+                        translationX = (center - left).toPx() + pitch.toPx() * (travel() + .35f) - size.width / 2
                         alpha = opacity()
                     }
                     .drawWithCache {
@@ -90,8 +93,19 @@ internal fun ShelfAccent(
                             1f to color.copy(alpha = 0f), center = Offset(size.width / 2, size.height / 2),
                             radius = size.width / 2,
                         )
+                        val bounce = Brush.radialGradient(
+                            0f to Color.White.copy(.36f), .24f to color.copy(.26f), 1f to color.copy(0f),
+                            center = Offset.Zero, radius = 1f,
+                        )
+                        val inset = feather.toPx()
                         onDrawBehind {
-                            scale(1f, size.height / size.width) { drawCircle(glow, radius = size.width / 2) }
+                            scale(1f, height.toPx() / size.width) { drawCircle(glow, radius = size.width / 2) }
+                            fun glint(y: Float) = withTransform({
+                                translate(size.width / 2, y)
+                                scale(size.width * .41f, inset, Offset.Zero)
+                            }) { drawCircle(bounce, 1f, Offset.Zero) }
+                            glint(inset)
+                            glint(size.height - inset)
                         }
                     },
             )

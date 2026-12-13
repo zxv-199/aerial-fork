@@ -7,7 +7,6 @@ import app.orchard.tv.settings.LookSet
 import app.orchard.tv.settings.LookSelection
 import app.orchard.tv.settings.LookStudioState
 import app.orchard.tv.settings.Restricted
-import app.orchard.tv.settings.SceneProfiles
 import java.lang.ref.WeakReference
 
 /** A foreground launcher bridge. Never send global keys or retain a paused activity. */
@@ -50,8 +49,7 @@ internal object PhoneDesktop {
         val set = LookSet.entries.firstOrNull { it.name == name } ?: return false
         val activity = foreground.get() ?: return false
         val library = app.orchard.tv.settings.LookLibrary(activity)
-        library.apply(set.wearing(LookSelection.capture()))
-        SceneProfiles.setManual(Wallpapers.selectedId)
+        library.apply(set.complete(LookSelection.capture()))
         return true
     }
 

@@ -15,5 +15,5 @@
     <string name="cc_stop_timer">Cancel reminder</string>
     <string name="cc_saved_timer">Reminder in %1$d min</string>
     <string name="cc_timer_off">Reminder canceled</string>
-    <string name="cc_rows_hint">Restore hidden rows here. The settings button stays available.</string>
+    <string name="cc_rows_hint">You can restore hidden controls here.</string>
 </resources>

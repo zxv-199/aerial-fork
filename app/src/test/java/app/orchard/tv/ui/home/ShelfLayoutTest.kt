@@ -9,6 +9,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShelfLayoutTest {
+    @Test fun liveStudioKeepsTheEntireFrameBelowThePanelAtMaximumSize() {
+        val limit = 336.dp
+        for (outline in PlateOutline.entries) for (columns in 3..7) for (names in listOf(false, true)) {
+            val grid = GridMetrics(960.dp, 540.dp, columns, names, true, true, columns, outline, !names)
+            val edge = outline.outsets(grid.shelfPlate.right.value - grid.shelfPlate.left.value,
+                PlateClearance(grid.clearanceH.value, grid.clearanceV.value))
+            val top = edge?.top?.dp ?: when {
+                outline == PlateOutline.CrystalWings -> 48.dp
+                outline.artwork != null -> 27.dp
+                else -> 0.dp
+            }
+            val preview = grid.shelfZoom(grid.shelfMax, limit)
+            assertTrue("$outline / $columns", preview.y(grid.shelfPlate.top - top) >= limit - .01.dp)
+            assertTrue(preview.scale > 0f && preview.scale <= grid.shelfZoom(grid.shelfMax).scale)
+            assertEquals(grid.shelfZoom(100).scale, grid.shelfZoom(100, 0.dp).scale, .001f)
+        }
+    }
+
     @Test fun openingTheGridDoesNotCreateANewRowMidFlight() {
         for (columns in 3..7) for (peek in listOf(false, true)) for (names in listOf(false, true)) {
             val grid = GridMetrics(960.dp, 540.dp, columns, names, peek, true, 120, PlateOutline.WhaleTide)

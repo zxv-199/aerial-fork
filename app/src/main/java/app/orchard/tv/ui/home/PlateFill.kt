@@ -106,7 +106,6 @@ internal fun paintPlateFill(
         paint.alpha = 255 * finish.blend / 100
         canvas.drawRect(surface, paint)
     }
-    if (sample != null) paintReflection(canvas, body, sample, finish.reflection / 100f)
     canvas.restoreToCount(layer)
     texture?.recycle()
 }
@@ -221,26 +220,32 @@ private fun drawRippleHighlights(canvas: Canvas, body: RectF, paint: Paint) {
     canvas.translate(0f, -height * .023f)
 }
 
-/** Sample a narrow band once when the plate is baked. SRC_ATOP keeps the exact fill mask. */
-private fun paintReflection(canvas: Canvas, body: RectF, sample: PlateSample, strength: Float) {
-    val bitmap = sample.bitmap
-    if (bitmap.isRecycled || strength <= 0f || sample.screen.width < 1 || sample.screen.height < 1) return
-    if (android.os.Build.VERSION.SDK_INT >= 26 && bitmap.config == Bitmap.Config.HARDWARE) return
-    val y = (sample.shelf.top * bitmap.height / sample.screen.height).toInt().coerceIn(0, bitmap.height - 1)
-    val colors = IntArray(9) { i ->
-        val u = sample.shelf.left + sample.shelf.width * i / 8f
-        val x = (u * bitmap.width / sample.screen.width).toInt().coerceIn(0, bitmap.width - 1)
-        val c = bitmap.getPixel(x, y)
-        Color.rgb((Color.red(c) * 3 + 255) / 4, (Color.green(c) * 3 + 255) / 4, (Color.blue(c) * 3 + 255) / 4)
-    }
-    val spectrum = LinearGradient(body.left, 0f, body.right, 0f, colors, null, Shader.TileMode.CLAMP)
-    val edge = LinearGradient(0f, body.top, 0f, body.bottom,
-        intArrayOf(Color.WHITE, Color.TRANSPARENT, Color.TRANSPARENT, 0x90FFFFFF.toInt()),
-        floatArrayOf(0f, .26f, .81f, 1f), Shader.TileMode.CLAMP)
-    val light = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = ComposeShader(spectrum, edge, PorterDuff.Mode.DST_IN)
-        alpha = (strength * 66).roundToInt().coerceIn(0, 120)
+/** A single continuous reflection across the glass and its ornaments, baked off the UI thread. */
+internal fun lightPlate(canvas: Canvas, body: RectF, sample: PlateSample?, strength: Int) {
+    // Finish the material and the ornament in the same light. SRC_ATOP preserves every
+    // transparent pixel, including the fine spray, as well as the owner's glass opacity.
+    if (sample == null || strength == 0) return
+    val surface = RectF(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat())
+    val coat = Paint(Paint.FILTER_BITMAP_FLAG).apply {
         xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
+        shader = backdropShader(sample, body)
+        alpha = (strength * .085f).roundToInt()
     }
-    canvas.drawRect(body, light)
+    canvas.drawRect(surface, coat)
+
+    // Diffuse skylight wraps around the shoulders, with a narrower return at the lower lip.
+    val height = body.height()
+    val slope = minOf(body.width() * .025f, height * .21f)
+    val edge = LinearGradient(body.left, body.top - slope, body.left - slope * height / body.width(),
+        body.bottom, intArrayOf(0x46FFFFFF, 0x30FFFFFF, 0x00FFFFFF, 0x0008182D, 0x44041329, 0x1802223A),
+        floatArrayOf(0f, .12f, .38f, .65f, .92f, 1f), Shader.TileMode.CLAMP)
+    coat.alpha = strength
+    coat.shader = edge
+    canvas.drawRect(surface, coat)
+
+    val light = LinearGradient(0f, body.top, 0f, body.bottom,
+        intArrayOf(0x38FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x58FFFFFF),
+        floatArrayOf(0f, .21f, .82f, 1f), Shader.TileMode.CLAMP)
+    coat.shader = ComposeShader(backdropShader(sample, body), light, PorterDuff.Mode.DST_IN)
+    canvas.drawRect(surface, coat)
 }

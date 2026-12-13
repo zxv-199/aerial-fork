@@ -48,4 +48,6 @@
     <string name="atelier_clear">取消绑定</string>
     <string name="atelier_saved_tab">已保存</string>
     <string name="atelier_edit">继续试搭</string>
+    <string name="studio_apply_outline">应用轮廓</string>
+    <string name="studio_apply_set">应用整套</string>
 </resources>

@@ -48,4 +48,6 @@
     <string name="atelier_clear">Відв’язати</string>
     <string name="atelier_saved_tab">Збережено</string>
     <string name="atelier_edit">До вибору</string>
+    <string name="studio_apply_outline">Застосувати контур</string>
+    <string name="studio_apply_set">Застосувати набір</string>
 </resources>
