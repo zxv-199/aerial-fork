@@ -29,7 +29,19 @@ enum class PlateOutline(
     Sapphire(311, R.string.jewel_sapphire, PlateMaterial.Velvet,
         PlateArtwork(R.drawable.jewel_sapphire, 261, 217, 63, 200)),
     Rose(312, R.string.jewel_rose, PlateMaterial.Silk,
-        PlateArtwork(R.drawable.jewel_rose, 277, 217, 78, 200));
+        PlateArtwork(R.drawable.jewel_rose, 277, 217, 78, 200)),
+    Ruby(313, R.string.jewel_ruby, PlateMaterial.Garnet,
+        PlateArtwork(R.drawable.jewel_ruby, 296, 220, 75, 185)),
+    Aqua(314, R.string.jewel_aqua, PlateMaterial.Lagoon,
+        PlateArtwork(R.drawable.jewel_aqua, 260, 220, 82, 192)),
+    Onyx(315, R.string.jewel_onyx, PlateMaterial.Bronze,
+        PlateArtwork(R.drawable.jewel_onyx, 274, 220, 86, 196)),
+    Tide(316, R.string.jewel_tide, PlateMaterial.Moonstone,
+        PlateArtwork(R.drawable.jewel_tide, 261, 220, 81, 191)),
+    Wisteria(317, R.string.jewel_wisteria, PlateMaterial.Amethyst,
+        PlateArtwork(R.drawable.jewel_wisteria, 273, 220, 90, 200)),
+    Ginkgo(318, R.string.jewel_ginkgo, PlateMaterial.Honey,
+        PlateArtwork(R.drawable.jewel_ginkgo, 320, 220, 115, 225));
 
     companion object {
         fun fromId(id: Int) = entries.firstOrNull { it.id == id }
@@ -47,7 +59,7 @@ class PlateArtwork(val drawable: Int, height: Int, inset: Int, upper: Int, lower
 
 enum class PlateMaterial(
     val id: Int, val label: Int, val colors: List<Color>, val opacity: Int, val frost: Float,
-    val horizontalGradient: Boolean = false,
+    val horizontalGradient: Boolean = false, val universal: Boolean = false,
 ) {
     Snow(401, R.string.glass_snow,
         listOf(Color(0xFF235693), Color(0xFF10335E), Color(0xFF0B254A), Color(0xFF1D5086)), 222, 0.32f),
@@ -72,7 +84,43 @@ enum class PlateMaterial(
     Velvet(411, R.string.glass_velvet,
         listOf(Color(0xFF1A2A49), Color(0xFF1D293C), Color(0xFF151F38)), 144, 0.34f),
     Silk(412, R.string.glass_silk,
-        listOf(Color(0xFF624346), Color(0xFF292D40), Color(0xFF523D42)), 102, 0.3f, horizontalGradient = true);
+        listOf(Color(0xFF624346), Color(0xFF292D40), Color(0xFF523D42)), 102, 0.3f, horizontalGradient = true),
+    Garnet(413, R.string.glass_garnet,
+        listOf(Color(0xFF600A27), Color(0xFF260916), Color(0xFF3B1023), Color(0xFF250710), Color(0xFF640824)), 218, 0.26f, horizontalGradient = true),
+    Lagoon(414, R.string.glass_lagoon,
+        listOf(Color(0xFF093150), Color(0xFF132B3D), Color(0xFF0E3148), Color(0xFF086898)), 204, 0.28f),
+    Bronze(415, R.string.glass_bronze,
+        listOf(Color(0xFF392D27), Color(0xFF181519), Color(0xFF302729), Color(0xFF1C1818), Color(0xFF493324)), 215, 0.26f, horizontalGradient = true),
+    Moonstone(416, R.string.glass_moonstone,
+        listOf(Color(0xFF2E5365), Color(0xFF192D3E), Color(0xFF172A3A), Color(0xFF395368)), 177, 0.28f),
+    Amethyst(417, R.string.glass_amethyst,
+        listOf(Color(0xFF412556), Color(0xFF221936), Color(0xFF272038), Color(0xFF532965)), 189, 0.30f),
+    Honey(418, R.string.glass_honey,
+        listOf(Color(0xFF684016), Color(0xFF291D17), Color(0xFF291B16), Color(0xFF67431B)), 207, 0.28f),
+    Clear(419, R.string.glass_clear,
+        listOf(Color(0xFFE0F7FF), Color(0xFFC9E9FF), Color(0xFFB8DBFF)), 22, 0.04f, universal = true),
+    Mist(420, R.string.glass_mist,
+        listOf(Color(0xFFE4F0FF), Color(0xFFC6D4E3), Color(0xFFA4B6CC)), 102, 0.70f, universal = true),
+    Graphite(421, R.string.glass_graphite,
+        listOf(Color(0xFF323640), Color(0xFF111520), Color(0xFF202531)), 174, 0.39f, universal = true),
+    Oyster(422, R.string.glass_oyster,
+        listOf(Color(0xFFFEF8EC), Color(0xFFE0E1EB), Color(0xFFF1ECEC), Color(0xFFDED3DB)), 160, 0.48f, horizontalGradient = true, universal = true),
+    Glacier(423, R.string.glass_glacier,
+        listOf(Color(0xFFA6E8FF), Color(0xFF528DCB), Color(0xFF37558F)), 119, 0.42f, universal = true),
+    Seafoam(424, R.string.glass_seafoam,
+        listOf(Color(0xFF58DAD5), Color(0xFF2A656C), Color(0xFF308985), Color(0xFF8AEBC8)), 128, 0.33f, horizontalGradient = true, universal = true),
+    Blush(425, R.string.glass_blush,
+        listOf(Color(0xFFFFCDC6), Color(0xFFD3839F), Color(0xFFB9769D)), 117, 0.40f, universal = true),
+    Lavender(426, R.string.glass_lavender,
+        listOf(Color(0xFFBAABFF), Color(0xFF8170C0), Color(0xFF564999)), 125, 0.44f, universal = true),
+    Peach(427, R.string.glass_peach,
+        listOf(Color(0xFFFFDEB4), Color(0xFFAE8158), Color(0xFF94614D), Color(0xFFEBB48B)), 138, 0.36f, horizontalGradient = true, universal = true),
+    Twilight(428, R.string.glass_twilight,
+        listOf(Color(0xFF101E55), Color(0xFF343176), Color(0xFF72458B), Color(0xFFC95279)), 207, 0.31f, horizontalGradient = true, universal = true),
+    Spectrum(429, R.string.glass_spectrum,
+        listOf(Color(0xFF56DCE4), Color(0xFF7698FF), Color(0xFFC3A1FF), Color(0xFFFFACD6), Color(0xFFFFE1AE)), 127, 0.30f, horizontalGradient = true, universal = true),
+    Aurora(430, R.string.glass_aurora,
+        listOf(Color(0xFF10234D), Color(0xFF085466), Color(0xFF267280), Color(0xFF554180), Color(0xFF221940)), 184, 0.32f, horizontalGradient = true, universal = true);
 
     companion object {
         fun fromId(id: Int) = entries.firstOrNull { it.id == id }

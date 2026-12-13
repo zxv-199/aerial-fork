@@ -423,6 +423,12 @@
     <button class="item" role="radio" data-style="lantern"><span class="txt"><span data-i18n="focus_lantern"></span><span class="sub" data-i18n="focus_hint_lantern"></span></span><svg class="tick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
     <button class="item" role="radio" data-style="twincomet"><span class="txt"><span data-i18n="focus_twincomet"></span><span class="sub" data-i18n="focus_hint_twincomet"></span></span><svg class="tick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
     <button class="item" role="radio" data-style="starglint"><span class="txt"><span data-i18n="focus_starglint"></span><span class="sub" data-i18n="focus_hint_starglint"></span></span><svg class="tick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+    <button class="item" role="radio" data-style="ruby"><span class="txt"><span data-i18n="focus_ruby"></span><span class="sub" data-i18n="focus_hint_ruby"></span></span><svg class="tick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+    <button class="item" role="radio" data-style="aqua"><span class="txt"><span data-i18n="focus_aqua"></span><span class="sub" data-i18n="focus_hint_aqua"></span></span><svg class="tick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+    <button class="item" role="radio" data-style="onyx"><span class="txt"><span data-i18n="focus_onyx"></span><span class="sub" data-i18n="focus_hint_onyx"></span></span><svg class="tick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+    <button class="item" role="radio" data-style="tide"><span class="txt"><span data-i18n="focus_tide"></span><span class="sub" data-i18n="focus_hint_tide"></span></span><svg class="tick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+    <button class="item" role="radio" data-style="wisteria"><span class="txt"><span data-i18n="focus_wisteria"></span><span class="sub" data-i18n="focus_hint_wisteria"></span></span><svg class="tick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+    <button class="item" role="radio" data-style="ginkgo"><span class="txt"><span data-i18n="focus_ginkgo"></span><span class="sub" data-i18n="focus_hint_ginkgo"></span></span><svg class="tick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
   </div>
 
   <h2 data-i18n="weather"></h2>
@@ -482,7 +488,7 @@ let state = null, stateJson = '';
 
 // The language: ?lang=ru in the address, else the one picked under More (kept on the phone), else the
 // first of the phone's preferred languages that has a table, else English. Keys are in KEYS, one array of texts per language.
-const KEYS = ["screensaver", "screensaver_short", "ss_aerial", "ss_photos", "ss_clock", "focus", "weather", "city_ph", "set", "upload_label", "feedback_h", "feedback_hint", "diag_show", "diag_copy", "diag_github", "hint_aerial", "hint_photos", "hint_clock", "g_live", "g_live_sub", "g_daily", "g_daily_sub", "g_photo", "g_builtin", "g_auto", "toast_wallpaper", "aria_delete", "confirm_delete", "wx_clear", "wx_partlycloudy", "wx_cloudy", "wx_fog", "wx_rain", "wx_snow", "wx_thunder", "wx_chosen", "wx_auto_btn", "toast_auto", "wx_guessed", "wx_none", "tag_source", "aria_rename", "toast_renamed", "toast_name_reset", "toast_rename_fail", "aria_reset_icon", "toast_icon_reset", "daily_title", "daily_caption", "rotate_title", "rotate_caption", "empty_photos", "add_second", "toast_tv_updated", "sending_n", "toast_added", "toast_no_photos", "toast_send_fail", "toast_city_set", "toast_city_nf", "toast_set_fail", "toast_sending_icon", "toast_icon_set", "toast_icon_bad", "diag_collecting", "toast_diag_fail", "toast_copied", "toast_copy_manual", "language", "hint_follows", "ss_videos", "hint_videos", "videos_h", "videos_upload", "videos_hint", "videos_empty", "confirm_video_delete", "toast_videos_added", "toast_video_bad", "sending_video", "hint_system", "tab_home", "tab_more", "current_wp", "cancel", "save", "name_ph", "rename_hint", "change_icon", "this_tv", "folder_count", "folder_ph", "inputs_h", "inputs_hint", "rename_hint_app", "was_named", "arrange_hint", "arrange_unready", "hidden_h", "hidden_none", "hidden_locked", "show_app", "hide_app", "to_folder", "new_folder", "out_of_folder", "ungroup", "ungroup_confirm", "folder_hint", "toast_hidden", "toast_shown", "toast_in_folder", "toast_out_folder", "toast_ungrouped", "tab_looks", "looks_title", "show_on_home", "source_device", "source_plain", "source_device_hint", "tv_model", "sw_always", "sw_always_sub", "sw_weather", "sw_saver_time", "sw_saver_time_sub", "sw_saver_place", "sw_saver_place_sub", "g_source_sub", "icon_h", "icon_library", "icon_own", "icon_custom", "toast_icon_picked", "drop_hint", "drop_sub", "drop_none", "toast_diag_paste", "kids_h", "elders_h", "kids_used", "kids_left", "kids_nolimit", "kids_allowed", "kids_lock_day", "kids_lock_late", "kids_lock_break", "kids_pin_ph", "kids_unlock", "kids_wrong", "kids_need_pin", "kids_locked_foot", "kids_add", "kids_day", "kids_leave_k", "kids_leave_e", "kids_paused", "kids_resume", "kids_min", "kids_hm", "kids_erase", "kids_hr", "kids_both", "kids_off_line", "kids_settings", "kids_no_pin", "kids_pin_foot", "ks_meta", "ks_on", "ks_on_sub", "ks_block", "ks_block_sub", "ks_block_noguard", "ks_time_h", "ks_weekday", "ks_weekend", "ks_minutes", "ks_nolimit", "ks_window", "ks_from", "ks_to", "ks_break", "ks_break_every", "ks_break_len", "ks_time_foot", "ks_apps", "ks_apps_sub", "ks_input", "ks_save", "ks_saved", "ks_invalid", "ks_for", "wx_temp", "ss_sleep", "hint_sleep", "power_off", "power_off_confirm", "power_off_done", "power_off_fail", "icon_more", "icon_more_hint", "icon_more_fail", "icon_search_ph", "icon_search_none", "focus_frostbloom", "focus_hint_frostbloom", "focus_lantern", "focus_hint_lantern", "focus_twincomet", "focus_hint_twincomet", "focus_starglint", "focus_hint_starglint"];
+const KEYS = ["screensaver", "screensaver_short", "ss_aerial", "ss_photos", "ss_clock", "focus", "weather", "city_ph", "set", "upload_label", "feedback_h", "feedback_hint", "diag_show", "diag_copy", "diag_github", "hint_aerial", "hint_photos", "hint_clock", "g_live", "g_live_sub", "g_daily", "g_daily_sub", "g_photo", "g_builtin", "g_auto", "toast_wallpaper", "aria_delete", "confirm_delete", "wx_clear", "wx_partlycloudy", "wx_cloudy", "wx_fog", "wx_rain", "wx_snow", "wx_thunder", "wx_chosen", "wx_auto_btn", "toast_auto", "wx_guessed", "wx_none", "tag_source", "aria_rename", "toast_renamed", "toast_name_reset", "toast_rename_fail", "aria_reset_icon", "toast_icon_reset", "daily_title", "daily_caption", "rotate_title", "rotate_caption", "empty_photos", "add_second", "toast_tv_updated", "sending_n", "toast_added", "toast_no_photos", "toast_send_fail", "toast_city_set", "toast_city_nf", "toast_set_fail", "toast_sending_icon", "toast_icon_set", "toast_icon_bad", "diag_collecting", "toast_diag_fail", "toast_copied", "toast_copy_manual", "language", "hint_follows", "ss_videos", "hint_videos", "videos_h", "videos_upload", "videos_hint", "videos_empty", "confirm_video_delete", "toast_videos_added", "toast_video_bad", "sending_video", "hint_system", "tab_home", "tab_more", "current_wp", "cancel", "save", "name_ph", "rename_hint", "change_icon", "this_tv", "folder_count", "folder_ph", "inputs_h", "inputs_hint", "rename_hint_app", "was_named", "arrange_hint", "arrange_unready", "hidden_h", "hidden_none", "hidden_locked", "show_app", "hide_app", "to_folder", "new_folder", "out_of_folder", "ungroup", "ungroup_confirm", "folder_hint", "toast_hidden", "toast_shown", "toast_in_folder", "toast_out_folder", "toast_ungrouped", "tab_looks", "looks_title", "show_on_home", "source_device", "source_plain", "source_device_hint", "tv_model", "sw_always", "sw_always_sub", "sw_weather", "sw_saver_time", "sw_saver_time_sub", "sw_saver_place", "sw_saver_place_sub", "g_source_sub", "icon_h", "icon_library", "icon_own", "icon_custom", "toast_icon_picked", "drop_hint", "drop_sub", "drop_none", "toast_diag_paste", "kids_h", "elders_h", "kids_used", "kids_left", "kids_nolimit", "kids_allowed", "kids_lock_day", "kids_lock_late", "kids_lock_break", "kids_pin_ph", "kids_unlock", "kids_wrong", "kids_need_pin", "kids_locked_foot", "kids_add", "kids_day", "kids_leave_k", "kids_leave_e", "kids_paused", "kids_resume", "kids_min", "kids_hm", "kids_erase", "kids_hr", "kids_both", "kids_off_line", "kids_settings", "kids_no_pin", "kids_pin_foot", "ks_meta", "ks_on", "ks_on_sub", "ks_block", "ks_block_sub", "ks_block_noguard", "ks_time_h", "ks_weekday", "ks_weekend", "ks_minutes", "ks_nolimit", "ks_window", "ks_from", "ks_to", "ks_break", "ks_break_every", "ks_break_len", "ks_time_foot", "ks_apps", "ks_apps_sub", "ks_input", "ks_save", "ks_saved", "ks_invalid", "ks_for", "wx_temp", "ss_sleep", "hint_sleep", "power_off", "power_off_confirm", "power_off_done", "power_off_fail", "icon_more", "icon_more_hint", "icon_more_fail", "icon_search_ph", "icon_search_none", "focus_frostbloom", "focus_hint_frostbloom", "focus_lantern", "focus_hint_lantern", "focus_twincomet", "focus_hint_twincomet", "focus_starglint", "focus_hint_starglint", "focus_ruby", "focus_hint_ruby", "focus_aqua", "focus_hint_aqua", "focus_onyx", "focus_hint_onyx", "focus_tide", "focus_hint_tide", "focus_wisteria", "focus_hint_wisteria", "focus_ginkgo", "focus_hint_ginkgo"];
 const TEXTS = {
  "zh": [
   "屏幕保护程序",
@@ -696,7 +702,19 @@ const TEXTS = {
   "双星逐光",
   "青粉双星沿图标边缘追逐",
   "星芒细边",
-  "银白细线与右上角的星光"
+  "银白细线与右上角的星光",
+  "绯钻星芒",
+  "红钻镶角，星芒沿底边闪耀",
+  "水滴冰棱",
+  "冰蓝水滴与上下交替的波光",
+  "黑金切角",
+  "双层金色切边，流光相向环绕",
+  "虹彩珠光",
+  "双色珠光沿柔亮的边缘流转",
+  "紫晶垂露",
+  "紫晶垂坠，细小星光拖尾",
+  "银杏朝晖",
+  "金色光扇与绕边流动的光点"
  ],
  "en": [
   "Screensaver",
@@ -910,7 +928,19 @@ const TEXTS = {
   "Twin Comets",
   "Mint and pink comets chase around the icon",
   "Starlight",
-  "A silver line with a star at the top right"
+  "A silver line with a star at the top right",
+  "Ruby flare",
+  "Diamond corners and a ruby star below",
+  "Crystal drops",
+  "Crystal drops with alternating glints",
+  "Gold bevel",
+  "Twin sparks on a double gold bevel",
+  "Pearl glow",
+  "Two glints on a pearlescent edge",
+  "Violet dew",
+  "Violet drops with a trail of starlight",
+  "Ginkgo sunrise",
+  "A golden fan and a traveling sparkle"
  ],
  "ru": [
   "Заставка",
@@ -1124,7 +1154,19 @@ const TEXTS = {
   "Две кометы",
   "Бирюзовая и розовая кометы по контуру",
   "Звёздный блик",
-  "Серебряная линия со звездой справа вверху"
+  "Серебряная линия со звездой справа вверху",
+  "Рубиновая искра",
+  "Алмазные уголки и звезда внизу",
+  "Ледяные капли",
+  "Игра бликов на каплях хрусталя",
+  "Золотые грани",
+  "Две искры на двойной золотой рамке",
+  "Перламутр",
+  "Два блика на перламутровом крае",
+  "Лиловая роса",
+  "Аметистовые капли и звёздный след",
+  "Золотой веер",
+  "Золотой веер и бегущая искра"
  ],
  "uk": [
   "Заставка",
@@ -1338,7 +1380,19 @@ const TEXTS = {
   "Дві комети",
   "Бірюзова та рожева комети вздовж краю",
   "Зоряний блиск",
-  "Срібна лінія із зіркою вгорі праворуч"
+  "Срібна лінія із зіркою вгорі праворуч",
+  "Рубінова іскра",
+  "Діамантові кутики й зірка внизу",
+  "Крижані краплі",
+  "Відблиски на краплях кришталю",
+  "Золоті грані",
+  "Дві іскри на подвійній золотій рамці",
+  "Перламутр",
+  "Два відблиски на перламутровому краї",
+  "Лілова роса",
+  "Аметистові краплі та зоряний слід",
+  "Золоте віяло",
+  "Золоте віяло й рухлива іскра"
  ],
  "kk": [
   "Экран қорғаушы",
@@ -1552,7 +1606,19 @@ const TEXTS = {
   "Қос комета",
   "Көгілдір және қызғылт кометалар",
   "Жұлдыз нұры",
-  "Оң жақ жоғарғы бұрышында жұлдызшасы бар күміс жиек"
+  "Оң жақ жоғарғы бұрышында жұлдызшасы бар күміс жиек",
+  "Жақұт ұшқыны",
+  "Алмас бұрыштар мен төменгі жұлдыз",
+  "Мұз тамшылары",
+  "Хрусталь тамшылардағы жылтыраған жарық",
+  "Алтын қырлар",
+  "Қос алтын жиектегі екі ұшқын",
+  "Інжу нұры",
+  "Інжу жиектегі екі сәуле",
+  "Күлгін шық",
+  "Күлгін тамшылар мен жұлдыз ізі",
+  "Алтын желпуіш",
+  "Алтын желпуіш пен жылжымалы ұшқын"
  ]
 };
 KEYS.push('look_schemes', 'look_export', 'look_import', 'look_hint', 'look_import_ok', 'look_import_bad', 'look_export_bad');

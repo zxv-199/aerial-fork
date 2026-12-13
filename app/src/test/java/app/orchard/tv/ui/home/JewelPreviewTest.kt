@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import app.orchard.tv.settings.IconStyle
 import app.orchard.tv.settings.LookSet
+import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.drawGlyph
 import java.io.File
@@ -96,6 +97,29 @@ class JewelPreviewTest {
         }
     }
 
+    @Test fun generalGlassKeepsTheRimIndependentOnLightBackgrounds() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        val output = System.getenv("FASTTV_PLATE_PREVIEWS")
+        val designs = listOf(LookSet.Ruby, LookSet.Aqua, LookSet.Onyx, LookSet.Tide, LookSet.Wisteria, LookSet.Ginkgo)
+        val sheet = Bitmap.createBitmap(1280, 280 * designs.size, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(sheet)
+        sheet.eraseColor(0xffe4eaf4.toInt())
+        designs.forEachIndexed { i, set ->
+            val shelf = Rect(0f, 0f, 900f, 94f)
+            val gap = PlateClearance(0f, 0f)
+            val (side, top, bottom) = set.outline.outsets(shelf.width, gap)
+            val frame = bakePlateArtwork(resources, set.outline.artwork, PlateMaterial.Clear, shelf,
+                gap, side, top, bottom, null).asAndroidBitmap()
+            assertTrue(set.name, (frame.getPixel(frame.width / 2, (top + shelf.height / 2).toInt()) ushr 24) < 45)
+            canvas.drawBitmap(frame, (sheet.width - frame.width) / 2f, i * 280 + (280 - frame.height) / 2f, null)
+            frame.recycle()
+        }
+        if (output != null) File(output, "Glass.png").outputStream().use {
+            sheet.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        sheet.recycle()
+    }
+
     // Keep the design's example glyph independent of the focus, like an installed app.
     private fun DrawScope.drawSampleFolder() {
         val d = size.minDimension / 72f
@@ -120,10 +144,11 @@ class JewelPreviewTest {
         val resources = RuntimeEnvironment.getApplication().resources
         val output = System.getenv("FASTTV_PLATE_PREVIEWS")
         val styles = listOf(IconStyle.SoftGlass, IconStyle.Rounded, IconStyle.Obsidian)
-        val sheet = Bitmap.createBitmap(3 * 250, 2 * 160, Bitmap.Config.ARGB_8888)
+        val ornaments = LookSet.entries.filter { it.focus.ornament != 0 }
+        val sheet = Bitmap.createBitmap(3 * 250, ornaments.size * 160, Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(sheet)
         sheet.eraseColor(0xff111c30.toInt())
-        for ((row, set) in listOf(LookSet.Frost, LookSet.Lantern).withIndex()) {
+        for ((row, set) in ornaments.withIndex()) {
             for (icon in IconStyle.entries) for (width in listOf(104, 208, 352)) {
                 val height = width * 9 / 16
                 val w = width + 48

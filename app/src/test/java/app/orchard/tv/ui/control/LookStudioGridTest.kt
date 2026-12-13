@@ -101,20 +101,28 @@ class LookStudioGridTest {
                 text(PlateOutline.Wings.label).assertIsDisplayed()
                 assertTrue(LookLibrary(context).options.grid)
 
-                // Four focus effects must split into two rows, even in the wide layout.
+                // The fourth effect starts on the lower row in all editions.
                 text(R.string.st_group_focus).performClick()
                 compose.mainClock.advanceTimeBy(120)
                 fun y(id: Int) = text(id).getUnclippedBoundsInRoot().top
-                assertTrue("Two rows in $style", y(R.string.spark_frostbloom) < y(R.string.spark_twincomet))
+                assertTrue("Two rows in $style", y(R.string.spark_frostbloom) < y(R.string.spark_starglint))
                 text(R.string.atelier_more).performClick()
                 text(R.string.atelier_row).performClick()
                 compose.mainClock.advanceTimeBy(120)
-                // The current choice is the fourth effect. Pine fits the last pair on its page.
-                assertEquals(y(R.string.spark_twincomet), y(R.string.spark_starglint))
+                // Keep the chosen fourth effect visible across different page widths.
+                text(R.string.spark_starglint).assertIsDisplayed()
                 if (style.side) text(R.string.spark_frostbloom).assertDoesNotExist()
-                else assertEquals(y(R.string.spark_frostbloom), y(R.string.spark_twincomet))
+                else if (style == Edition.Coast) assertEquals(y(R.string.spark_frostbloom), y(R.string.spark_starglint))
+                else assertEquals(y(R.string.spark_ruby), y(R.string.spark_starglint))
                 layout(R.string.atelier_grid)
-                assertTrue(y(R.string.spark_frostbloom) < y(R.string.spark_twincomet))
+                assertTrue(y(R.string.spark_frostbloom) < y(R.string.spark_starglint))
+
+                text(R.string.look_materials).performClick()
+                text(R.string.atelier_more).performClick()
+                text(R.string.glass_universal).performClick()
+                compose.mainClock.advanceTimeBy(120)
+                text(R.string.glass_clear).assertIsDisplayed()
+                text(R.string.glass_snow).assertDoesNotExist()
             } finally {
                 compose.runOnUiThread { host.close() }
                 compose.waitForIdle()

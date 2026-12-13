@@ -87,12 +87,12 @@ internal fun Modifier.studioBackdrop(atlas: ImageBitmap?, outline: PlateOutline,
 
 private fun Modifier.scenery(atlas: ImageBitmap?, outline: PlateOutline, picture: ImageBitmap?): Modifier = drawWithCache {
     val band = when (outline) {
-        PlateOutline.Frost, PlateOutline.Chain, PlateOutline.Crown -> 1
-        PlateOutline.Lantern, PlateOutline.Rose -> 2
-        PlateOutline.Aurora, PlateOutline.Wings, PlateOutline.Veil -> 4
-        PlateOutline.Butterfly -> 3
+        PlateOutline.Frost, PlateOutline.Chain, PlateOutline.Aqua, PlateOutline.Crown -> 1
+        PlateOutline.Onyx, PlateOutline.Lantern, PlateOutline.Ruby, PlateOutline.Rose -> 2
+        PlateOutline.Aurora, PlateOutline.Wings, PlateOutline.Tide, PlateOutline.Veil -> 4
+        PlateOutline.Wisteria, PlateOutline.Butterfly -> 3
         PlateOutline.Moon, PlateOutline.Sapphire -> 5
-        PlateOutline.Bamboo -> 0
+        PlateOutline.Ginkgo, PlateOutline.Bamboo -> 0
     }
     val shade = Brush.verticalGradient(listOf(Color(0x1608162B), Color(0x79061124)))
     val height = (atlas?.height ?: 0) / 6

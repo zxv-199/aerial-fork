@@ -64,7 +64,7 @@ class ColorfulOutlineTest {
     }
 
     @Test fun decorativeBandsScaleWithTheWidthOfTheOpening() {
-        assertEquals((301..312).toList(), designs.map { it.id }.sorted())
+        assertEquals((301..318).toList(), designs.map { it.id }.sorted())
         for (outline in designs) {
             val art = outline.artwork
             val gap = PlateClearance(-4f, -2f)

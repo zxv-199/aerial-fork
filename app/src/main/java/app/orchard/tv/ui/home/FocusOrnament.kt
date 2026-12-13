@@ -12,7 +12,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import app.orchard.tv.R
 import app.orchard.tv.settings.FocusStyle
 import app.orchard.tv.settings.IconStyle
 import app.orchard.tv.ui.components.baked
@@ -27,6 +26,12 @@ internal fun focusGlass(style: FocusStyle, box: Rect): Brush? {
     val colors = when (style) {
         FocusStyle.FrostBloom -> listOf(Color(0xB0205598), Color(0xAB061938), Color(0xBC124682))
         FocusStyle.Lantern -> listOf(Color(0xB59C4111), Color(0xCE762B01), Color(0xD5DE7210))
+        FocusStyle.Ruby -> listOf(Color(0xAA780D27), Color(0xB0391322), Color(0x97A60C37))
+        FocusStyle.Aqua -> listOf(Color(0xAA1672AC), Color(0xB0112637), Color(0x970884AC))
+        FocusStyle.Onyx -> listOf(Color(0xAA69492A), Color(0xB02B2020), Color(0x9795663C))
+        FocusStyle.Tide -> listOf(Color(0xAA455E77), Color(0xB01F2A39), Color(0x974D6982))
+        FocusStyle.Wisteria -> listOf(Color(0xAA622B8E), Color(0xB030213F), Color(0x9769399A))
+        FocusStyle.Ginkgo -> listOf(Color(0xAA804409), Color(0xB0392412), Color(0x979E550C))
         else -> return null
     }
     return Brush.verticalGradient(colors, box.top, box.bottom)
@@ -42,8 +47,7 @@ internal class FocusOrnament(
     private val pad = ceil(FocusFrameOutset.value * unit).toInt()
     private val origin = Offset(-pad.toFloat(), -pad.toFloat())
     private val image = run {
-        val cold = style == FocusStyle.FrostBloom
-        val id = if (cold) R.drawable.focus_frost else R.drawable.focus_lantern
+        val id = style.ornament
         val source = baked(listOf("focus-source", id)) {
             BitmapFactory.decodeResource(resources, id, BitmapFactory.Options().apply { inScaled = false })
         }
@@ -53,7 +57,8 @@ internal class FocusOrnament(
         val halfW = w / 2f + lift
         val halfH = h / 2f + lift
         val radius = minOf(icon.cornerDp * dp + lift, halfW, halfH)
-        val oldRadius = if (cold) 34f else 30f
+        val cut = style == FocusStyle.Onyx
+        val oldRadius = style.sourceRadius
         val spread = (pad - lift) * (.5f + weight * .005f).coerceAtMost(1f)
         val points = FloatArray((COLS + 1) * (ROWS + 1) * 2)
         var index = 0
@@ -65,10 +70,11 @@ internal class FocusOrnament(
                 val dx = 92f - abs(x)
                 // Shift the vertex along the corner diagonal. Straight portions stay straight,
                 // even when the destination is a much wider TV banner.
-                val old = inset(oldRadius, abs(dx - dy), false)
+                val old = inset(oldRadius, abs(dx - dy), cut)
                 val u = (dx - old) * halfW / 92f
                 val v = (dy - old) * halfH / 64f
-                val target = inset(radius, abs(u - v), icon == IconStyle.Obsidian)
+                val target = if (cut) inset(halfH * .40f, abs(u - v), true)
+                    else inset(radius, abs(u - v), icon == IconStyle.Obsidian)
                 // Leave the transparent centre undisturbed, including on small chamfered tiles.
                 val fade = ((.75f - maxOf(dx / 92f, dy / 64f)) * 3f).coerceIn(0f, 1f)
                 val margin = pad - lift + target * fade

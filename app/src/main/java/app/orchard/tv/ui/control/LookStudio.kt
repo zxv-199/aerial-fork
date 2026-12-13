@@ -96,6 +96,7 @@ private enum class LookFilter(val label: Int) {
     Pair(R.string.atelier_pair),
     Favorite(R.string.look_favorites),
     Recent(R.string.look_recent),
+    Universal(R.string.glass_universal),
     Glass(R.string.look_glass),
     Gradient(R.string.look_gradient),
     Marks(R.string.look_marks),
@@ -106,7 +107,8 @@ private enum class LookFilter(val label: Int) {
 
 private val outlineFilters = listOf(LookFilter.All, LookFilter.Favorite, LookFilter.Recent)
 private val materialFilters = listOf(
-    LookFilter.All, LookFilter.Pair, LookFilter.Glass, LookFilter.Gradient, LookFilter.Favorite, LookFilter.Recent,
+    LookFilter.All, LookFilter.Pair, LookFilter.Universal, LookFilter.Glass, LookFilter.Gradient,
+    LookFilter.Favorite, LookFilter.Recent,
 )
 private val focusFilters = listOf(LookFilter.Marks, LookFilter.Pair, LookFilter.Colors, LookFilter.Status)
 
@@ -175,6 +177,7 @@ private fun cardsFor(
                 LookFilter.Recent -> recent.mapNotNull(PlateMaterial::fromId)
                 LookFilter.Pair -> draft.outline.suggestedMaterials()
                 LookFilter.Favorite -> PlateMaterial.entries.filter { it.id in favorites }
+                LookFilter.Universal -> PlateMaterial.entries.filter { it.universal }
                 LookFilter.Glass -> PlateMaterial.entries.filter { !it.horizontalGradient }
                 LookFilter.Gradient -> PlateMaterial.entries.filter { it.horizontalGradient }
                 else -> PlateMaterial.entries

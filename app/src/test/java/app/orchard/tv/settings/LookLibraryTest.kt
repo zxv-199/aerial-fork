@@ -145,7 +145,7 @@ class LookLibraryTest {
         library.bind(LookSlot.Day, "screen", first)
         for (set in LookSet.entries) library.apply(set.wearing(first), library.assignments("screen", 7))
         assertEquals(12, library.history.distinct().size)
-        assertEquals(LookSet.Sapphire.wearing(first), library.history.first())
+        assertEquals(LookSet.entries.dropLast(1).last().wearing(first), library.history.first())
         assertEquals(12, library.recent(LookKind.SET).size)
         library.toggleFavorite(LookKind.SET, LookSet.Moon.outline.id)
         assertTrue(library.favorites(LookKind.OUTLINE).isEmpty())

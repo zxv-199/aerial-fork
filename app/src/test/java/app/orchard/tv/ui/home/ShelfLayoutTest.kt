@@ -136,7 +136,7 @@ class ShelfLayoutTest {
 
     @Test fun colorfulFramesFitTheFocusRingAndLabelsAtBothZoomLimits() {
         val frames = PlateOutline.entries
-        assertEquals(12, frames.size)
+        assertEquals(18, frames.size)
         for (outline in frames) for (columns in 3..7) {
             for (names in listOf(false, true)) for (peek in listOf(false, true)) {
                 val grid = GridMetrics(960.dp, 540.dp, columns, names, peek, true, columns, outline)

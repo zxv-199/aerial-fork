@@ -18,7 +18,13 @@ internal enum class LookSet(val outline: PlateOutline, val focus: FocusStyle = F
     Butterfly(PlateOutline.Butterfly),
     Crown(PlateOutline.Crown),
     Sapphire(PlateOutline.Sapphire),
-    Rose(PlateOutline.Rose);
+    Rose(PlateOutline.Rose),
+    Ruby(PlateOutline.Ruby, FocusStyle.Ruby),
+    Aqua(PlateOutline.Aqua, FocusStyle.Aqua),
+    Onyx(PlateOutline.Onyx, FocusStyle.Onyx),
+    Tide(PlateOutline.Tide, FocusStyle.Tide),
+    Wisteria(PlateOutline.Wisteria, FocusStyle.Wisteria),
+    Ginkgo(PlateOutline.Ginkgo, FocusStyle.Ginkgo);
 
     val accent get() = AerialSettings.FOCUS_PASTEL
 

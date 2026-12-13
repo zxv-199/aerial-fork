@@ -81,13 +81,24 @@ private fun drawInclusions(canvas: Canvas, bounds: RectF, body: RectF, material:
     val h = body.height()
     val unit = minOf(w / 1060f, h / 140f)
     paint.alpha = 255
-    fun glow(u: Float, v: Float, rx: Float, ry: Float, color: Int) {
+    fun glow(u: Float, v: Float, rx: Float, ry: Float, color: Int, slope: Float = 0f) {
         canvas.save()
         canvas.translate(body.left + u * w, body.top + v * h)
+        if (slope != 0f) canvas.skew(0f, slope * h / w)
         canvas.scale(rx * w, ry * h)
         paint.shader = RadialGradient(0f, 0f, 1f, color, color and 0xffffff, Shader.TileMode.CLAMP)
         canvas.drawRect(-1f, -1f, 1f, 1f, paint)
         canvas.restore()
+    }
+    // Slope is measured in shelf heights per shelf width. Reflections keep their angle
+    // relative to the opening, regardless of how the launcher fits the icon row.
+    fun silk(color: Int, light: Int, slope: Float) {
+        for (i in 0..3) {
+            val u = .07f + i * .28f
+            val v = if (i % 2 == 0) .17f else .88f
+            glow(u, v, .19f, .21f, color, slope)
+            glow(u + .035f, v + .05f, .11f, .021f, light, slope)
+        }
     }
     when (material) {
         PlateMaterial.Snow -> {
@@ -116,8 +127,62 @@ private fun drawInclusions(canvas: Canvas, bounds: RectF, body: RectF, material:
                 canvas.restore()
             }
         }
+        PlateMaterial.Garnet -> silk(0x57EB0040, 0x99FF1743.toInt(), -2.6f)
+        PlateMaterial.Bronze -> silk(0x5CDFA474, 0xBAFFC585.toInt(), -2.5f)
+        PlateMaterial.Honey -> {
+            silk(0x53FF9920, 0x7EFFBA37, -1.4f)
+            glow(.75f, .05f, .27f, .11f, 0x62FF9E16)
+            glow(.2f, .94f, .26f, .1f, 0x6EFFB029)
+        }
+        PlateMaterial.Lagoon -> {
+            glow(.5f, .99f, .69f, .33f, 0x7900C7FF)
+            for (i in 0..9) {
+                val u = i / 9f
+                val v = .94f - .18f * sin(3.4f + i * 1.72f)
+                val slope = (if (i % 2 == 0) 1f else -1f) * (1.5f + i % 4)
+                glow(u, v, .135f, .12f, 0x4C21D6FE, slope)
+                glow(u, v, .132f, .019f, 0x99C6FAFF.toInt(), slope)
+                glow(1f - u, 1f - v, .12f, .054f, 0x3325C5FF, -slope)
+            }
+        }
+        PlateMaterial.Moonstone -> {
+            for (i in 0..5) {
+                val hue = if (i % 2 == 0) 0x7352F5FF else 0x67C477FF
+                glow(i / 5f, .94f, .19f, .1f, hue, if (i % 2 == 0) 1.1f else -1.1f)
+                glow(1f - i / 5f, .02f, .15f, .14f, hue)
+            }
+        }
+        PlateMaterial.Amethyst -> {
+            glow(.5f, .96f, .68f, .34f, 0x718239BC)
+            for (i in 0..4) {
+                val u = .2f * i
+                val slope = if (i % 2 == 0) 1.3f else -1.3f
+                glow(u, .87f, .24f, .064f, 0x65BA73FF, slope)
+                glow(1f - u, .06f, .19f, .05f, 0x3F896CCC, -slope)
+            }
+        }
+        PlateMaterial.Clear, PlateMaterial.Mist, PlateMaterial.Graphite -> {
+            glow(.36f, .01f, .7f, .13f, 0x42F8FDFF)
+            glow(.7f, .99f, .42f, .08f, 0x29CFE8FF)
+        }
+        PlateMaterial.Oyster, PlateMaterial.Peach, PlateMaterial.Spectrum ->
+            silk(0x44FFF6EF, 0x56FFFDFC, -1.8f)
+        PlateMaterial.Glacier, PlateMaterial.Seafoam, PlateMaterial.Blush, PlateMaterial.Lavender -> {
+            glow(.23f, .08f, .49f, .56f, 0x4DFFFFFF, -.62f)
+            glow(.82f, .97f, .42f, .33f, 0x42EBF4FF, -1f)
+        }
+        PlateMaterial.Twilight -> {
+            glow(.76f, .89f, .48f, .48f, 0x6BFF975D)
+            glow(.21f, .04f, .39f, .58f, 0x586847FF)
+        }
+        PlateMaterial.Aurora -> {
+            glow(.26f, .78f, .33f, .38f, 0x7959FFD6, -1.9f)
+            glow(.58f, .28f, .28f, .26f, 0x7450E4FF, -1.5f)
+            glow(.74f, .21f, .31f, .32f, 0x66C57CFF, -1.2f)
+        }
         else -> return
     }
+    if (material != PlateMaterial.Snow && material != PlateMaterial.Polar) return
     // Fixed seeds keep the grain still while a slider moves.
     paint.shader = null
     val rng = kotlin.random.Random(material.id)

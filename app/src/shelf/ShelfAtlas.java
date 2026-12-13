@@ -78,6 +78,72 @@ public final class ShelfAtlas {
             "M 76 778 C 190 655 441 826 575 730 Q 768 790 960 730 C 1095 826 1346 655 1460 778 " +
             "Q 1388 832 1460 894 C 1360 1003 1123 844 960 929 Q 768 869 575 929 " +
             "C 412 844 176 1003 76 894 Q 148 832 76 778 Z");
+        load("necklace");
+        jewel("ruby", 68, 364, 198, 85, 47, 0x35121c,
+            "M 173 101 L 1363 101 C 1490 102 1490 286 1363 287 L 173 287 C 46 286 46 102 173 101 Z");
+        jewel("aqua", 368, 628, 505, 85, 50, 0x142938,
+            "M 214 396 Q 351 427 414 389 Q 566 421 768 396 Q 969 421 1122 389 " +
+            "Q 1189 427 1322 396 C 1439 404 1449 605 1328 606 L 208 606 C 87 605 97 404 214 396 Z");
+        jewel("onyx", 674, 948, 815, 87, 50, 0x2b201b,
+            "M 192 703 L 1344 703 C 1490 705 1490 912 1344 921 L 192 921 C 46 912 46 705 192 703 Z");
+        load("garden");
+        jewel("tide", 62, 323, 198, 82, 44, 0x1e3040,
+            "M 261 95 C 435 130 656 96 821 111 Q 1160 127 1300 90 " +
+            "C 1451 120 1510 243 1283 292 C 965 262 835 319 610 285 " +
+            "Q 443 263 239 291 C 12 255 77 117 261 95 Z");
+        jewel("wisteria", 360, 633, 505, 87, 50, 0x302542,
+            "M 230 398 L 1306 398 C 1460 428 1460 604 1306 608 L 230 608 C 76 604 76 428 230 398 Z");
+        jewel("ginkgo", 641, 961, 811, 83, 48, 0x342215,
+            "M 215 695 C 516 718 969 716 1205 698 Q 1436 659 1458 810 " +
+            "Q 1443 937 1252 928 C 1095 925 1002 903 759 904 " +
+            "C 536 904 399 929 240 924 Q 71 928 69 817 Q 88 695 215 695 Z");
+    }
+
+    private static final int COLORED = -1;
+
+    // Trace the inner and outer edges of the dark stones. Their shadows are as dark as
+    // the backdrop on the source sheet, but should remain solid even on a white screen.
+    private static final Path2D RUBY_END = path(
+        "M 108 114 C 117 151 116 177 71 208 C 50 179 69 135 108 114 Z " +
+        "M 67 210 Q 114 225 124 265 Q 79 261 67 210 Z M 130 253 Q 164 237 198 281 Q 159 299 130 253 Z");
+    private static final Path2D ONYX_END = path(
+        "M 52 783 Q 53 757 113 711 Q 136 691 182 694 L 347 694 L 312 715 L 196 718 " +
+        "Q 159 738 126 795 Q 104 826 144 867 L 199 883 L 357 927 L 153 927 " +
+        "Q 108 916 59 862 L 52 843 Z");
+
+    // Each matching focus is normalized to the same mesh coordinates as the winter set.
+    // The sample tile is centered at x=682, with a smaller opening than winter.
+    private void jewel(String name, int start, int end, int center, int rx, int ry, int base, String mask)
+            throws IOException {
+        band(name, start, end, 220, center - 55, center + 55, COLORED, mask);
+        var texture = new BufferedImage(228, 172, BufferedImage.TYPE_INT_ARGB);
+        int br = base >> 16, bg = base >> 8 & 255, bb = base & 255;
+        for (int y = 0; y < 172; y++) {
+            for (int x = 0; x < 228; x++) {
+                double u = (x + .5 - 114) * rx / 92, v = (y + .5 - 86) * ry / 64;
+                double dx = abs(u) - rx + 19, dy = abs(v) - ry + 19;
+                double d = hypot(max(dx, 0), max(dy, 0)) + min(max(dx, dy), 0) - 19;
+                double drop = name.equals("wisteria") ? smooth((13 - abs(abs(u) - 68)) / 5) * smooth((-v - 9) / 6) : 0;
+                double inner = max(drop, smooth((d + 19) / 11));
+                double fringe = inner * smooth((96 - abs(u)) / 8.0) *
+                        smooth(min(y, 171-y) / 9.0);
+                // Fade the soft rectangular spill from the selected sample tile, not its stones.
+                if (!name.equals("ginkgo")) fringe *= smooth((13 - d) / 9);
+                if (fringe == 0) continue;
+                // The ginkgo fan projects beyond the normal top margin. Keep its full rays.
+                if (name.equals("ginkgo") && v < -ry) v += (v + ry) * 1.28;
+                int c = focusSample(682 + (int)round(u), center + (int)round(v));
+                int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+                double light = max((r-br)/(255.0-br), max((g-bg)/(255.0-bg), (b-bb)/(255.0-bb)));
+                double a = max(light, smooth((light-.07)/.78));
+                if (drop > 0) a = max(a, drop * smooth((b - r - 24) / 40.0));
+                a *= smooth((light - .065) / .19);
+                if (a < .025) continue;
+                texture.setRGB(x, y, rgba(br + (int)((r-br)/a), bg + (int)((g-bg)/a),
+                        bb + (int)((b-bb)/a), (int)round(255 * a * fringe)));
+            }
+        }
+        ImageIO.write(texture, "png", new File(output, "focus_" + name + ".png"));
     }
 
     /**
@@ -165,7 +231,7 @@ public final class ShelfAtlas {
                 row[x] = 0;
                 if (distance <= 0) continue;
                 int r = color >> 16 & 255, g = color >> 8 & 255, b = color & 255;
-                if (winter != 0) {
+                if (winter > 0) {
                     // Suppress the demo focus bloom independently of the rest of the border.
                     double window = smooth(distance / 18.0);
                     if (x < 310 || x > 1226) {
@@ -185,6 +251,8 @@ public final class ShelfAtlas {
                     }
                     if (winter == 2 && v > 438 && v < 601 && x > 148 && x < 1383) a = 1;
                     row[x] = rgba(r, g, b, (int) (255 * window * a));
+                } else if (winter == COLORED) {
+                    row[x] = jewelPixel(name, x, v, r, g, b, distance);
                 } else {
                     // Ignore the soft flare of the sample tile, keeping the central pendant.
                     int expand = name.equals("moon") || name.equals("crown") ? 6 : 14;
@@ -221,6 +289,60 @@ public final class ShelfAtlas {
             fitGlass(atlas, inset, bottom - start + 1, 1);
         }
         ImageIO.write(atlas, "png", new File(output, "jewel_" + name + ".png"));
+    }
+
+    // Keep the rim separate from reflections painted into the sample pane. Otherwise the
+    // original light streaks would show through every replacement material, even clear glass.
+    private static int jewelPixel(String name, int x, int y, int r, int g, int b, int distance) {
+        int side = min(x, W - 1 - x);
+        int peak = max(r, max(g, b));
+        int sum = peak + min(r, min(g, b));
+        double alpha = smooth((peak - 81) / 88.0) * smooth((sum - 121) / 95.0);
+        double edge = smooth(distance / 14.0);
+        if (x > 560 && x < 802) edge *= smooth((distance - 12) / 15.0);
+        else if (x < 260 || x > W - 260) edge *= smooth(distance / 32.0);
+        switch (name) {
+            case "ruby" -> {
+                boolean end = side < 203 && RUBY_END.contains(side, y);
+                boolean pendant = abs(x - 768) < 21 && y > 299;
+                if (end) alpha = 1;
+                else if (pendant || y < 121 || y > 273) {
+                    double red = smooth((r - g - 14) / 38.0) * smooth((r - b + 6) / 31.0);
+                    double rail = smooth(max(119 - y, y - 275) / 7.0);
+                    alpha = max(alpha, red * (pendant ? 1 : rail));
+                }
+                if (!end && y > 121 && y < 273) {
+                    if (side > 145 || side > 105 && y > 155 && y < 220) return 0;
+                    alpha *= smooth((peak - 120) / 65.0);
+                }
+            }
+            case "onyx" -> {
+                if (side < 358 && ONYX_END.contains(side, y)) alpha = 1;
+                else if (side > 171 && (abs(y - 703) < 6 || abs(y - 923) < 6)) alpha = 1;
+                else if (side > 170 && y > 730 && y < 900) return 0;
+                else if (side > 370 && y > 718 && y < 914) return 0;
+                else if (side > 135 && y > 751 && y < 872) return 0;
+            }
+            case "aqua" -> {
+                // Preserve the diagonal silver ribbons that cut into the water at the ends.
+                double sideLight = smooth((230 - side) / 48.0);
+                double bead = smooth((20 - abs(side - 417)) / 6.0) * smooth((460 - y) / 7.0);
+                double rail = smooth(max(441 - y, y - 564) / 16.0);
+                alpha *= max(max(sideLight, bead), rail);
+                if (side > 159 && y > 425 && y < 587 && bead == 0) {
+                    alpha *= smooth((r - 35) / 50.0);
+                }
+            }
+            case "wisteria" -> {
+                alpha *= max(smooth((234 - side) / 45.0), smooth(max(427 - y, y - 549) / 17.0));
+            }
+            case "ginkgo" -> {
+                if (x > 565 && x < 804 && y > 724 && y < 890) return 0;
+                alpha *= max(smooth((315 - side) / 90.0), smooth(max(755 - y, y - 855) / 25.0));
+            }
+        }
+        int a = (int) round(255 * edge * alpha);
+        return a > 3 ? rgba(r, g, b, a) : 0;
     }
 
     private static void fitGlass(BufferedImage atlas, int inset, int opening, int direction) {

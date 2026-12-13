@@ -63,6 +63,12 @@ internal class TileFocus(
         FocusStyle.Lantern -> colors(0xFFFF9424, 0xFFFFF6BB, 0xFFFFAC35, accent)
         FocusStyle.TwinComet -> colors(0xFF1EFFCC, 0xFF7BD8FF, 0xFFFF55CC, accent)
         FocusStyle.StarGlint -> colors(0xFFAECEFF, 0xFFEFFAFF, 0xFFB4C3FE, accent)
+        FocusStyle.Ruby -> colors(0xFFFF1748, 0xFFFFEFEB, 0xFFFF477D, accent)
+        FocusStyle.Aqua -> colors(0xFF46CEFF, 0xFFEAFDFF, 0xFF69EDFF, accent)
+        FocusStyle.Onyx -> colors(0xFFEAA058, 0xFFFFF4C5, 0xFFFFBA5D, accent)
+        FocusStyle.Tide -> colors(0xFF90EDFF, 0xFFFFE9FF, 0xFFFFCA9D, accent)
+        FocusStyle.Wisteria -> colors(0xFFB27CFF, 0xFFFEF5FF, 0xFFE4ADFF, accent)
+        FocusStyle.Ginkgo -> colors(0xFFFFBB24, 0xFFFFFFCE, 0xFFFFA136, accent)
     }
     private val band = Brush.linearGradient(colors, Offset.Zero, Offset(width, height))
     private val fine = style == FocusStyle.StarGlint
@@ -104,7 +110,7 @@ internal class TileFocus(
     }
 
     // Measure the real contour. Even a capsule and a bevel have different corner positions.
-    private val tip = if (!fine) Offset.Zero else point(corner(1f, -1f))
+    private val tip = if (!fine && style != FocusStyle.Ginkgo) Offset.Zero else point(corner(1f, -1f))
     private fun corner(sx: Float, sy: Float): Float {
         var fraction = 0f
         var best = Float.NEGATIVE_INFINITY
@@ -119,11 +125,8 @@ internal class TileFocus(
         return fraction
     }
 
-    private val ornament = when (style) {
-        FocusStyle.FrostBloom, FocusStyle.Lantern ->
-            FocusOrnament(resources, style, icon, bounds.size, dp, unit, weight)
-        else -> null
-    }
+    private val ornament = if (style.ornament == 0) null else
+        FocusOrnament(resources, style, icon, bounds.size, dp, unit, weight)
 
     fun draw(scope: DrawScope, phase: Float, entrance: Float = 1f) = with(scope) {
         val pulse = .5f + .5f * cos(phase * 2f * PI.toFloat())
@@ -149,6 +152,32 @@ internal class TileFocus(
             FocusStyle.Lantern -> {
                 star(Offset(width / 2f, height + unit), colors.first(), 3.5f + 1.9f * pulse)
                 star(point(phase), colors[1], 2.6f)
+            }
+            FocusStyle.Ruby -> {
+                star(Offset(width / 2, height + unit), colors.last(), 4f + 2f * pulse)
+                star(point(phase), colors[1], 2.7f)
+            }
+            FocusStyle.Aqua -> {
+                star(Offset(width / 2, -unit), colors.first(), 3f + 2.3f * pulse)
+                star(Offset(width / 2, height + unit), colors.last(), 5.3f - 2.3f * pulse)
+                star(point(phase), colors[1], 2.5f)
+            }
+            FocusStyle.Onyx -> {
+                star(Offset(width / 2, height + 1.6f * unit), colors.last(), 3f + 2f * pulse)
+                star(point(phase), colors[1], 2.7f)
+                star(point(phase + .5f), colors.first(), 2.7f)
+            }
+            FocusStyle.Tide -> {
+                star(point(phase), colors.first(), 3.2f + pulse)
+                star(point(phase + .5f), colors.last(), 4.2f - pulse)
+            }
+            FocusStyle.Wisteria -> {
+                star(point(phase), colors.last(), 3f + 1.6f * pulse)
+                star(point(phase - .035f), colors.first(), 2.7f - pulse)
+            }
+            FocusStyle.Ginkgo -> {
+                star(tip, colors[1], 3f + 2.4f * pulse)
+                star(point(phase), colors.last(), 2.8f)
             }
             FocusStyle.TwinComet -> {
                 comet(phase, colors.first(), .29f)

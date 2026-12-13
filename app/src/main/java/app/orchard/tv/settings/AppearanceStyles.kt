@@ -18,11 +18,20 @@ enum class IconStyle(val id: Int, val label: Int, val cornerDp: Float) {
     }
 }
 
-enum class FocusStyle(val key: String, val label: Int, val hint: Int, val periodMs: Int = 3200) {
-    FrostBloom("frostbloom", R.string.spark_frostbloom, R.string.spark_frostbloom_hint, 3900),
-    Lantern("lantern", R.string.spark_lantern, R.string.spark_lantern_hint, 4200),
+enum class FocusStyle(
+    val key: String, val label: Int, val hint: Int, val periodMs: Int,
+    val ornament: Int = 0, val sourceRadius: Float = 22f,
+) {
+    FrostBloom("frostbloom", R.string.spark_frostbloom, R.string.spark_frostbloom_hint, 3900, R.drawable.focus_frost, 34f),
+    Lantern("lantern", R.string.spark_lantern, R.string.spark_lantern_hint, 4200, R.drawable.focus_lantern, 30f),
     TwinComet("twincomet", R.string.spark_twincomet, R.string.spark_twincomet_hint, 2700),
-    StarGlint("starglint", R.string.spark_starglint, R.string.spark_starglint_hint, 3600);
+    StarGlint("starglint", R.string.spark_starglint, R.string.spark_starglint_hint, 3600),
+    Ruby("ruby", R.string.spark_ruby, R.string.spark_ruby_hint, 3200, R.drawable.focus_ruby),
+    Aqua("aqua", R.string.spark_aqua, R.string.spark_aqua_hint, 3800, R.drawable.focus_aqua),
+    Onyx("onyx", R.string.spark_onyx, R.string.spark_onyx_hint, 3500, R.drawable.focus_onyx),
+    Tide("tide", R.string.spark_tide, R.string.spark_tide_hint, 4100, R.drawable.focus_tide),
+    Wisteria("wisteria", R.string.spark_wisteria, R.string.spark_wisteria_hint, 3700, R.drawable.focus_wisteria),
+    Ginkgo("ginkgo", R.string.spark_ginkgo, R.string.spark_ginkgo_hint, 3300, R.drawable.focus_ginkgo);
 
     companion object {
         fun of(key: String?) = entries.firstOrNull { it.key == key } ?: StarGlint

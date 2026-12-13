@@ -10,26 +10,37 @@ internal enum class Harmony(val accent: Int) {
 }
 
 internal fun PlateOutline.harmony() = when (this) {
-    PlateOutline.Frost -> Harmony.Frost
-    PlateOutline.Lantern -> Harmony.Gold
-    PlateOutline.Aurora -> Harmony.Prism
-    PlateOutline.Chain -> Harmony.Frost
-    PlateOutline.Wings -> Harmony.Prism
-    PlateOutline.Veil -> Harmony.Prism
-    PlateOutline.Moon -> Harmony.Orbit
+    PlateOutline.Frost, PlateOutline.Chain, PlateOutline.Crown, PlateOutline.Aqua -> Harmony.Frost
+    PlateOutline.Lantern, PlateOutline.Onyx, PlateOutline.Ginkgo -> Harmony.Gold
+    PlateOutline.Aurora, PlateOutline.Wings, PlateOutline.Veil, PlateOutline.Tide -> Harmony.Prism
+    PlateOutline.Moon, PlateOutline.Sapphire, PlateOutline.Wisteria -> Harmony.Orbit
     PlateOutline.Bamboo -> Harmony.Leaf
-    PlateOutline.Butterfly -> Harmony.Bloom
-    PlateOutline.Crown -> Harmony.Frost
-    PlateOutline.Sapphire -> Harmony.Orbit
-    PlateOutline.Rose -> Harmony.Bloom
+    PlateOutline.Butterfly, PlateOutline.Rose, PlateOutline.Ruby -> Harmony.Bloom
 }
 
-internal fun PlateOutline.suggestedMaterials() =
-    listOf(matchingMaterial, PlateMaterial.Smoke, PlateMaterial.Halo, PlateMaterial.Opal, PlateMaterial.Dusk)
-        .distinct().take(4)
+internal fun PlateOutline.suggestedMaterials(): List<PlateMaterial> {
+    val alternatives = when (harmony()) {
+        Harmony.Frost -> listOf(PlateMaterial.Glacier, PlateMaterial.Mist, PlateMaterial.Clear)
+        Harmony.Gold -> listOf(PlateMaterial.Peach, PlateMaterial.Graphite, PlateMaterial.Oyster)
+        Harmony.Leaf -> listOf(PlateMaterial.Seafoam, PlateMaterial.Clear, PlateMaterial.Mist)
+        Harmony.Bloom -> listOf(PlateMaterial.Blush, PlateMaterial.Lavender, PlateMaterial.Graphite)
+        Harmony.Orbit -> listOf(PlateMaterial.Twilight, PlateMaterial.Lavender, PlateMaterial.Aurora)
+        Harmony.Prism -> listOf(PlateMaterial.Spectrum, PlateMaterial.Clear, PlateMaterial.Aurora)
+    }
+    return listOf(matchingMaterial) + alternatives
+}
 
 internal fun PlateOutline.suggestedFocus(): List<Pair<FocusStyle, Int>> {
     val pair = LookSet.entries.first { it.outline == this }
-    return listOf(pair.focus to pair.accent) +
-        FocusStyle.entries.filterNot { it == pair.focus }.map { it to harmony().accent }
+    val family = harmony()
+    val alternatives = when (family) {
+        Harmony.Frost -> listOf(FocusStyle.Aqua, FocusStyle.FrostBloom, FocusStyle.Tide)
+        Harmony.Gold -> listOf(FocusStyle.Onyx, FocusStyle.Ginkgo, FocusStyle.Lantern)
+        Harmony.Leaf -> listOf(FocusStyle.Ginkgo, FocusStyle.Tide, FocusStyle.TwinComet)
+        Harmony.Bloom -> listOf(FocusStyle.Ruby, FocusStyle.Wisteria, FocusStyle.Tide)
+        Harmony.Orbit -> listOf(FocusStyle.Wisteria, FocusStyle.Aqua, FocusStyle.TwinComet)
+        Harmony.Prism -> listOf(FocusStyle.Tide, FocusStyle.TwinComet, FocusStyle.FrostBloom)
+    }
+    val other = (alternatives + FocusStyle.StarGlint).filterNot { it == pair.focus }.take(3)
+    return listOf(pair.focus to pair.accent) + other.map { it to family.accent }
 }
