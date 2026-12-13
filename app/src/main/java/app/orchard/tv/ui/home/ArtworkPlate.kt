@@ -14,7 +14,7 @@ import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -53,11 +53,12 @@ internal fun ArtworkPlate(
     expanded: Rect,
     tileClearance: PlateClearance,
     wallpaperSample: ImageBitmap?,
+    moving: Boolean,
     progress: () -> Float,
     scroll: () -> Float,
     collapse: Float,
     toSaver: () -> Float,
-    rimFocus: State<Float>,
+    rimFocus: RimFocus,
 ) {
     val resources = LocalContext.current.resources
     var screen by remember { mutableStateOf(IntSize.Zero) }
@@ -66,18 +67,18 @@ internal fun ArtworkPlate(
     // Reuse the raster while resizing. Only wallpaper-backed glass samples the new position.
     val finish = SceneProfiles.finish.copy(weight = 100, speed = 100, glow = 100)
     val usesGlass = material.frost > 0f || finish.frost > 100
-    val sourceShelf = if (wallpaperSample == null || !usesGlass) referenceShelf else shelf
+    val sourceShelf = if (wallpaperSample == null || !usesGlass || moving) referenceShelf else shelf
     val sourceScale = sourceShelf.width / referenceShelf.width
     val clearance = PlateClearance(tileClearance.horizontal * sourceScale, tileClearance.vertical * sourceScale)
     val (side, top, bottom) = artwork.frameOutsets(sourceShelf.width, clearance)
-    val frame by produceState<PlateRaster?>(null, resources, outline, material, sourceShelf, clearance, screen, wallpaperSample, finish) {
+    val frame by produceState<PlateRaster?>(null, resources, outline, material, sourceShelf, clearance, screen, wallpaperSample, moving, finish) {
         if (screen.width <= 0 || screen.height <= 0 || sourceShelf.width <= 0f || sourceShelf.height <= 0f) return@produceState
         value = rasterLock.withLock {
             withContext(Dispatchers.Default) {
                 ensureActive()
                 val sample = wallpaperSample?.asAndroidBitmap()?.takeUnless {
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && it.config == Bitmap.Config.HARDWARE
-                }?.let { PlateSample(it, screen, sourceShelf) }
+                }?.let { PlateSample(it, screen, shelf, moving) }
                 val image = bakePlateArtwork(resources, artwork, material, sourceShelf, clearance,
                     side, top, bottom, sample, finish)
                 ensureActive()
@@ -85,17 +86,21 @@ internal fun ArtworkPlate(
                 val height = sourceShelf.height + top + bottom
                 val opening = Rect(inset, (top + clearance.vertical) / height,
                     1f - inset, 1f - (bottom + clearance.vertical) / height)
-                val (spill, track) = plateSpill(image, opening)
+                val (spill, track) = plateSpill(image, opening, sample?.light?.mean ?: .5f)
                 PlateRaster(image, spill, sourceShelf.width, sourceShelf.height, side, top, bottom, outline, track)
             }
         }
     }
+    // The ornament is fully gone after the first fifth of the transition. Do not
+    // invalidate its full-screen draw node for every pixel of later grid scrolling.
+    val fadeDistance = (collapse * .2f).coerceAtLeast(1f)
+    val distance by remember(scroll, fadeDistance) {
+        derivedStateOf { scroll().coerceAtMost(fadeDistance) }
+    }
     Canvas(Modifier.fillMaxSize().onSizeChanged { screen = it }) {
         val raster = frame ?: return@Canvas
-        val distance = scroll()
-        // Tall pendants must fade before the shelf expands into the incoming grid row.
-        val fadeEnd = .20f
-        val p = (distance / (collapse * fadeEnd).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        if (distance >= fadeDistance) return@Canvas
+        val p = (distance / fadeDistance).coerceAtLeast(0f)
         val fade = p * p * (3f - 2f * p)
         val alpha = (1f - fade) * (1f - toSaver())
         if (alpha < .01f) return@Canvas
@@ -138,7 +143,7 @@ private data class PlateRaster(
 private const val SPILL_PAD = 12
 
 /** Bake the actual silhouette at low resolution. No live blur or rectangular drop shadow. */
-private fun plateSpill(image: ImageBitmap, opening: Rect): Pair<ImageBitmap, RimTrack> {
+private fun plateSpill(image: ImageBitmap, opening: Rect, brightness: Float): Pair<ImageBitmap, RimTrack> {
     val width = minOf(384, image.width)
     val height = (image.height * width.toFloat() / image.width).roundToInt().coerceAtLeast(1)
     val w = width + 2 * SPILL_PAD
@@ -167,7 +172,9 @@ private fun plateSpill(image: ImageBitmap, opening: Rect): Pair<ImageBitmap, Rim
             Color.green(color) * 255 / a, Color.blue(color) * 255 / a)
     }
     out.setPixels(pixels, 0, w, 0, 0, w, h)
-    paint.setShadowLayer(3.5f, 0f, 2f, 0x99020816.toInt())
+    // Keep a contact shadow on pale scenery; let the facets carry the edge on a dark one.
+    val shadowAlpha = (88f + brightness * 118f).roundToInt()
+    paint.setShadowLayer(3f + brightness, 0f, 1.7f + brightness, Color.argb(shadowAlpha, 2, 8, 22))
     canvas.drawBitmap(frame, null, area, paint)
     paint.clearShadowLayer()
     paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)

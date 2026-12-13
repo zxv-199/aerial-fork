@@ -15,9 +15,9 @@ import android.view.KeyEvent as NativeKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -58,6 +58,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
@@ -127,6 +128,8 @@ import app.orchard.tv.update.Updates
 import app.orchard.tv.wallpaper.PhoneServer
 import java.time.LocalDateTime
 
+enum class PanelWarm { None, Fade, Scale }
+
 /**
  * tvOS Control Center: a glass panel that drops in from the top-right corner over a blurred Home.
  * Inputs open as a second page inside the same panel, the way tvOS shows audio routes.
@@ -144,7 +147,7 @@ fun ControlCenter(
     onClose: () -> Unit,
     onPreviewTop: (Dp) -> Unit,
     /** Draw the closed panel once, nearly transparent, so that its first opening is not its first draw (HomeScreen). */
-    warm: Boolean = false,
+    warm: PanelWarm = PanelWarm.None,
     focusInputSettings: Boolean = false,
     focus: ControlCenterFocus = ControlCenterFocus.Default,
 ) {
@@ -168,33 +171,35 @@ fun ControlCenter(
     }
     BackHandler(enabled = visible) { back() }
 
-    LaunchedEffect(visible) { if (visible) Updates.checkIfStale(maxAgeMs = Updates.CONTROL_CENTER_MAX_AGE_MS) }
+    LaunchedEffect(visible) {
+        if (!visible) return@LaunchedEffect
+        // Let focus and the entrance reach the screen before checking for a new release.
+        delay(250)
+        Updates.checkIfStale(maxAgeMs = Updates.CONTROL_CENTER_MAX_AGE_MS)
+    }
     // Whether Aerial is the default home, read again each time the panel opens. Recreated after a
     // standby kill, Aerial kept the "not the default home screen" it read while the firmware was
     // still waking, and the activity's polling (MainActivity) never ran: Xiaomi MiTV-AZFP0,
     // Android 9, whose log showed onCreate but no onStart for that instance (issue #892).
     LaunchedEffect(visible) { if (visible) vm.refreshPanel() }
 
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(220, easing = Motion.EaseOut)),
-        exit = fadeOut(tween(180, easing = Motion.EaseOut)),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        // A tap outside the panel closes Control Center. Home owns the one shared backdrop veil;
-        // adding another fading black layer here made Personalize flash during the hand-off.
-        Box(Modifier.fillMaxSize().dismissOnTap(onClose))
-    }
-
     val panelIn by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(if (reduced) 0 else if (visible) 160 else 120, easing = Motion.EaseOut),
+        animationSpec = tween(if (reduced) 0 else if (visible) 150 else 175, easing = Motion.EaseOut),
         label = "cc-fade",
     )
-    val panelScale by animateFloatAsState(
-        targetValue = if (visible || reduced) 1f else 0.78f,
-        animationSpec = tween(if (visible) 225 else 125, easing = Motion.EaseOut),
-        label = "cc-scale",
+    // A transparent touch target needs no screen-sized alpha animation. Keep it
+    // intercepting taps until the visible panel has finished fading out.
+    val panelOnScreen by remember { derivedStateOf { panelIn > 0f } }
+    if (visible || panelOnScreen) Box(Modifier.fillMaxSize().dismissOnTap(onClose))
+    val reveal by animateFloatAsState(
+        targetValue = if (visible || reduced) 1f else 0f,
+        animationSpec = if (reduced) snap() else spring(
+            dampingRatio = if (visible) .74f else .9f,
+            stiffness = if (visible) 430f else 600f,
+            visibilityThreshold = .001f,
+        ),
+        label = "cc-reveal",
     )
 
     val design = Editions.current
@@ -244,22 +249,31 @@ fun ControlCenter(
                 style = Type.Callout.copy(color = Color.White),
             )
         }
-        // Composed once and kept composed, off the right of the screen when closed, instead of
-        // being composed afresh on the opening frame: that first composition was 90 ms of
-        // main-thread work and about 300 ms of frames. Drawn once at 1% first, for the glyphs
-        // and shaders.
+        // The fade is normally drawn into an unscaled layer. When it reaches full
+        // opacity the spring is still scaling the contents directly. Prime both
+        // transforms inside a faint parent, never fading every child individually.
+        val priming = warm != PanelWarm.None && !visible
+        val sample = if (priming && warm == PanelWarm.Scale)
+            Modifier.graphicsLayer(scaleX = .97f, scaleY = .97f) else Modifier
         Box(
             Modifier.graphicsLayer {
-                alpha = if (fullPreview) 0f else if (warm && !visible) 0.01f else panelIn
-                scaleX = if (warm && !visible) 1f else panelScale
-                scaleY = if (warm && !visible) 1f else panelScale
+                alpha = if (fullPreview) 0f else if (priming) .01f else panelIn
+                val depth = if (reduced || priming) 0f else 1f - reveal
+                scaleX = 1f - .07f * depth
+                scaleY = scaleX
+                translationY = -14.dp.toPx() * depth
                 transformOrigin = TransformOrigin(when (alignment) {
                     Alignment.TopCenter -> .5f
                     Alignment.TopStart -> .05f
                     else -> .95f
                 }, .04f)
-                translationX = if (visible || warm || panelIn > 0f) 0f else size.width * 3f
-            },
+                translationX = when {
+                    !visible && !priming && panelIn <= 0f -> size.width * 3f
+                    alignment == Alignment.TopStart -> -10.dp.toPx() * depth
+                    alignment == Alignment.TopEnd -> 10.dp.toPx() * depth
+                    else -> 0f
+                }
+            }.then(sample),
         ) {
             CompositionLocalProvider(LocalControlsFocusable provides visible) {
             Column(

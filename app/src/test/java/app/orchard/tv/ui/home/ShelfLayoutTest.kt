@@ -185,7 +185,10 @@ class ShelfLayoutTest {
                 val room = plate.bottom - plate.top - grid.clearanceV * 2
                 val focus = tileRingScale(grid.shelfTileW, grid.shelfGap, grid.iconMax)
                 val ring = (grid.shelfTileH + FocusFrameOutset * 2) * focus
-                assertEquals((ring + if (names) 28.dp else 0.dp).value, room.value, .001f)
+                assertEquals((ring + FocusLift + if (names) 28.dp else 0.dp).value, room.value, .001f)
+                val center = grid.shelfSlot(0).y + grid.shelfTileH / 2
+                assertEquals((plate.top + grid.clearanceV).value, (center - FocusLift - ring / 2).value, .001f)
+                assertTrue(center + ring / 2 <= plate.bottom - grid.clearanceV + .001.dp)
                 // AppTile places the 24 dp label 10 dp below the focused face.
                 if (names) assertTrue(room >= ring / 2 + grid.shelfTileH * focus / 2 + 34.dp)
 

@@ -9,7 +9,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -223,22 +222,14 @@ fun WallpaperSheet(
     // opening hitch: about 220 ms of main-thread work, against 4 ms once the same tree had been
     // built before. Drawn for a few frames at 1% first, so its glyphs and shaders reach the GPU
     // before the owner ever opens it.
-    var warm by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        repeat(4) { withFrameNanos { } }
-        warm = false
-    }
-    val panelUp = visible || warm
+    // The parent schedules a short draw after startup. Do not shadow its warm flag
+    // or animate the hidden sheet out across the desktop when priming finishes.
     val panelSlide by animateFloatAsState(
-        targetValue = if (panelUp) 0f else 1f,
-        animationSpec = when {
-            visible -> tween(200, easing = Motion.Drawer)
-            warm -> snap()
-            else -> tween(200, easing = Motion.EaseOut)
-        },
+        targetValue = if (visible) 0f else 1f,
+        animationSpec = tween(200, easing = if (visible) Motion.Drawer else Motion.EaseOut),
         label = "wallpaper-sheet-slide",
     )
-    val settled = visible && !warm && panelSlide < 0.001f
+    val settled = visible && panelSlide < 0.001f
 
     // Hidden apps return to this sheet; wait until its entrance has settled before requesting focus.
     LaunchedEffect(visible, focusTarget, settled) {
@@ -307,7 +298,7 @@ fun WallpaperSheet(
             LaunchedEffect(visible, focusTarget, design) {
                 pendingPick[0]?.cancel()
                 if (!visible) {
-                    if (custom) section = SheetSection.Appearance
+                    if (!modal) section = SheetSection.Appearance
                     return@LaunchedEffect
                 }
                 section = when (focusTarget) {
@@ -887,8 +878,9 @@ fun WallpaperSheet(
         // Composed once, kept composed (see panelFade above). Home draws under it until settled.
         Box(
             Modifier.fillMaxSize().graphicsLayer {
-                alpha = if (visible || !warm) 1f else 0.01f
-                translationY = panelSlide * size.height
+                val priming = warm && !visible
+                alpha = if (priming) .01f else if (panelSlide >= 1f) 0f else 1f
+                translationY = if (priming) 0f else panelSlide * size.height
             },
         ) {
             CompositionLocalProvider(LocalControlsFocusable provides (visible && !modal)) {

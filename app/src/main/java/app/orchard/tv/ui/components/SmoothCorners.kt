@@ -1,6 +1,7 @@
 package app.orchard.tv.ui.components
 
 import android.graphics.Bitmap
+import android.util.LruCache
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.BitmapShader
@@ -15,7 +16,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
@@ -158,15 +161,31 @@ fun Modifier.smoothBorder(width: Dp, colors: List<Color>, radius: Dp): Modifier 
  */
 fun Bitmap.frozen(): Bitmap = copy(Bitmap.Config.ARGB_8888, false).also { recycle() }
 
-private val bakes = object : LinkedHashMap<List<Any>, Any>(16, 0.75f, true) {
-    // Sizes come and go with layout (a panel opens, the screen rotates); a few dozen is plenty.
-    // 64: panels' rows, keys, cards and their borders are baked too, each one small.
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<List<Any>, Any>?) = size > 64
+// A 4K panel mask and a small chip are not equivalent. Budget both bytes and the
+// number of keys, and let live display lists keep any images still on screen.
+private val bakes = object : LruCache<List<Any>, Any>(8 * 1024 * 1024) {
+    override fun sizeOf(key: List<Any>, value: Any): Int {
+        val bytes = when (value) {
+            is Bitmap -> value.allocationByteCount
+            is ImageBitmap -> value.asAndroidBitmap().allocationByteCount
+            else -> 0
+        }
+        return maxOf(128 * 1024, bytes)
+    }
 }
 
-/** A drawing made once per [key] (its kind and sizes) and kept while it is in use. */
+internal fun resizeSurfaceCache(bytes: Int) = bakes.resize(bytes)
+internal fun trimSurfaceCache(urgent: Boolean) = bakes.trimToSize(if (urgent) 0 else bakes.maxSize() / 2)
+
+/** Build outside the lock: a background mask must not block focus on the main thread. */
 @Suppress("UNCHECKED_CAST")
-fun <T : Any> baked(key: List<Any>, make: () -> T): T = synchronized(bakes) { bakes.getOrPut(key, make) as T }
+fun <T : Any> baked(key: List<Any>, make: () -> T): T {
+    bakes.get(key)?.let { return it as T }
+    val result = make()
+    return synchronized(bakes) {
+        bakes.get(key) as? T ?: result.also { bakes.put(key, it) }
+    }
+}
 
 /** Adds [rect] with continuous corners, clockwise from the top left, as a closed contour. */
 fun Path.addSmoothRect(rect: Rect, radius: Float, bottomRadius: Float = radius, smoothing: Float = AppleSmoothing) {

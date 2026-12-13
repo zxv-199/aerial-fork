@@ -20,6 +20,7 @@ internal data class RenderBudget(val faces: Int, val previews: Int, val thumbnai
             val budget = runCatching { forDevice(am.memoryClass, am.isLowRamDevice) }
                 .getOrElse { forDevice(128, true) }
             TileFaces.resize(budget.faces)
+            app.orchard.tv.ui.components.resizeSurfaceCache(budget.faces)
             resizeLookPreviews(budget.previews)
             Wallpapers.thumbnailLimit = budget.thumbnails
         }

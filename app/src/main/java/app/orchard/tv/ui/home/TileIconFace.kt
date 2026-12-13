@@ -1,5 +1,6 @@
 package app.orchard.tv.ui.home
 
+import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -7,9 +8,8 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
 import android.util.LruCache
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -23,12 +23,9 @@ import androidx.core.graphics.createBitmap
 import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.apps.TileArt
 import app.orchard.tv.settings.IconStyle
-import app.orchard.tv.ui.components.frozen
 import app.orchard.tv.ui.components.smoothRectPath
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import java.util.WeakHashMap
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -189,6 +186,7 @@ internal fun needsLargeFace(scale: Float) = scale > (1f + FOCUSED_SCALE) / 2f
 internal fun GridMetrics.facePlan(
     apps: List<AppEntry>, nearby: IntRange, row: Int, density: Float, style: IconStyle,
     iconScale: Float, shelfScale: Float, reduced: Boolean, budget: Int, column: Int = 0,
+    direction: Int = 0,
 ): Set<TileFace> {
     if (apps.isEmpty() || !density.isFinite() || density <= 0f || budget <= 0) return emptySet()
     val wanted = linkedSetOf<TileFace>()
@@ -239,11 +237,34 @@ internal fun GridMetrics.facePlan(
             include(0, shelf = true, focused = true)
         }
     }
+    // Prefer the leading row over an equally distant row that is leaving the screen.
+    val next = row + direction
+    if (direction != 0 && next in nearby && next > 0 && row > 0) {
+        include(next, focused = true, single = true)
+        include(next)
+    }
     // Near the bottom the focused row can change without changing the scroll offset.
     for (index in nearby.sortedBy { kotlin.math.abs(it - row) }) {
         if (index != row && (row > 1 || index > 1)) include(index)
     }
     return wanted
+}
+
+/** The selected app first, then the next row from the same column. Always a subset
+ * of the settled plan, including the actual resolution used at the current zoom. */
+internal fun GridMetrics.leadingFaces(
+    plan: Set<TileFace>, apps: List<AppEntry>, row: Int, direction: Int, column: Int,
+): Set<TileFace> {
+    if (plan.isEmpty() || apps.isEmpty() || direction == 0) return emptySet()
+    val first = (row + direction) * columns
+    val count = minOf(columns, apps.size - first)
+    val lead = linkedSetOf(plan.first())
+    if (first < 0 || count <= 0) return lead
+    val art = apps[first + column.coerceIn(0, count - 1)].art
+    plan.filterTo(lead) { it.art === art }
+    val incoming = (first until first + count).mapTo(hashSetOf()) { apps[it].art }
+    plan.filterTo(lead) { it.art in incoming }
+    return lead
 }
 
 /** A bounded cache of pre-rendered faces. The original tile artwork is owned by the catalog. */
@@ -253,7 +274,10 @@ object TileFaces {
         override fun sizeOf(key: TileFace, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
     }
     private var generation = 0
-    var version by mutableIntStateOf(0); private set
+    // Main thread only. A miss tracks this app, not every bake in the grid. No bitmap
+    // or strong reference to catalog artwork survives here when a package is removed.
+    private val revisions = WeakHashMap<TileArt, MutableIntState>()
+    internal fun revisionOf(art: TileArt) = revisions.getOrPut(art) { mutableIntStateOf(0) }.intValue
 
     internal val budget get() = made.maxSize()
     internal fun resize(bytes: Int) = made.resize(bytes)
@@ -271,35 +295,70 @@ object TileFaces {
 
     internal fun ready(face: TileFace): ImageBitmap? = made.get(face)
 
-    private fun bake(key: TileFace, requestedGeneration: Int): Boolean {
-        if (made.get(key) != null) return false
-        val bitmap = createBitmap(key.w, key.h)
-        key.painter().draw(Canvas(bitmap))
-        val result = bitmap.frozen().asImageBitmap()
-        return synchronized(made) {
-            if (generation != requestedGeneration || made.get(key) != null) {
-                result.asAndroidBitmap().recycle()
-                false
-            } else {
-                made.put(key, result)
-                true
-            }
+    /** Reuse one private drawing surface per run of equal sizes. Only immutable copies
+     * reach the renderer; an evicted image may still be referenced by a display list. */
+    private class FaceBuffer {
+        private var bitmap: Bitmap? = null
+        private var canvas = Canvas()
+
+        fun render(key: TileFace): Bitmap {
+            val old = bitmap
+            val surface = if (old == null || old.width != key.w || old.height != key.h) {
+                close()
+                createBitmap(key.w, key.h).also {
+                    bitmap = it
+                    canvas.setBitmap(it)
+                }
+            } else old.apply { eraseColor(android.graphics.Color.TRANSPARENT) }
+            key.painter().draw(canvas)
+            return surface.copy(Bitmap.Config.ARGB_8888, false)
+        }
+
+        fun close() {
+            canvas.setBitmap(null)
+            bitmap?.recycle()
+            bitmap = null
         }
     }
 
-    /** Touch retained entries before inserting new ones. Notify cold tiles once per batch. */
-    internal suspend fun prepare(wanted: Set<TileFace>) = coroutineScope {
+    /** Discard old sizes and styles after navigation settles, without evicting the next row. */
+    internal fun retain(wanted: Set<TileFace>) = synchronized(made) {
+        for (face in made.snapshot().keys) if (face !in wanted) made.remove(face)
+    }
+
+    /** Protect warm entries before inserting new ones. Never queue multiple workers per row. */
+    internal suspend fun prepare(wanted: Set<TileFace>) {
         val requestedGeneration = synchronized(made) { generation }
         val todo = wanted.filter { made.get(it) == null }
-        var added = false
-        for (batch in todo.chunked(2)) {
-            if (synchronized(made) { generation != requestedGeneration }) break
-            val prepared = batch.map { key -> async {
-                ensureActive()
-                runCatching { bake(key, requestedGeneration) }.getOrDefault(false)
-            } }.awaitAll()
-            if (prepared.any { it }) added = true
+        if (todo.isEmpty()) return
+        val changed = mutableSetOf<TileArt>()
+        withContext(Dispatchers.Default) {
+            val buffer = FaceBuffer()
+            try {
+                for (face in todo) {
+                    ensureActive()
+                    if (synchronized(made) { generation != requestedGeneration }) break
+                    if (face.bytes > budget || made.get(face) != null) continue
+                    val bitmap = runCatching { buffer.render(face) }.getOrNull() ?: continue
+                    val accepted = synchronized(made) {
+                        if (generation != requestedGeneration || made.get(face) != null) false
+                        else {
+                            made.put(face, bitmap.asImageBitmap())
+                            true
+                        }
+                    }
+                    if (accepted) {
+                        changed.add(face.art)
+                        bitmap.prepareToDraw()
+                        face.art.fore?.prepareToDraw()
+                    } else bitmap.recycle()
+                }
+            } finally {
+                buffer.close()
+            }
         }
-        if (added) withContext(Dispatchers.Main.immediate) { version++ }
+        if (changed.isNotEmpty()) withContext(Dispatchers.Main.immediate) {
+            for (art in changed) revisions[art]?.let { it.intValue++ }
+        }
     }
 }

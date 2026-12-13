@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.drawscope.inset
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.FocusStyle
 import app.orchard.tv.settings.IconStyle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 
@@ -26,8 +28,20 @@ internal class TileFocusCache(private val resources: Resources) {
     private var last: TileFocus? = null
     private var previous: TileFocus? = null
 
+    /** Build the expanded focus texture off the input path. Only the UI thread owns
+     * the two slots and it always wins if a key arrives while the worker is drawing. */
+    suspend fun prime(style: FocusStyle, icon: IconStyle, size: Size, dp: Float, accent: Int, weight: Int) {
+        fun ready() = last?.matches(style, icon, size, dp, accent, weight) == true ||
+            previous?.matches(style, icon, size, dp, accent, weight) == true
+        if (ready()) return
+        val next = withContext(Dispatchers.Default) {
+            TileFocus(resources, style, icon, Rect(Offset.Zero, size), dp, accent, weight)
+        }
+        if (!ready()) previous = next
+    }
+
     fun get(style: FocusStyle, icon: IconStyle, size: Size, dp: Float, accent: Int, weight: Int = 100): TileFocus {
-        fun fits(item: TileFocus) = item.weight == weight && item.matches(style, icon, size, dp, accent)
+        fun fits(item: TileFocus) = item.matches(style, icon, size, dp, accent, weight)
         last?.takeIf { fits(it) }?.let { return it }
         val next = previous?.takeIf { fits(it) } ?: TileFocus(resources, style, icon, Rect(Offset.Zero, size), dp, accent, weight)
         previous = last
@@ -46,8 +60,9 @@ internal class TileFocus(
     private val accent: Int,
     val weight: Int = 100,
 ) {
-    fun matches(style: FocusStyle, icon: IconStyle, size: Size, dp: Float, accent: Int) =
-        this.style == style && this.icon == icon && bounds.size == size && this.dp == dp && this.accent == accent
+    fun matches(style: FocusStyle, icon: IconStyle, size: Size, dp: Float, accent: Int, weight: Int) =
+        this.weight == weight && this.style == style && this.icon == icon && bounds.size == size &&
+            this.dp == dp && this.accent == accent
 
     private val width = bounds.width
     private val height = bounds.height
@@ -201,7 +216,7 @@ internal class TileFocus(
     private fun DrawScope.star(at: Offset, tint: Color, radius: Float) {
         val r = radius * unit
         inset(at.x - starRadius, at.y - starRadius, size.width - at.x - starRadius, size.height - at.y - starRadius) {
-            drawCircle(flare, starRadius, Offset(starRadius, starRadius), alpha = .85f)
+            drawRect(flare, size = Size(starRadius * 2f, starRadius * 2f), alpha = .85f)
         }
         drawCircle(tint, r * .55f, at, alpha = .28f)
         drawCircle(Color.White, r * .2f, at)

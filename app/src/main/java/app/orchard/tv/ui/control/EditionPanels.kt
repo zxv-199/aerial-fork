@@ -16,6 +16,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
@@ -91,18 +92,17 @@ internal fun Modifier.editionPanel(design: Edition, solid: Boolean = false): Mod
     val shown = LookStudioState.preview?.wallpaperId ?: Wallpapers.selectedId
     val paired = shown == design.covers.firstOrNull()?.id
     if (design.side) {
-        val alpha = if (!forced && paired) strength * .24f else .68f + strength * .3f
-        return background(surface.copy(alpha), RoundedCornerShape(23.dp))
+        val alpha = if (!forced && paired) .22f + strength * .32f else .58f + strength * .36f
+        return panelGlass(23.dp, SolidColor(surface), alpha)
     }
-    if (design == Edition.Silk) return if (forced || !paired) background(surface.copy(.76f + strength * .2f), RoundedCornerShape(23.dp))
-        else background(Brush.verticalGradient(listOf(Color.Black.copy(.29f), Color.Black.copy(.1f),
-            Color.Black.copy(.35f + .18f * strength))), RoundedCornerShape(23.dp))
-    val shape = RoundedCornerShape(25.dp)
+    if (design == Edition.Silk) {
+        if (forced || !paired) return panelGlass(23.dp, SolidColor(surface), .68f + strength * .26f)
+        val satin = Brush.verticalGradient(listOf(surface, Color(0xff321225), Color.Black))
+        return panelGlass(23.dp, satin, .24f + strength * .32f)
+    }
     val cool = if (light) Color(0xffd4effc) else Color(0xff0f304a)
     val warm = if (light) Color(0xffffe9d7) else Color(0xff372335)
-    val opacity = .65f + strength * .35f
-    val fill = Brush.linearGradient(listOf(warm.copy(opacity), surface.copy(opacity), cool.copy(opacity)))
-    return clip(shape).background(fill).border(1.dp, Color.White.copy(.77f), shape)
+    return panelGlass(25.dp, Brush.linearGradient(listOf(warm, surface, cool)), .5f + strength * .42f)
 }
 
 @Composable

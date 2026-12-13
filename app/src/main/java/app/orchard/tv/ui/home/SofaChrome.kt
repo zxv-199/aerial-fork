@@ -15,7 +15,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.geometry.Rect
+import app.orchard.tv.ui.components.backdropLight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.orchard.tv.HomeViewModel
@@ -43,25 +44,19 @@ internal fun ImmersiveTimer(vm: HomeViewModel, canHide: () -> Boolean) {
     }
 }
 
-/** One small sample per wallpaper change. Never read the display or decode another wallpaper. */
+/** Judge the area under this label, not the theme or the average of the entire photograph. */
 @Composable
-internal fun brightCorner(image: ImageBitmap?): Boolean {
-    var bright by remember(image) { mutableStateOf(false) }
-    LaunchedEffect(image) {
-        if (image == null) return@LaunchedEffect
-        bright = withContext(Dispatchers.Default) {
-            runCatching {
-                val bitmap = image.asAndroidBitmap()
-                var total = 0f
-                for (x in 75..95 step 5) {
-                    total += Color(bitmap.getPixel(bitmap.width * x / 100, bitmap.height / 16)).luminance()
-                }
-                total > 5f * .42f
-            }.getOrDefault(false)
-        }
-    }
-    return bright
+internal fun brightCorner(image: ImageBitmap?, right: Boolean, large: Boolean = false): Boolean {
+    val left = if (right) .66f else .04f
+    val top = if (large) .15f else .025f
+    return darkInkFor(image, Rect(left, top, left + .30f, if (large) .43f else .10f))
 }
+
+@Composable
+internal fun darkInkFor(image: ImageBitmap?, region: Rect, fallback: Boolean = false): Boolean =
+    remember(image, region, fallback) {
+        image?.asAndroidBitmap()?.backdropLight(region)?.useDarkInk ?: fallback
+    }
 
 @Composable
 internal fun StatusDetails(fg: Color) {

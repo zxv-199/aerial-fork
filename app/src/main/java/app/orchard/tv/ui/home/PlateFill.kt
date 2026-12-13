@@ -19,11 +19,17 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntSize
 import app.orchard.tv.settings.PlateMaterial
+import app.orchard.tv.ui.components.backdropLight
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** An existing wallpaper image positioned in the same screen space as HomeBackground. */
-internal data class PlateSample(val bitmap: Bitmap, val screen: IntSize, val shelf: Rect)
+internal class PlateSample(
+    val bitmap: Bitmap, val screen: IntSize, val shelf: Rect, val moving: Boolean = false,
+) {
+    val light = bitmap.backdropLight(Rect(shelf.left / screen.width, shelf.top / screen.height,
+        shelf.right / screen.width, shelf.bottom / screen.height))
+}
 
 internal fun decodePlateBitmap(resources: Resources, drawable: Int, width: Int): Bitmap =
     BitmapFactory.decodeResource(resources, drawable, BitmapFactory.Options().apply {
@@ -49,7 +55,7 @@ internal fun paintPlateFill(
     paint.xfermode = null
 
     val frost = (material.frost * finish.frost / 100f + (finish.frost - 100).coerceAtLeast(0) / 100f).coerceIn(0f, 1f)
-    if (sample != null && frost > 0f) {
+    if (sample != null && !sample.moving && frost > 0f) {
         paint.shader = backdropShader(sample, body)
         paint.alpha = (255 * frost).roundToInt()
         canvas.drawRect(surface, paint)
@@ -202,13 +208,18 @@ private fun PlateSample.wallpaperRect(body: RectF): RectF {
     return RectF(left, top, left + screen.width * x, top + screen.height * y)
 }
 
-private fun backdropShader(sample: PlateSample, body: RectF): BitmapShader {
+private fun backdropShader(sample: PlateSample, body: RectF, bend: Float = 0f): BitmapShader {
     val image = sample.bitmap
     val wallpaper = sample.wallpaperRect(body)
     return BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
         setLocalMatrix(Matrix().apply {
             setScale(wallpaper.width() / image.width, wallpaper.height() / image.height)
             postTranslate(wallpaper.left, wallpaper.top)
+            // The bevel gathers a wider strip of the scene than the flat glass.
+            if (bend != 0f) {
+                postScale(1f - bend * .14f, 1f - bend, body.centerX(), body.centerY())
+                postTranslate(-sample.light.direction * body.height() * bend * .35f, 0f)
+            }
         })
     }
 }
@@ -219,26 +230,29 @@ internal fun lightPlate(canvas: Canvas, body: RectF, sample: PlateSample?, stren
     // transparent pixel, including the fine spray, as well as the owner's glass opacity.
     if (sample == null || strength == 0) return
     val surface = RectF(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat())
+    val sun = sample.light
+    val amount = strength / 100f
     val coat = Paint(Paint.FILTER_BITMAP_FLAG).apply {
         xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
         shader = backdropShader(sample, body)
-        alpha = (strength * .085f).roundToInt()
+        alpha = (amount * (6f + 10f * sun.mean)).roundToInt()
     }
     canvas.drawRect(surface, coat)
 
     // Diffuse skylight wraps around the shoulders, with a narrower return at the lower lip.
     val height = body.height()
-    val slope = minOf(body.width() * .025f, height * .21f)
+    val slope = minOf(body.width() * .025f, height * .21f) * (1f - sun.direction)
     val edge = LinearGradient(body.left, body.top - slope, body.left - slope * height / body.width(),
         body.bottom, intArrayOf(0x46FFFFFF, 0x30FFFFFF, 0x00FFFFFF, 0x0008182D, 0x44041329, 0x1802223A),
         floatArrayOf(0f, .12f, .38f, .65f, .92f, 1f), Shader.TileMode.CLAMP)
-    coat.alpha = strength
+    coat.alpha = (strength * (.68f + .54f * sun.mean)).roundToInt()
     coat.shader = edge
     canvas.drawRect(surface, coat)
 
     val light = LinearGradient(0f, body.top, 0f, body.bottom,
         intArrayOf(0x38FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x58FFFFFF),
         floatArrayOf(0f, .21f, .82f, 1f), Shader.TileMode.CLAMP)
-    coat.shader = ComposeShader(backdropShader(sample, body), light, PorterDuff.Mode.DST_IN)
+    coat.alpha = (strength * (.82f + .48f * sun.brightest)).roundToInt()
+    coat.shader = ComposeShader(backdropShader(sample, body, bend = .38f), light, PorterDuff.Mode.DST_IN)
     canvas.drawRect(surface, coat)
 }

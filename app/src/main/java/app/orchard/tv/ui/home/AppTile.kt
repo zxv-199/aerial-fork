@@ -45,6 +45,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -105,6 +106,7 @@ import kotlin.math.roundToInt
 internal const val FOCUSED_SCALE = 1.15f
 private const val PRESSED_SCALE = .965f
 internal val FocusFrameOutset = 7.dp
+internal val FocusLift = 1.8.dp
 // Keep the standard lift through the original scale range. Above it only the extra
 // magnification yields to the available pitch, so a complete ring always fits.
 private const val ReferenceIconScale = 1.08f
@@ -248,6 +250,8 @@ internal fun AppTile(
         label = "tile-lift",
     )
     val lift by liftState
+    val floating = !reduced && !moving && !AerialSettings.lite
+    val rise = if (floating) FocusLift * shelfScale else 0.dp
     // The frame comes on quickly with the zoom and goes off faster still, so moving along a row
     // never shows two frames at once. It grows out from the tile's edge to its place.
     val ringInState = animateFloatAsState(
@@ -260,7 +264,8 @@ internal fun AppTile(
     // themselves are read only in the layers and draws below. Read in composition, every frame of
     // the springs recomposed the whole tile and threw away its drawing cache.
     val showShadow by remember { derivedStateOf { liftState.value > 0.01f } }
-    val showFrame = highlighted
+    val finish = SceneProfiles.finish
+    val showFrame = highlighted && finish.glow > 0
 
     // tvOS "jiggle" while the app is being moved.
     val wobble = if (moving && animateFocus && !reduced) {
@@ -271,8 +276,7 @@ internal fun AppTile(
             label = "jiggle-angle",
         )
     } else null
-    val finish = SceneProfiles.finish
-    val focusPhase = if (drawTile && animateFocus && highlighted && !reduced && focusStyle.periodMs > 0 &&
+    val focusPhase = if (drawTile && animateFocus && showFrame && !reduced && focusStyle.periodMs > 0 &&
         LocalWindowInfo.current.isWindowFocused) {
         // Only the active tile owns a loop.
         rememberInfiniteTransition(label = "focus loop").animateFloat(
@@ -315,7 +319,7 @@ internal fun AppTile(
                         rotationX = leanX.value
                         rotationZ = wobble?.value ?: 0f
                         translationX = push.value.x
-                        translationY = push.value.y + ShadowDrop.toPx() * lift
+                        translationY = push.value.y + (ShadowDrop.toPx() + rise.toPx() * .7f) * lift
                         cameraDistance = 14f * density
                         alpha = lift * opacity()
                         compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -342,7 +346,7 @@ internal fun AppTile(
                     rotationX = leanX.value
                     rotationZ = wobble?.value ?: 0f
                     translationX = push.value.x
-                    translationY = push.value.y
+                    translationY = push.value.y - rise.toPx() * lift
                     cameraDistance = 14f * density
                     // The plain rounded rect holds the continuous outline the tile draws itself,
                     // and the hardware clips to it for free.
@@ -494,7 +498,7 @@ internal fun AppTile(
                     if (prepared == null) {
                         // Redraw if this face becomes available. Cold sizes use the same
                         // artwork and shaders directly without making bitmaps on the UI thread.
-                        TileFaces.version
+                        TileFaces.revisionOf(art)
                     }
                     scale(size.width / pw, size.height / ph, pivot = Offset.Zero) {
                         if (prepared != null) drawImage(prepared) else {
@@ -530,11 +534,25 @@ internal fun AppTile(
                             else -> 0f
                         }
                         translationX = push.value.x + pitch.toPx() * shelfScale * travel
-                        translationY = push.value.y
+                        translationY = push.value.y - rise.toPx() * lift
                         cameraDistance = 14f * density
                         alpha = (.86f + .14f * ringIn) * opacity() * finish.glow / 100f
                         compositingStrategy = CompositingStrategy.ModulateAlpha
                     }
+                    // The face reflection settles after the lift. Keep it out of the
+                    // continuously changing perimeter display list. No offscreen texture.
+                    .then(if (!floating) Modifier else Modifier.drawWithCache {
+                        val lens = tileContour(Rect(Offset.Zero, size), iconStyle, density)
+                        val glint = Brush.linearGradient(
+                            0f to Color.White.copy(.48f), .16f to Color.White.copy(.12f),
+                            .42f to Color.Transparent, .85f to Color.Transparent, 1f to Color.White.copy(.09f),
+                            start = Offset(size.width * .35f, 0f), end = Offset(size.width * .50f, size.height),
+                        )
+                        onDrawWithContent {
+                            drawPath(lens, glint, alpha = lift * .65f)
+                            drawContent()
+                        }
+                    }.graphicsLayer())
                     .drawWithCache {
                         val drawing = focusCache?.get(focusStyle, iconStyle, size, density, accent, finish.weight)
                             ?: TileFocus(resources, focusStyle, iconStyle, Rect(Offset.Zero, size), density, accent, finish.weight)

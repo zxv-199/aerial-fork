@@ -114,12 +114,12 @@ class TileFacePlanTest {
                 assertEquals(shelf, gridRow)
                 TileFaces.prepare(shelf)
                 val first = shelf.associateWith { checkNotNull(TileFaces.ready(it)) }
-                val version = TileFaces.version
+                val version = TileFaces.revisionOf(apps.first().art)
                 repeat(10) {
                     TileFaces.prepare(gridRow)
                     TileFaces.prepare(shelf)
                 }
-                assertEquals(version, TileFaces.version)
+                assertEquals(version, TileFaces.revisionOf(apps.first().art))
                 for ((face, image) in first) assertSame(image, TileFaces.ready(face))
             }
         } finally {
@@ -140,9 +140,9 @@ class TileFacePlanTest {
             val plan = grid.facePlan(apps, 0..3, 0, 2f, IconStyle.Enamel, 1f, 1f, false, TileFaces.budget)
             TileFaces.prepare(plan)
             val first = plan.associateWith { checkNotNull(TileFaces.ready(it)) }
-            val version = TileFaces.version
+            val version = TileFaces.revisionOf(apps.first().art)
             TileFaces.prepare(plan)
-            assertEquals(version, TileFaces.version)
+            assertEquals(version, TileFaces.revisionOf(apps.first().art))
             for ((key, image) in first) {
                 assertSame(image, TileFaces.ready(key))
                 assertNull(TileFaces.ready(key.copy(style = IconStyle.Titanium)))
@@ -154,6 +154,46 @@ class TileFacePlanTest {
         } finally {
             TileFaces.trimMemory()
             TileFaces.resize(originalBudget)
+        }
+    }
+
+    @Test fun prefetchTracksDirectionWithoutExpandingTheCachePlan() {
+        val apps = apps(38)
+        val metrics = grid(6, apps.size)
+        for (direction in listOf(-1, 1)) {
+            val plan = metrics.facePlan(apps, 2..6, 5, 2f, IconStyle.Rounded, 1f, 1f, false,
+                6 * 1024 * 1024, column = 4, direction = direction)
+            val lead = metrics.leadingFaces(plan, apps, 5, direction, 4)
+            assertTrue(plan.containsAll(lead))
+            assertSame(apps[34].art, lead.first().art)
+            val next = (5 + direction) * 6
+            assertSame(apps[minOf(next + 4, apps.lastIndex)].art, lead.elementAt(1).art)
+            assertTrue(lead.drop(1).all { face -> apps.indexOfFirst { it.art === face.art } / 6 == 5 + direction })
+            assertTrue(metrics.leadingFaces(plan, apps, 5, 0, 4).isEmpty())
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun onlyThePreparedArtInvalidatesAndIdlePruningDoesNotRecycleLiveTextures() = runBlocking {
+        val apps = apps(2)
+        val a = TileFace(apps[0].art, 180, 96, IconStyle.Rounded, 2f)
+        val b = a.copy(art = apps[1].art)
+        TileFaces.trimMemory()
+        try {
+            val before = TileFaces.revisionOf(b.art)
+            TileFaces.revisionOf(a.art)
+            TileFaces.prepare(setOf(a))
+            assertEquals(before, TileFaces.revisionOf(b.art))
+            assertEquals(1, TileFaces.revisionOf(a.art))
+            TileFaces.prepare(setOf(a, b))
+            val held = checkNotNull(TileFaces.ready(a))
+            TileFaces.retain(setOf(b))
+            assertNull(TileFaces.ready(a))
+            assertFalse(held.asAndroidBitmap().isRecycled)
+            assertNotNull(TileFaces.ready(b))
+        } finally {
+            TileFaces.trimMemory()
         }
     }
 }

@@ -8,7 +8,6 @@ import android.view.KeyEvent as NativeKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.spring
@@ -18,7 +17,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.rememberSplineBasedDecay
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -30,7 +28,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
@@ -50,14 +47,11 @@ import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -75,12 +69,13 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.orchard.tv.CcPage
 import app.orchard.tv.ControlCenterFocus
 import app.orchard.tv.settings.SofaSettings
-import app.orchard.tv.settings.Edition
 import app.orchard.tv.settings.Editions
 import app.orchard.tv.settings.QuickGestureDetector
 import app.orchard.tv.settings.QuickAction
@@ -95,6 +90,8 @@ import app.orchard.tv.settings.Restricted
 import app.orchard.tv.guard.KidsWatch
 import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.ui.control.ControlCenter
+import app.orchard.tv.ui.control.PanelWarm
+import app.orchard.tv.ui.control.LocalPanelFrost
 import app.orchard.tv.ui.wallpaper.WallpaperSheet
 import app.orchard.tv.wallpaper.AerialFormats
 import app.orchard.tv.wallpaper.ScreensaverMode
@@ -117,7 +114,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
@@ -145,10 +141,8 @@ private val LargeClockHeight = 152.dp
 /** How much taller the glass plate grows to hold the top row's names, with the second row kept clear of it. */
 private val PlateNameRoom = 28.dp
 
-/** Control Center has been drawn once in this process (HomeScreen's warm-up). */
-private object ControlCenterWarmed { var done = false }
-
-private const val CC_WARM_AFTER_MS = 3_000L
+private const val CC_WARM_AFTER_MS = 650L
+private const val PAGE_RETAIN_MS = 6_000L
 
 private val GridMargin = 56.dp
 
@@ -211,7 +205,8 @@ internal class GridMetrics(
         (shelfTileW + shelfGap) * 1.16f,
         (rowWidth + sideSpace * 2 - ringWidth) / (shelfCount - 1).coerceAtLeast(1),
     )
-    val clearanceV = shelfPadV + shelfTileH / 2 - (shelfTileH / 2 + FocusFrameOutset) * ringScale
+    // Centre the union of the raised and resting bounds, keeping the lower label space.
+    val clearanceV = shelfPadV + (shelfTileH - FocusLift) / 2 - (shelfTileH / 2 + FocusFrameOutset) * ringScale
 
     /**
      * Extra room under the top row while it is the one in focus, for names on a plate grown to
@@ -298,7 +293,7 @@ internal class GridMetrics(
     /** The shrunk top row's slot: centred on the plate, its tiles level with the row's middle. */
     fun shelfSlot(index: Int) = DpOffset(
         (screenW - shelfTileW) / 2 + shelfPitch * ((index % columns) - (shelfCount - 1) / 2f),
-        topRowY + (tileH - shelfTileH) / 2,
+        topRowY + (tileH - shelfTileH + FocusLift) / 2,
     )
 
     /** The shelf is narrower than the grid. Match columns even while the two widths animate. */
@@ -338,6 +333,7 @@ private fun GridTileSlot(
     metrics: GridMetrics,
     index: Int,
     gridGapOffset: () -> Int,
+    gridAlpha: () -> Float,
     zoom: ShelfZoom,
     shelfFraction: () -> Float,
     saverFade: () -> Float,
@@ -364,11 +360,20 @@ private fun GridTileSlot(
             translationY = (lerp(startY, endY, k) - height / 2 + 18.dp * saverFade()).roundToPx().toFloat()
         })
     } else {
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val slot = metrics.slot(index, onTop = false)
         val target = with(LocalDensity.current) { IntOffset(slot.x.roundToPx(), slot.y.roundToPx()) }
         val at = animateIntOffsetAsState(target, spring(dampingRatio = 1f, stiffness = 190f), label = "slot")
-        content(metrics.tileW, metrics.tileH, metrics.gap, 1f, Modifier.offset {
-            at.value + IntOffset(0, gridGapOffset() + (saverFade() * 18.dp.toPx()).roundToInt())
+        // Keep a single render node for placement and fading. Neither the name gap nor
+        // the transition into the grid needs to place the whole app catalog every frame.
+        content(metrics.tileW, metrics.tileH, metrics.gap, 1f, Modifier.graphicsLayer {
+            val pos = at.value
+            translationX = if (rtl) -pos.x.toFloat() else pos.x.toFloat()
+            alpha = gridAlpha()
+            translationY = pos.y.toFloat() + if (alpha > 0f) {
+                gridGapOffset() + (saverFade() * 18.dp.toPx()).roundToInt()
+            } else 0
+            compositingStrategy = CompositingStrategy.ModulateAlpha
         })
     }
 }
@@ -382,7 +387,7 @@ private fun GridScrollEffects(
     scroll: Animatable<Float, *>,
     focusRow: () -> Int,
     focusIndex: () -> Int,
-    nearbyRows: () -> IntRange,
+    focusCache: TileFocusCache,
     iconPercent: Int,
     shelfScale: Float,
     dragged: Boolean,
@@ -395,7 +400,9 @@ private fun GridScrollEffects(
     val row = focusRow()
     val inGrid = row > 0
     val target = with(density) { metrics.scrollFor(row, rows).toPx() }
-    val style = LocalAssignedLook.current.icon
+    val look = LocalAssignedLook.current
+    val style = look.icon
+    val weight = app.orchard.tv.settings.SceneProfiles.finish.weight
     LaunchedEffect(target, dragged, reduced) {
         if (dragged) return@LaunchedEffect
         if (reduced) scroll.snapTo(target)
@@ -410,42 +417,44 @@ private fun GridScrollEffects(
     // A new row cancels pending work even when the grid is already at its bottom limit.
     val warm = gridEnabled && !dragged && vm.resumed && !vm.screenOff && !vm.screensaverVisible
     val warmShadow = rows > 1 && !AerialSettings.lite
-    LaunchedEffect(warm, apps, metrics, density, style, row, iconPercent, shelfScale, reduced, warmShadow) {
+    val lastRow = remember(metrics) { mutableStateOf(row) }
+    LaunchedEffect(warm, apps, metrics, density, look.focus, look.accent, weight, style, row,
+        iconPercent, shelfScale, reduced, warmShadow, focusCache) {
         if (!warm || apps.isEmpty()) return@LaunchedEffect
-        if (inGrid) delay(150) else withFrameNanos { }
-        snapshotFlow { scroll.isRunning }.first { !it }
-        val nearby = nearbyRows()
-        // Sample once per settled row. Horizontal navigation must not restart a warm-up.
+        val direction = row.compareTo(lastRow.value)
+        lastRow.value = row
         val column = focusIndex().coerceAtLeast(0) % columns
         val iconScale = iconPercent.toFloat() / AerialSettings.DEFAULT_SCALE_PERCENT
+        // Predict the destination even when the last few rows share the same scroll limit.
+        val nearby = metrics.nearbyRows(metrics.scrollFor(row, rows), rows)
+        withFrameNanos { }
         val wanted = withContext(Dispatchers.Default) {
             val plan = metrics.facePlan(
-                apps, nearby, row, density.density, style, iconScale, shelfScale, reduced, TileFaces.budget, column,
+                apps, nearby, row, density.density, style, iconScale, shelfScale, reduced, TileFaces.budget, column, direction,
             )
-            TileFaces.prepare(plan)
+            if (direction != 0 && !reduced) {
+                val lead = metrics.leadingFaces(plan, apps, row, direction, column)
+                TileFaces.prepare(lead)
+            }
             plan
         }
-        if (inGrid || rows < 2) return@LaunchedEffect
-        // Once the shelf settles, prime the first Down transition without extra bitmaps.
-        delay(320)
-        val width = with(density) { metrics.tileW.roundToPx() }
-        val height = with(density) { metrics.tileH.roundToPx() }
-        if (width < 1 || height < 1) return@LaunchedEffect
-        withContext(Dispatchers.Default) {
-            if (warmShadow) TileShadows.get(width, height, style, density.density).image.prepareToDraw()
-            // Both rows switch to grid faces on the first Down. Prime only their actual
-            // resting resolution; a shelf face for the same app is a different texture.
-            val large = needsLargeFace(iconScale)
-            for (i in 0 until minOf(columns * 2, apps.size)) {
-                ensureActive()
-                val art = apps[i].art
-                if (art.placeholder) continue
-                val rest = TileFace(art, width, height, style, density.density)
-                val face = if (large) rest.enlarged() else rest
-                if (face in wanted) TileFaces.ready(face)?.prepareToDraw()
-                if (i >= columns) art.fore?.prepareToDraw()
+        // New key presses cancel speculative work. Fill the rest only after the spring settles.
+        snapshotFlow { scroll.isRunning }.first { !it }
+        TileFaces.prepare(wanted)
+        if (!inGrid && warmShadow) {
+            val width = with(density) { metrics.tileW.roundToPx() }
+            val height = with(density) { metrics.tileH.roundToPx() }
+            if (width > 0 && height > 0) {
+                withContext(Dispatchers.Default) {
+                    TileShadows.get(width, height, style, density.density).image.prepareToDraw()
+                }
+                val size = androidx.compose.ui.geometry.Size(width.toFloat(), height.toFloat())
+                focusCache.prime(look.focus, style, size, density.density, look.accent, weight)
             }
         }
+        // A short reversal reuses both viewports. Long idle periods keep just the warm plan.
+        delay(6_000)
+        withContext(Dispatchers.Default) { TileFaces.retain(wanted) }
     }
 }
 
@@ -454,12 +463,6 @@ private const val FILM_SAVER_WAIT_MS = 10_000L
 
 /** How long the large clock's time takes back from the screensaver's corner (ShelfClock waits for it). */
 internal const val CLOCK_BACK_MS = 1000
-
-/** How long Control Center takes to come in before a picture of Home stands in for it. */
-private const val HOME_SHOT_AFTER_MS = 450L
-
-/** How often that picture is taken again while Control Center stays open, for the clock. */
-private const val HOME_SHOT_EVERY_MS = 30_000L
 
 @SuppressLint("NewApi")
 @Composable
@@ -912,7 +915,8 @@ fun HomeScreen(
         }
         val pastShelf by remember(collapsePx) { derivedStateOf { scroll.value > collapsePx / 2 } }
         val decay = rememberSplineBasedDecay<Float>()
-        GridScrollEffects(vm, apps, metrics, scroll, { focusedRow }, { focusedIndex }, { nearbyRows.value },
+        val focusCache = remember(appContext) { TileFocusCache(appContext.resources) }
+        GridScrollEffects(vm, apps, metrics, scroll, { focusedRow }, { focusedIndex }, focusCache,
             iconSize, shelfZoom.scale, dragged, gridEnabled)
 
         // A finger that left the picture somewhere else: once it stops, focus goes to the row it
@@ -963,6 +967,7 @@ fun HomeScreen(
             label = "wallpaper-only",
         )
         val wallpaperOpen = overlay is Overlay.Wallpaper
+        var ccWarm by remember { mutableStateOf(PanelWarm.None) }
         var sheetWarm by remember { mutableStateOf(false) }
         // Use the existing wallpaper frost. The fitting room must keep the real background visible.
         val backdropFrost by animateFloatAsState(
@@ -980,40 +985,19 @@ fun HomeScreen(
             when { livePreview || showcase -> 0f; wallpaperOpen -> 1f; ccOpen -> .52f; else -> 0f },
             tween(320, easing = Motion.EaseOut), label = "backdrop-veil",
         )
-        // With Control Center open, Home is still: once the panel is in, a picture of it stands in
-        // for it, one full-screen image a frame instead of every tile again under the panel
-        // (MiTV-MFTR0: GPU 18-21 ms a frame drawing Home under it, as against 9-15 ms frosted).
-        // Taken again now and then for the clock. Not before Android 7: on Android 6 the picture's
-        // ImageReader surface leaves a RenderNode that the finalizer thread later frees together
-        // with GPU layers, and hwui aborts with "Wrong thread!" (MiTV4-ANSM0, Android 6.0.1,
-        // issue #466: the reporter rebuilt the same steps in a small app and got the same 16 frames).
-        val homeLayer = rememberGraphicsLayer()
-        var homeShot by remember { mutableStateOf<ImageBitmap?>(null) }
-        LaunchedEffect(cacheHome, iconSize, shelfSize, vm.resumed, vm.screensaverVisible) {
-            // The snapshot is a Control Center optimisation only. Personalize must show live Home:
-            // keeping its old pixels after the hand-off made colours, plate shapes and materials
-            // look as if they applied only after closing the sheet. Clearing it here keeps the
-            // Control Center fast while every Personalize choice recomposes the real Home at once.
-            // Refresh the cached view after resizing an app icon from the panel.
-            homeShot = null
-            if (!cacheHome || !vm.resumed || vm.screensaverVisible || Build.VERSION.SDK_INT < Build.VERSION_CODES.N)
-                return@LaunchedEffect
-            delay(HOME_SHOT_AFTER_MS)
-            while (true) {
-                homeShot = runCatching { homeLayer.toImageBitmap() }.getOrNull()
-                delay(HOME_SHOT_EVERY_MS)
-            }
-        }
+        // Reuse the full-resolution Home render target from the first panel frame. HWUI
+        // updates it on damage (clock, wallpaper or layout), with no CPU readback or timer.
+        // Keep the direct draw path on older sets and release the target on dismissal.
+        val layerHome = cacheHome && vm.resumed && !vm.screenOff && !vm.screensaverVisible &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
 
         val dragState = rememberDraggableState { delta ->
             dragged = true
             scope.launch(start = CoroutineStart.UNDISPATCHED) { scroll.snapTo(scroll.value - delta) }
         }
         // Moving wallpaper plays on the shelf. Personal videos wait for stillness unless set to keep moving.
-        // Beside Home rather than in it: Home is not drawn (alpha 0) under a whole frost or once
-        // its picture stands in under Control Center, and a SurfaceView in a layer that is not
-        // drawn cuts no hole in the window, so the paused film showed as the window's black
-        // (Xiaomi MiTV-MFTR0, the aerial wallpaper under Control Center).
+        // Keep the SurfaceView outside the cached or hidden Home layer. It must
+        // continue to punch through the window for video behind translucent panels.
         // "Background: clear" (AerialSettings.sharpBackdrop) keeps the film running in the grid as
         // well: nothing frosts it there, so the wallpaper goes on moving behind the apps. The
         // scroll's own past-the-shelf point does not stop it either then: it is crossed on the way
@@ -1070,6 +1054,15 @@ fun HomeScreen(
             }
             sourceInput != null -> SourceWallpaper(sourceInput, show = vm.resumed && !vm.screensaverVisible, cover = filmCover)
         }
+        // The aerial film's own glass for the grid: the one playing or stopped, else the one
+        // the picture was taken from.
+        val pictureClip = remember(Wallpapers.backdrop) { Wallpapers.livePictureSpot()?.first }
+        val clip = if (Wallpapers.selectedId == Wallpapers.LIVE) liveFilm.film?.id ?: pictureClip else null
+        LaunchedEffect(clip) { Wallpapers.showClipGlass(clip) }
+        val clipGlass = Wallpapers.clipGlass?.takeIf { it.first == clip }?.second
+        val trial = rememberStudioWallpaper()
+        val panelFrost = trial?.frost ?: clipGlass ?: (if (Wallpapers.moves()) Wallpapers.filmFrost else null)
+            ?: Wallpapers.frosted.takeIf { Wallpapers.backdrop != null }
         Box(
             Modifier
                 .fillMaxSize()
@@ -1084,16 +1077,8 @@ fun HomeScreen(
                 // While moving an app, a tap on empty space ends the move, as OK does.
                 .pointerInput(Unit) { detectTapGestures { if (movingNow != null) vm.endMove() } }
                 .graphicsLayer {
-                    // Under the frost once it is whole, Home is not drawn at all: on MFTR0 the
-                    // picture, plate and tiles cost the GPU as much again as the panel over them.
-                    alpha = if (backdropFrost > 0.999f || (cacheHome && homeShot != null)) 0f else 1f
-                }
-                // Recorded while Control Center is open, for the picture that stands in for Home.
-                .drawWithContent {
-                    if (cacheHome && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                        homeLayer.record { this@drawWithContent.drawContent() }
-                        drawLayer(homeLayer)
-                    } else drawContent()
+                    alpha = if (backdropFrost > 0.999f) 0f else 1f
+                    compositingStrategy = if (layerHome) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                 },
         ) {
             // Keep the plate at full width for a short row (#284). Only the group of tiles
@@ -1113,12 +1098,6 @@ fun HomeScreen(
             }
             // Another wallpaper chosen: nothing shows through until the new one has a frame.
             LaunchedEffect(Wallpapers.selectedId) { filmCover.snapTo(0f) }
-            // The aerial film's own glass for the grid: the one playing or stopped, else the one
-            // the picture was taken from.
-            val pictureClip = remember(Wallpapers.backdrop) { Wallpapers.livePictureSpot()?.first }
-            val clip = if (Wallpapers.selectedId == Wallpapers.LIVE) liveFilm.film?.id ?: pictureClip else null
-            LaunchedEffect(clip) { Wallpapers.showClipGlass(clip) }
-            val clipGlass = Wallpapers.clipGlass?.takeIf { it.first == clip }?.second
             // Before Android 7 there is no picture of Home under Control Center (issue #466), so the
             // GPU draws every tile again under the panel each frame. Lite there once let the clock and
             // tiles fade out under the veil; Home looked gone behind the panel (issue #823), so they stay.
@@ -1134,7 +1113,7 @@ fun HomeScreen(
             }
             val travel = rememberShelfTravel(activeIndex, columns, reduced || moving != null)
             val animateFocus = vm.resumed && !vm.immersive && !vm.screenOff && !vm.screensaverVisible
-            val rimFocus = remember(activeIndex, metrics, animateFocus, reduced, moving != null) {
+            val rimTarget = remember(activeIndex, metrics, animateFocus, reduced, moving != null) {
                 derivedStateOf {
                     val i = activeIndex.value
                     if (!animateFocus || reduced || moving != null || i !in 0 until columns || scroll.value > 1f) -1f
@@ -1142,7 +1121,10 @@ fun HomeScreen(
                         (metrics.shelfPlate.right - metrics.shelfPlate.left)
                 }
             }
-            val trial = rememberStudioWallpaper()
+            val rimFocus = remember(rimTarget, travel, metrics) {
+                val pitch = metrics.shelfPitch / (metrics.shelfPlate.right - metrics.shelfPlate.left)
+                RimFocus(rimTarget) { travel() * pitch }
+            }
             HomeBackground(
                 // The chosen wallpaper; in "Follow App" mode, light from the focused app.
                 backdrop = trial?.home ?: Wallpapers.backdrop ?: (apps.getOrNull(focusedIndex) ?: apps.firstOrNull())?.art?.backdrop,
@@ -1200,6 +1182,7 @@ fun HomeScreen(
                         now = now,
                         weatherActive = weatherActive,
                         alignEnd = clockRight,
+                        darkInk = brightCorner(panelFrost, clockRight, large = true),
                         showTime = AerialSettings.clockOn,
                         modifier = Modifier
                             .diagLayer("clock")
@@ -1223,18 +1206,20 @@ fun HomeScreen(
                     if (metrics.firstGap == 0.dp || inGrid) 0f else with(density) { metrics.firstGap.toPx() },
                     spring(dampingRatio = 1f, stiffness = 190f), label = "grid-name-gap",
                 )
-                val focusCache = remember(appContext) { TileFocusCache(appContext.resources) }
-                val hiddenFrom = if (peek) Int.MAX_VALUE else columns
                 apps.forEachIndexed { index, app ->
                     key(app.key) {
                         val saverFade = { ((toSaver.value - 0.05f * (index % columns)) / 0.6f).coerceIn(0f, 1f) }
-                        GridTileSlot(metrics, index, { gridGap.value.roundToInt() }, shelfZoom, { shelfK }, saverFade) { tileW, tileH, tileGap, tileScale, placement ->
+                        val row = index / columns
+                        val nearby = remember(nearbyRows, row) { derivedStateOf { row in nearbyRows.value } }
+                        GridTileSlot(metrics, index, { gridGap.value.roundToInt() }, {
+                            when {
+                                !nearby.value && moving == null -> 0f
+                                peek -> 1f
+                                else -> gridOpacity
+                            }
+                        }, shelfZoom, { shelfK }, saverFade) { tileW, tileH, tileGap, tileScale, placement ->
                             val activeTile by remember(index, activeIndex) {
                                 derivedStateOf { activeIndex.value == index }
-                            }
-                            val row = index / columns
-                            val drawTile by remember(nearbyRows, row) {
-                                derivedStateOf { row in nearbyRows.value }
                             }
                             AppTile(
                                 app = app,
@@ -1250,7 +1235,7 @@ fun HomeScreen(
                                 focusRequester = requester(app.key),
                                 enabled = gridEnabled,
                                 moving = moving == app.key,
-                                drawTile = drawTile || moving != null,
+                                drawTile = nearby.value || moving != null,
                                 opacity = { 1f - saverFade() },
                                 onFocused = {
                                     if (focusedKey != app.key) menuGesture.cancel()
@@ -1300,14 +1285,7 @@ fun HomeScreen(
                                         down = metrics.nextRowIndex(index, apps.size)
                                             ?.let { requester(apps[it].key) } ?: FocusRequester.Cancel
                                     }
-                                    .then(placement)
-                                    .then(
-                                        if (index >= hiddenFrom) Modifier.graphicsLayer {
-                                            alpha = gridOpacity
-                                            // No offscreen buffer: it would clip the focus frame to the tile.
-                                            compositingStrategy = CompositingStrategy.ModulateAlpha
-                                        } else Modifier,
-                                    ),
+                                    .then(placement),
                                 rowEnd = index % columns == columns - 1 || index == apps.lastIndex,
                                 rightWrap = requester(apps[(index / columns) * columns].key),
                                 leftWrap = if (index % columns == 0) {
@@ -1324,13 +1302,13 @@ fun HomeScreen(
             }
         }
 
-        if (cacheHome) homeShot?.let { shot -> Canvas(Modifier.fillMaxSize()) { drawImage(shot) } }
         // Over a moving film, the veil alone: a picture of the film under it froze the wallpaper
         // for the whole opening beat, which read as the wallpaper stopping (owner, 2026-12-07).
         PanelBackdrop(
             Wallpapers.frosted.takeIf { Wallpapers.backdrop != null && (!Wallpapers.moves() || folderOpen) },
             { backdropFrost },
             { backdropVeil },
+            warm = ccWarm == PanelWarm.Fade && !design.custom && overlay == Overlay.None,
         )
 
         // Transparent home chrome: no full-width plate. Clock placement and visibility retain
@@ -1351,6 +1329,7 @@ fun HomeScreen(
                 if (smallClock && !AerialSettings.clockRight) {
                     CornerClock(
                         now = now,
+                        darkInk = brightCorner(panelFrost, AerialSettings.clockRight),
                         weatherActive = weatherActive,
                         showTime = true,
                         modifier = Modifier.diagLayer("clock").align(Alignment.CenterStart),
@@ -1363,6 +1342,7 @@ fun HomeScreen(
                 if (smallClock && AerialSettings.clockRight) {
                     CornerClock(
                         now = now,
+                        darkInk = brightCorner(panelFrost, AerialSettings.clockRight),
                         weatherActive = weatherActive,
                         showTime = true,
                         modifier = Modifier.diagLayer("clock").padding(end = 14.dp),
@@ -1372,6 +1352,7 @@ fun HomeScreen(
                 }
                 StatusPill(
                     now = now,
+                    frost = panelFrost,
                     weatherActive = weatherActive,
                     active = (gridEnabled || ccPage == CcPage.Looks) && vm.resumed &&
                         !vm.screenOff && !vm.screensaverVisible && !vm.immersive,
@@ -1403,29 +1384,55 @@ fun HomeScreen(
             }
         }
 
-        // Once per process, while Home is idle: Control Center, then Personalize, drawn for a few
-        // frames, nearly transparent, so that their first opening is not their first draw (see
-        // ControlCenter, WallpaperSheet).
-        var ccWarm by remember { mutableStateOf(false) }
-        LaunchedEffect(vm.loaded) {
-            if (!vm.loaded || ControlCenterWarmed.done) return@LaunchedEffect
-            while (true) {
-                delay(CC_WARM_AFTER_MS)
-                val idle = SystemClock.uptimeMillis() - vm.lastInputAt > CC_WARM_AFTER_MS
-                if (idle && vm.overlay == Overlay.None && !vm.screensaverVisible && vm.resumed) break
+        // Prime this composition and edition, not a process-wide flag that survives an
+        // Activity recreation. Moving up to the control pill is also an intent to open.
+        var ccReady by remember(design) { mutableStateOf(false) }
+        var sheetReady by remember(design) { mutableStateOf(false) }
+        val mayWarm = vm.loaded && normalHome && !dragged
+        LaunchedEffect(design, mayWarm, ccOpen, wallpaperOpen, pillFocused) {
+            if (ccOpen) ccReady = true
+            if (wallpaperOpen) sheetReady = true
+            if (!mayWarm || (ccReady && sheetReady)) return@LaunchedEffect
+            try {
+                if (!ccReady) {
+                    if (!pillFocused) {
+                        delay(CC_WARM_AFTER_MS)
+                        while (SystemClock.uptimeMillis() - vm.lastInputAt < CC_WARM_AFTER_MS) delay(200)
+                    }
+                    ccWarm = PanelWarm.Fade
+                    repeat(3) { withFrameNanos { } }
+                    if (!reduced) {
+                        ccWarm = PanelWarm.Scale
+                        repeat(3) { withFrameNanos { } }
+                    }
+                    ccReady = true
+                    ccWarm = PanelWarm.None
+                }
+                if (!sheetReady && !pillFocused) {
+                    delay(1_200)
+                    while (SystemClock.uptimeMillis() - vm.lastInputAt < CC_WARM_AFTER_MS) delay(200)
+                    sheetWarm = true
+                    repeat(3) { withFrameNanos { } }
+                    sheetReady = true
+                }
+            } finally {
+                ccWarm = PanelWarm.None
+                sheetWarm = false
             }
-            ControlCenterWarmed.done = true
-            ccWarm = true
-            repeat(3) { withFrameNanos { } }
-            ccWarm = false
-            // A frame apart, so that the two first draws do not land in the same frame.
-            withFrameNanos { }
-            if (vm.overlay != Overlay.None) return@LaunchedEffect
-            sheetWarm = true
-            repeat(3) { withFrameNanos { } }
-            sheetWarm = false
         }
-        CompositionLocalProvider(LocalDensity provides panelDensity) {
+        // Preserve scroll state on a quick return. Once the user stays on Home, release
+        // secondary subcompositions and cold picker images, keeping the first page ready.
+        var visitedPages by remember { mutableStateOf(false) }
+        LaunchedEffect(wallpaperOpen, overlay == Overlay.None) {
+            if (wallpaperOpen) visitedPages = true
+            if (overlay == Overlay.None && visitedPages) {
+                delay(PAGE_RETAIN_MS)
+                app.orchard.tv.ui.wallpaper.PersonalizationCache.clear()
+                Wallpapers.coolThumbnails()
+                visitedPages = false
+            }
+        }
+        CompositionLocalProvider(LocalDensity provides panelDensity, LocalPanelFrost provides panelFrost) {
             if (showcase && (ccPage != CcPage.Looks || previewTop > 0.dp)) {
                 EditionClock(design, now, weatherActive)
             }
@@ -1576,7 +1583,7 @@ fun HomeScreen(
             onDismiss = { vm.overlay = Overlay.Wallpaper(WallpaperFocus.HiddenApps) },
         )
 
-        CompositionLocalProvider(LocalDensity provides panelDensity) {
+        CompositionLocalProvider(LocalDensity provides panelDensity, LocalPanelFrost provides panelFrost) {
             WallpaperSheet(
                 iconMax = metrics.iconMax,
                 shelfMax = metrics.shelfMax,

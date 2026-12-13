@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -84,6 +85,10 @@ internal fun ShelfAccent(
             Spacer(
                 Modifier.size(pitch * 1.55f, span)
                     .graphicsLayer {
+                        // The gradients move as one, at native resolution. Keep their
+                        // render target below 1 MiB, including on large UHD shelves.
+                        compositingStrategy = if (size.width * size.height <= 256 * 1024)
+                            CompositingStrategy.Offscreen else CompositingStrategy.Auto
                         translationX = (center - left).toPx() + pitch.toPx() * (travel() + .35f) - size.width / 2
                         alpha = opacity()
                     }

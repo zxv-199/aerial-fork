@@ -25,19 +25,17 @@ import app.orchard.tv.ui.theme.Type
 /** A translucent, rim-lit surround shared by the B dashboard, gallery and settings. */
 @Composable
 internal fun Modifier.oceanSurface(solid: Boolean): Modifier {
-    val shape = RoundedCornerShape(26.dp)
     val light = Palette.lightPanels
     val depth = if (light) Color(0xffedf5ff) else Color(0xff071426)
     val base = lerp(depth, Palette.Panel, .26f)
     val accent = Palette.Accent
-    val opacity = if (solid) .97f else .71f + Editions.opacity * .0028f
+    val opacity = if (solid) .97f else .55f + Editions.opacity * .0039f
     val glass = Brush.linearGradient(listOf(
-        lerp(base, accent, if (light) .10f else .16f).copy(opacity),
-        base.copy(opacity),
-        lerp(base, if (light) Color.White else Color(0xff473976), .27f).copy(opacity),
+        lerp(base, accent, if (light) .10f else .16f),
+        base,
+        lerp(base, if (light) Color.White else Color(0xff473976), .27f),
     ))
-    val edge = Brush.linearGradient(listOf(Color.White.copy(.76f), accent.copy(.18f), accent.copy(.54f)))
-    return clip(shape).background(glass).border(1.dp, edge, shape)
+    return panelGlass(26.dp, glass, opacity)
 }
 
 @Composable

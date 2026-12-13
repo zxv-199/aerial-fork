@@ -523,6 +523,15 @@ object Wallpapers {
     /** Drops the thumbnails (about 330 KB each); the picker makes them again when it opens. */
     fun trimMemory() = synchronized(thumbs) { thumbs.clear() }
 
+    /** Keep the last few picker cards hot without holding a whole gallery on Home. */
+    internal fun coolThumbnails() = synchronized(thumbs) {
+        val oldest = thumbs.keys.iterator()
+        while (thumbs.size > 4 && oldest.hasNext()) {
+            oldest.next()
+            oldest.remove()
+        }
+    }
+
     /** A 16:9 thumbnail for pickers and the phone page. Call off the main thread. */
     fun thumbnail(id: String): Bitmap? {
         synchronized(thumbs) { thumbs[id] }?.let { return it }

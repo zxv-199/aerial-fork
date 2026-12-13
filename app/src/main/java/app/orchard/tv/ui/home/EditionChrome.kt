@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
+import app.orchard.tv.ui.control.LocalPanelFrost
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,13 +32,20 @@ internal fun EditionClock(design: Edition, now: LocalDateTime, weatherActive: ()
     if (!AerialSettings.clockOn) return
     val left = design == Edition.Coast || design == Edition.Ocean
     val coast = design == Edition.Coast
-    val ink = if (design.light) Color(0xff1a1c21) else Color.White
+    val image = LocalPanelFrost.current
+    val area = when {
+        coast -> Rect(.07f, .04f, .31f, .23f)
+        left -> Rect(.035f, .03f, .2f, .09f)
+        else -> Rect(.83f, .03f, .96f, .09f)
+    }
+    val dark = darkInkFor(image, area, design.light)
+    val ink = if (dark) Color(0xff101a2a) else Color.White
     val shown = LookStudioState.preview?.wallpaperId ?: Wallpapers.selectedId
     val customPhoto = shown != design.covers.firstOrNull()?.id
     Box(Modifier.fillMaxSize().padding(horizontal = if (coast) 65.dp else 30.dp, vertical = if (coast) 20.dp else 16.dp),
         contentAlignment = if (left) Alignment.TopStart else Alignment.TopEnd) {
         Column(Modifier.then(if (customPhoto) Modifier.background(
-            (if (design.light) Color.White else Color.Black).copy(.65f), RoundedCornerShape(16.dp)
+            (if (dark) Color.White else Color.Black).copy(if (image == null || Wallpapers.moves()) .62f else .36f), RoundedCornerShape(16.dp)
         ).padding(horizontal = 12.dp, vertical = 4.dp) else Modifier)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BasicText(timeText(now).padStart(5, '0'), style = Type.Title.copy(fontSize = if (coast) 59.sp else 19.sp,

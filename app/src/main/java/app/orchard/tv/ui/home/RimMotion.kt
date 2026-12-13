@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -77,13 +78,17 @@ internal class RimTrack(
     }
 }
 
+/** Destination changes once per key. Only the drawing pass reads the shared shelf spring. */
+internal class RimFocus(val target: State<Float>, val offset: () -> Float)
+
 /** A finite response to focus settling. Fast navigation cancels pending passes. */
 @Composable
-internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, shelf: Rect, focus: State<Float>) {
+internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, shelf: Rect, focus: RimFocus) {
     if (AerialSettings.lite || !LocalWindowInfo.current.isWindowFocused) return
-    val origin = focus.value
+    val origin = focus.target.value
     if (origin < 0f || bounds.isEmpty) return
     val finish = SceneProfiles.finish
+    if (finish.glow == 0) return
     val phase = remember(track, origin) { Animatable(0f) }
     LaunchedEffect(phase, finish.speed) {
         delay(105)
@@ -93,16 +98,44 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
     val start = (shelf.left - bounds.left + origin * shelf.width) / bounds.width
     val density = LocalDensity.current
     val light = remember(family) { RimLight(family) }
-    val position = with(density) {
-        Modifier.offset(bounds.left.toDp(), bounds.top.toDp()).size(bounds.width.toDp(), bounds.height.toDp())
-    }
-    Spacer(position.graphicsLayer().drawWithCache {
-        val opening = track.opening
-        val unit = size.width / 1000f
+    val position = with(density) { Modifier.offset(bounds.left.toDp(), bounds.top.toDp()) }
+    val width = bounds.width.roundToInt().toFloat()
+    val opening = track.opening
+    val unit = width / 1000f
+    val intensity = finish.glow / 100f
+    fun travelOffset() = focus.offset() * shelf.width / bounds.width
+    fun positionOnRail(shift: Float) = (start + shift).coerceIn(opening.left, opening.right)
+
+    // Only the short reflection moves with the spring. Limit its damage to the
+    // widest ray and leave the full-width travelling lights in their own node.
+    val strip = with(density) { position.size((2 * RAY_RADIUS * unit + 2f).toDp(), bounds.height.toDp()) }
+    Spacer(strip.graphicsLayer {
+        translationX = positionOnRail(travelOffset()) * width - size.width / 2
+    }.drawWithCache {
+        onDrawBehind {
+            val delta = travelOffset()
+            val follow = positionOnRail(delta)
+            val energy = (.34f + abs(delta) * 4f).coerceAtMost(.88f) * intensity
+            // A short, continuous reflection follows the app on the two actual gem traces.
+            // Clip to the rails even when the user mixes different focus shapes and frames.
+            repeat(2) { rail ->
+                val bottom = rail == 1
+                val limit = size.height * (if (bottom) opening.bottom else opening.top)
+                val at = Offset(size.width / 2, track.y(follow, bottom) * size.height)
+                val left = at.x - follow * width
+                clipRect(left = left, right = left + width,
+                    top = if (bottom) limit else 0f, bottom = if (bottom) size.height else limit) {
+                    light.ray(this, at, unit, energy.coerceAtMost(1f), bottom)
+                }
+            }
+        }
+    })
+
+    val rails = with(density) { position.size(bounds.width.toDp(), bounds.height.toDp()) }
+    Spacer(rails.graphicsLayer().drawWithCache {
         onDrawBehind {
             val t = phase.value
             if (t <= 0f || t >= 1f) return@onDrawBehind
-            val intensity = finish.glow / 100f
             repeat(2) { side ->
                 val end = if (side == 0) opening.left else opening.right
                 val duration = .25f + .37f * abs(start - end)
@@ -134,6 +167,8 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
     })
 }
 
+private const val RAY_RADIUS = 78f
+
 private class RimLight(private val family: Harmony) {
     private val tint = FocusInk.color(family.accent)
     private val shine = Brush.radialGradient(
@@ -145,11 +180,15 @@ private class RimLight(private val family: Harmony) {
         withTransform({
             translate(at.x, at.y)
             scale(rx, ry, Offset.Zero)
-        }) { drawCircle(shine, 1f, Offset.Zero, power) }
+        }) {
+            // The clamped radial gradient ends at zero alpha. A quad gives it the
+            // same circular footprint without a separate antialiased ellipse mask.
+            drawRect(shine, Offset(-1f, -1f), Size(2f, 2f), power)
+        }
     }
 
     fun ray(scope: DrawScope, at: Offset, u: Float, power: Float, lower: Boolean) = with(scope) {
-        val length = if (lower) 46f else 78f
+        val length = if (lower) 46f else RAY_RADIUS
         flare(at, length * u, 11f * u, power * .55f)
         flare(at, length * u, 2.6f * u, power)
         flare(at, 2.2f * u, 7f * u, power * .8f)

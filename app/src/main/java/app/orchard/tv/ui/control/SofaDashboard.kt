@@ -26,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
@@ -96,25 +95,16 @@ internal fun panelGradient(tone: PanelTone, light: Boolean, alpha: Float): Brush
 /** Shared glass and hairline for both settings surfaces. */
 @Composable
 internal fun Modifier.controlSurface(): Modifier {
-    val tint = Palette.Accent
     val light = Palette.lightPanels
     val opacity = when (AerialSettings.panelStyle) {
-        AerialSettings.PANEL_CLEAR -> .76f
-        AerialSettings.PANEL_SOLID -> .96f
+        AerialSettings.PANEL_CLEAR -> .5f
+        AerialSettings.PANEL_SOLID -> .94f
         AerialSettings.PANEL_OPAQUE -> 1f
-        else -> .90f
+        else -> .7f
     }
     val tone = PanelTone.fromId(AerialSettings.accentTheme)
-    val fill = remember(tone, light, opacity) { panelGradient(tone, light, opacity) }
-    val glass = remember(tint, light) {
-        val shine = if (light) Color.White else lerp(tint, Color.White, .65f)
-        Brush.linearGradient(
-            0f to shine.copy(.98f), .24f to tint.copy(.32f), .55f to shine.copy(.15f),
-            .89f to tint.copy(.5f), 1f to shine.copy(.86f),
-        )
-    }
-    val shape = RoundedCornerShape(22.dp)
-    return clip(shape).background(fill).border(1.dp, glass, shape)
+    val fill = remember(tone, light) { panelGradient(tone, light, 1f) }
+    return panelGlass(22.dp, fill, opacity)
 }
 
 internal class DockScale(
@@ -201,7 +191,9 @@ internal fun SofaDashboard(
     LaunchedEffect(active, initial, design) {
         if (active) {
             if (switching[0]) switch.requestFocus() else first.requestFocus()
-            vm.refreshSources()
+            // The inputs page always refreshes cable status itself. Here we only need
+            // discovery if the catalog has no inputs yet.
+            if (vm.sources.isEmpty()) vm.refreshSources()
         }
     }
     val silk = design == Edition.Silk

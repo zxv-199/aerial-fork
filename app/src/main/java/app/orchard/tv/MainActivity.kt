@@ -480,6 +480,8 @@ class MainActivity : ComponentActivity() {
         Wallpapers.trimMemory()
         if (urgent) TileFaces.trimMemory() else TileFaces.coolDown()
         TileShadows.clear()
+        app.orchard.tv.ui.components.trimSurfaceCache(urgent)
+        app.orchard.tv.ui.wallpaper.PersonalizationCache.clear()
         app.orchard.tv.ui.control.releaseLookPreviews()
         app.orchard.tv.ui.theme.releaseGlyphs()
     }

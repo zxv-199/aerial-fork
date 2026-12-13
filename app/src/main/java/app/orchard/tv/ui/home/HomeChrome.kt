@@ -78,6 +78,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -267,7 +268,7 @@ internal fun HomeBackground(
     /** The grid's own glass, where it is not the picture's ([frosted]): the aerial film's (Wallpapers.clipGlass). */
     gridGlass: ImageBitmap? = null,
     plateClearance: PlateClearance,
-    rimFocus: State<Float>,
+    rimFocus: RimFocus,
     foreground: () -> Float,
 ) {
     val shade = remember { Images.homeShade.asImageBitmap() }
@@ -290,14 +291,17 @@ internal fun HomeBackground(
             Box(Modifier.fillMaxSize().diagLayer("plate").graphicsLayer { alpha = foreground() }) {
                 val look = LocalAssignedLook.current
                 val material = look.material
+                // Use the cached frost for incident light even over video. A still frame
+                // must never cover the moving scene as an opaque or frosted fill.
+                val moving = (wallpaper == Wallpapers.selectedId && Wallpapers.moves()) || shadeMoving
                 val sample = when {
-                    (wallpaper == Wallpapers.selectedId && Wallpapers.moves()) || shadeMoving -> null
+                    moving -> gridGlass ?: filmGlass ?: frosted
                     material.frost > 0f -> frosted
                     else -> frosted ?: backdrop
                 }
                 ArtworkPlate(
                     look.outline, material,
-                    plate, referencePlate ?: plate, expandedPlate ?: plate, plateClearance, sample,
+                    plate, referencePlate ?: plate, expandedPlate ?: plate, plateClearance, sample, moving,
                     plateProgress, scroll, collapse, toSaver, rimFocus,
                 )
             }
@@ -443,31 +447,55 @@ private fun plateTinted(src: ImageBitmap): ImageBitmap {
  * owners took for everything gone blurry).
  */
 @Composable
-fun PanelBackdrop(frosted: ImageBitmap?, frost: () -> Float, veil: () -> Float) {
+fun PanelBackdrop(frosted: ImageBitmap?, frost: () -> Float, veil: () -> Float, warm: Boolean = false) {
     val (shown, under, swap) = rememberFrostSwap(frosted)
-    val dark = remember(shown) { shown?.let { darkened(it, GRID_SHADE) } }
-    val darkUnder = remember(under) { under?.let { darkened(it, GRID_SHADE) } }
+    // Fold the veil into the frost. The filter is keyed by an 8-bit alpha, matching
+    // Android's black overlay. No extra bitmap per wallpaper or per cross-fade.
+    val shades = remember { arrayOfNulls<ColorFilter>(256) }
     Canvas(Modifier.fillMaxSize()) {
-        val f = frost()
-        if (f >= 0.01f) {
-            val full = IntSize(size.width.roundToInt(), size.height.roundToInt())
-            val t = swap()
-            if (dark == null) drawRect(Color.Black, alpha = 0.55f * f)
-            else if (darkUnder != null && t < 1f) {
-                drawImage(darkUnder, dstSize = full, filterQuality = FilterQuality.Low, alpha = f)
-                drawImage(dark, dstSize = full, filterQuality = FilterQuality.Low, alpha = f * t)
-            } else drawImage(dark, dstSize = full, filterQuality = FilterQuality.Low, alpha = f)
+        val f = frost().takeIf { it >= .01f } ?: 0f
+        val v = (veil().takeIf { it >= .01f } ?: 0f) * .45f
+        if (f == 0f && v == 0f) {
+            // Compile the scaled bitmap lighting path before the first panel frame.
+            if (warm && shown != null) drawImage(
+                shown, dstSize = IntSize(2, 2), alpha = .01f,
+                filterQuality = FilterQuality.Low, colorFilter = frostFilter(140),
+            )
+            return@Canvas
         }
-        val v = veil()
-        if (v >= 0.01f) drawRect(Color.Black, alpha = 0.45f * v)
+        if (shown == null || f == 0f) {
+            drawRect(Color.Black, alpha = overlayAlpha(GRID_SHADE * f, v))
+            return@Canvas
+        }
+        val full = IntSize(size.width.roundToInt(), size.height.roundToInt())
+        fun drawFrost(image: ImageBitmap, amount: Float, dim: Float) {
+            val alpha = overlayAlpha(amount, dim)
+            if (alpha <= 0f) return
+            val shade = (255 * frostShade(amount, dim)).roundToInt().coerceIn(0, 255)
+            val filter = shades[shade] ?: frostFilter(shade).also { shades[shade] = it }
+            drawImage(image, dstSize = full, filterQuality = FilterQuality.Low, alpha = alpha, colorFilter = filter)
+        }
+        val t = swap()
+        if (under != null && t < 1f) {
+            drawFrost(under, f, 0f)
+            drawFrost(shown, f * t, v)
+        } else drawFrost(shown, f, v)
     }
 }
 
-/** A small picture darkened ahead of time, so the grid's background costs no tint per frame. */
-private fun darkened(src: ImageBitmap, alpha: Float): ImageBitmap {
-    val out = src.asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, true)
-    android.graphics.Canvas(out).drawColor(android.graphics.Color.argb((alpha * 255).roundToInt(), 0, 0, 0))
-    return out.asImageBitmap()
+// Android can apply the paint alpha before its color filter. A SrcOver black
+// filter would then increase opacity and hide Home. Multiply RGB only.
+internal fun frostFilter(shade: Int): ColorFilter {
+    val channel = 255 - shade
+    return ColorFilter.lighting(Color(channel, channel, channel), Color.Black)
+}
+
+internal fun overlayAlpha(frost: Float, veil: Float) = frost * (1f - veil) + veil
+
+/** Match a darkened wallpaper followed by a separate black veil, in one texture pass. */
+internal fun frostShade(frost: Float, veil: Float): Float {
+    val alpha = overlayAlpha(frost, veil)
+    return if (alpha == 0f) 0f else overlayAlpha(GRID_SHADE * frost, veil) / alpha
 }
 
 /** The glass clock's card in pixels: fixed for a density, so the draw lambda allocates nothing. */
@@ -492,6 +520,7 @@ fun ShelfClock(
     now: LocalDateTime,
     modifier: Modifier = Modifier,
     alignEnd: Boolean = false,
+    darkInk: Boolean = false,
     weatherActive: () -> Boolean = { false },
     /** How far the time has moved to the screensaver's place ([toSaverClock]); the date and weather go. */
     toSaver: () -> Float = { 0f },
@@ -503,22 +532,22 @@ fun ShelfClock(
     showTime: Boolean = true,
 ) {
     val drift = heldDrift(saving, now)
-    // White whatever the panel skin: the wallpaper under it is the owner's, and on a dark picture
-    // the skin's ink read as black type on black (the owner, 2026-12-03). The shadow, deepened a
-    // little, is what keeps it legible on a bright photo. Its style may tint the digits, sit them
-    // on a dark card, or drop the weight and the shadow altogether.
     val style = AerialSettings.clockStyle
     val neon = style == AerialSettings.CLOCK_STYLE_NEON
     val accent = Palette.Accent
     // Neon keeps the digits white-hot and puts the colour in the halo: a sign, not a filter.
-    val ink = Color.White.copy(alpha = 0.98f)
+    val dark = darkInk && !saving && !away && !neon && style != AerialSettings.CLOCK_STYLE_GLASS
+    val ink = if (dark) Color(0xff0a172b) else Color.White.copy(alpha = .98f)
+    val halo = remember(dark) {
+        Shadow(if (dark) Color.White.copy(.58f) else Color.Black.copy(.55f), Offset(0f, 2f), blurRadius = 20f)
+    }
     // Held per style: the clock recomposes every second, and a new Shadow or TextStyle each time is
     // churn the renderer pays for on the biggest text on screen.
-    val shadow = remember(style, accent) {
+    val shadow = remember(style, accent, halo) {
         when (style) {
             AerialSettings.CLOCK_STYLE_MINIMAL -> null
             AerialSettings.CLOCK_STYLE_NEON -> Shadow(accent.copy(alpha = 0.95f), Offset.Zero, blurRadius = 20f)
-            else -> Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 2f), blurRadius = 20f)
+            else -> halo
         }
     }
     val timeStyle = remember(style, ink, shadow) {
@@ -528,14 +557,8 @@ fun ShelfClock(
             Type.Clock.copy(color = ink, shadow = shadow)
         }
     }
-    // The date and the weather keep to white even when the digits are tinted: three glowing lines
-    // read as a sign, not a clock.
-    val subInk = if (neon) Color.White.copy(alpha = 0.92f) else ink
-    val subShadow = if (style == AerialSettings.CLOCK_STYLE_MINIMAL) null else remember {
-        Shadow(Color.Black.copy(alpha = 0.45f), Offset(0f, 2f), blurRadius = 20f)
-    }
-    // The Chinese calendar's date and the weather's details in white too, only lighter in weight:
-    // dimmed, they faded into an unshaded film (the owner, Xiaomi MiTV-MFTR0).
+    val subInk = if (neon) Color.White.copy(alpha = .92f) else ink
+    val subShadow = if (style == AerialSettings.CLOCK_STYLE_MINIMAL) null else halo
     val second = SpanStyle(fontWeight = FontWeight.W500)
     // Gone in the first 400 ms, while the time has barely set off (its 2 s ease-in-out). Fading
     // along its progress (1.52), they were still there as the time rose through the date, and over
@@ -570,7 +593,7 @@ fun ShelfClock(
                     val at = Offset(-card.padX, -card.padY)
                     val box = Size(size.width + card.growW, size.height + card.growH)
                     val corner = CornerRadius(card.corner)
-                    drawRoundRect(Color.Black.copy(alpha = 0.32f), at, box, corner)
+                    drawRoundRect(Color.Black.copy(alpha = if (darkInk) .6f else .32f), at, box, corner)
                     drawRoundRect(Color.White.copy(alpha = 0.12f), at, box, corner, style = card.stroke)
                 }
             } else {
@@ -754,6 +777,7 @@ internal fun conditionName(kind: WeatherKind): Int = when (kind) {
 @Composable
 fun CornerClock(
     now: LocalDateTime,
+    darkInk: Boolean,
     weatherActive: () -> Boolean,
     modifier: Modifier = Modifier,
     toSaver: () -> Float = { 0f },
@@ -762,7 +786,11 @@ fun CornerClock(
     showTime: Boolean = true,
 ) {
     val drift = heldDrift(saving, now)
-    val dim = Color.White.copy(alpha = 0.96f)
+    val dark = darkInk && !saving
+    val dim = if (dark) Color(0xff0a172b) else Color.White.copy(alpha = .96f)
+    val shadow = remember(dark) {
+        Shadow((if (dark) Color.White else Color.Black).copy(.7f), Offset(0f, 1f), blurRadius = 6f)
+    }
     Row(
         modifier.height(38.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -770,16 +798,15 @@ fun CornerClock(
     ) {
         if (showTime) {
             BasicText(
-                timeText(now), style = Type.SmallClock.copy(fontSize = Type.Title.fontSize, color = dim),
+                timeText(now), style = Type.SmallClock.copy(fontSize = Type.Title.fontSize, color = dim, shadow = shadow),
                 modifier = Modifier.toSaverClock(toSaver, Type.Title.fontSize, Type.Title.fontSize.value.dp * CAP_TOP, drift),
             )
-            // White too: the skin's secondary label went dark on a dark wallpaper.
-            BasicText(dateText(now), style = Type.Callout.copy(color = Color.White.copy(alpha = 0.76f)))
+            BasicText(dateText(now), style = Type.Callout.copy(color = dim.copy(.89f), shadow = shadow))
         }
         if (AerialSettings.showWeather && !saving) {
             Weather.shown(now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())?.let { w ->
                 WeatherIcon(w, now.minute, 22.dp, weatherActive)
-                BasicText(stringResource(R.string.weather_temperature, w.celsius), style = Type.Callout.copy(color = dim))
+                BasicText(stringResource(R.string.weather_temperature, w.celsius), style = Type.Callout.copy(color = dim, shadow = shadow))
             }
         }
     }
@@ -810,6 +837,7 @@ fun VpnBadge(color: Color, modifier: Modifier = Modifier, fontSize: TextUnit = 1
 @Composable
 fun StatusPill(
     now: LocalDateTime,
+    frost: ImageBitmap?,
     network: NetworkStatus,
     showTime: () -> Boolean,
     weatherActive: () -> Boolean,
@@ -833,7 +861,7 @@ fun StatusPill(
         LaunchedEffect(state.focused) { onFocused(state.focused) }
         val visible = active && (state.focused || !AerialSettings.pillOnFocusOnly || previewing || offline)
         val focus = state.focused
-        val bright = visible && minimal && !Wallpapers.moves() && brightCorner(Wallpapers.frosted ?: Wallpapers.backdrop)
+        val bright = visible && minimal && brightCorner(frost, right = true)
         val light = style == SofaSettings.ICE || style == SofaSettings.AUTO && Palette.lightPanels
         val darkText = when {
             focus -> tint.luminance() > .32f
