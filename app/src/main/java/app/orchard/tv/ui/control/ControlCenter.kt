@@ -159,8 +159,9 @@ fun ControlCenter(
                 Overlay.Wallpaper(if (page == CcPage.IconSize) WallpaperFocus.IconSize else WallpaperFocus.ShelfSize)
             } else Overlay.ControlCenter(focus = page.returnFocus())
             CcPage.Looks -> vm.overlay = if (focus == ControlCenterFocus.Personalize) {
-                Overlay.Wallpaper()
+                Overlay.Wallpaper(WallpaperFocus.Studio)
             } else Overlay.ControlCenter(focus = ControlCenterFocus.Looks)
+            CcPage.Update -> vm.overlay = Overlay.Wallpaper(WallpaperFocus.Update)
             CcPage.InputSettings -> vm.overlay = Overlay.ControlCenter(CcPage.Inputs, focusInputSettings = true)
             else -> vm.overlay = Overlay.ControlCenter(focus = page.returnFocus())
         }
@@ -203,7 +204,7 @@ fun ControlCenter(
     val centered = page.livePreview || page == CcPage.Quick || page == CcPage.PanelOptions
     val panelWidth = if (primary && tools && design.side) 576.dp else if (primary) when (design) {
         Edition.Coast -> 854.dp
-        Edition.Ocean -> if (page == CcPage.Looks) 404.dp else 361.dp
+        Edition.Ocean -> if (page == CcPage.Looks) 764.dp else 712.dp
         Edition.Pine -> 416.dp
         else -> 918.dp
     } else when (page) {
@@ -215,7 +216,8 @@ fun ControlCenter(
     }
     val panelTop = when {
         primary && tools -> if (design.side) 18.dp else 64.dp
-        primary && design == Edition.Coast -> if (page == CcPage.Looks) 156.dp else 192.dp
+        primary && design == Edition.Coast -> if (page == CcPage.Looks) 118.dp else 192.dp
+        primary && design == Edition.Ocean -> if (page == CcPage.Looks) 62.dp else 102.dp
         primary && design == Edition.Silk -> if (page == CcPage.Looks) 53.dp else 90.dp
         primary -> 12.dp
         page == CcPage.Looks -> 10.dp
@@ -224,7 +226,6 @@ fun ControlCenter(
     val sideInset = if (themed || page == CcPage.Looks) 20.dp else 28.dp
     val alignment = when {
         themed && design == Edition.Pine -> Alignment.TopStart
-        themed && design == Edition.Ocean -> Alignment.TopEnd
         centered || themed -> Alignment.TopCenter
         else -> Alignment.TopEnd
     }
@@ -252,7 +253,11 @@ fun ControlCenter(
                 alpha = if (fullPreview) 0f else if (warm && !visible) 0.01f else panelIn
                 scaleX = if (warm && !visible) 1f else panelScale
                 scaleY = if (warm && !visible) 1f else panelScale
-                transformOrigin = TransformOrigin(if (centered) .5f else .95f, .04f)
+                transformOrigin = TransformOrigin(when (alignment) {
+                    Alignment.TopCenter -> .5f
+                    Alignment.TopStart -> .05f
+                    else -> .95f
+                }, .04f)
                 translationX = if (visible || warm || panelIn > 0f) 0f else size.width * 3f
             },
         ) {
@@ -301,10 +306,10 @@ fun ControlCenter(
                             CcPage.Scenes -> ScenePanel(vm, iconMax, shelfMax) { back() }
                             CcPage.PanelOptions -> ShortcutOrder { back() }
                             CcPage.IconSize, CcPage.ShelfSize -> SizePanel(vm, page, focus, iconMax, shelfMax) { back() }
-                            CcPage.Inputs -> InputsPage(vm, visible && page == p, focusInputSettings, onOpen)
-                            CcPage.InputSettings -> InputSettingsPage(vm, visible && page == p)
-                            CcPage.Update -> UpdatePage(vm, visible)
-                            CcPage.Setup -> SetupPage(vm, visible, onOpen)
+                            CcPage.Inputs -> InputsPage(vm, visible && page == p, focusInputSettings, onOpen, ::back)
+                            CcPage.InputSettings -> InputSettingsPage(vm, visible && page == p, ::back)
+                            CcPage.Update -> UpdatePage(visible, ::back)
+                            CcPage.Setup -> SetupPage(vm, visible, onOpen, ::back)
                         }
                     }
                 }
@@ -371,7 +376,7 @@ internal fun DashboardBrightness(vm: HomeViewModel, active: Boolean) {
  * too much. The TV's address rides in the fragment, which the browser does not send.
  */
 @Composable
-private fun UpdatePage(vm: HomeViewModel, takeFocus: Boolean) {
+private fun UpdatePage(takeFocus: Boolean, back: () -> Unit) {
     val context = LocalContext.current
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -391,7 +396,7 @@ private fun UpdatePage(vm: HomeViewModel, takeFocus: Boolean) {
         MenuRow(
             Glyph.ChevronLeft, stringResource(R.string.cc_update_title, Updates.available ?: Updates.current),
             focusRequester = if (canInstall) null else first,
-            onClick = { vm.overlay = Overlay.ControlCenter(CcPage.Main) },
+            onClick = back,
         )
         if (canInstall) {
             val state = Updates.install
@@ -522,7 +527,7 @@ private fun UpdateNotes(notes: List<ReleaseNotes>) {
  * TV's install command, which does all of it.
  */
 @Composable
-private fun SetupPage(vm: HomeViewModel, takeFocus: Boolean, onOpen: (android.content.Intent) -> Unit) {
+private fun SetupPage(vm: HomeViewModel, takeFocus: Boolean, onOpen: (android.content.Intent) -> Unit, back: () -> Unit) {
     val context = LocalContext.current
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -540,7 +545,7 @@ private fun SetupPage(vm: HomeViewModel, takeFocus: Boolean, onOpen: (android.co
         qr = withContext(Dispatchers.Default) { PhoneServer.qr(url).asImageBitmap() }
     }
     Column {
-        MenuRow(Glyph.ChevronLeft, stringResource(R.string.cc_setup_title), focusRequester = first, onClick = { vm.overlay = Overlay.ControlCenter(CcPage.Main) })
+        MenuRow(Glyph.ChevronLeft, stringResource(R.string.cc_setup_title), focusRequester = first, onClick = back)
         BasicText(stringResource(R.string.cc_setup_body), style = Type.Caption, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
         guard?.let { MenuRow(Glyph.Shield, stringResource(R.string.cc_setup_guard), onClick = { vm.whenUnlocked { onOpen(it) } }, trailing = stringResource(R.string.cc_setup_guard_where) + " ›") }
         home?.let { MenuRow(Glyph.Check, stringResource(R.string.cc_setup_home), onClick = { vm.whenUnlocked { onOpen(it) } }, trailing = "›") }
@@ -782,18 +787,21 @@ private fun InputsPage(
     takeFocus: Boolean,
     focusInputSettings: Boolean,
     onOpen: (android.content.Intent) -> Unit,
+    back: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
     val settings = remember { FocusRequester() }
     val shown = vm.shownSources
-    LaunchedEffect(takeFocus, focusInputSettings) {
+    val empty = vm.sources.isEmpty()
+    LaunchedEffect(takeFocus, focusInputSettings, empty, shown.isEmpty()) {
         if (!takeFocus) return@LaunchedEffect
         withFrameNanos { }
         val target = if ((focusInputSettings || shown.isEmpty()) && vm.sources.isNotEmpty()) settings else first
         runCatching { target.requestFocus() }
     }
     Column(Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState())) {
-        MenuRow(Glyph.ChevronLeft, stringResource(R.string.cc_inputs), onClick = { vm.overlay = Overlay.ControlCenter(CcPage.Main) })
+        MenuRow(Glyph.ChevronLeft, stringResource(R.string.cc_inputs), onClick = back,
+            focusRequester = if (empty) first else null)
         Spacer(Modifier.height(8.dp))
         if (shown.isEmpty()) {
             BasicText(stringResource(R.string.cc_no_inputs), style = Type.Callout, modifier = Modifier.padding(14.dp))
@@ -833,18 +841,17 @@ private fun InputsPage(
  * TV starts on (one, or none). Kept apart from the list that switches inputs.
  */
 @Composable
-private fun InputSettingsPage(vm: HomeViewModel, takeFocus: Boolean) {
+private fun InputSettingsPage(vm: HomeViewModel, takeFocus: Boolean, back: () -> Unit) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(takeFocus) {
+    LaunchedEffect(takeFocus, vm.sources.isEmpty()) {
         if (!takeFocus) return@LaunchedEffect
         withFrameNanos { }
         runCatching { first.requestFocus() }
     }
     fun name(source: app.orchard.tv.system.TvSource) = source.deviceName?.let { "${source.label} · $it" } ?: source.label
     Column(Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState())) {
-        MenuRow(Glyph.ChevronLeft, stringResource(R.string.cc_inputs_settings), onClick = {
-            vm.overlay = Overlay.ControlCenter(CcPage.Inputs, focusInputSettings = true)
-        })
+        MenuRow(Glyph.ChevronLeft, stringResource(R.string.cc_inputs_settings), onClick = back,
+            focusRequester = if (vm.sources.isEmpty()) first else null)
 
         val shown = vm.shownSources
         // Which inputs the list has: firmwares list ports the TV does not have (issue #279).

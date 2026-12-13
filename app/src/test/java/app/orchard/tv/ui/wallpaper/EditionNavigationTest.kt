@@ -1,5 +1,6 @@
 package app.orchard.tv.ui.wallpaper
 
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.key
@@ -13,10 +14,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import app.orchard.tv.R
+import app.orchard.tv.WallpaperFocus
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.Edition
 import app.orchard.tv.settings.Editions
 import app.orchard.tv.system.HomeStatus
+import app.orchard.tv.ui.home.WithAssignedLook
+import java.time.LocalDateTime
 import app.orchard.tv.wallpaper.Wallpapers
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -34,25 +38,51 @@ import org.robolectric.annotation.GraphicsMode
 class EditionNavigationTest {
     @get:Rule val compose = createEmptyComposeRule()
 
-    @Test fun everyCategoryOpensItsOwnControlsAndBackRestoresItsNavigationItem() {
-        val context = RuntimeEnvironment.getApplication()
-        AerialSettings.init(context)
-        Wallpapers.init(context)
-        var dismissals = 0
-        val host = compose.runOnUiThread {
-            Editions.choose(Edition.Coast)
+    private fun openSheet(edition: Edition, focus: WallpaperFocus = WallpaperFocus.Default, dismiss: () -> Unit = {}) =
+        compose.runOnUiThread {
+            val context = RuntimeEnvironment.getApplication()
+            AerialSettings.init(context)
+            Wallpapers.init(context)
+            Editions.choose(edition)
             Robolectric.buildActivity(ComponentActivity::class.java).setup().also { activity ->
                 activity.get().setContent {
                     key(Editions.current) {
-                        WallpaperSheet(onStudio = {}, iconMax = 110, shelfMax = 110, onSize = {},
-                            visible = true, onDismiss = { dismissals++ }, hiddenCount = 0,
-                            onHiddenApps = {}, onHomeLock = {}, onStartScreensaver = {}, onPin = {}, onKids = {},
-                            homeStatus = HomeStatus.Default, onUpdate = {})
+                        WithAssignedLook(LocalDateTime.of(2026, 1, 1, 12, 0), false) {
+                            WallpaperSheet(onStudio = {}, iconMax = 110, shelfMax = 110, onSize = {},
+                                focusTarget = focus, visible = true, onDismiss = dismiss, hiddenCount = 0,
+                                onHiddenApps = {}, onHomeLock = {}, onStartScreensaver = {}, onPin = {}, onKids = {},
+                                homeStatus = HomeStatus.Default, onUpdate = {})
+                        }
                     }
                 }
                 activity.windowFocusChanged(true)
             }
         }
+
+    @Test fun returningFromUpdateFocusesTheUpdateButtonAcrossEditions() =
+        checkReturnFocus(WallpaperFocus.Update) { R.string.cc_about_latest }
+
+    @Test fun returningFromStudioFocusesItsEntryAcrossEditions() =
+        checkReturnFocus(WallpaperFocus.Studio) { if (it.custom) R.string.edition_try else R.string.sofa_studio }
+
+    private fun checkReturnFocus(destination: WallpaperFocus, label: (Edition) -> Int) {
+        val context = RuntimeEnvironment.getApplication()
+        val host = openSheet(Edition.Classic, destination)
+        try {
+            for (style in Edition.entries) {
+                compose.runOnUiThread { Editions.choose(style) }
+                compose.mainClock.advanceTimeBy(550)
+                compose.onNodeWithText(context.getString(label(style))).assertIsFocused()
+            }
+        } finally {
+            compose.runOnUiThread { host.close() }
+        }
+    }
+
+    @Test fun everyCategoryOpensItsOwnControlsAndBackRestoresItsNavigationItem() {
+        val context = RuntimeEnvironment.getApplication()
+        var dismissals = 0
+        val host = openSheet(Edition.Coast) { dismissals++ }
         try {
             fun text(id: Int) = compose.onNodeWithText(context.getString(id))
             fun back() {
@@ -73,7 +103,16 @@ class EditionNavigationTest {
                 compose.mainClock.advanceTimeBy(350)
                 text(R.string.look_panels).assertIsDisplayed()
                 for ((category, setting) in destinations) {
-                    text(category.title).performClick()
+                    // The arrow must enter the highlighted category, even while the old page is visible.
+                    if (style != Edition.Pine && category == SheetSection.Home) {
+                        text(category.title).performSemanticsAction(SemanticsActions.RequestFocus)
+                        text(category.title).assertIsFocused()
+                        val arrow = if (style == Edition.Coast) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_RIGHT
+                        compose.runOnUiThread {
+                            host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, arrow))
+                            host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, arrow))
+                        }
+                    } else text(category.title).performClick()
                     compose.mainClock.advanceTimeBy(350)
                     text(setting).assertIsDisplayed()
                     text(R.string.atelier_title).assertDoesNotExist()

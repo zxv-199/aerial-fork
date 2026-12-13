@@ -111,9 +111,8 @@ internal object SofaSettings {
         prefs.edit { putBoolean(Editions.key("show_accessories"), value) }
     }
 
-    private val featuredOrder = listOf(PanelShortcut.Personalize, PanelShortcut.Looks, PanelShortcut.Inputs, PanelShortcut.Network)
-    val panelOrder get() = if (!Editions.current.custom) shortcuts else
-        editionOrder ?: if (shortcuts == PanelShortcut.defaults) featuredOrder else shortcuts
+    // All editions start on Try. An explicit shortcut order still belongs to its edition.
+    val panelOrder get() = if (Editions.current.custom) editionOrder ?: shortcuts else shortcuts
 
     fun chooseShortcut(slot: Int, value: PanelShortcut) {
         val next = PanelShortcut.replace(panelOrder, slot, value)

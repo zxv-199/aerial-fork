@@ -67,6 +67,7 @@ internal fun EditionSwitch(requester: FocusRequester, onFocus: (Boolean) -> Unit
 internal fun EditionHeading(title: String, modifier: Modifier = Modifier) {
     val style = Editions.current
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        if (style == Edition.Ocean) GlyphIcon(Glyph.Moon, Palette.Accent, 22.dp)
         if (style == Edition.Pine) Box(Modifier.size(8.dp).background(Color(0xffbd451b), CircleShape))
         val text = Type.Title.copy(fontSize = when (style) {
             Edition.Pine -> 31.sp
@@ -82,6 +83,7 @@ internal fun EditionHeading(title: String, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun Modifier.editionPanel(design: Edition, solid: Boolean = false): Modifier {
+    if (design == Edition.Ocean) return oceanSurface(solid)
     val strength = Editions.opacity / 100f
     val light = Palette.lightPanels
     val surface = if (light) Color(0xfffcf8f0) else if (design == Edition.Silk) Color(0xff1a060b) else Color(0xff010811)
@@ -90,9 +92,7 @@ internal fun Modifier.editionPanel(design: Edition, solid: Boolean = false): Mod
     val paired = shown == design.covers.firstOrNull()?.id
     if (design.side) {
         val alpha = if (!forced && paired) strength * .24f else .68f + strength * .3f
-        val left = if (design == Edition.Pine) alpha else alpha * .85f
-        return background(Brush.horizontalGradient(listOf(surface.copy(left), surface.copy(alpha))),
-            RoundedCornerShape(23.dp))
+        return background(surface.copy(alpha), RoundedCornerShape(23.dp))
     }
     if (design == Edition.Silk) return if (forced || !paired) background(surface.copy(.76f + strength * .2f), RoundedCornerShape(23.dp))
         else background(Brush.verticalGradient(listOf(Color.Black.copy(.29f), Color.Black.copy(.1f),
@@ -152,12 +152,12 @@ internal fun EditionFeature(title: String, glyph: Glyph, modifier: Modifier, req
         val accent = Palette.Accent
         val line = if (focused) 2.dp else 1.dp
         val rim = if (focused) Color.White else Palette.Label.copy(.22f)
-        if (style.side) {
-            val fill = if (focused) {
-                if (style == Edition.Ocean && !Palette.lightPanels) Color(0xffe1f7ff) else accent
-            } else Palette.Label.copy(.07f)
+        if (style == Edition.Ocean) {
+            OceanFeature(title, glyph, focused)
+        } else if (style.side) {
+            val fill = if (focused) accent else Palette.Label.copy(.07f)
             val ink = if (focused) controlInk(fill) else Palette.Label
-            Row(Modifier.fillMaxWidth().height(if (style == Edition.Pine) 45.dp else 49.dp)
+            Row(Modifier.fillMaxWidth().height(45.dp)
                 .clip(shape).background(fill).border(line, rim, shape).padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically) {

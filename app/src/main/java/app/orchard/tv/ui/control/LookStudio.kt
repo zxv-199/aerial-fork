@@ -202,7 +202,32 @@ private fun cardsFor(
 
 private enum class StudioPage { Browse, Tools, Bindings, Rename }
 
-private const val COLUMNS = 3
+/** Use the same page size for thumbnail prefetch, D-pad focus and rendering. */
+private fun studioPageSize(design: Edition, grid: Boolean, count: Int): Int = when {
+    design.side -> if (grid) 4 else 2
+    grid -> 6
+    design == Edition.Coast || count == 4 -> 4
+    else -> 3
+}
+
+@Composable
+private fun StudioLayoutButton(grid: Boolean, toggle: () -> Unit) {
+    val label = stringResource(if (grid) R.string.atelier_row else R.string.atelier_grid)
+    Pressable(toggle, label = label) { state ->
+        val accent = controlAccent()
+        val ink = if (state.focused) controlInk(accent) else Palette.Label
+        Box(Modifier.size(32.dp).background(if (state.focused) accent else ink.copy(.08f), CircleShape),
+            contentAlignment = Alignment.Center) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                repeat(if (grid) 1 else 2) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        repeat(3) { Box(Modifier.size(4.dp, if (grid) 10.dp else 4.dp).background(ink, RoundedCornerShape(1.dp))) }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun LookStudio(
@@ -275,7 +300,7 @@ internal fun LookStudio(
     val choices = remember(tab) { filters(tab) }
     val schemeCount = remember(revision) { library.schemes.size }
     // Capture the other pieces once per category, so hovering cannot modify the next card.
-    val cards = remember(tab, filter, options, revision) {
+    val cards = remember(tab, filter, options.keepMaterial, options.keepFocus, revision) {
         cardsFor(tab, filter, draft, options, library, favorites)
     }
     var index by remember(cards, tab, filter, revision) {
@@ -301,13 +326,7 @@ internal fun LookStudio(
     LaunchedEffect(tab, filter) {
         if (tab == LookTab.Sets) preview(index)
     }
-    val capacity = when {
-        design.side -> if (options.grid || tab == LookTab.Sets) 4 else 2
-        design == Edition.Coast -> 4
-        design == Edition.Silk -> 3
-        options.grid -> COLUMNS * 2
-        else -> COLUMNS
-    }
+    val capacity = studioPageSize(design, options.grid, cards.size)
     val start = index / capacity * capacity
     if (page == StudioPage.Browse && !full && tab != LookTab.Focus && tab != LookTab.Icons && cards.isNotEmpty()) {
         val resources = LocalContext.current.resources
@@ -409,6 +428,7 @@ internal fun LookStudio(
             val heading = stringResource(R.string.sofa_try)
             EditionHeading(heading, if (design.side) Modifier.weight(1f) else Modifier)
             if (!design.side) Tabs(Modifier.weight(1f))
+            StudioLayoutButton(options.grid) { update(options.copy(grid = !options.grid)) }
             Pressable(onClick = onDismiss, label = stringResource(R.string.wp_cancel)) { state ->
                 val ink = if (state.focused) controlInk(controlAccent()) else Palette.Label
                 Box(Modifier.size(32.dp).background(if (state.focused) controlAccent() else Color.Transparent, CircleShape),
@@ -424,8 +444,8 @@ internal fun LookStudio(
                 LookText(stringResource(if (filter == LookFilter.Saved) R.string.look_no_schemes else R.string.look_no_choices))
             }
         } else {
-            key(tab, filter) {
-                StudioCards(cards, tab, filter, index, start, capacity, ::preview) { apply(it.selection) }
+            key(tab, filter, options.grid) {
+                StudioCards(cards, tab, filter, index, start, capacity, options.grid, ::preview) { apply(it.selection) }
             }
         }
         val name = schemeName
@@ -509,7 +529,7 @@ private fun SilkCarousel(cards: List<LookCard>, index: Int, preview: (Int) -> Un
         for (offset in -1..1) {
             val i = (index + cards.size + offset) % cards.size
             val center = offset == 0
-            LookOption(cards[i], LookTab.Sets, LookFilter.All, null, targets[offset + 1], center,
+            LookOption(cards[i], LookTab.Sets, LookFilter.All, null, targets[offset + 1], center, false,
                 Modifier.weight(if (center) 1.3f else 1f).height(if (center) 183.dp else 148.dp)
                     .graphicsLayer { rotationY = -offset * 16f; cameraDistance = 540f * density },
                 onFocus = { if (!center) targets[1].requestFocus() },
@@ -520,16 +540,14 @@ private fun SilkCarousel(cards: List<LookCard>, index: Int, preview: (Int) -> Un
 
 @Composable
 private fun StudioCards(
-    cards: List<LookCard>, tab: LookTab, filter: LookFilter, index: Int, start: Int, capacity: Int,
+    cards: List<LookCard>, tab: LookTab, filter: LookFilter, index: Int, start: Int, capacity: Int, grid: Boolean,
     preview: (Int) -> Unit, apply: (LookCard) -> Unit,
 ) {
     val design = Editions.current
-    val columns = when {
-        design.side -> 2
-        design == Edition.Coast -> 4
-        else -> COLUMNS
-    }
-    if (tab == LookTab.Sets && design == Edition.Silk && cards.size >= 3) {
+    val visible = minOf(capacity, cards.size - start)
+    // Balance a short page (e.g. the four focus styles) across both rows too.
+    val columns = if (grid) (visible + 1) / 2 else capacity
+    if (!grid && tab == LookTab.Sets && design == Edition.Silk && cards.size >= 3) {
         SilkCarousel(cards, index, preview, apply)
         return
     }
@@ -549,8 +567,7 @@ private fun StudioCards(
             onEnter = { slots[index % capacity].requestFocus() }
         }.focusGroup(), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        for (row in 0 until capacity step columns) {
-            if (row + start >= cards.size) break
+        for (row in 0 until visible step columns) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 for (slot in row until row + columns) {
                     val i = start + slot
@@ -560,7 +577,7 @@ private fun StudioCards(
                     }
                     val card = cards[i]
                     LookOption(
-                        card, tab, filter, scenery, slots[slot], i == index, Modifier.weight(1f).onPreviewKeyEvent { event ->
+                        card, tab, filter, scenery, slots[slot], i == index, grid, Modifier.weight(1f).onPreviewKeyEvent { event ->
                             val delta = when (event.nativeKeyEvent.keyCode) {
                                 NativeKey.KEYCODE_DPAD_LEFT -> -1
                                 NativeKey.KEYCODE_DPAD_RIGHT -> 1
@@ -688,6 +705,7 @@ private fun LookOption(
     scenery: ImageBitmap?,
     requester: FocusRequester,
     selected: Boolean,
+    grid: Boolean,
     modifier: Modifier,
     onFocus: () -> Unit,
     onClick: () -> Unit,
@@ -697,6 +715,9 @@ private fun LookOption(
     val design = Editions.current
     val isSet = tab == LookTab.Sets
     val height = when {
+        grid && design == Edition.Coast -> 81.dp
+        grid -> 97.dp
+        design == Edition.Ocean -> 147.dp
         isSet && design == Edition.Coast -> 130.dp
         isSet && design == Edition.Silk -> 148.dp
         else -> 97.dp
@@ -711,7 +732,12 @@ private fun LookOption(
         val focused = state.focused
         val ink = if (focused) controlInk(accent) else Palette.Label
         val pine = design == Edition.Pine
-        val shape = if (pine) RoundedCornerShape(22.dp, 6.dp, 22.dp, 6.dp) else RoundedCornerShape(12.dp)
+        val ocean = design == Edition.Ocean
+        val shape = when {
+            pine -> RoundedCornerShape(22.dp, 6.dp, 22.dp, 6.dp)
+            ocean -> RoundedCornerShape(16.dp)
+            else -> RoundedCornerShape(12.dp)
+        }
         val rim = when {
             focused -> accent
             selected -> accent.copy(.72f)
@@ -732,16 +758,19 @@ private fun LookOption(
                     LookTiles(selection.iconStyle, selection.focusStyle, selection.focusAccent, preview)
                 }
             }
-            if (selected) {
+            if (selected && !ocean) {
                 Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(21.dp)
                     .background(accent, CircleShape).border(1.dp, Color.White, CircleShape),
                     contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.Check, controlInk(accent), 15.dp)
                 }
             }
-            Box(Modifier.align(Alignment.BottomCenter).height(25.dp), contentAlignment = Alignment.Center) {
-                BasicText(if (card.favorite) "★ $label" else label, style = Type.Headline.copy(color = ink),
+            Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(25.dp).padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                BasicText(if (card.favorite) "★ $label" else label, Modifier.weight(1f),
+                    style = Type.Headline.copy(color = ink, textAlign = if (ocean) TextAlign.Start else TextAlign.Center),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (ocean && selected) GlyphIcon(Glyph.Check, if (focused) ink else accent, 15.dp)
             }
         }
     }

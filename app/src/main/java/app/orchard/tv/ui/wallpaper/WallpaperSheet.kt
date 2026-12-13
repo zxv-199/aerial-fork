@@ -22,7 +22,9 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.relocation.BringIntoViewResponder
 import androidx.compose.foundation.relocation.bringIntoViewResponder
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +77,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Placeable
@@ -255,6 +258,8 @@ fun WallpaperSheet(
         val railFocuses = remember { SheetSection.entries.associateWith { FocusRequester() } }
         val firstControls = remember { SheetSection.entries.associateWith { FocusRequester() } }
         val shelfSizeFocus = remember { FocusRequester() }
+        val updateFocus = remember { FocusRequester() }
+        val studioFocus = remember { FocusRequester() }
         var systemTab by remember { mutableStateOf(SystemTab.Info) }
         // Whether the page's settings have the focus, so Back knows which side it is leaving.
         var pageHasFocus by remember { mutableStateOf(false) }
@@ -305,22 +310,32 @@ fun WallpaperSheet(
                     return@LaunchedEffect
                 }
                 section = when (focusTarget) {
-                    WallpaperFocus.HiddenApps -> SheetSection.System
+                    WallpaperFocus.HiddenApps, WallpaperFocus.Update -> SheetSection.System
                     WallpaperFocus.Saver -> SheetSection.Saver
                     WallpaperFocus.IconSize, WallpaperFocus.ShelfSize -> SheetSection.Home
-                    WallpaperFocus.Default -> SheetSection.Appearance
+                    WallpaperFocus.Default, WallpaperFocus.Studio -> SheetSection.Appearance
                 }
                 if (focusTarget == WallpaperFocus.HiddenApps) {
                     systemTab = SystemTab.Family
                 } else {
-                    withFrameNanos { }
-                    val target = if (focusTarget == WallpaperFocus.ShelfSize) shelfSizeFocus else firstControls.getValue(section)
+                    if (focusTarget == WallpaperFocus.Update) systemTab = SystemTab.Info
+                    repeat(2) { withFrameNanos { } }
+                    val target = when (focusTarget) {
+                        WallpaperFocus.ShelfSize -> shelfSizeFocus
+                        WallpaperFocus.Update -> updateFocus
+                        WallpaperFocus.Studio -> if (custom) studioFocus else firstControls.getValue(section)
+                        else -> firstControls.getValue(section)
+                    }
                     if (!modal) target.requestFocus()
                 }
             }
             fun enter(page: SheetSection) {
                 if (modal || returnFocus != null) return
                 pendingPick[0]?.cancel()
+                if (section == page) {
+                    firstControls.getValue(page).requestFocus()
+                    return
+                }
                 section = page
                 pendingPick[0] = scope.launch {
                     // Wait for the selected page's controls to be placed.
@@ -375,7 +390,7 @@ fun WallpaperSheet(
                 val pageScroll = remember { ScrollState(0) }
                 LaunchedEffect(active) { if (active) pageScroll.scrollTo(0) }
                 Column(
-                    Modifier.fillMaxSize()
+                    Modifier.fillMaxSize().settingsScrollIndicator(pageScroll)
                         .verticalScroll(pageScroll).latestBringIntoView(pageScroll),
                 ) {
                 if (page == SheetSection.Wallpaper) {
@@ -817,6 +832,7 @@ fun WallpaperSheet(
                             ActionChip(
                                 latest?.let { stringResource(R.string.cc_update_to, it) } ?: stringResource(R.string.cc_about_latest),
                                 Glyph.ChevronRight,
+                                focusRequester = updateFocus,
                                 // Nothing newer known: look again now.
                                 onClick = { if (latest != null) onUpdate() else Updates.checkIfStale(force = true) },
                             )
@@ -852,11 +868,11 @@ fun WallpaperSheet(
             val trackPage = Modifier.onFocusChanged { pageHasFocus = it.hasFocus }.focusGroup()
             if (custom) {
                 EditionAppearance(section, railFocuses, firstControls.getValue(section), trackPage,
-                    onStudio, onDismiss, ::enter, ::pineDirectory, settings)
+                    studioFocus, onStudio, onDismiss, ::enter, ::pineDirectory, settings)
             } else {
                 Row(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 24.dp)
                     .consumeTaps().controlSurface()) {
-                    SheetRail(section, pickSection, railFocuses, firstControls.getValue(section))
+                    SheetRail(section, pickSection, railFocuses, ::enter)
                     Box(Modifier.width(1.dp).fillMaxHeight().background(Palette.Hairline))
                     Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 20.dp).then(trackPage)) {
                         settings()
@@ -1174,6 +1190,24 @@ private fun WallpaperCard(
     }
 }
 
+/** Draw outside the content so the indicator never covers a row or intercepts D-pad events. */
+@Composable
+private fun Modifier.settingsScrollIndicator(scroll: ScrollState): Modifier {
+    val ink = Palette.Label
+    return drawWithContent {
+        drawContent()
+        val range = scroll.maxValue
+        if (range <= 0 || range == Int.MAX_VALUE) return@drawWithContent
+        val width = 2.dp.toPx()
+        val x = size.width + 5.dp.toPx()
+        val track = size.height - width
+        val thumb = (track * size.height / (size.height + range)).coerceAtLeast(14.dp.toPx())
+        val start = width / 2 + (track - thumb) * scroll.value / range
+        drawLine(ink.copy(.10f), Offset(x, width / 2), Offset(x, track + width / 2), width, StrokeCap.Round)
+        drawLine(ink.copy(.52f), Offset(x, start), Offset(x, start + thumb), width, StrokeCap.Round)
+    }
+}
+
 /** The pages of this sheet, in the order the rail down the left lists them. */
 internal enum class SheetSection(val title: Int, val glyph: Glyph) {
     Appearance(R.string.atelier_title, Glyph.Switches),
@@ -1194,13 +1228,23 @@ private enum class SystemTab(val title: Int) {
 private val LocalRailFocus = compositionLocalOf<(() -> FocusRequester?)?> { null }
 private val LocalSettingHeight = compositionLocalOf { 51.dp }
 
+/** The highlighted category can differ from the page still visible during D-pad navigation. */
+internal fun Modifier.enterSectionOnArrow(horizontalTabs: Boolean, enter: () -> Unit): Modifier {
+    val direction = if (horizontalTabs) NativeKeyEvent.KEYCODE_DPAD_DOWN else NativeKeyEvent.KEYCODE_DPAD_RIGHT
+    return onPreviewKeyEvent { event ->
+        if (event.nativeKeyEvent.keyCode != direction) return@onPreviewKeyEvent false
+        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) enter()
+        true
+    }
+}
+
 /** One navigation rail for both panel colours. A right press enters the current page. */
 @Composable
 private fun SheetRail(
     section: SheetSection,
     onPick: (SheetSection) -> Unit,
     railFocuses: Map<SheetSection, FocusRequester>,
-    pageFirst: FocusRequester,
+    enter: (SheetSection) -> Unit,
 ) {
     val accent = controlAccent()
     var railActive by remember { mutableStateOf(false) }
@@ -1217,16 +1261,11 @@ private fun SheetRail(
                 val item = railFocuses.getValue(page)
                 val selected = section == page
                 Pressable(
-                    onClick = {
-                        onPick(page)
-                        if (selected) pageFirst.requestFocus()
-                    },
+                    onClick = { enter(page) },
                     modifier = Modifier.fillMaxWidth().height(46.dp)
                         .onFocusChanged { if (it.isFocused) onPick(page) }
-                        .focusProperties {
-                            left = FocusRequester.Cancel
-                            if (selected) right = pageFirst
-                        },
+                        .enterSectionOnArrow(horizontalTabs = false) { enter(page) }
+                        .focusProperties { left = FocusRequester.Cancel },
                     focusRequester = item, focusedScale = 1.025f,
                 ) { state ->
                     val fg = when {

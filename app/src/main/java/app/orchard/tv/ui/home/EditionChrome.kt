@@ -55,6 +55,8 @@ internal fun EditionClock(design: Edition, now: LocalDateTime, weatherActive: ()
 private fun ClockWeather(now: LocalDateTime, active: () -> Boolean, ink: Color) {
     if (!AerialSettings.showWeather) return
     val weather = Weather.shown(System.currentTimeMillis()) ?: return
-    WeatherIcon(weather, now.minute, 20.dp, active, Modifier.padding(start = 12.dp, end = 5.dp))
+    Box(Modifier.padding(start = 12.dp, end = 5.dp)) {
+        WeatherIcon(weather, now.minute, 20.dp, active)
+    }
     BasicText(stringResource(R.string.weather_temperature, weather.celsius), style = Type.Headline.copy(color = ink))
 }

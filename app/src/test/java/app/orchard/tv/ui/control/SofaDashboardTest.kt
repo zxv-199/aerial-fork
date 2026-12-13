@@ -1,11 +1,15 @@
 package app.orchard.tv.ui.control
 
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -51,7 +55,7 @@ class SofaDashboardTest {
                     val width = when (Editions.current) {
                         Edition.Classic -> 324.dp
                         Edition.Coast -> 826.dp
-                        Edition.Ocean -> 333.dp
+                        Edition.Ocean -> 684.dp
                         Edition.Pine -> 388.dp
                         Edition.Silk -> 890.dp
                     }
@@ -67,6 +71,18 @@ class SofaDashboardTest {
             val settings = context.getString(R.string.edition_switch)
             for (style in Edition.entries) {
                 val current = style.code.ifEmpty { settings }
+                if (style == Edition.Coast || style == Edition.Ocean) {
+                    val trial = compose.onNodeWithText(context.getString(R.string.sofa_try))
+                    val personalize = compose.onNodeWithText(context.getString(R.string.wp_title))
+                    assertTrue(trial.getUnclippedBoundsInRoot().left < personalize.getUnclippedBoundsInRoot().left)
+                    personalize.performSemanticsAction(SemanticsActions.RequestFocus)
+                    personalize.assertIsFocused()
+                    compose.runOnUiThread {
+                        host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP))
+                        host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_UP))
+                    }
+                    compose.onNodeWithText(current).assertIsFocused()
+                }
                 compose.onNodeWithText(current).assertIsDisplayed().performClick()
                 compose.runOnIdle { assertEquals(style.next(), Editions.current) }
                 for (label in listOf(R.string.wp_title, R.string.sofa_try, R.string.cc_network,

@@ -64,7 +64,7 @@ class EditionsTest {
         prefs.edit().putString("control_shortcuts", PanelShortcut.defaults.joinToString(",") { it.name }).commit()
         SofaSettings.init(prefs)
         Editions.choose(Edition.Coast)
-        assertEquals(PanelShortcut.Personalize, SofaSettings.panelOrder.first())
+        assertEquals(PanelShortcut.Looks, SofaSettings.panelOrder.first())
         assertEquals(IconStyle.SoftGlass, Editions.nativeIcon)
         SofaSettings.chooseShortcut(0, PanelShortcut.Network)
         SofaSettings.init(prefs)
@@ -92,7 +92,7 @@ class EditionsTest {
             assertEquals(style.covers.first().id, Wallpapers.selectedId)
             assertEquals(style, LookSelection.capture().dock)
             assertEquals(size, AerialSettings.iconSizePercent)
-            assertEquals(PanelShortcut.Personalize, SofaSettings.panelOrder.first())
+            assertEquals(PanelShortcut.Looks, SofaSettings.panelOrder.first())
         }
         Editions.choose(Edition.Coast)
         AerialSettings.reload(app)

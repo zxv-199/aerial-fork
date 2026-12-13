@@ -13,7 +13,7 @@
     <string name="atelier_system">系统设置</string>
     <string name="atelier_hint">界面配色独立保存，不随套装或壁纸改变。</string>
     <string name="atelier_mine">我的方案</string>
-    <string name="atelier_grid">多列浏览</string>
+    <string name="atelier_grid">多行浏览</string>
     <string name="atelier_row">单行快选</string>
     <string name="atelier_full">全屏预览</string>
     <string name="atelier_compare">左右切换  ·  按住确定对比原版  ·  返回继续试搭</string>

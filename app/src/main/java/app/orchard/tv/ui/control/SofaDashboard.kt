@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -205,9 +206,12 @@ internal fun SofaDashboard(
     }
     val silk = design == Edition.Silk
     val coast = design == Edition.Coast
+    val ocean = design == Edition.Ocean
+    // In a wide panel, a slightly taller neighbour (notably Clean) can win the Up search.
+    val topRow = if (coast || ocean) Modifier.focusProperties { up = switch } else Modifier
     @Composable
     fun Features(modifier: Modifier) {
-        Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier.then(topRow), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (i in 0..1) {
                 val button = shortcuts[i]
                 PanelAction(button, vm, first.takeIf { button.focus == initial }, Modifier.weight(1f), i, onOpen)
@@ -217,7 +221,7 @@ internal fun SofaDashboard(
     @Composable
     fun Controls(modifier: Modifier) {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(if (silk) 14.dp else 9.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.fillMaxWidth().then(topRow), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 for (i in 2..3) {
                     val button = shortcuts[i]
                     PanelAction(button, vm, first.takeIf { button.focus == initial }, Modifier.weight(1f), i, onOpen)
@@ -296,7 +300,14 @@ internal fun SofaDashboard(
                 }
             }
         }
-        if (design.side || !design.custom) {
+        if (ocean) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Features(Modifier.weight(1.1f).height(176.dp))
+                Controls(Modifier.weight(1f).oceanInset().padding(11.dp))
+            }
+            Actions(Modifier.fillMaxWidth())
+        } else if (design.side || !design.custom) {
             Features(Modifier.fillMaxWidth())
             Controls(Modifier.fillMaxWidth())
             Actions(Modifier.fillMaxWidth())

@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -46,14 +47,20 @@ class LookStudioGridTest {
     @Test fun remotePreviewsEveryEditionWithoutCommittingTheWallpaper() {
         val context = RuntimeEnvironment.getApplication()
         AerialSettings.init(context)
-        val look = AssignedLook(LookLibrary(context), LookAssignments("", true, emptyMap()))
         for (style in Edition.entries.filter { it.custom }) {
             val host = compose.runOnUiThread {
                 Editions.choose(style)
+                val look = AssignedLook(LookLibrary(context), LookAssignments("", true, emptyMap()))
+                val width = when (style) {
+                    Edition.Ocean -> 724.dp
+                    Edition.Pine -> 376.dp
+                    Edition.Coast -> 814.dp
+                    else -> 878.dp
+                }
                 Robolectric.buildActivity(ComponentActivity::class.java).setup().also { controller ->
                     controller.get().setContent {
                         CompositionLocalProvider(LocalAssignedLook provides look) {
-                            Box(Modifier.width(if (style.side) 364.dp else 814.dp)) {
+                            Box(Modifier.width(width)) {
                                 LookStudio(false, {}, false, {}) { error("Navigation must not commit") }
                             }
                         }
@@ -62,8 +69,13 @@ class LookStudioGridTest {
                 }
             }
             try {
+                fun text(id: Int) = compose.onNodeWithText(context.getString(id))
+                fun layout(id: Int) {
+                    compose.onNodeWithContentDescription(context.getString(id)).performClick()
+                    compose.mainClock.advanceTimeBy(100)
+                }
                 compose.waitForIdle()
-                compose.onNodeWithText(context.getString(PlateOutline.Chain.label)).assertIsDisplayed()
+                text(PlateOutline.Chain.label).assertIsDisplayed()
                 val apply = compose.onNodeWithText(context.getString(R.string.studio_apply_set))
                 apply.assertIsDisplayed()
                 val bottom = apply.getUnclippedBoundsInRoot().bottom
@@ -81,6 +93,28 @@ class LookStudioGridTest {
                     assertNull(LookStudioState.preview?.wallpaperId)
                     assertEquals(style.covers[0].id, Wallpapers.selectedId)
                 }
+                layout(R.string.atelier_row)
+                text(PlateOutline.Wings.label).assertIsDisplayed()
+                assertTrue(!LookLibrary(context).options.grid)
+                compose.runOnIdle { assertEquals(PlateOutline.Wings, LookStudioState.preview?.outline) }
+                layout(R.string.atelier_grid)
+                text(PlateOutline.Wings.label).assertIsDisplayed()
+                assertTrue(LookLibrary(context).options.grid)
+
+                // Four focus effects must split into two rows, even in the wide layout.
+                text(R.string.st_group_focus).performClick()
+                compose.mainClock.advanceTimeBy(120)
+                fun y(id: Int) = text(id).getUnclippedBoundsInRoot().top
+                assertTrue("Two rows in $style", y(R.string.spark_frostbloom) < y(R.string.spark_twincomet))
+                text(R.string.atelier_more).performClick()
+                text(R.string.atelier_row).performClick()
+                compose.mainClock.advanceTimeBy(120)
+                // The current choice is the fourth effect. Pine fits the last pair on its page.
+                assertEquals(y(R.string.spark_twincomet), y(R.string.spark_starglint))
+                if (style.side) text(R.string.spark_frostbloom).assertDoesNotExist()
+                else assertEquals(y(R.string.spark_frostbloom), y(R.string.spark_twincomet))
+                layout(R.string.atelier_grid)
+                assertTrue(y(R.string.spark_frostbloom) < y(R.string.spark_twincomet))
             } finally {
                 compose.runOnUiThread { host.close() }
                 compose.waitForIdle()

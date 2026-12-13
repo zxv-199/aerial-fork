@@ -41,7 +41,7 @@ internal enum class Edition(
     Silk("D", false, 7, listOf(Cover.Silk, Cover.Gold, Cover.Blue));
 
     val label get() = covers.firstOrNull()?.label ?: R.string.edition_classic
-    val side get() = this == Ocean || this == Pine
+    val side get() = this == Pine
     val custom get() = this != Classic
     fun next() = entries[(ordinal + 1) % entries.size]
 

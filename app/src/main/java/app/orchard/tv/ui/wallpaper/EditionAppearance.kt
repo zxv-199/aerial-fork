@@ -13,7 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -40,6 +40,7 @@ internal fun EditionAppearance(
     targets: Map<SheetSection, FocusRequester>,
     first: FocusRequester,
     track: Modifier,
+    studioFocus: FocusRequester,
     studio: () -> Unit,
     dismiss: () -> Unit,
     enter: (SheetSection) -> Unit,
@@ -54,10 +55,8 @@ internal fun EditionAppearance(
         val vertical = design == Edition.Ocean || design == Edition.Silk
         val pine = design == Edition.Pine
         val coast = design == Edition.Coast
-        Pressable({ enter(entry) }, modifier.focusProperties {
-            if (active && vertical) right = first
-            if (active && coast) down = first
-        }, focusRequester = targets.getValue(entry), focusedScale = 1f) { state ->
+        val target = if (pine) modifier else modifier.enterSectionOnArrow(horizontalTabs = coast) { enter(entry) }
+        Pressable({ enter(entry) }, target, focusRequester = targets.getValue(entry), focusedScale = 1f) { state ->
             val accent = Palette.Accent
             val ink = when {
                 state.focused -> controlInk(accent)
@@ -126,7 +125,7 @@ internal fun EditionAppearance(
                     }
                     if (overview) {
                         Row(track, horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Banner(design, Modifier.width(294.dp).height(147.dp), studio)
+                            Banner(design, Modifier.width(294.dp).height(147.dp).focusRequester(studioFocus), studio)
                             PanelPreferences(Modifier.weight(1f), first)
                         }
                     } else Content(Modifier.fillMaxWidth().height(196.dp))
@@ -134,20 +133,18 @@ internal fun EditionAppearance(
             }
         }
         Edition.Ocean -> {
-            Box(Modifier.fillMaxSize().padding(top = 16.dp, end = 20.dp), contentAlignment = Alignment.TopEnd) {
-                Column(Modifier.width(576.dp).consumeTaps().editionPanel(design)
-                    .background(Palette.Panel.copy(.47f), RoundedCornerShape(22.dp)).padding(15.dp),
+            Box(Modifier.fillMaxSize().padding(top = 60.dp), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.width(742.dp).consumeTaps().editionPanel(design).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Heading()
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Menu(Modifier.width(133.dp))
-                        Box(Modifier.width(1.dp).height(274.dp).background(Palette.Hairline))
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Menu(Modifier.width(174.dp).oceanInset().padding(10.dp))
                         if (overview) {
-                            Column(Modifier.weight(1f).then(track), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Banner(design, Modifier.fillMaxWidth().height(112.dp), studio)
+                            Column(Modifier.weight(1f).then(track), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Banner(design, Modifier.fillMaxWidth().height(115.dp).focusRequester(studioFocus), studio)
                                 PanelPreferences(Modifier.fillMaxWidth(), first)
                             }
-                        } else Content(Modifier.weight(1f).height(281.dp))
+                        } else Content(Modifier.weight(1f).height(283.dp))
                     }
                 }
             }
@@ -164,7 +161,7 @@ internal fun EditionAppearance(
                                 nav(all[i], Modifier.weight(1f))
                                 val partner = all.getOrNull(i + 1)
                                 if (partner != null) nav(partner, Modifier.weight(1f))
-                                else Pressable(studio, Modifier.weight(1f), focusedScale = 1.02f) { state ->
+                                else Pressable(studio, Modifier.weight(1f), focusRequester = studioFocus, focusedScale = 1.02f) { state ->
                                     Row(Modifier.fillMaxWidth().height(33.dp).clip(CircleShape).editionArt(4)
                                         .background(if (state.focused) Palette.Accent else Color.White.copy(.48f))
                                         .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -218,7 +215,7 @@ internal fun EditionAppearance(
                         }
                         if (overview) {
                             Column(Modifier.fillMaxWidth().then(track), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Banner(design, Modifier.fillMaxWidth().height(85.dp), studio)
+                                Banner(design, Modifier.fillMaxWidth().height(85.dp).focusRequester(studioFocus), studio)
                                 PanelPreferences(Modifier.fillMaxWidth(), first)
                             }
                         } else Content(Modifier.fillMaxSize())
@@ -235,7 +232,7 @@ private fun Banner(design: Edition, modifier: Modifier, open: () -> Unit) {
     Pressable(open, modifier, focusedScale = 1.02f) { state ->
         val shape = RoundedCornerShape(16.dp)
         val art = Modifier.editionArt(when (design) {
-            Edition.Ocean -> 9
+            Edition.Ocean -> 5
             Edition.Silk -> 13
             else -> 2
         })
