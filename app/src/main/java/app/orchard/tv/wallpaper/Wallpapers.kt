@@ -3,7 +3,6 @@ package app.orchard.tv.wallpaper
 import app.orchard.tv.R
 import app.orchard.tv.settings.Cover
 import app.orchard.tv.settings.Editions
-import app.orchard.tv.settings.LookSet
 import app.orchard.tv.settings.SceneProfiles
 import android.content.Context
 import android.content.res.Resources
@@ -939,12 +938,15 @@ object Wallpapers {
         if (selectedId == LIVE && before != null) frosted = before
     }
 
-    private val illustrated = mapOf(LookSet.Bamboo to R.drawable.set_bamboo, LookSet.Wisteria to R.drawable.set_wisteria)
+    private val illustrated = mapOf(
+        "set:bamboo" to (R.drawable.set_bamboo to R.string.rim_bamboo),
+        "set:wisteria" to (R.drawable.set_wisteria to R.string.rim_wisteria),
+    )
 
     internal fun builtinPicture(resources: Resources, id: String, w: Int, h: Int): Bitmap? {
         if (id.startsWith("grad:")) return Gradients.byKey(id.removePrefix("grad:"))?.let { Gradients.render(it, w, h) }
         val cover = Cover.find(id)
-        val res = cover?.drawable ?: illustrated.entries.firstOrNull { it.key.wallpaperId == id }?.value ?: return null
+        val res = cover?.drawable ?: illustrated[id]?.first ?: return null
         if (cover != null && cover.cell >= 0) {
             // Decode one 16:9 tile from the atlas without allocating the full image.
             @Suppress("DEPRECATION")
@@ -976,7 +978,7 @@ object Wallpapers {
         val daily = readDailyIndex().map { Wallpaper("daily:${it.first}", WallpaperKind.Daily, it.second, it.third) }
         val zh = Locale.getDefault().language == "zh"
         val builtins = Gradients.presets.map { Wallpaper("grad:${it.key}", WallpaperKind.Builtin, if (zh) it.nameZh else it.nameEn) } +
-            illustrated.keys.map { Wallpaper(it.wallpaperId, WallpaperKind.Builtin, app.getString(it.outline.label)) } +
+            illustrated.map { (id, art) -> Wallpaper(id, WallpaperKind.Builtin, app.getString(art.second)) } +
             Cover.entries.map { Wallpaper(it.id, WallpaperKind.Builtin, app.getString(it.label)) }
         val photos = (photoDir.listFiles { f -> f.extension == "jpg" } ?: emptyArray())
             .sortedByDescending { it.lastModified() }

@@ -1,0 +1,34 @@
+<resources>
+    <string name="jewel_frost">Іній</string>
+    <string name="jewel_lantern">Зимовий ліхтар</string>
+    <string name="jewel_aurora">Полярне сяйво</string>
+    <string name="jewel_chain">Діамантовий ланцюг</string>
+    <string name="jewel_wings">Крила призми</string>
+    <string name="jewel_veil">Кришталева вуаль</string>
+    <string name="jewel_moon">Місячна орбіта</string>
+    <string name="jewel_bamboo">Роса на бамбуку</string>
+    <string name="jewel_butterfly">Метелик</string>
+    <string name="jewel_crown">Лавровий вінець</string>
+    <string name="jewel_sapphire">Сапфірове віяло</string>
+    <string name="jewel_rose">Рожевий дует</string>
+    <string name="glass_snow">Крижаний пил</string>
+    <string name="glass_merlot">Бордо</string>
+    <string name="glass_polar">Полярний туман</string>
+    <string name="glass_smoke">Димчастий кварц</string>
+    <string name="glass_halo">Крижаний ореол</string>
+    <string name="glass_opal">Опалова вуаль</string>
+    <string name="glass_dusk">Сутінки</string>
+    <string name="glass_jade">Нефрит</string>
+    <string name="glass_lilac">Бузкове скло</string>
+    <string name="glass_pearl">Перламутр</string>
+    <string name="glass_velvet">Синій оксамит</string>
+    <string name="glass_silk">Рожевий атлас</string>
+    <string name="spark_frostbloom">Сніжинки</string>
+    <string name="spark_lantern">Золоте плетиво</string>
+    <string name="spark_twincomet">Дві комети</string>
+    <string name="spark_starglint">Зоряний блиск</string>
+    <string name="spark_frostbloom_hint">Сніжинки на блакитному контурі</string>
+    <string name="spark_lantern_hint">Бурштинове сяйво із золотими візерунками</string>
+    <string name="spark_twincomet_hint">Бірюзова та рожева комети вздовж краю</string>
+    <string name="spark_starglint_hint">Срібна лінія із зіркою вгорі праворуч</string>
+</resources>

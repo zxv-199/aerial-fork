@@ -1,0 +1,34 @@
+<resources>
+    <string name="jewel_frost">雪晶霜华</string>
+    <string name="jewel_lantern">雪夜暖灯</string>
+    <string name="jewel_aurora">极夜幻彩</string>
+    <string name="jewel_chain">星钻之链</string>
+    <string name="jewel_wings">虹晶之翼</string>
+    <string name="jewel_veil">幻彩流纱</string>
+    <string name="jewel_moon">星月双轨</string>
+    <string name="jewel_bamboo">竹露凝翠</string>
+    <string name="jewel_butterfly">蝶影流光</string>
+    <string name="jewel_crown">月桂冰冠</string>
+    <string name="jewel_sapphire">蓝曜折扇</string>
+    <string name="jewel_rose">玫瑰双弦</string>
+    <string name="glass_snow">霜蓝冰砂</string>
+    <string name="glass_merlot">绯红丝绒</string>
+    <string name="glass_polar">极光星雾</string>
+    <string name="glass_smoke">烟晶玻璃</string>
+    <string name="glass_halo">冰虹微光</string>
+    <string name="glass_opal">欧泊薄纱</string>
+    <string name="glass_dusk">月夜幽蓝</string>
+    <string name="glass_jade">清透青玉</string>
+    <string name="glass_lilac">雾紫琉璃</string>
+    <string name="glass_pearl">珍珠云母</string>
+    <string name="glass_velvet">蓝丝绒</string>
+    <string name="glass_silk">玫瑰柔缎</string>
+    <string name="spark_frostbloom">霜花凝光</string>
+    <string name="spark_lantern">金丝花窗</string>
+    <string name="spark_twincomet">双星逐光</string>
+    <string name="spark_starglint">星芒细边</string>
+    <string name="spark_frostbloom_hint">冰蓝光圈上闪烁细小霜花</string>
+    <string name="spark_lantern_hint">琥珀光晕与四角金丝卷纹</string>
+    <string name="spark_twincomet_hint">青粉双星沿图标边缘追逐</string>
+    <string name="spark_starglint_hint">银白细线与右上角的星光</string>
+</resources>

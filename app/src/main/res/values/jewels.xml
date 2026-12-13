@@ -1,0 +1,34 @@
+<resources>
+    <string name="jewel_frost">Frost Bloom</string>
+    <string name="jewel_lantern">Winter Lantern</string>
+    <string name="jewel_aurora">Northern Lights</string>
+    <string name="jewel_chain">Diamond Chain</string>
+    <string name="jewel_wings">Prism Wings</string>
+    <string name="jewel_veil">Crystal Veil</string>
+    <string name="jewel_moon">Moon Orbit</string>
+    <string name="jewel_bamboo">Bamboo Dew</string>
+    <string name="jewel_butterfly">Butterfly Lace</string>
+    <string name="jewel_crown">Laurel Tiara</string>
+    <string name="jewel_sapphire">Sapphire Fan</string>
+    <string name="jewel_rose">Rose Duet</string>
+    <string name="glass_snow">Ice Dust</string>
+    <string name="glass_merlot">Mulled Wine</string>
+    <string name="glass_polar">Polar Mist</string>
+    <string name="glass_smoke">Smoky Quartz</string>
+    <string name="glass_halo">Ice Halo</string>
+    <string name="glass_opal">Opal Veil</string>
+    <string name="glass_dusk">Blue Dusk</string>
+    <string name="glass_jade">Clear Jade</string>
+    <string name="glass_lilac">Lilac Glass</string>
+    <string name="glass_pearl">Pearl Mist</string>
+    <string name="glass_velvet">Blue Velvet</string>
+    <string name="glass_silk">Rose Satin</string>
+    <string name="spark_frostbloom">Snowlight</string>
+    <string name="spark_lantern">Gold Filigree</string>
+    <string name="spark_twincomet">Twin Comets</string>
+    <string name="spark_starglint">Starlight</string>
+    <string name="spark_frostbloom_hint">Snowflakes twinkle on an icy blue rim</string>
+    <string name="spark_lantern_hint">Amber glow with gold filigree corners</string>
+    <string name="spark_twincomet_hint">Mint and pink comets chase around the icon</string>
+    <string name="spark_starglint_hint">A silver line with a star at the top right</string>
+</resources>

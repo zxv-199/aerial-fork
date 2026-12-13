@@ -62,11 +62,11 @@ object AerialSettings {
     private const val PREFS = "settings"
     private lateinit var app: Context
 
-    private var chosenFocusStyle by mutableStateOf(FocusStyle.Underline)
+    private var chosenFocusStyle by mutableStateOf(FocusStyle.StarGlint)
     val savedFocusStyle: FocusStyle get() = chosenFocusStyle
 
     /** The style chosen; always the brightest bar in Elders mode (Restricted), where it is easiest to see (#969). */
-    val focusStyle: FocusStyle get() = if (Restricted.active && Restricted.kind == RestrictedKind.Elders) FocusStyle.Underline else chosenFocusStyle
+    val focusStyle: FocusStyle get() = if (Restricted.active && Restricted.kind == RestrictedKind.Elders) FocusStyle.StarGlint else chosenFocusStyle
 
 
     /**
@@ -139,7 +139,7 @@ object AerialSettings {
      */
     var homeLocked by mutableStateOf(false); private set
 
-    var plateStyle by mutableStateOf(PlateMaterial.ClearGlass); private set
+    var plateStyle by mutableStateOf(PlateMaterial.Smoke); private set
 
     /**
      * The colour of the glass frame around the focused app (the owner, 2026-12-02: "the white
@@ -287,7 +287,7 @@ object AerialSettings {
     val surfaceStyles = SURFACE_DARK..SURFACE_LIGHT
     var surfaceStyle by mutableIntStateOf(SURFACE_DARK); private set
 
-    var plateBorder by mutableStateOf(PlateOutline.CrystalWings); private set
+    var plateBorder by mutableStateOf(PlateOutline.Chain); private set
 
     var iconStyle by mutableStateOf(IconStyle.Rounded); private set
 
@@ -448,9 +448,9 @@ object AerialSettings {
         clockStyle = prefs.getInt(Editions.readKey("clock_style"), CLOCK_STYLE_CLASSIC)
             .takeIf { it in clockStyles } ?: CLOCK_STYLE_CLASSIC
         clockHours = ClockHours.of(prefs.getString(Editions.readKey("clock_hours"), null))
-        val savedOutline = prefs.getInt(Editions.readKey("plate_border"), PlateOutline.CrystalWings.id)
+        val savedOutline = prefs.getInt(Editions.readKey("plate_border"), PlateOutline.Chain.id)
         val savedMaterial = prefs.getInt(Editions.readKey("plate_style"), -1)
-        plateBorder = PlateOutline.fromId(savedOutline) ?: PlateOutline.CrystalWings
+        plateBorder = PlateOutline.fromId(savedOutline) ?: PlateOutline.Chain
         plateStyle = PlateMaterial.fromId(savedMaterial) ?: plateBorder.matchingMaterial
         if (plateBorder.id != savedOutline || plateStyle.id != savedMaterial) {
             prefs.edit {

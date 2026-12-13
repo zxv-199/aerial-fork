@@ -182,9 +182,7 @@ internal class LookLibrary(context: Context) {
                 putString("previous", before.toJson().toString())
                 putString("look_history", JSONArray(recent.map { it.toJson() }).toString())
             }
-            val cover = Cover.find(selection.wallpaperId)
-            if (cover != null && selection.dock != null) putRecent(LookKind.SET, cover.setId)
-            else if (LookSet.entries.any { it.outline == selection.outline }) putRecent(LookKind.SET, selection.outline.id)
+            putRecent(LookKind.SET, selection.outline.id)
             putRecent(LookKind.OUTLINE, selection.outline.id)
             putRecent(LookKind.MATERIAL, selection.material.id)
         }

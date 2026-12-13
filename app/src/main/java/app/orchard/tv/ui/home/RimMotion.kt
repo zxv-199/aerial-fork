@@ -37,7 +37,7 @@ import kotlin.math.sin
 /** Trace the two reflective edges in the existing spill thumbnail before it is blurred.
  * Keep only heights. Neither the pixels nor the wallpaper are retained by the animation. */
 internal class RimTrack(
-    pixels: IntArray, width: Int, height: Int, padding: Int, val opening: Rect, crystal: Boolean,
+    pixels: IntArray, width: Int, height: Int, padding: Int, val opening: Rect,
 ) {
     private val upper: FloatArray
     private val lower: FloatArray
@@ -50,8 +50,7 @@ internal class RimTrack(
             return FloatArray(width) { x ->
                 var best = -1
                 var row = 0
-                // The crystal rails are drawn separately, directly on the glass bounds.
-                if (!crystal) for (r in 0 until rows) {
+                for (r in 0 until rows) {
                     val y = if (bottom) height - 1 - r else r
                     val c = pixels[(y + padding) * stride + x + padding]
                     val brightness = ((c shr 16) and 255) + ((c shr 8) and 255) * 2 + (c and 255)
@@ -61,7 +60,7 @@ internal class RimTrack(
                         row = r
                     }
                 }
-                val inset = if (crystal) 0f else (row + .5f) / height
+                val inset = (row + .5f) / height
                 if (bottom) 1f - inset else inset
             }
         }
@@ -94,14 +93,12 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
     val start = (shelf.left - bounds.left + origin * shelf.width) / bounds.width
     val density = LocalDensity.current
     val light = remember(family) { RimLight(family) }
-    val crystal = outline == PlateOutline.CrystalWings
     val position = with(density) {
         Modifier.offset(bounds.left.toDp(), bounds.top.toDp()).size(bounds.width.toDp(), bounds.height.toDp())
     }
     Spacer(position.graphicsLayer().drawWithCache {
         val opening = track.opening
         val unit = size.width / 1000f
-        val outside = if (crystal) unit * 12 else 0f
         onDrawBehind {
             val t = phase.value
             if (t <= 0f || t >= 1f) return@onDrawBehind
@@ -117,7 +114,7 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
                         val y = track.y(x, bottom) * size.height
                         val power = sin(PI * p).toFloat() * intensity
                         val limit = size.height * (if (bottom) opening.bottom else opening.top)
-                        clipRect(top = if (bottom) limit else -outside, bottom = if (bottom) size.height + outside else limit) {
+                        clipRect(top = if (bottom) limit else 0f, bottom = if (bottom) size.height else limit) {
                             light.ray(this, Offset(x * size.width, y), unit, power, bottom)
                         }
                     }
@@ -125,10 +122,10 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
                 val arrival = (t - duration * .65f) / (1f - duration * .65f)
                 if (arrival > 0f) {
                     val cap = size.width * opening.left
-                    val inset = if (crystal) 0f else cap * .52f
+                    val inset = cap * .52f
                     val center = Offset(if (side == 0) inset else size.width - inset, size.height * opening.center.y)
-                    clipRect(left = if (side == 0) -outside else size.width - cap,
-                        right = if (side == 0) cap else size.width + outside) {
+                    clipRect(left = if (side == 0) 0f else size.width - cap,
+                        right = if (side == 0) cap else size.width) {
                         light.tip(this, center, unit, arrival, intensity, side)
                     }
                 }
@@ -163,7 +160,7 @@ private class RimLight(private val family: Harmony) {
         val sign = if (side == 0) 1f else -1f
         flare(at, 32f * u, 33f * u, power * .32f)
         when (family) {
-            Harmony.Bloom, Harmony.Leaf, Harmony.Sea -> repeat(3) { i ->
+            Harmony.Bloom, Harmony.Leaf -> repeat(3) { i ->
                 val p = (t * 1.4f - i * .2f).coerceIn(0f, 1f)
                 val a = sin(PI * p).toFloat() * intensity
                 val drift = 8f * sin(6f * p + i + side) + 11f * (i - 1)

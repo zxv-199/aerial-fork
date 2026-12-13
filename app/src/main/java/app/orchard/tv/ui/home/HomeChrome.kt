@@ -93,7 +93,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings
-import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.settings.ClockHours
 import app.orchard.tv.wallpaper.Images
 import app.orchard.tv.system.NetKind
@@ -290,15 +289,9 @@ internal fun HomeBackground(
         if (plate != null) {
             Box(Modifier.fillMaxSize().diagLayer("plate").graphicsLayer { alpha = foreground() }) {
                 val look = LocalAssignedLook.current
-                val dock = look.dock
-                if (dock != null) {
-                    EditionDock(dock, plate, scroll, collapse, toSaver)
-                    return@Box
-                }
                 val material = look.material
                 val sample = when {
                     (wallpaper == Wallpapers.selectedId && Wallpapers.moves()) || shadeMoving -> null
-                    material == PlateMaterial.WaterRipple -> backdrop
                     material.frost > 0f -> frosted
                     else -> frosted ?: backdrop
                 }

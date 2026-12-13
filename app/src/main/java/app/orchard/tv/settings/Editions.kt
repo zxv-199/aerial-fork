@@ -26,8 +26,6 @@ internal enum class Cover(val label: Int, val drawable: Int = R.drawable.edition
     Gold(R.string.edition_gold, cell = 15);
 
     val id = "edition:" + name.lowercase()
-    // Negative IDs live outside the outline catalog used for regular sets.
-    val setId = id.hashCode() or Int.MIN_VALUE
     companion object {
         fun find(id: String?) = entries.firstOrNull { it.id == id }
     }

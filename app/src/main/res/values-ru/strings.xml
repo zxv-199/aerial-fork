@@ -153,8 +153,6 @@
     <string name="st_hidden_none">Нет</string>
     <string name="st_hidden_count">%d</string>
     <string name="st_accent_rainbow">Радуга</string>
-    <string name="st_focus_underline">Нижняя полоса</string>
-    <string name="st_focus_underline_hint">Мягкая светящаяся полоса под выбранным приложением.</string>
     <string name="st_effects">Эффекты</string>
     <string name="st_effects_auto">Авто</string>
     <string name="st_effects_full">Полные</string>

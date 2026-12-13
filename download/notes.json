@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "1.0.5",
+      "zh": [
+        "底板换成 12 款新轮廓和 12 种配套材质，包括雪晶霜华、雪夜暖灯、星钻之链和玫瑰双弦。旧款已下架，使用旧款的方案会改用新样式。",
+        "新增霜花凝光、金丝花窗、双星逐光和星芒细边四款动态焦点。光圈随图标大小和形状调整。",
+        "试搭套装时只切换轮廓、材质和焦点，保留当前桌面壁纸。",
+        "在个性化的「界面」中调整设置后，按返回键会先回到当前分类，再按一次回到控制中心。"
+      ],
+      "en": [
+        "Choose from 12 redesigned dock outlines and 12 matching materials. Saved looks using retired styles now use a replacement design.",
+        "Four animated focus effects adapt to the size and shape of each app tile, with snowflakes, gold filigree, twin comets or a fine starlit edge.",
+        "Trying or applying a set changes the dock outline, material and focus while keeping your current wallpaper.",
+        "In Personalize, pressing Back from Interface settings returns focus to the current category. Press Back again to return to Control Center."
+      ]
+    },
+    {
       "v": "1.0.4",
       "zh": [
         "新增晴屿、深海夜航、松间月、绯夜流光四种风格。在控制中心选择调色板按钮或按遥控器菜单键即可切换，也可以切回经典。",

@@ -9,7 +9,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.StartOffset
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -55,6 +54,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -73,6 +73,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextAlign
@@ -84,7 +85,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.settings.AerialSettings
-import app.orchard.tv.settings.FocusStyle
 import app.orchard.tv.settings.IconStyle
 import app.orchard.tv.system.Sounds
 import app.orchard.tv.ui.components.isSelect
@@ -267,12 +267,11 @@ internal fun AppTile(
     val finish = SceneProfiles.finish
     val focusPhase = if (drawTile && animateFocus && highlighted && !reduced && focusStyle.periodMs > 0 &&
         LocalWindowInfo.current.isWindowFocused) {
-        // Only the active tile owns a loop. Let the sliding rail land before the first pass.
-        val settle = if (shelfTravel != null && focusStyle == FocusStyle.TwinRail) 115 else 0
+        // Only the active tile owns a loop.
         rememberInfiniteTransition(label = "focus loop").animateFloat(
             initialValue = 0f, targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                tween(focusStyle.periodMs * 100 / finish.speed, easing = LinearEasing), initialStartOffset = StartOffset(settle),
+                tween(focusStyle.periodMs * 100 / finish.speed, easing = LinearEasing),
             ),
             label = "perimeter position",
         )
@@ -468,6 +467,15 @@ internal fun AppTile(
                 val h = size.height.roundToInt().coerceAtLeast(1)
                 val rest = TileFace(art, w, h, iconStyle, density)
                 val large = rest.enlarged()
+                fun light(face: TileFace): (DrawScope.() -> Unit)? {
+                    if (!showFrame || art.fore == null) return null
+                    val box = Rect(0f, 0f, face.w.toFloat(), face.h.toFloat())
+                    val brush = focusGlass(focusStyle, box) ?: return null
+                    val outline = tileContour(box, iconStyle, face.unit)
+                    return { drawPath(outline, brush) }
+                }
+                val restLight = light(rest)
+                val largeLight = light(large)
                 val restPainter by lazy(LazyThreadSafetyMode.NONE) { rest.painter() }
                 val focusPainter by lazy(LazyThreadSafetyMode.NONE) { large.painter() }
                 onDrawBehind {
@@ -485,6 +493,7 @@ internal fun AppTile(
                             (if (enlarged) focusPainter else restPainter).draw(drawContext.canvas.nativeCanvas)
                         }
                         art.fore?.let { fore ->
+                            (if (face === large) largeLight else restLight)?.invoke(this)
                             val at = art.foreAt
                             val px = if (AerialSettings.lite) 0f else leanY.value / 7f * pw * .035f
                             val py = if (AerialSettings.lite) 0f else -leanX.value / 7f * ph * .035f
@@ -499,6 +508,7 @@ internal fun AppTile(
         }
 
         if (drawTile && showFrame) {
+            val resources = LocalContext.current.resources
             Spacer(
                 Modifier
                     .size(visualWidth, height)
@@ -509,7 +519,6 @@ internal fun AppTile(
                         rotationZ = wobble?.value ?: 0f
                         val travel = when {
                             reduced -> 0f
-                            focusStyle == FocusStyle.TwinRail -> shelfTravel?.invoke() ?: 0f
                             frameMargin >= FocusFrameOutset -> (shelfTravel?.invoke() ?: 0f).coerceIn(-.035f, .035f)
                             else -> 0f
                         }
@@ -521,7 +530,7 @@ internal fun AppTile(
                     }
                     .drawWithCache {
                         val drawing = focusCache?.get(focusStyle, iconStyle, size, density, accent, finish.weight)
-                            ?: TileFocus(focusStyle, iconStyle, Rect(Offset.Zero, size), density, accent, finish.weight)
+                            ?: TileFocus(resources, focusStyle, iconStyle, Rect(Offset.Zero, size), density, accent, finish.weight)
                         val extra = frameMargin.toPx()
                         val limitFrame = frameMargin < FocusFrameOutset
                         onDrawBehind {

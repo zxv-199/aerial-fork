@@ -39,10 +39,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
-import app.orchard.tv.settings.Cover
 import app.orchard.tv.settings.Edition
 import app.orchard.tv.settings.Editions
 import androidx.compose.ui.graphics.ImageBitmap
@@ -71,7 +69,6 @@ import app.orchard.tv.settings.LookStudioState
 import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.settings.PlateOutline
 import app.orchard.tv.settings.StudioOptions
-import app.orchard.tv.settings.isStudio
 import app.orchard.tv.settings.suggestedFocus
 import app.orchard.tv.settings.suggestedMaterials
 import app.orchard.tv.ui.components.Pressable
@@ -96,38 +93,20 @@ private enum class LookFilter(val label: Int) {
     All(R.string.look_all),
     Saved(R.string.atelier_saved_tab),
     History(R.string.atelier_history),
-    Nature(R.string.atelier_nature),
-    East(R.string.atelier_east),
-    Luxe(R.string.atelier_luxe),
-    Motion(R.string.atelier_space),
     Pair(R.string.atelier_pair),
     Favorite(R.string.look_favorites),
     Recent(R.string.look_recent),
-    Colorful(R.string.look_colorful),
-    Luminous(R.string.look_luminous),
-    Engraved(R.string.look_engraved),
-    Classic(R.string.look_classic),
     Glass(R.string.look_glass),
     Gradient(R.string.look_gradient),
-    Texture(R.string.look_texture),
     Marks(R.string.look_marks),
     Colors(R.string.look_colors),
     Icons(R.string.look_icons),
     Status(R.string.look_status),
 }
 
-// The featured row order is independent of persisted IDs and favorite/history ordering.
-private val studioOutlines = listOf(
-    PlateOutline.WhaleTide, PlateOutline.CrystalWings, PlateOutline.Cloud,
-    PlateOutline.Wisteria, PlateOutline.NeonPrism, PlateOutline.LunarCrescent,
-).let { featured -> featured + PlateOutline.entries.filterNot { it in featured } }
-
-private val outlineFilters = listOf(
-    LookFilter.All, LookFilter.Colorful, LookFilter.Luminous, LookFilter.Engraved,
-    LookFilter.Classic, LookFilter.Favorite, LookFilter.Recent,
-)
+private val outlineFilters = listOf(LookFilter.All, LookFilter.Favorite, LookFilter.Recent)
 private val materialFilters = listOf(
-    LookFilter.All, LookFilter.Pair, LookFilter.Glass, LookFilter.Gradient, LookFilter.Texture, LookFilter.Favorite, LookFilter.Recent,
+    LookFilter.All, LookFilter.Pair, LookFilter.Glass, LookFilter.Gradient, LookFilter.Favorite, LookFilter.Recent,
 )
 private val focusFilters = listOf(LookFilter.Marks, LookFilter.Pair, LookFilter.Colors, LookFilter.Status)
 
@@ -151,17 +130,8 @@ private data class LookCard(
     val favorite: Boolean = false,
 )
 
-private fun LookSet.family() = when (this) {
-    LookSet.Ice, LookSet.Moonbay, LookSet.IceLace, LookSet.Wisteria -> LookFilter.Nature
-    LookSet.Gold, LookSet.Jade, LookSet.Bamboo, LookSet.Auspice -> LookFilter.East
-    LookSet.Silk, LookSet.Monarch, LookSet.Compass, LookSet.RoseWindow -> LookFilter.Luxe
-    LookSet.Space, LookSet.Afterglow, LookSet.Sport, LookSet.Vinyl -> LookFilter.Motion
-}
-
 private fun filters(tab: LookTab) = when (tab) {
-    LookTab.Sets -> listOf(LookFilter.All, LookFilter.Nature, LookFilter.East, LookFilter.Luxe,
-        LookFilter.Motion, LookFilter.Favorite, LookFilter.Recent)
-    LookTab.Outline -> outlineFilters
+    LookTab.Sets, LookTab.Outline -> outlineFilters
     LookTab.Material -> materialFilters
     LookTab.Focus -> focusFilters
     LookTab.Icons -> listOf(LookFilter.Icons)
@@ -183,50 +153,20 @@ private fun cardsFor(
     return when (tab) {
         LookTab.Sets -> {
             val sets = when (filter) {
-                LookFilter.All -> LookSet.entries
                 LookFilter.Favorite -> LookSet.entries.filter { it.outline.id in favorites }
                 LookFilter.Recent -> recent.mapNotNull { id -> LookSet.entries.find { it.outline.id == id } }
-                else -> LookSet.entries.filter { it.family() == filter }
+                else -> LookSet.entries
             }
-            val style = Editions.current
-            val featured = style.covers.filter { cover ->
-                when (filter) {
-                    LookFilter.All -> true
-                    LookFilter.Favorite -> cover.setId in favorites
-                    LookFilter.Recent -> cover.setId in recent
-                    else -> false
-                }
-            }.map { cover ->
-                val set = when (style) {
-                    Edition.Pine -> LookSet.Bamboo
-                    Edition.Silk -> LookSet.Silk
-                    Edition.Ocean -> LookSet.Moonbay
-                    else -> LookSet.Ice
-                }
-                val look = set.complete(draft).copy(wallpaperId = cover.id, dock = style, iconStyle = IconStyle.SoftGlass)
-                LookCard(cover.setId, options.combine(draft, look), cover.label, favorite = cover.setId in favorites)
-            }
-            val regular = sets.map { set ->
-                LookCard(set.outline.id, options.combine(draft, set.complete(draft)), set.outline.label,
+            sets.map { set ->
+                LookCard(set.outline.id, options.combine(draft, set.wearing(draft)), set.outline.label,
                     favorite = set.outline.id in favorites)
-            }
-            when {
-                filter == LookFilter.Recent -> (featured + regular).sortedBy { recent.indexOf(it.key) }
-                style == Edition.Silk && filter == LookFilter.All -> featured.take(2) + regular + featured.drop(2)
-                else -> featured + regular
             }
         }
         LookTab.Outline -> {
-            val outlines = if (filter == LookFilter.Recent) recent.mapNotNull(PlateOutline::fromId)
-            else studioOutlines.filter { outline ->
-                when (filter) {
-                    LookFilter.Favorite -> outline.id in favorites
-                    LookFilter.Colorful -> outline.artwork?.frameAspect?.let { it > 0f } == true
-                    LookFilter.Luminous -> outline.id in 100..105 || outline == PlateOutline.CrystalWings || outline.isStudio
-                    LookFilter.Engraved -> outline.id in 130..139
-                    LookFilter.Classic -> outline.id in 80..87 || outline.id in 106..109
-                    else -> true
-                }
+            val outlines = when (filter) {
+                LookFilter.Recent -> recent.mapNotNull(PlateOutline::fromId)
+                LookFilter.Favorite -> PlateOutline.entries.filter { it.id in favorites }
+                else -> PlateOutline.entries
             }
             outlines.map { LookCard(it.id, options.combine(draft, draft.withOutline(it)), it.label, favorite = it.id in favorites) }
         }
@@ -235,9 +175,8 @@ private fun cardsFor(
                 LookFilter.Recent -> recent.mapNotNull(PlateMaterial::fromId)
                 LookFilter.Pair -> draft.outline.suggestedMaterials()
                 LookFilter.Favorite -> PlateMaterial.entries.filter { it.id in favorites }
-                LookFilter.Glass -> PlateMaterial.entries.filter { it.texture == null && !it.horizontalGradient }
+                LookFilter.Glass -> PlateMaterial.entries.filter { !it.horizontalGradient }
                 LookFilter.Gradient -> PlateMaterial.entries.filter { it.horizontalGradient }
-                LookFilter.Texture -> PlateMaterial.entries.filter { it.texture != null }
                 else -> PlateMaterial.entries
             }
             materials.map { LookCard(it.id, draft.copy(material = it, dock = null), it.label, favorite = it.id in favorites) }
@@ -342,9 +281,7 @@ internal fun LookStudio(
     var index by remember(cards, tab, filter, revision) {
         val selected = cards.indexOfFirst { it.selection == draft && (schemeName == null || it.name == schemeName) }
         val last = cards.indexOfFirst { it.key == lastKeys[tab to filter] }
-        val matched = if (design.custom && tab == LookTab.Sets) {
-            cards.indexOfFirst { it.selection.wallpaperId == Wallpapers.selectedId }
-        } else cards.indexOfFirst { it.selection.outline == draft.outline }
+        val matched = cards.indexOfFirst { it.selection.outline == draft.outline }
         mutableIntStateOf(when {
             selected >= 0 -> selected
             last >= 0 -> last
@@ -447,7 +384,7 @@ internal fun LookStudio(
             }
             StudioTools(options, firstFocus, ::update, { page = StudioPage.Browse }, {
                 val set = LookSet.entries.filterNot { it.outline == draft.outline }.random()
-                draft = options.combine(draft, set.complete(draft))
+                draft = options.combine(draft, set.wearing(draft))
                 pick(LookTab.Sets, LookFilter.All)
                 revision++
                 page = StudioPage.Browse
@@ -499,14 +436,10 @@ internal fun LookStudio(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (kind != null) {
-                val id = when (kind) {
-                    LookKind.SET -> Cover.find(draft.wallpaperId)?.setId ?: draft.outline.id
-                    LookKind.MATERIAL -> draft.material.id
-                    else -> draft.outline.id
-                }
+                val id = if (kind == LookKind.MATERIAL) draft.material.id else draft.outline.id
                 LookButton(
                     stringResource(if (id in favorites) R.string.look_unfavorite else R.string.look_favorites),
-                    Modifier.width(if (design.side) 61.dp else 112.dp), enabled = tab != LookTab.Sets || id < 0 || draft.outline.isStudio,
+                    Modifier.width(if (design.side) 61.dp else 112.dp),
                     quiet = true, glyph = Glyph.Heart,
                 ) {
                     library.toggleFavorite(kind, id)
@@ -549,7 +482,7 @@ internal fun LookStudio(
                 notice = if (saved) R.string.look_saved else R.string.look_full
             }
             val applyLabel = when {
-                draft.wallpaperId != null -> R.string.studio_apply_set
+                tab == LookTab.Sets || draft.wallpaperId != null -> R.string.studio_apply_set
                 tab == LookTab.Outline -> R.string.studio_apply_outline
                 else -> R.string.look_apply
             }
@@ -762,12 +695,11 @@ private fun LookOption(
     val label = card.label?.let { stringResource(it) } ?: card.name.orEmpty()
     val selection = card.selection
     val design = Editions.current
-    val photo = tab == LookTab.Sets && design.custom
+    val isSet = tab == LookTab.Sets
     val height = when {
-        !photo -> 97.dp
-        design.side -> 101.dp
-        design == Edition.Silk -> 175.dp
-        else -> 130.dp
+        isSet && design == Edition.Coast -> 130.dp
+        isSet && design == Edition.Silk -> 148.dp
+        else -> 97.dp
     }
     Pressable(
         onClick,
@@ -778,53 +710,21 @@ private fun LookOption(
         val accent = controlAccent()
         val focused = state.focused
         val ink = if (focused) controlInk(accent) else Palette.Label
-        val pine = photo && design == Edition.Pine
+        val pine = design == Edition.Pine
         val shape = if (pine) RoundedCornerShape(22.dp, 6.dp, 22.dp, 6.dp) else RoundedCornerShape(12.dp)
         val rim = when {
             focused -> accent
             selected -> accent.copy(.72f)
             else -> Palette.Hairline
         }
-        if (photo) {
-            val cover = Cover.find(selection.wallpaperId)
-            val backdrop = if (cover != null && cover.cell >= 0) Modifier.editionArt(cover.cell)
-                else Modifier.studioBackdrop(scenery, selection.outline, selection.wallpaperId)
-            Box(Modifier.fillMaxSize().clip(shape).then(backdrop)
-                .background(Brush.verticalGradient(0f to Color.Transparent, .55f to Color.Transparent, 1f to Color(0xbd05091a)))
-                .border(if (focused) 3.dp else 1.dp, if (selected && !focused) Color.White else rim, shape)
-                .padding(10.dp)) {
-                if (selected) Box(Modifier.align(Alignment.TopEnd).size(21.dp).background(Color.White, CircleShape),
-                    contentAlignment = Alignment.Center) {
-                    GlyphIcon(Glyph.Check, if (Palette.lightPanels) accent else Color.Black, 14.dp)
-                }
-                if (pine) {
-                    Row(Modifier.align(Alignment.BottomStart).background(Color(0xeefbf5e8), RoundedCornerShape(4.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(Modifier.size(5.dp, 10.dp).background(Color(0xffab452c), RoundedCornerShape(1.dp)))
-                        BasicText(label, style = Type.Title.copy(color = Color(0xff18372b), fontSize = 14.sp),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    return@Box
-                }
-                BasicText(label, Modifier.align(Alignment.BottomStart).padding(end = 70.dp), style = Type.Title.copy(
-                    color = Color.White, fontSize = if (design.side) 15.sp else 18.sp), maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
-                Row(Modifier.align(Alignment.BottomEnd).background(Color.White.copy(.17f), CircleShape)
-                    .padding(horizontal = 9.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    for (glyph in listOf(Glyph.ShelfSize, Glyph.Wand, Glyph.Photo))
-                        GlyphIcon(glyph, Color.White, 11.dp)
-                }
-            }
-            return@Pressable
-        }
         Box(Modifier.fillMaxSize().background(if (focused) accent else Palette.Card.copy(.66f), shape)
             .border(if (focused || selected) 2.dp else 1.dp, rim, shape).padding(2.dp)) {
             val wallpaper = selection.wallpaperId.takeIf { tab == LookTab.Sets || tab == LookTab.Schemes }
-            val preview = Modifier.fillMaxWidth().height(68.dp).clip(RoundedCornerShape(10.dp))
+            val preview = Modifier.fillMaxSize().padding(bottom = 25.dp).clip(RoundedCornerShape(10.dp))
                 .studioBackdrop(scenery, selection.outline, wallpaper)
             when (tab) {
-                LookTab.Sets, LookTab.Outline, LookTab.Schemes -> LookPlatePreview(selection.outline, selection.material, preview)
+                LookTab.Sets, LookTab.Outline, LookTab.Schemes ->
+                    LookPlatePreview(selection.outline, selection.material, preview, selection.takeIf { isSet })
                 LookTab.Material -> LookPlatePreview(null, selection.material, preview)
                 LookTab.Focus, LookTab.Icons -> if (filter == LookFilter.Status) {
                     Box(preview, contentAlignment = Alignment.Center) { LookStatus(selection.statusStyle) }

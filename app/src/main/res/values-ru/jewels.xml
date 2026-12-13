@@ -1,0 +1,34 @@
+<resources>
+    <string name="jewel_frost">Иней</string>
+    <string name="jewel_lantern">Зимний фонарь</string>
+    <string name="jewel_aurora">Северное сияние</string>
+    <string name="jewel_chain">Алмазная цепь</string>
+    <string name="jewel_wings">Крылья призмы</string>
+    <string name="jewel_veil">Хрустальная вуаль</string>
+    <string name="jewel_moon">Лунная орбита</string>
+    <string name="jewel_bamboo">Роса на бамбуке</string>
+    <string name="jewel_butterfly">Бабочка</string>
+    <string name="jewel_crown">Лавровый венец</string>
+    <string name="jewel_sapphire">Сапфировый веер</string>
+    <string name="jewel_rose">Розовый дуэт</string>
+    <string name="glass_snow">Ледяная пыль</string>
+    <string name="glass_merlot">Бордо</string>
+    <string name="glass_polar">Полярная дымка</string>
+    <string name="glass_smoke">Дымчатый кварц</string>
+    <string name="glass_halo">Ледяной ореол</string>
+    <string name="glass_opal">Опаловая вуаль</string>
+    <string name="glass_dusk">Сумерки</string>
+    <string name="glass_jade">Нефрит</string>
+    <string name="glass_lilac">Сиреневое стекло</string>
+    <string name="glass_pearl">Перламутр</string>
+    <string name="glass_velvet">Синий бархат</string>
+    <string name="glass_silk">Розовый атлас</string>
+    <string name="spark_frostbloom">Снежинки</string>
+    <string name="spark_lantern">Золотая вязь</string>
+    <string name="spark_twincomet">Две кометы</string>
+    <string name="spark_starglint">Звёздный блик</string>
+    <string name="spark_frostbloom_hint">Снежинки на голубой кайме</string>
+    <string name="spark_lantern_hint">Янтарное сияние и золотые узоры</string>
+    <string name="spark_twincomet_hint">Бирюзовая и розовая кометы по контуру</string>
+    <string name="spark_starglint_hint">Серебряная линия со звездой справа вверху</string>
+</resources>

@@ -34,7 +34,7 @@ class TileFacePlanTest {
     }
 
     private fun grid(columns: Int, count: Int) =
-        GridMetrics(960.dp, 540.dp, columns, false, false, true, count, PlateOutline.CrystalWings)
+        GridMetrics(960.dp, 540.dp, columns, false, false, true, count, PlateOutline.Chain)
 
     @Test fun budgetsCoverOnlyReachableRowsAndPrioritizeTheFocusedRow() {
         val apps = apps(43)

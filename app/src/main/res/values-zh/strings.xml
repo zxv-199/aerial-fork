@@ -289,10 +289,6 @@
     <string name="home_locked_notice">主屏幕已锁定。要整理 App，在个性化里关闭「锁定主屏幕」。</string>
     <string name="st_hidden_none">没有</string>
     <string name="st_hidden_count">%d 个</string>
-    <string name="st_focus_underline">底部光条</string>
-    <string name="st_focus_aurora">极光流彩</string>
-    <string name="st_focus_underline_hint">在选中 App 下方显示一条柔和光条，简洁醒目。</string>
-    <string name="st_focus_aurora_hint">极光色带沿圆角边框流转，明亮光点循环掠过，呈现流动的炫彩光轨。</string>
     <string name="st_focus_accent">焦点颜色</string>
     <string name="st_focus_accent_hint">只作用于主屏幕 App 的焦点光效，与状态栏主题色互不影响。</string>
     <string name="st_focus_accent_pastel">粉彩发光</string>

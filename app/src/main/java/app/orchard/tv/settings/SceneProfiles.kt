@@ -27,12 +27,12 @@ internal data class Finish(
 }
 
 internal enum class Scene(val set: LookSet, val status: Int, val idle: Int, val finish: Finish) {
-    Daily(LookSet.Ice, SofaSettings.AUTO, 0, Finish()),
-    Cinema(LookSet.Vinyl, SofaSettings.DARK, 15, Finish(speed = 70, glow = 80)),
-    Night(LookSet.Space, SofaSettings.MINIMAL, 30, Finish(speed = 55, glow = 65, reflection = 45)),
-    Game(LookSet.Sport, SofaSettings.DARK, 0, Finish(weight = 115, speed = 140)),
+    Daily(LookSet.Frost, SofaSettings.AUTO, 0, Finish()),
+    Cinema(LookSet.Sapphire, SofaSettings.DARK, 15, Finish(speed = 70, glow = 80)),
+    Night(LookSet.Moon, SofaSettings.MINIMAL, 30, Finish(speed = 55, glow = 65, reflection = 45)),
+    Game(LookSet.Aurora, SofaSettings.DARK, 0, Finish(weight = 115, speed = 140)),
     Immersive(LookSet.Bamboo, SofaSettings.MINIMAL, 15, Finish(opacity = 70, speed = 75)),
-    Showcase(LookSet.Monarch, SofaSettings.ICE, 60, Finish(reflection = 135, weight = 110)),
+    Showcase(LookSet.Crown, SofaSettings.ICE, 60, Finish(reflection = 135, weight = 110)),
 }
 
 internal data class SceneProfile(

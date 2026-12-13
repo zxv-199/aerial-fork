@@ -63,7 +63,7 @@ class LookStudioGridTest {
             }
             try {
                 compose.waitForIdle()
-                for (cover in style.covers) compose.onNodeWithText(context.getString(cover.label)).assertIsDisplayed()
+                compose.onNodeWithText(context.getString(PlateOutline.Chain.label)).assertIsDisplayed()
                 val apply = compose.onNodeWithText(context.getString(R.string.studio_apply_set))
                 apply.assertIsDisplayed()
                 val bottom = apply.getUnclippedBoundsInRoot().bottom
@@ -77,7 +77,8 @@ class LookStudioGridTest {
                 }
                 compose.mainClock.advanceTimeBy(100)
                 compose.runOnIdle {
-                    assertEquals(style.covers[1].id, LookStudioState.preview?.wallpaperId)
+                    assertEquals(PlateOutline.Wings, LookStudioState.preview?.outline)
+                    assertNull(LookStudioState.preview?.wallpaperId)
                     assertEquals(style.covers[0].id, Wallpapers.selectedId)
                 }
             } finally {
@@ -91,7 +92,7 @@ class LookStudioGridTest {
         val context = RuntimeEnvironment.getApplication()
         AerialSettings.init(context)
         val before = LookSelection.capture()
-        val base = before.withOutline(PlateOutline.WhaleTide)
+        val base = before.withOutline(PlateOutline.Frost)
         val assignment = LookAssignments("", true, mapOf(LookSlot.Day to base))
         val look = AssignedLook(LookLibrary(context), assignment)
         val host = compose.runOnUiThread {
@@ -115,22 +116,21 @@ class LookStudioGridTest {
                 }
                 compose.waitForIdle()
             }
-            val featured = listOf(PlateOutline.WhaleTide, PlateOutline.CrystalWings, PlateOutline.Cloud,
-                PlateOutline.Wisteria, PlateOutline.NeonPrism, PlateOutline.LunarCrescent)
+            val featured = PlateOutline.entries.take(6)
             for (outline in featured) text(outline.label).assertIsDisplayed()
             val bottom = text(R.string.studio_apply_outline).getUnclippedBoundsInRoot().bottom
             assertTrue("Leave room for the actual shelf", bottom < 306.dp)
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
             compose.mainClock.advanceTimeBy(90)
-            compose.runOnIdle { assertEquals(PlateOutline.CrystalWings, look.outline) }
+            compose.runOnIdle { assertEquals(PlateOutline.Lantern, look.outline) }
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             compose.mainClock.advanceTimeBy(90)
-            compose.runOnIdle { assertEquals(PlateOutline.NeonPrism, look.outline) }
+            compose.runOnIdle { assertEquals(PlateOutline.Wings, look.outline) }
             repeat(2) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
             compose.mainClock.advanceTimeBy(90)
             compose.runOnIdle {
-                assertEquals(PlateOutline.Glacier, look.outline)
+                assertEquals(PlateOutline.Moon, look.outline)
                 assertEquals(before, LookSelection.capture())
                 assertNull(LookStudioState.preview?.wallpaperId)
             }
@@ -139,7 +139,8 @@ class LookStudioGridTest {
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             compose.mainClock.advanceTimeBy(100)
             compose.runOnIdle {
-                assertEquals(LookSet.Ice.wallpaperId, LookStudioState.preview?.wallpaperId)
+                assertNull(LookStudioState.preview?.wallpaperId)
+                assertTrue(LookSet.entries.any { it.outline == look.outline && it.focus == look.focus })
                 assertEquals(original, Wallpapers.selectedId)
                 assertEquals(before, LookSelection.capture())
             }

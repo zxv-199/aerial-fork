@@ -23,7 +23,7 @@ import java.io.File
 @Config(sdk = [28])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ColorfulOutlineTest {
-    private val designs = PlateOutline.entries.filter { it.id in 140..145 }
+    private val designs = PlateOutline.entries
 
     @Test fun reflectedLightRespondsToTheBackdropWithoutChangingCoverage() {
         val image = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888)
@@ -45,15 +45,15 @@ class ColorfulOutlineTest {
         assertTrue(Color.blue(cool) > Color.blue(warm))
     }
 
-    @Test fun pairedGlassFinishesAlsoFitLegacyFrames() {
+    @Test fun pairedFinishesAreDistinctOnTheSameFrame() {
         val resources = RuntimeEnvironment.getApplication().resources
-        val legacy = requireNotNull(PlateOutline.Iris.artwork)
+        val reference = PlateOutline.Sapphire.artwork
         val midpoints = mutableSetOf<Int>()
         for (outline in designs) {
             val glass = outline.matchingMaterial
-            assertEquals(outline.id, glass.id)
+            assertEquals(outline.id + 100, glass.id)
             assertEquals(glass, PlateMaterial.fromId(glass.id))
-            val raster = bakePlateArtwork(resources, legacy, glass, Rect(0f, 0f, 600f, 108f),
+            val raster = bakePlateArtwork(resources, reference, glass, Rect(0f, 0f, 600f, 108f),
                 PlateClearance(12f, 8f), 42f, 7f, 8f, null).asAndroidBitmap()
             val center = raster.getPixel(raster.width / 2, raster.height / 2)
             assertTrue(Color.alpha(center) in 1..254)
@@ -64,9 +64,9 @@ class ColorfulOutlineTest {
     }
 
     @Test fun decorativeBandsScaleWithTheWidthOfTheOpening() {
-        assertEquals((140..145).toList(), designs.map { it.id }.sorted())
+        assertEquals((301..312).toList(), designs.map { it.id }.sorted())
         for (outline in designs) {
-            val art = requireNotNull(outline.artwork)
+            val art = outline.artwork
             val gap = PlateClearance(-4f, -2f)
             for (width in listOf(350f, 900f, 1800f)) {
                 val (side, top, bottom) = art.frameOutsets(width, gap)
@@ -79,15 +79,36 @@ class ColorfulOutlineTest {
         }
     }
 
+    @Test fun everyMaterialFillsEachPreviewWithoutLeakingOutsideTheRim() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        val shelf = Rect(0f, 0f, 260f, 49f)
+        val gap = PlateClearance(11f, 5f)
+        for (outline in designs) {
+            val (side, top, bottom) = outline.outsets(shelf.width, gap)
+            for (material in PlateMaterial.entries) {
+                val plate = bakePlateArtwork(resources, outline.artwork, material, shelf, gap, side, top, bottom, null)
+                    .asAndroidBitmap()
+                val name = "$outline / $material"
+                assertEquals(name, 0, Color.alpha(plate.getPixel(0, 0)))
+                assertEquals(name, 0, Color.alpha(plate.getPixel(plate.width - 1, plate.height - 1)))
+                for (x in 13..247 step 11) for (y in 7..42 step 7) {
+                    val alpha = Color.alpha(plate.getPixel((x + side).toInt(), (y + top).toInt()))
+                    assertTrue("$name ($x, $y) coverage $alpha", alpha >= material.opacity - 1)
+                }
+                plate.recycle()
+            }
+        }
+    }
+
     @Test fun outlinesKeepTheIconRowClearAndAllowMaterialChanges() {
         val resources = RuntimeEnvironment.getApplication().resources
         for (outline in designs) {
-            val artwork = requireNotNull(outline.artwork)
+            val artwork = outline.artwork
             for ((width, height) in listOf(350f to 80f, 900f to 108.25f, 900f to 230f)) {
                 val shelf = Rect(0f, 0f, width, height)
                 val clearance = if (width == 350f) PlateClearance(-4f, -2f) else PlateClearance(1.32f, 6f)
                 val (side, top, bottom) = artwork.frameOutsets(width, clearance)
-                for (material in listOf(PlateMaterial.ClearGlass, PlateMaterial.Lagoon, outline.matchingMaterial)) {
+                for (material in listOf(PlateMaterial.Smoke, PlateMaterial.Polar, outline.matchingMaterial)) {
                     val frame = bakePlateArtwork(resources, artwork, material, shelf, clearance,
                         side, top, bottom, null).asAndroidBitmap()
                     assertEquals("${outline.name} corner", 0, Color.alpha(frame.getPixel(0, 0)))
@@ -98,7 +119,7 @@ class ColorfulOutlineTest {
                     val canvas = Canvas(expected)
                     val surface = RectF(0f, 0f, frame.width.toFloat(), frame.height.toFloat())
                     canvas.drawColor(Color.WHITE)
-                    paintPlateFill(canvas, resources, surface,
+                    paintPlateFill(canvas, surface,
                         RectF(side, top, side + width, top + shelf.height), material, null)
                     for (y in (top + clearance.vertical + 4).toInt()..(top + shelf.height - clearance.vertical - 4).toInt() step 5) {
                         for (x in (side + clearance.horizontal + 4).toInt()..(side + width - clearance.horizontal - 4).toInt() step 5) {
@@ -106,11 +127,10 @@ class ColorfulOutlineTest {
                         }
                     }
                     val middleAlpha = Color.alpha(frame.getPixel(frame.width / 2, (top + shelf.height / 2).toInt()))
-                    if (material == PlateMaterial.Lagoon) assertEquals(255, middleAlpha)
-                    else assertTrue(middleAlpha in 1..254)
+                    assertTrue(middleAlpha in 1..254)
 
                     // The transparent material alone cannot account for opaque detail on either end.
-                    if (material == PlateMaterial.ClearGlass) {
+                    if (material == PlateMaterial.Smoke) {
                         val edgeWidth = (side + clearance.horizontal).toInt()
                         val pixels = IntArray(edgeWidth * frame.height)
                         for (x in listOf(0, frame.width - edgeWidth)) {

@@ -38,9 +38,8 @@ internal class AssignedLook(val library: LookLibrary, val assignments: LookAssig
     private val effective get() = LookStudioState.preview ?: assignments.selection
 
     // Keep the reads separate. Browsing only materials must not invalidate every app tile.
-    val dock by derivedStateOf { if (effective == null) Editions.nativeDock else effective?.dock }
     val outline by derivedStateOf {
-        if (dock != null) PlateOutline.Glacier else effective?.outline ?: AerialSettings.plateBorder
+        effective?.outline ?: AerialSettings.plateBorder
     }
     val material by derivedStateOf { effective?.material ?: AerialSettings.plateStyle }
     val icon by derivedStateOf { effective?.iconStyle ?: Editions.nativeIcon ?: AerialSettings.iconStyle }

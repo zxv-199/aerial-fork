@@ -337,17 +337,15 @@ fun WallpaperSheet(
                     if (section == SheetSection.Appearance && !modal) railFocuses.getValue(previous).requestFocus()
                 }
             }
-            // Back walks out the way focus came in: the settings on the right return to the rail's
-            // current page, a later page returns to the first one, and the first one closes the
-            // sheet to Control Center. It never shuts a page the owner is still reading.
+            // Leave the controls before leaving Personalize, even on the Interface overview.
+            // Pine replaces its directory with the page, so restore the directory first.
             BackHandler(enabled = visible && !modal) {
                 pendingPick[0]?.cancel()
                 val first = SheetSection.entries.first()
                 when {
                     design == Edition.Pine && section != first -> pineDirectory()
-                    custom && (section == first || !pageHasFocus) -> onDismiss()
-                    pageHasFocus -> railFocuses[section]?.let { runCatching { it.requestFocus() } }
-                    section != first -> {
+                    pageHasFocus -> railFocuses.getValue(section).requestFocus()
+                    !custom && section != first -> {
                         // Turn the page first, then let the rail take the focus once it has been
                         // laid out for that page: the two never show a frame apart.
                         section = first

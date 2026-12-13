@@ -17,18 +17,18 @@ class RimTrackTest {
                 else -> 0x00ffffff
             }
         }
-        val track = RimTrack(pixels, 32, 20, 2, opening, false)
+        val track = RimTrack(pixels, 32, 20, 2, opening)
         pixels.fill(0)
         assertEquals(1.5f / 20, track.y(.25f, false), .001f)
         assertEquals(3.5f / 20, track.y(.75f, false), .001f)
         assertEquals(17.5f / 20, track.y(.75f, true), .001f)
     }
 
-    @Test fun crystalFollowsSeparateRailsEvenWithNoContrastInTheGlass() {
-        val track = RimTrack(IntArray(40), 8, 5, 0, opening, true)
+    @Test fun transparentSectionsFallBackToOutermostPixelCenters() {
+        val track = RimTrack(IntArray(40), 8, 5, 0, opening)
         for (x in listOf(0f, .5f, 1f)) {
-            assertEquals(0f, track.y(x, false), 0f)
-            assertEquals(1f, track.y(x, true), 0f)
+            assertEquals(.1f, track.y(x, false), 0f)
+            assertEquals(.9f, track.y(x, true), 0f)
         }
     }
 }

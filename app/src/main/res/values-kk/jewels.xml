@@ -1,0 +1,34 @@
+<resources>
+    <string name="jewel_frost">Қырау</string>
+    <string name="jewel_lantern">Қысқы шам</string>
+    <string name="jewel_aurora">Солтүстік шұғыла</string>
+    <string name="jewel_chain">Алмас тізбек</string>
+    <string name="jewel_wings">Хрусталь қанат</string>
+    <string name="jewel_veil">Мөлдір перде</string>
+    <string name="jewel_moon">Ай орбитасы</string>
+    <string name="jewel_bamboo">Бамбук шықтары</string>
+    <string name="jewel_butterfly">Көбелек</string>
+    <string name="jewel_crown">Лавр тәжі</string>
+    <string name="jewel_sapphire">Жақұт желпуіш</string>
+    <string name="jewel_rose">Қос раушан</string>
+    <string name="glass_snow">Мұз тозаңы</string>
+    <string name="glass_merlot">Қою қызыл</string>
+    <string name="glass_polar">Поляр тұманы</string>
+    <string name="glass_smoke">Түтінді кварц</string>
+    <string name="glass_halo">Мұз шұғыласы</string>
+    <string name="glass_opal">Опал перде</string>
+    <string name="glass_dusk">Ымырт</string>
+    <string name="glass_jade">Мөлдір нефрит</string>
+    <string name="glass_lilac">Күлгін шыны</string>
+    <string name="glass_pearl">Інжу</string>
+    <string name="glass_velvet">Көк барқыт</string>
+    <string name="glass_silk">Қызғылт атлас</string>
+    <string name="spark_frostbloom">Қар ұшқыны</string>
+    <string name="spark_lantern">Алтын өрнек</string>
+    <string name="spark_twincomet">Қос комета</string>
+    <string name="spark_starglint">Жұлдыз нұры</string>
+    <string name="spark_frostbloom_hint">Көгілдір жиектегі қар ұшқындары</string>
+    <string name="spark_lantern_hint">Алтын өрнектері бар жылы жарық</string>
+    <string name="spark_twincomet_hint">Көгілдір және қызғылт кометалар</string>
+    <string name="spark_starglint_hint">Оң жақ жоғарғы бұрышында жұлдызшасы бар күміс жиек</string>
+</resources>

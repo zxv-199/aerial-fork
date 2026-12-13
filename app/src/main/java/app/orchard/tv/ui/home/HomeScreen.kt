@@ -248,36 +248,17 @@ internal class GridMetrics(
     private val outsets = outline.outsets(plateWidth.value, PlateClearance(clearanceH.value, clearanceV.value))
     // The next row peeks by 12 dp and its enlarged icons can extend above their slots.
     val captionTop = screenH - (if (peek) 28.dp else 8.dp) - ShelfCaptionHeight
-    private val bottomLimit = when {
-        selectedName -> captionTop - 4.dp
-        outsets != null -> screenH - PlateMarginBottom
-        else -> shelfPlate.bottom
-    }
-    val bottomRoom = outsets?.bottom?.dp ?: when {
-        !selectedName -> 0.dp
-        outline == PlateOutline.CrystalWings -> 7.dp
-        outline.artwork?.compactRim == true -> 8.dp
-        outline.artwork != null -> 16.dp
-        else -> 0.dp
-    }
-    private val sideRoom = when {
-        outsets != null -> outsets.side.dp
-        outline.artwork != null -> ArtworkSide
-        outline == PlateOutline.CrystalWings -> 46.dp
-        else -> 0.dp
-    }
-    private val topRoom = outsets?.top?.dp ?: when {
-        outline == PlateOutline.CrystalWings -> 48.dp
-        outline.artwork != null -> 27.dp
-        else -> 0.dp
-    }
+    private val bottomLimit = if (selectedName) captionTop - 4.dp else screenH - PlateMarginBottom
+    val bottomRoom = outsets.bottom.dp
+    private val sideRoom = outsets.side.dp
+    private val topRoom = outsets.top.dp
     private val topLimit = if (largeClock) LargeClockTop + LargeClockHeight else RowAboveTop
     private val fit = minOf(
         (screenW - 20.dp) / (plateWidth + sideRoom * 2),
         (bottomLimit - topLimit) / (plateHeight + topRoom + bottomRoom),
     )
     // Keep the original reference size and four percent of headroom on height-limited frames.
-    private val baseline = minOf(plateWidth / (plateWidth + (outsets?.side?.dp ?: 0.dp) * 2), fit / 1.04f)
+    private val baseline = minOf(plateWidth / (plateWidth + sideRoom * 2), fit / 1.04f)
     val shelfMax = (fit / baseline * AerialSettings.DEFAULT_SCALE_PERCENT + .001f).toInt()
         .coerceAtMost(AerialSettings.SHELF_SIZE_MAX)
 
@@ -1228,7 +1209,7 @@ fun HomeScreen(
                     if (metrics.firstGap == 0.dp || inGrid) 0f else with(density) { metrics.firstGap.toPx() },
                     spring(dampingRatio = 1f, stiffness = 190f), label = "grid-name-gap",
                 )
-                val focusCache = remember { TileFocusCache() }
+                val focusCache = remember(appContext) { TileFocusCache(appContext.resources) }
                 val hiddenFrom = if (peek) Int.MAX_VALUE else columns
                 apps.forEachIndexed { index, app ->
                     key(app.key) {

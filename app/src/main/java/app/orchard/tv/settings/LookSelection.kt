@@ -5,36 +5,28 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** Interactive sets include a wallpaper. Scheduled scenes only borrow the coordinated finishes. */
-internal enum class LookSet(
-    val outline: PlateOutline, val wallpaperId: String, val focus: FocusStyle, val accent: Int = AerialSettings.FOCUS_PASTEL,
-) {
-    Ice(PlateOutline.Glacier, "grad:sea_clear", FocusStyle.Refraction),
-    Gold(PlateOutline.Kintsugi, "grad:dunes_gold", FocusStyle.GiltThread),
-    Jade(PlateOutline.Porcelain, "grad:hills_mist", FocusStyle.Dew),
-    Silk(PlateOutline.Chiffon, "grad:glow_pink", FocusStyle.Ribbons),
-    Space(PlateOutline.Gravity, "grad:dunes_moon", FocusStyle.Meteor),
-    Sport(PlateOutline.Velocity, "grad:waves_coral", FocusStyle.Ignition),
-    Moonbay(PlateOutline.Moonbay, "grad:waves_blue", FocusStyle.TidalAurora, AerialSettings.FOCUS_CYAN),
-    Monarch(PlateOutline.Monarch, "grad:sea_sunset", FocusStyle.SolarCorona, AerialSettings.FOCUS_CHAMPAGNE),
-    IceLace(PlateOutline.IceLace, "grad:aurora", FocusStyle.Rime, AerialSettings.FOCUS_FROST),
-    Bamboo(PlateOutline.Bamboo, "set:bamboo", FocusStyle.FireflyArc, AerialSettings.FOCUS_MINT),
-    Afterglow(PlateOutline.Afterglow, "grad:hills_dawn", FocusStyle.Shutter, AerialSettings.FOCUS_CYBER),
-    Compass(PlateOutline.Compass, "grad:hills_night", FocusStyle.OrbitDial, AerialSettings.FOCUS_CHAMPAGNE),
-    RoseWindow(PlateOutline.RoseWindow, "grad:waves_violet", FocusStyle.CrystalLoop, AerialSettings.FOCUS_SAKURA),
-    Auspice(PlateOutline.Auspice, "grad:hills_dusk", FocusStyle.Fretwork, AerialSettings.FOCUS_CHAMPAGNE),
-    Vinyl(PlateOutline.Vinyl, "grad:glow_lime", FocusStyle.TwinRail, AerialSettings.FOCUS_ICE),
-    Wisteria(PlateOutline.Wisteria, "set:wisteria", FocusStyle.SilkLoop, AerialSettings.FOCUS_VIOLET);
+/** A set only changes the shelf. Wallpapers are selected independently. */
+internal enum class LookSet(val outline: PlateOutline, val focus: FocusStyle = FocusStyle.StarGlint) {
+    Frost(PlateOutline.Frost, FocusStyle.FrostBloom),
+    Lantern(PlateOutline.Lantern, FocusStyle.Lantern),
+    Aurora(PlateOutline.Aurora, FocusStyle.TwinComet),
+    Chain(PlateOutline.Chain),
+    Wings(PlateOutline.Wings),
+    Veil(PlateOutline.Veil),
+    Moon(PlateOutline.Moon),
+    Bamboo(PlateOutline.Bamboo),
+    Butterfly(PlateOutline.Butterfly),
+    Crown(PlateOutline.Crown),
+    Sapphire(PlateOutline.Sapphire),
+    Rose(PlateOutline.Rose);
 
-    fun complete(base: LookSelection) = wearing(base).copy(wallpaperId = wallpaperId)
+    val accent get() = AerialSettings.FOCUS_PASTEL
 
     fun wearing(base: LookSelection) = base.copy(
-        outline = outline, material = outline.matchingMaterial, dock = null,
+        outline = outline, material = outline.matchingMaterial, wallpaperId = null, dock = null,
         focusStyle = focus, focusAccent = accent,
     )
 }
-
-internal val PlateOutline.isStudio: Boolean get() = LookSet.entries.any { it.outline == this }
 
 /** The appearance controls that can be tried together and shared as a look. */
 internal data class LookSelection(
@@ -76,8 +68,8 @@ internal data class LookSelection(
 
     companion object {
         fun defaults() = LookSelection(
-            PlateOutline.CrystalWings, PlateMaterial.ClearGlass, IconStyle.Rounded,
-            FocusStyle.Underline, AerialSettings.FOCUS_PASTEL, SofaSettings.AUTO,
+            PlateOutline.Chain, PlateMaterial.Smoke, IconStyle.Rounded,
+            FocusStyle.StarGlint, AerialSettings.FOCUS_PASTEL, SofaSettings.AUTO,
         )
 
         fun capture() = LookSelection(
@@ -90,11 +82,29 @@ internal data class LookSelection(
             dock = Editions.nativeDock,
         )
 
+        // Recognize complete pre-jewel triples only. Keep named schemes, app styling and
+        // schedule bindings usable without silently accepting corrupt IDs in new imports.
+        private val retiredFocus = setOf(
+            "underline", "aurora", "twin_rail", "crystal_loop", "orbit_dial", "silk_loop", "shutter",
+            "rime", "caustics", "fretwork", "tidal_aurora", "solar_corona", "firefly_arc", "refraction",
+            "gilt_thread", "dew", "ribbons", "meteor", "ignition",
+        )
+
+        private fun retiredPair(frame: Int, fill: Int): Boolean {
+            fun shared(id: Int) = id in 80..83 || id == 85 || id == 87 || id in 130..145 || id in 150..165
+            return (shared(frame) || frame == 40 || frame in 100..109) &&
+                (shared(fill) || fill in 88..95 || fill in 110..119)
+        }
+
         fun fromJson(json: JSONObject): LookSelection? {
-            val outline = (json.opt("outline") as? Int)?.let(PlateOutline::fromId) ?: return null
-            val material = (json.opt("material") as? Int)?.let(PlateMaterial::fromId) ?: return null
+            val frame = json.opt("outline") as? Int ?: return null
+            val fill = json.opt("material") as? Int ?: return null
+            val key = json.opt("focusStyle") as? String ?: return null
+            val retired = retiredPair(frame, fill) && key in retiredFocus
+            val outline = if (retired) PlateOutline.Chain else PlateOutline.fromId(frame) ?: return null
+            val material = if (retired) outline.matchingMaterial else PlateMaterial.fromId(fill) ?: return null
+            val focus = if (retired) FocusStyle.StarGlint else FocusStyle.entries.find { it.key == key } ?: return null
             val icon = IconStyle.entries.firstOrNull { it.id == json.opt("iconStyle") } ?: return null
-            val focus = FocusStyle.entries.firstOrNull { it.key == json.opt("focusStyle") } ?: return null
             val accent = (json.opt("focusAccent") as? Int)?.takeIf { it in AerialSettings.focusAccents } ?: return null
             val status = (json.opt("statusStyle") as? Int)?.takeIf { it in SofaSettings.ICE..SofaSettings.AUTO }
                 ?: return null

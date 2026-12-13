@@ -3,7 +3,6 @@ package app.orchard.tv.ui.home
 import androidx.compose.ui.unit.dp
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.PlateOutline
-import app.orchard.tv.settings.isStudio
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,11 +29,7 @@ class ShelfLayoutTest {
             val grid = GridMetrics(960.dp, 540.dp, columns, names, true, true, columns, outline, !names)
             val edge = outline.outsets(grid.shelfPlate.right.value - grid.shelfPlate.left.value,
                 PlateClearance(grid.clearanceH.value, grid.clearanceV.value))
-            val top = edge?.top?.dp ?: when {
-                outline == PlateOutline.CrystalWings -> 48.dp
-                outline.artwork != null -> 27.dp
-                else -> 0.dp
-            }
+            val top = edge.top.dp
             val preview = grid.shelfZoom(grid.shelfMax, limit)
             assertTrue("$outline / $columns", preview.y(grid.shelfPlate.top - top) >= limit - .01.dp)
             assertTrue(preview.scale > 0f && preview.scale <= grid.shelfZoom(grid.shelfMax).scale)
@@ -44,7 +39,7 @@ class ShelfLayoutTest {
 
     @Test fun openingTheGridDoesNotCreateANewRowMidFlight() {
         for (columns in 3..7) for (peek in listOf(false, true)) for (names in listOf(false, true)) {
-            val grid = GridMetrics(960.dp, 540.dp, columns, names, peek, true, 120, PlateOutline.WhaleTide)
+            val grid = GridMetrics(960.dp, 540.dp, columns, names, peek, true, 120, PlateOutline.Frost)
             for (rows in listOf(0, 1, 2, 4, 20)) {
                 val start = grid.nearbyRows(0.dp, rows)
                 val first = grid.scrollFor(1, rows)
@@ -61,7 +56,7 @@ class ShelfLayoutTest {
 
     @Test fun movingDownKeepsTheColumnUnlessTheLastRowEndsEarly() {
         for (columns in 3..7) {
-            val grid = GridMetrics(960.dp, 540.dp, columns, false, false, false, columns, PlateOutline.CrystalWings)
+            val grid = GridMetrics(960.dp, 540.dp, columns, false, false, false, columns, PlateOutline.Chain)
             for (count in 1..columns * 4) for (index in 0 until count) {
                 val below = grid.nextRowIndex(index, count)
                 when {
@@ -93,7 +88,7 @@ class ShelfLayoutTest {
 
     @Test fun largeGridIconsLeaveRoomForTheFocusedName() {
         for (columns in 3..7) {
-            val grid = GridMetrics(960.dp, 540.dp, columns, false, true, true, columns, PlateOutline.CrystalWings)
+            val grid = GridMetrics(960.dp, 540.dp, columns, false, true, true, columns, PlateOutline.Chain)
             for (percent in AerialSettings.APP_ICON_SIZE_MIN..grid.iconMax) {
                 val scale = percent / 100f
                 val zoom = tileFocusZoom(grid.tileW, grid.gap, scale)
@@ -105,7 +100,7 @@ class ShelfLayoutTest {
 
     @Test fun firstDownScrollsToTheGridWhetherOrNotTheNextRowPeeks() {
         for (columns in 3..7) for (peek in listOf(false, true)) for (names in listOf(false, true)) {
-            val grid = GridMetrics(960.dp, 540.dp, columns, names, peek, true, columns, PlateOutline.WhaleTide)
+            val grid = GridMetrics(960.dp, 540.dp, columns, names, peek, true, columns, PlateOutline.Frost)
             val next = grid.slot(columns, onTop = false)
             assertEquals(0.dp, grid.scrollFor(0, 2))
             assertEquals(grid.restY.value, (next.y - grid.scrollFor(1, 2)).value, .001f)
@@ -140,8 +135,8 @@ class ShelfLayoutTest {
     }
 
     @Test fun colorfulFramesFitTheFocusRingAndLabelsAtBothZoomLimits() {
-        val frames = PlateOutline.entries.filter { it.isStudio || (it.artwork?.frameAspect ?: 0f) > 0f }
-        assertEquals(22, frames.size)
+        val frames = PlateOutline.entries
+        assertEquals(12, frames.size)
         for (outline in frames) for (columns in 3..7) {
             for (names in listOf(false, true)) for (peek in listOf(false, true)) {
                 val grid = GridMetrics(960.dp, 540.dp, columns, names, peek, true, columns, outline)

@@ -32,7 +32,7 @@ class EditionsTest {
             assertEquals(if (style.light) 1 else 0, Editions.mode)
             val live = LookSelection.capture()
             assertEquals(live, LookSelection.fromJson(live.toJson()))
-            assertNull(live.withOutline(PlateOutline.Glacier).dock)
+            assertNull(live.withOutline(PlateOutline.Frost).dock)
             Editions.chooseOpacity(40 + style.ordinal)
             Editions.chooseMode(2)
         }
@@ -81,8 +81,8 @@ class EditionsTest {
         val original = Wallpapers.selectedId
         val size = AerialSettings.iconSizePercent
         Editions.choose(Edition.Coast)
-        val lake = LookSelection.capture().withOutline(PlateOutline.Wisteria)
-            .copy(focusStyle = FocusStyle.Ribbons, iconStyle = IconStyle.Enamel)
+        val lake = LookSelection.capture().withOutline(PlateOutline.Butterfly)
+            .copy(focusStyle = FocusStyle.TwinComet, iconStyle = IconStyle.Enamel)
         lake.apply()
         Editions.chooseWallpaper(Cover.Dawn.id)
         AerialSettings.chooseIconSize(83)
@@ -107,13 +107,11 @@ class EditionsTest {
     }
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Test fun featuredSetsHaveStableDistinctKeysAndResolvableArt() {
+    @Test fun wallpaperCoversHaveStableDistinctKeysAndResolvableArt() {
         val covers = Edition.entries.flatMap { it.covers }.distinct()
         assertEquals(Cover.entries.size, covers.size)
-        assertEquals(covers.size, covers.map { it.setId }.toSet().size)
         for (cover in covers) {
             assertEquals(cover, Cover.find(cover.id))
-            assertTrue(cover.setId < 0)
             assertTrue(cover.cell in -1..15)
             val resources = RuntimeEnvironment.getApplication().resources
             val bitmap = requireNotNull(Wallpapers.builtinPicture(resources, cover.id, 320, 180))

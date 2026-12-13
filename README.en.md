@@ -112,6 +112,7 @@ Architecture in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), per-device notes i
 
 | Version | What |
 |---|---|
+| [1.0.5](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0.5) | 12 redesigned docks with matching materials and four animated focus styles. Applying a set keeps the wallpaper, and Back returns to the current category in Personalize. |
 | [1.0.4](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0.4) | Four designs with matching controls and live previews, individual appearance and shortcut preferences, and panels that fit the dock |
 | [1.0.3](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0.3) | Glass Control Center, pop-up size controls, live outline previews, animated dock edges and matching wallpapers |
 | [1.0.2](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0.2) | Animated weather icons, a clock that changes with the time of day, local and online screensaver imports, and a fix for focus after wallpaper removal |

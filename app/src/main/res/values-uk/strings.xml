@@ -153,8 +153,6 @@
     <string name="st_hidden_none">Немає</string>
     <string name="st_hidden_count">%d</string>
     <string name="st_accent_rainbow">Веселка</string>
-    <string name="st_focus_underline">Нижня смуга</string>
-    <string name="st_focus_underline_hint">М’яка світлова смуга під вибраним застосунком.</string>
     <string name="st_effects">Ефекти</string>
     <string name="st_effects_auto">Авто</string>
     <string name="st_effects_full">Повні</string>

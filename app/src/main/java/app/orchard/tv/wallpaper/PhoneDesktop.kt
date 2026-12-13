@@ -49,7 +49,7 @@ internal object PhoneDesktop {
         val set = LookSet.entries.firstOrNull { it.name == name } ?: return false
         val activity = foreground.get() ?: return false
         val library = app.orchard.tv.settings.LookLibrary(activity)
-        library.apply(set.complete(LookSelection.capture()))
+        library.apply(set.wearing(LookSelection.capture()))
         return true
     }
 

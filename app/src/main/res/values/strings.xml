@@ -291,10 +291,6 @@
     <string name="st_hidden_none">None</string>
     <string name="st_hidden_count">%d</string>
     <!-- Kept as unused fallbacks for older translations; the styles themselves were removed in 0.15. -->
-    <string name="st_focus_underline">Bottom Light Bar</string>
-    <string name="st_focus_aurora">Aurora Flow</string>
-    <string name="st_focus_underline_hint">A soft light bar beneath the selected app.</string>
-    <string name="st_focus_aurora_hint">A flowing aurora ribbon circles the app, with a bright glint travelling around its rim.</string>
     <string name="st_focus_accent">Focus Colour</string>
     <string name="st_focus_accent_hint">Colours the app light marks independently of the status bar accent.</string>
     <string name="st_focus_accent_pastel">Pastel Glow</string>

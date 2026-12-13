@@ -153,8 +153,6 @@
     <string name="st_hidden_none">Жоқ</string>
     <string name="st_hidden_count">%d</string>
     <string name="st_accent_rainbow">Кемпірқосақ</string>
-    <string name="st_focus_underline">Төменгі жарық жолағы</string>
-    <string name="st_focus_underline_hint">Таңдалған қолданбаның астындағы жұмсақ жарық жолағы.</string>
     <string name="st_effects">Эффекттер</string>
     <string name="st_effects_auto">Авто</string>
     <string name="st_effects_full">Толық</string>

@@ -83,9 +83,9 @@ class ScreenCompatibilityTest {
     }
 
     @Test fun switchingRowsRetainsBothSetsOfFocusPathsAndRespectsAppearanceChanges() {
-        val cache = TileFocusCache()
+        val cache = TileFocusCache(org.robolectric.RuntimeEnvironment.getApplication().resources)
         fun focus(width: Float, weight: Int = 100, accent: Int = AerialSettings.FOCUS_AURORA) =
-            cache.get(FocusStyle.Aurora, IconStyle.Rounded, Size(width, width * 9 / 16), 2f, accent, weight)
+            cache.get(FocusStyle.TwinComet, IconStyle.Rounded, Size(width, width * 9 / 16), 2f, accent, weight)
         val shelf = focus(210f)
         val grid = focus(256f)
         assertNotSame(shelf, grid)
