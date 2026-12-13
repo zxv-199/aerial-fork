@@ -16,7 +16,7 @@
     <string name="atelier_grid">多行浏览</string>
     <string name="atelier_row">单行快选</string>
     <string name="atelier_full">全屏预览</string>
-    <string name="atelier_compare">左右切换  ·  按住确定对比原版  ·  返回继续试搭</string>
+    <string name="atelier_compare">左右预览  ·  确定选中  ·  长按确定对比原版  ·  返回继续试搭</string>
     <string name="atelier_original">原来的搭配</string>
     <string name="atelier_lock_fill">锁定材质</string>
     <string name="atelier_lock_focus">锁定焦点</string>

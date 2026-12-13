@@ -16,7 +16,7 @@
     <string name="atelier_grid">Сітка</string>
     <string name="atelier_row">Один ряд</string>
     <string name="atelier_full">На весь екран</string>
-    <string name="atelier_compare">Ліворуч і праворуч · Тримайте ОК для порівняння · Назад до вибору</string>
+    <string name="atelier_compare">Ліворуч і праворуч · ОК — вибрати · Утримуйте ОК для порівняння · Назад</string>
     <string name="atelier_original">Початковий вигляд</string>
     <string name="atelier_lock_fill">Фікс. матеріал</string>
     <string name="atelier_lock_focus">Фікс. фокус</string>

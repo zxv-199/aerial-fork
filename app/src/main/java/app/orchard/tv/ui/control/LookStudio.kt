@@ -49,6 +49,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import app.orchard.tv.wallpaper.Wallpapers
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -245,8 +248,8 @@ internal fun LookStudio(
     val owner = remember { Any() }
     val firstFocus = remember { FocusRequester() }
     val base = remember { assignments.selection ?: LookSelection.capture() }
+    // Only confirmed choices carry over to another category or a save action.
     var draft by remember { mutableStateOf(base) }
-    var priorToSet by remember { mutableStateOf(base) }
     var tab by remember { mutableStateOf(if (design.custom) LookTab.Sets else LookTab.Outline) }
     var filter by remember { mutableStateOf(LookFilter.All) }
     var page by remember { mutableStateOf(StudioPage.Browse) }
@@ -265,19 +268,11 @@ internal fun LookStudio(
     }
     LaunchedEffect(page) { onTools(page != StudioPage.Browse) }
     LaunchedEffect(page, tab) { firstFocus.requestFocus() }
-    LaunchedEffect(draft, comparing) {
-        // Skip intermediate full-sized renders during a burst of D-pad events.
-        if (!comparing) delay(32)
-        LookStudioState.update(owner, if (comparing) base else draft)
-    }
     LaunchedEffect(notice) {
         if (notice != 0) {
             delay(2300)
             notice = 0
         }
-    }
-    BackHandler(enabled = full || page != StudioPage.Browse) {
-        if (full) onFull(false) else page = StudioPage.Browse
     }
     fun update(next: StudioOptions) {
         options = next
@@ -289,10 +284,6 @@ internal fun LookStudio(
         onDismiss()
     }
     fun pick(next: LookTab, category: LookFilter) {
-        if (next == LookTab.Sets && tab != next) priorToSet = draft
-        if (next == LookTab.Outline && tab != next) {
-            draft = (if (tab == LookTab.Sets) priorToSet else draft).copy(wallpaperId = null)
-        }
         tab = next
         filter = category
         schemeName = null
@@ -302,32 +293,63 @@ internal fun LookStudio(
     val favorites = remember(kind, revision) { kind?.let(library::favorites).orEmpty() }
     val choices = remember(tab) { filters(tab) }
     val schemeCount = remember(revision) { library.schemes.size }
-    // Capture the other pieces once per category, so hovering cannot modify the next card.
-    val cards = remember(tab, filter, options.keepMaterial, options.keepFocus, revision) {
+    val cards = remember(tab, filter, draft, options.keepMaterial, options.keepFocus, revision) {
         cardsFor(tab, filter, draft, options, library, favorites)
     }
+    val checked = remember(cards, draft, schemeName) {
+        cards.indexOfFirst { card ->
+            if (card.name != null) card.name == schemeName else card.selection == draft
+        }
+    }
     var index by remember(cards, tab, filter, revision) {
-        val selected = cards.indexOfFirst { it.selection == draft && (schemeName == null || it.name == schemeName) }
         val last = cards.indexOfFirst { it.key == lastKeys[tab to filter] }
         val matched = cards.indexOfFirst { it.selection.outline == draft.outline }
         mutableIntStateOf(when {
-            selected >= 0 -> selected
+            checked >= 0 -> checked
             last >= 0 -> last
             matched >= 0 -> matched
             else -> 0
         })
     }
+    var browsing by remember(tab, filter) { mutableStateOf(false) }
     fun preview(i: Int) {
         val card = cards.getOrNull(i) ?: return
         index = i
         lastKeys[tab to filter] = card.key
-        draft = card.selection
-        schemeName = card.name
+        browsing = true
         notice = 0
     }
-    // The checked set and footer action must agree even before focus leaves the tab.
-    LaunchedEffect(tab, filter) {
-        if (tab == LookTab.Sets) preview(index)
+    fun select(i: Int) {
+        val card = cards.getOrNull(i) ?: return
+        preview(i)
+        draft = card.selection
+        schemeName = card.name
+        browsing = false
+    }
+    val candidate = cards.getOrNull(index)?.selection ?: draft
+    val shown = when {
+        comparing -> base
+        full || (browsing && page == StudioPage.Browse) -> candidate
+        else -> draft
+    }
+    LaunchedEffect(shown, comparing) {
+        // Skip intermediate full-sized renders during a burst of D-pad events.
+        if (!comparing) delay(32)
+        LookStudioState.update(owner, shown)
+    }
+    // When leaving a preview for a commit action, show exactly what it will save.
+    val showDraft = Modifier.onFocusChanged { if (it.isFocused) browsing = false }
+    BackHandler(enabled = full || page != StudioPage.Browse) {
+        browsing = false
+        if (full) onFull(false) else page = StudioPage.Browse
+    }
+    var selectHeld by remember(full) { mutableStateOf(false) }
+    val holdMillis = LocalViewConfiguration.current.longPressTimeoutMillis
+    LaunchedEffect(selectHeld) {
+        if (selectHeld) {
+            delay(holdMillis)
+            onCompare(true)
+        }
     }
     val capacity = studioPageSize(design, options.grid, cards.size)
     val start = index / capacity * capacity
@@ -348,11 +370,22 @@ internal fun LookStudio(
             val down = event.type == KeyEventType.KeyDown
             val code = event.nativeKeyEvent.keyCode
             when {
-                event.isSelect() -> onCompare(down)
+                event.isSelect() -> {
+                    if (down) {
+                        if (event.nativeKeyEvent.repeatCount == 0) selectHeld = true
+                    } else if (selectHeld) {
+                        selectHeld = false
+                        if (comparing) onCompare(false)
+                        else if (!event.nativeKeyEvent.isCanceled && cards.isNotEmpty()) {
+                            select(index)
+                            onFull(false)
+                        }
+                    }
+                }
                 code == NativeKey.KEYCODE_BACK || code == NativeKey.KEYCODE_ESCAPE -> return@onPreviewKeyEvent false
-                down && !comparing && cards.isNotEmpty() && code == NativeKey.KEYCODE_DPAD_RIGHT ->
+                down && !selectHeld && cards.isNotEmpty() && code == NativeKey.KEYCODE_DPAD_RIGHT ->
                     preview((index + 1) % cards.size)
-                down && !comparing && cards.isNotEmpty() && code == NativeKey.KEYCODE_DPAD_LEFT ->
+                down && !selectHeld && cards.isNotEmpty() && code == NativeKey.KEYCODE_DPAD_LEFT ->
                     preview((index + cards.size - 1) % cards.size)
             }
             true
@@ -418,7 +451,7 @@ internal fun LookStudio(
             Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (design.side) 1.dp else 5.dp)) {
                 LookTab.entries.forEach { value ->
                     LookButton(
-                        stringResource(value.label), Modifier.weight(if (value == LookTab.Schemes) 1.35f else 1f),
+                        stringResource(value.label), showDraft.weight(if (value == LookTab.Schemes) 1.35f else 1f),
                         active = value == tab, focusRequester = firstFocus.takeIf { value == tab }, quiet = true,
                     ) {
                         if (tab != value) pick(value, filters(value).firstOrNull() ?: LookFilter.All)
@@ -448,7 +481,7 @@ internal fun LookStudio(
             }
         } else {
             key(tab, filter, options.grid) {
-                StudioCards(cards, tab, filter, index, start, capacity, options.grid, ::preview) { apply(it.selection) }
+                StudioCards(cards, tab, filter, index, checked, start, capacity, options.grid, ::preview, ::select)
             }
         }
         val name = schemeName
@@ -459,7 +492,7 @@ internal fun LookStudio(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (kind != null) {
-                val id = if (kind == LookKind.MATERIAL) draft.material.id else draft.outline.id
+                val id = if (kind == LookKind.MATERIAL) candidate.material.id else candidate.outline.id
                 LookButton(
                     stringResource(if (id in favorites) R.string.look_unfavorite else R.string.look_favorites),
                     Modifier.width(if (design.side) 61.dp else 112.dp),
@@ -492,9 +525,9 @@ internal fun LookStudio(
                     assignments.active?.let { stringResource(it.title()) }).joinToString("  ·  ")
             }
             if (!design.side) LookText(status, Modifier.weight(1.4f), if (notice != 0) controlAccent() else Palette.SecondaryLabel)
-            LookButton(stringResource(R.string.atelier_more), Modifier.width(if (design.side) 44.dp else 82.dp), quiet = true) { page = StudioPage.Tools }
+            LookButton(stringResource(R.string.atelier_more), showDraft.width(if (design.side) 44.dp else 82.dp), quiet = true) { page = StudioPage.Tools }
             LookButton(stringResource(R.string.atelier_full), Modifier.width(if (design.side) 65.dp else 112.dp)) { onFull(true) }
-            LookButton(stringResource(R.string.look_save), Modifier.width(if (design.side) 65.dp else 112.dp)) {
+            LookButton(stringResource(R.string.look_save), showDraft.width(if (design.side) 65.dp else 112.dp)) {
                 val existing = library.schemes.mapTo(hashSetOf()) { it.name }
                 val title = (1..LookLibrary.MAX_SCHEMES + 1).map { format.format(it) }.first { it !in existing }
                 val saved = library.save(title, draft.copy(wallpaperId = draft.wallpaperId ?: Wallpapers.selectedId))
@@ -509,7 +542,7 @@ internal fun LookStudio(
                 tab == LookTab.Outline -> R.string.studio_apply_outline
                 else -> R.string.look_apply
             }
-            LookButton(stringResource(applyLabel), Modifier.width(if (design.side) 74.dp else 118.dp), active = true) { apply(draft) }
+            LookButton(stringResource(applyLabel), showDraft.width(if (design.side) 74.dp else 118.dp), active = true) { apply(draft) }
         }
         if (design.side && notice != 0) LookText(stringResource(notice), color = controlAccent())
     }
@@ -517,7 +550,7 @@ internal fun LookStudio(
 
 /** Keep a bounded number of focus nodes and thumbnails mounted, even for large catalogues. */
 @Composable
-private fun SilkCarousel(cards: List<LookCard>, index: Int, preview: (Int) -> Unit, apply: (LookCard) -> Unit) {
+private fun SilkCarousel(cards: List<LookCard>, index: Int, checked: Int, preview: (Int) -> Unit, select: (Int) -> Unit) {
     val targets = remember { List(3) { FocusRequester() } }
     Row(Modifier.fillMaxWidth().focusProperties { onEnter = { targets[1].requestFocus() } }
         .focusGroup().onPreviewKeyEvent { event ->
@@ -532,26 +565,26 @@ private fun SilkCarousel(cards: List<LookCard>, index: Int, preview: (Int) -> Un
         for (offset in -1..1) {
             val i = (index + cards.size + offset) % cards.size
             val center = offset == 0
-            LookOption(cards[i], LookTab.Sets, LookFilter.All, null, targets[offset + 1], center, false,
+            LookOption(cards[i], LookTab.Sets, LookFilter.All, null, targets[offset + 1], i == checked, false,
                 Modifier.weight(if (center) 1.3f else 1f).height(if (center) 183.dp else 148.dp)
                     .graphicsLayer { rotationY = -offset * 16f; cameraDistance = 540f * density },
-                onFocus = { if (!center) targets[1].requestFocus() },
-                onClick = { if (center) apply(cards[i]) else preview(i) })
+                onFocus = { if (center) preview(i) else targets[1].requestFocus() },
+                onClick = { select(i) })
         }
     }
 }
 
 @Composable
 private fun StudioCards(
-    cards: List<LookCard>, tab: LookTab, filter: LookFilter, index: Int, start: Int, capacity: Int, grid: Boolean,
-    preview: (Int) -> Unit, apply: (LookCard) -> Unit,
+    cards: List<LookCard>, tab: LookTab, filter: LookFilter, index: Int, checked: Int, start: Int, capacity: Int,
+    grid: Boolean, preview: (Int) -> Unit, select: (Int) -> Unit,
 ) {
     val design = Editions.current
     val visible = minOf(capacity, cards.size - start)
     // Balance a short page (e.g. the four focus styles) across both rows too.
     val columns = if (grid) (visible + 1) / 2 else capacity
     if (!grid && tab == LookTab.Sets && design == Edition.Silk && cards.size >= 3) {
-        SilkCarousel(cards, index, preview, apply)
+        SilkCarousel(cards, index, checked, preview, select)
         return
     }
     val scenery = if (tab == LookTab.Outline || tab == LookTab.Sets || tab == LookTab.Schemes) {
@@ -580,7 +613,7 @@ private fun StudioCards(
                     }
                     val card = cards[i]
                     LookOption(
-                        card, tab, filter, scenery, slots[slot], i == index, grid, Modifier.weight(1f).onPreviewKeyEvent { event ->
+                        card, tab, filter, scenery, slots[slot], i == checked, grid, Modifier.weight(1f).onPreviewKeyEvent { event ->
                             val delta = when (event.nativeKeyEvent.keyCode) {
                                 NativeKey.KEYCODE_DPAD_LEFT -> -1
                                 NativeKey.KEYCODE_DPAD_RIGHT -> 1
@@ -595,7 +628,7 @@ private fun StudioCards(
                             }
                             true
                         },
-                        onFocus = { preview(i) }, onClick = { apply(card) },
+                        onFocus = { preview(i) }, onClick = { select(i) },
                     )
                 }
             }
@@ -727,7 +760,7 @@ private fun LookOption(
     }
     Pressable(
         onClick,
-        modifier.height(height).onFocusChanged { if (it.isFocused) onFocus() },
+        modifier.height(height).semantics { this.selected = selected }.onFocusChanged { if (it.isFocused) onFocus() },
         focusRequester = requester,
         focusedScale = 1.012f,
     ) { state ->

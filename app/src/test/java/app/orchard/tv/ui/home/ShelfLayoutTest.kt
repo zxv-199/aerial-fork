@@ -9,6 +9,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShelfLayoutTest {
+    @Test fun sixTileFrameHeightsStayInTheirDesignBandsAt112Percent() {
+        val slim = setOf(
+            PlateOutline.Frost, PlateOutline.Aurora, PlateOutline.Chain, PlateOutline.Moon,
+            PlateOutline.Sapphire, PlateOutline.Rose, PlateOutline.Onyx,
+        )
+        for (outline in PlateOutline.entries) {
+            val grid = GridMetrics(960.dp, 540.dp, 6, false, false, false, 6, outline, selectedName = true)
+            val plate = grid.shelfPlate
+            val gap = PlateClearance(grid.clearanceH.value, grid.clearanceV.value)
+            val edges = outline.outsets((plate.right - plate.left).value, gap)
+            val zoom = grid.shelfZoom(112)
+            val height = zoom.y(plate.bottom + edges.bottom.dp) - zoom.y(plate.top - edges.top.dp)
+            val pixels = height.value * 2f // 1080p reference display
+            val target = if (outline in slim) 230f..250f else 250f..275f
+            assertTrue("$outline: $pixels px", pixels in target)
+        }
+    }
+
     @Test fun desktopSizeAndOutlineDetermineUsablePanelSpace() {
         for ((w, h) in listOf(960 to 540, 1024 to 576, 1120 to 540)) {
             for (outline in PlateOutline.entries) for (columns in 3..7) {

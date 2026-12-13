@@ -6,13 +6,21 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings
@@ -93,8 +101,9 @@ class LookStudioGridTest {
                     assertNull(LookStudioState.preview?.wallpaperId)
                     assertEquals(style.covers[0].id, Wallpapers.selectedId)
                 }
+                text(PlateOutline.Wings.label).assertIsNotSelected().performClick().assertIsSelected()
                 layout(R.string.atelier_row)
-                text(PlateOutline.Wings.label).assertIsDisplayed()
+                text(PlateOutline.Wings.label).assertIsDisplayed().assertIsSelected()
                 assertTrue(!LookLibrary(context).options.grid)
                 compose.runOnIdle { assertEquals(PlateOutline.Wings, LookStudioState.preview?.outline) }
                 layout(R.string.atelier_grid)
@@ -166,9 +175,16 @@ class LookStudioGridTest {
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
             compose.mainClock.advanceTimeBy(90)
             compose.runOnIdle { assertEquals(PlateOutline.Lantern, look.outline) }
+            text(PlateOutline.Frost.label).assertIsSelected()
+            text(PlateOutline.Lantern.label).assertIsNotSelected()
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            text(PlateOutline.Lantern.label).assertIsSelected()
+            text(PlateOutline.Frost.label).assertIsNotSelected()
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             compose.mainClock.advanceTimeBy(90)
             compose.runOnIdle { assertEquals(PlateOutline.Wings, look.outline) }
+            text(PlateOutline.Lantern.label).assertIsSelected()
+            text(PlateOutline.Wings.label).assertIsNotSelected()
             repeat(2) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
             compose.mainClock.advanceTimeBy(90)
             compose.runOnIdle {
@@ -178,6 +194,8 @@ class LookStudioGridTest {
             }
             val original = Wallpapers.selectedId
             text(R.string.look_sets).performClick()
+            compose.mainClock.advanceTimeBy(100)
+            compose.runOnIdle { assertEquals(PlateOutline.Lantern, look.outline) }
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             compose.mainClock.advanceTimeBy(100)
             compose.runOnIdle {
@@ -188,11 +206,73 @@ class LookStudioGridTest {
             }
             text(R.string.look_outlines).performClick()
             compose.mainClock.advanceTimeBy(100)
+            text(PlateOutline.Lantern.label).assertIsSelected()
             compose.runOnIdle { assertNull(LookStudioState.preview?.wallpaperId) }
         } finally {
             compose.runOnUiThread { host.close() }
         }
         assertNull(LookStudioState.preview)
         assertEquals(base.outline, look.outline)
+    }
+
+    @Test fun fullScreenHoldComparesAndOnlyTheConfirmedChoiceIsApplied() {
+        val context = RuntimeEnvironment.getApplication()
+        AerialSettings.init(context)
+        val before = LookSelection.capture()
+        val look = AssignedLook(LookLibrary(context), LookAssignments("", true, emptyMap()))
+        var dismissed = false
+        val host = compose.runOnUiThread {
+            Robolectric.buildActivity(ComponentActivity::class.java).setup().also { controller ->
+                controller.get().setContent {
+                    var full by remember { mutableStateOf(false) }
+                    var comparing by remember(full) { mutableStateOf(false) }
+                    CompositionLocalProvider(LocalAssignedLook provides look) {
+                        Box(Modifier.width(880.dp)) {
+                            LookStudio(full, { full = it }, comparing, { comparing = it }) { dismissed = true }
+                        }
+                    }
+                }
+                controller.windowFocusChanged(true)
+            }
+        }
+        try {
+            fun text(id: Int) = compose.onNodeWithText(context.getString(id))
+            fun key(code: Int, action: Int) {
+                compose.runOnUiThread { host.get().dispatchKeyEvent(KeyEvent(action, code)) }
+                compose.waitForIdle()
+            }
+            fun press(code: Int) {
+                key(code, KeyEvent.ACTION_DOWN)
+                key(code, KeyEvent.ACTION_UP)
+                compose.mainClock.advanceTimeBy(100)
+            }
+            text(PlateOutline.Frost.label).performClick().assertIsSelected()
+            text(R.string.atelier_full).performClick()
+            compose.waitForIdle()
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            compose.runOnIdle { assertEquals(PlateOutline.Lantern, look.outline) }
+            key(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.ACTION_DOWN)
+            compose.mainClock.advanceTimeBy(900)
+            compose.runOnIdle { assertEquals(before, LookStudioState.preview) }
+            key(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.ACTION_UP)
+            text(PlateOutline.Frost.label).assertIsSelected()
+            press(KeyEvent.KEYCODE_DPAD_CENTER)
+            text(PlateOutline.Lantern.label).assertIsSelected().requestFocus().assertIsFocused()
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            text(PlateOutline.Aurora.label).assertIsFocused().assertIsNotSelected()
+            compose.runOnIdle {
+                assertEquals(PlateOutline.Aurora, look.outline)
+                assertEquals(before, LookSelection.capture())
+                assertTrue(!dismissed && look.library.history.isEmpty())
+            }
+            text(R.string.studio_apply_outline).performClick()
+            compose.runOnIdle {
+                assertTrue(dismissed)
+                assertEquals(PlateOutline.Lantern, LookSelection.capture().outline)
+                assertEquals(listOf(before), look.library.history)
+            }
+        } finally {
+            compose.runOnUiThread { host.close() }
+        }
     }
 }

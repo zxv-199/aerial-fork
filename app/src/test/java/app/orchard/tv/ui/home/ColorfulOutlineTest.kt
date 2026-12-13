@@ -86,10 +86,9 @@ class ColorfulOutlineTest {
             val width = (1536f - 280f) * scale + 2f * gap.horizontal
             val edges = PlateOutline.Chain.outsets(width, gap)
             assertEquals(140f * scale, edges.side + gap.horizontal, .001f)
-            assertEquals(70.7f * scale, edges.top + gap.vertical, .001f)
-            assertEquals(58.1f * scale, edges.bottom + gap.vertical, .001f)
+            assertEquals(57.57f * scale, edges.top + gap.vertical, .001f)
+            assertEquals(47.31f * scale, edges.bottom + gap.vertical, .001f)
         }
-        assertEquals(1f, PlateOutline.Frost.artwork.rimScaleY, 0f)
     }
 
     @Test fun everyMaterialFillsEachPreviewWithoutLeakingOutsideTheRim() {

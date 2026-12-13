@@ -16,7 +16,7 @@
     <string name="atelier_grid">Тор</string>
     <string name="atelier_row">Бір қатар</string>
     <string name="atelier_full">Толық экран</string>
-    <string name="atelier_compare">Солға / оңға · Салыстыру үшін ОК басып тұрыңыз · Артқа</string>
+    <string name="atelier_compare">Солға / оңға · ОК — таңдау · Салыстыру үшін ОК басып тұрыңыз · Артқа</string>
     <string name="atelier_original">Бастапқы көрініс</string>
     <string name="atelier_lock_fill">Материалды бекіту</string>
     <string name="atelier_lock_focus">Фокусты бекіту</string>

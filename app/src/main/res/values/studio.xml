@@ -16,7 +16,7 @@
     <string name="atelier_grid">Grid</string>
     <string name="atelier_row">Single row</string>
     <string name="atelier_full">Full screen</string>
-    <string name="atelier_compare">Left / right to browse · Hold OK for original · Back to edit</string>
+    <string name="atelier_compare">Left / right to preview · OK to select · Hold OK for original · Back to edit</string>
     <string name="atelier_original">Original look</string>
     <string name="atelier_lock_fill">Lock material</string>
     <string name="atelier_lock_focus">Lock focus</string>
