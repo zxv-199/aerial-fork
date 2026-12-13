@@ -193,7 +193,7 @@ internal fun PlateOutline.outsets(width: Float, gap: PlateClearance) = artwork.f
 /** Match the atlas opening to the focused row. Only the middle band grows for app names. */
 internal fun PlateArtwork.frameOutsets(shelfWidth: Float, clearance: PlateClearance): PlateOutsets {
     val width = (shelfWidth - 2f * clearance.horizontal) / (right - left)
-    val height = width / frameAspect
+    val height = width / frameAspect * rimScaleY
     return PlateOutsets(
         (width - shelfWidth) / 2f,
         height * top - clearance.vertical,

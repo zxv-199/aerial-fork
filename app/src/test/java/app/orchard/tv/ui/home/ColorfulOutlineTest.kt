@@ -73,10 +73,23 @@ class ColorfulOutlineTest {
                 val outer = width + 2f * side
                 assertTrue(art.frameAspect > 0f && side > 0f && top > 0f && bottom > 0f)
                 assertEquals(width - 2f * gap.horizontal, outer * (art.right - art.left), .001f)
-                assertEquals(top + gap.vertical, outer * art.top / art.frameAspect, .001f)
-                assertEquals(bottom + gap.vertical, outer * (1f - art.bottom) / art.frameAspect, .001f)
+                assertEquals(top + gap.vertical, outer * art.top / art.frameAspect * art.rimScaleY, .001f)
+                assertEquals(bottom + gap.vertical, outer * (1f - art.bottom) / art.frameAspect * art.rimScaleY, .001f)
             }
         }
+    }
+
+    @Test fun compactChainPreservesSideAndFocusClearanceAtAnyScale() {
+        for (scale in listOf(.6f, 1f, 1.2f, 2f)) {
+            val gap = PlateClearance(6f * scale, -4f * scale)
+            // Chain's 1536 px atlas has 140 px ends and 101 / 83 px decorative bands.
+            val width = (1536f - 280f) * scale + 2f * gap.horizontal
+            val edges = PlateOutline.Chain.outsets(width, gap)
+            assertEquals(140f * scale, edges.side + gap.horizontal, .001f)
+            assertEquals(70.7f * scale, edges.top + gap.vertical, .001f)
+            assertEquals(58.1f * scale, edges.bottom + gap.vertical, .001f)
+        }
+        assertEquals(1f, PlateOutline.Frost.artwork.rimScaleY, 0f)
     }
 
     @Test fun everyMaterialFillsEachPreviewWithoutLeakingOutsideTheRim() {

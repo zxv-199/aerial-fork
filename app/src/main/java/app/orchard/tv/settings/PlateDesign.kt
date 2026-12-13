@@ -13,17 +13,17 @@ enum class PlateOutline(
     Aurora(303, R.string.jewel_aurora, PlateMaterial.Polar,
         PlateArtwork(R.drawable.jewel_aurora, 253, 228, 53, 199, 22)),
     Chain(304, R.string.jewel_chain, PlateMaterial.Smoke,
-        PlateArtwork(R.drawable.jewel_chain, 290, 218, 101, 207, 78)),
+        PlateArtwork(R.drawable.jewel_chain, 290, 218, 101, 207, 78, rimScaleY = .70f)),
     Wings(305, R.string.jewel_wings, PlateMaterial.Halo,
-        PlateArtwork(R.drawable.jewel_wings, 295, 218, 83, 213, 4)),
+        PlateArtwork(R.drawable.jewel_wings, 295, 218, 83, 213, 4, rimScaleY = .84f)),
     Veil(306, R.string.jewel_veil, PlateMaterial.Opal,
-        PlateArtwork(R.drawable.jewel_veil, 302, 231, 82, 201, 21)),
+        PlateArtwork(R.drawable.jewel_veil, 302, 231, 82, 201, 21, rimScaleY = .82f)),
     Moon(307, R.string.jewel_moon, PlateMaterial.Dusk,
-        PlateArtwork(R.drawable.jewel_moon, 264, 226, 83, 187, 46)),
+        PlateArtwork(R.drawable.jewel_moon, 264, 226, 83, 187, 46, rimScaleY = .80f)),
     Bamboo(308, R.string.jewel_bamboo, PlateMaterial.Jade,
-        PlateArtwork(R.drawable.jewel_bamboo, 302, 228, 100, 201, 13)),
+        PlateArtwork(R.drawable.jewel_bamboo, 302, 228, 100, 201, 13, rimScaleY = .78f)),
     Butterfly(309, R.string.jewel_butterfly, PlateMaterial.Lilac,
-        PlateArtwork(R.drawable.jewel_butterfly, 268, 223, 71, 197, 31)),
+        PlateArtwork(R.drawable.jewel_butterfly, 268, 223, 71, 197, 31, rimScaleY = .84f)),
     Crown(310, R.string.jewel_crown, PlateMaterial.Pearl,
         PlateArtwork(R.drawable.jewel_crown, 312, 219, 112, 234, 47)),
     Sapphire(311, R.string.jewel_sapphire, PlateMaterial.Velvet,
@@ -33,15 +33,15 @@ enum class PlateOutline(
     Ruby(313, R.string.jewel_ruby, PlateMaterial.Garnet,
         PlateArtwork(R.drawable.jewel_ruby, 296, 220, 60, 200, 32)),
     Aqua(314, R.string.jewel_aqua, PlateMaterial.Lagoon,
-        PlateArtwork(R.drawable.jewel_aqua, 260, 220, 78, 196, 15)),
+        PlateArtwork(R.drawable.jewel_aqua, 260, 220, 78, 196, 15, rimScaleY = .86f)),
     Onyx(315, R.string.jewel_onyx, PlateMaterial.Bronze,
-        PlateArtwork(R.drawable.jewel_onyx, 274, 220, 76, 206, 29)),
+        PlateArtwork(R.drawable.jewel_onyx, 274, 220, 76, 206, 29, rimScaleY = .76f)),
     Tide(316, R.string.jewel_tide, PlateMaterial.Moonstone,
         PlateArtwork(R.drawable.jewel_tide, 261, 220, 77, 195, 10)),
     Wisteria(317, R.string.jewel_wisteria, PlateMaterial.Amethyst,
-        PlateArtwork(R.drawable.jewel_wisteria, 273, 220, 83, 207, 10)),
+        PlateArtwork(R.drawable.jewel_wisteria, 273, 220, 83, 207, 10, rimScaleY = .80f)),
     Ginkgo(318, R.string.jewel_ginkgo, PlateMaterial.Honey,
-        PlateArtwork(R.drawable.jewel_ginkgo, 320, 220, 108, 232, 10));
+        PlateArtwork(R.drawable.jewel_ginkgo, 320, 220, 108, 232, 10, rimScaleY = .84f));
 
     companion object {
         fun fromId(id: Int) = entries.firstOrNull { it.id == id }
@@ -51,6 +51,8 @@ enum class PlateOutline(
 /** Native pixels in one 1536-wide band. Both bands use the same stretch seams. */
 class PlateArtwork(
     val drawable: Int, height: Int, inset: Int, upper: Int, lower: Int, sideRoom: Int,
+    // Tighten tall ornamental bands without changing atlas seams or the protected app row.
+    val rimScaleY: Float = 1f,
 ) {
     // Use the clear part of each end for spacing, without changing the outer width.
     // The artwork and fill both stretch from the new edge of the unobstructed opening.

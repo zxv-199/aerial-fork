@@ -53,13 +53,13 @@ class JewelPreviewTest {
             }
             sets.forEachIndexed { row, set ->
                 val art = set.outline.artwork
-                val height = 1536f / art.frameAspect
-                val inner = Size(1536f * (art.right - art.left), height * (art.bottom - art.top))
+                val inner = Size(1536f * (art.right - art.left), 1536f / art.frameAspect * (art.bottom - art.top))
+                val gap = PlateClearance(0f, 0f)
+                val (side, top, bottom) = art.frameOutsets(inner.width, gap)
+                val height = top + inner.height + bottom
                 val origin = Offset(0f, row * 340f + (340f - height) / 2f)
-                val side = 1536f * art.left
-                val top = height * art.top
                 val frame = bakePlateArtwork(resources, art, set.outline.matchingMaterial,
-                    Rect(Offset.Zero, inner), PlateClearance(0f, 0f), side, top, height * (1f - art.bottom), null)
+                    Rect(Offset.Zero, inner), gap, side, top, bottom, null)
                 assertTrue(frame.width == 1536 && frame.height == kotlin.math.round(height).toInt())
                 scope.draw(Density(2f), LayoutDirection.Ltr, canvas, area) {
                     drawImage(frame, origin)
