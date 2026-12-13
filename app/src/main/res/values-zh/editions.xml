@@ -1,0 +1,21 @@
+<resources>
+    <string name="edition_classic">经典</string>
+    <string name="edition_coast">晴屿</string>
+    <string name="edition_ocean">深海夜航</string>
+    <string name="edition_pine">松间月</string>
+    <string name="edition_silk">绯夜流光</string>
+    <string name="edition_dawn">桃雾</string>
+    <string name="edition_bamboo">竹影</string>
+    <string name="edition_aurora">极夜</string>
+    <string name="edition_desert">流金沙丘</string>
+    <string name="edition_forest">林间微光</string>
+    <string name="edition_stars">星河入梦</string>
+    <string name="edition_maple">枫晚</string>
+    <string name="edition_snow">初雪</string>
+    <string name="edition_blue">幽蓝</string>
+    <string name="edition_gold">鎏金</string>
+    <string name="edition_interface">界面</string>
+    <string name="edition_switch">切换风格</string>
+    <string name="edition_try">进入试搭</string>
+    <string name="edition_icon_glass">柔光玻璃</string>
+</resources>

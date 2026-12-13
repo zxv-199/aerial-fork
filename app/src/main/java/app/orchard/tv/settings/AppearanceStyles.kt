@@ -10,7 +10,8 @@ enum class IconStyle(val id: Int, val label: Int, val cornerDp: Float) {
     Nacre(11, R.string.st_icon_nacre, 16f),
     Porcelain(12, R.string.st_icon_porcelain, 23f),
     Titanium(13, R.string.st_icon_titanium, 8f),
-    AmberLens(14, R.string.st_icon_amber_lens, 29f);
+    AmberLens(14, R.string.st_icon_amber_lens, 29f),
+    SoftGlass(15, R.string.edition_icon_glass, 11f);
 
     companion object {
         fun of(id: Int) = entries.firstOrNull { it.id == id } ?: Rounded

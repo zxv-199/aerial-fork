@@ -93,6 +93,8 @@ import app.orchard.tv.BuildConfig
 import app.orchard.tv.HomeViewModel
 import app.orchard.tv.Overlay
 import app.orchard.tv.R
+import app.orchard.tv.settings.Edition
+import app.orchard.tv.settings.Editions
 import app.orchard.tv.apps.SourceLooks
 import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.settings.LookStudioState
@@ -194,18 +196,40 @@ fun ControlCenter(
         label = "cc-scale",
     )
 
+    val design = Editions.current
+    var tools by remember(page) { mutableStateOf(false) }
+    val themed = design.custom && !Restricted.active
+    val primary = themed && (page == CcPage.Main || page == CcPage.Looks)
     val centered = page.livePreview || page == CcPage.Quick || page == CcPage.PanelOptions
-    val panelWidth = when (page) {
+    val panelWidth = if (primary && tools && design.side) 576.dp else if (primary) when (design) {
+        Edition.Coast -> 854.dp
+        Edition.Ocean -> if (page == CcPage.Looks) 404.dp else 361.dp
+        Edition.Pine -> 416.dp
+        else -> 918.dp
+    } else when (page) {
         CcPage.Main -> if (Restricted.active) 372.dp else 352.dp
         CcPage.Looks -> 920.dp
         CcPage.Scenes -> 560.dp
         CcPage.Quick -> 428.dp
         else -> 372.dp
     }
-    val panelTop = if (page == CcPage.Looks) 10.dp else 24.dp
-    val sideInset = if (page == CcPage.Looks) 20.dp else 28.dp
+    val panelTop = when {
+        primary && tools -> if (design.side) 18.dp else 64.dp
+        primary && design == Edition.Coast -> if (page == CcPage.Looks) 156.dp else 192.dp
+        primary && design == Edition.Silk -> if (page == CcPage.Looks) 53.dp else 90.dp
+        primary -> 12.dp
+        page == CcPage.Looks -> 10.dp
+        else -> 24.dp
+    }
+    val sideInset = if (themed || page == CcPage.Looks) 20.dp else 28.dp
+    val alignment = when {
+        themed && design == Edition.Pine -> Alignment.TopStart
+        themed && design == Edition.Ocean -> Alignment.TopEnd
+        centered || themed -> Alignment.TopCenter
+        else -> Alignment.TopEnd
+    }
     Box(Modifier.fillMaxSize().padding(top = panelTop, start = sideInset, end = sideInset),
-        contentAlignment = if (centered) Alignment.TopCenter else Alignment.TopEnd) {
+        contentAlignment = alignment) {
         if (fullPreview) {
             var showHint by remember { mutableStateOf(true) }
             LaunchedEffect(Unit) {
@@ -237,7 +261,7 @@ fun ControlCenter(
                 Modifier
                     .width(panelWidth)
                     .consumeTaps()
-                    .controlSurface(),
+                    .then(if (themed) Modifier.editionPanel(design, solid = !primary || tools) else Modifier.controlSurface()),
             ) {
                 AnimatedContent(
                     targetState = if (page.adjusting) CcPage.IconSize else page,
@@ -266,11 +290,11 @@ fun ControlCenter(
                             CcPage.Looks -> {
                                 val density = LocalDensity.current
                                 var contentHeight by remember { mutableStateOf(0.dp) }
-                                LaunchedEffect(fullPreview, contentHeight) {
+                                LaunchedEffect(fullPreview, contentHeight, panelTop) {
                                     onPreviewTop(if (fullPreview) 0.dp else panelTop + inset * 2 + contentHeight + 8.dp)
                                 }
                                 Box(Modifier.onSizeChanged { contentHeight = with(density) { it.height.toDp() } }) {
-                                    LookStudio(fullPreview, { fullPreview = it }, comparing, { comparing = it }) { back() }
+                                    LookStudio(fullPreview, { fullPreview = it }, comparing, { comparing = it }, { tools = it }) { back() }
                                 }
                             }
                             CcPage.Quick -> QuickActions(vm, { back() }, onLaunch, onOpen)
@@ -552,6 +576,7 @@ internal fun SliderRow(
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
     switchRow: (() -> Unit)? = null,
+    showLabel: Boolean = true,
     onClick: () -> Unit,
 ) {
     // Each step ticks, as focus does; a step past either end bumps instead. Read through state:
@@ -600,9 +625,10 @@ internal fun SliderRow(
                     }
                 }
                 .clip(RoundedCornerShape(12.dp))
-                .background(Palette.Label.copy(alpha = if (state.focused) .12f else .07f))
+                .background(Palette.Label.copy(alpha = if (state.focused) .12f else if (Editions.current.custom) 0f else .07f))
                 .then(
-                    if (Palette.accentIsRainbow && state.focused) {
+                    if (!state.focused && Editions.current.custom) Modifier
+                    else if (Palette.accentIsRainbow && state.focused) {
                         Modifier.smoothBorder(2.dp, Palette.Rainbow, 12.dp)
                     } else {
                         Modifier.smoothBorder(if (state.focused) 2.dp else 1.dp, if (state.focused) accent else Palette.Hairline, 12.dp)
@@ -612,8 +638,8 @@ internal fun SliderRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            GlyphIcon(glyph, fg, 18.dp, level = level)
-            if (switchRow == null) BasicText(
+            if (showLabel) GlyphIcon(glyph, fg, 18.dp, level = level)
+            if (switchRow == null && showLabel) BasicText(
                 label, Modifier.widthIn(max = 96.dp),
                 style = Type.Callout.copy(color = fg, fontSize = 13.sp),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,

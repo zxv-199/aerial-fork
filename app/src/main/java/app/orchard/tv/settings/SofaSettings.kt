@@ -50,7 +50,7 @@ internal object SofaSettings {
 
     fun toggleRow(row: Int) {
         hidden = hidden xor (row and ALL_ROWS)
-        prefs.edit { putInt("hidden_rows", hidden) }
+        prefs.edit { putInt(Editions.key("hidden_rows"), hidden) }
     }
 
     const val ICE = 0
@@ -64,29 +64,36 @@ internal object SofaSettings {
     var timedSkin by mutableStateOf(false); private set
     var showRate by mutableStateOf(false); private set
     var showAccessories by mutableStateOf(false); private set
+    private var editionOrder by mutableStateOf<List<PanelShortcut>?>(null)
     var shortcuts by mutableStateOf(PanelShortcut.defaults); private set
 
     fun init(source: SharedPreferences) {
+        Editions.init(source)
+        loadPanel(source)
+    }
+
+    internal fun loadPanel(source: SharedPreferences) {
         prefs = source
-        hidden = prefs.getInt("hidden_rows", 0) and ALL_ROWS
-        statusStyle = prefs.getInt("pill_style", AUTO).takeIf { it in ICE..AUTO } ?: AUTO
-        idle = prefs.getInt("idle_wallpaper", 0).takeIf { it in idleSeconds } ?: 0
+        hidden = prefs.getInt(Editions.readKey("hidden_rows"), 0) and ALL_ROWS
+        statusStyle = prefs.getInt(Editions.readKey("pill_style"), AUTO).takeIf { it in ICE..AUTO } ?: AUTO
+        idle = prefs.getInt(Editions.readKey("idle_wallpaper"), 0).takeIf { it in idleSeconds } ?: 0
         timedSkin = prefs.getBoolean("timed_skin", false)
-        showRate = prefs.getBoolean("show_rate", false)
-        showAccessories = prefs.getBoolean("show_accessories", false)
+        showRate = prefs.getBoolean(Editions.readKey("show_rate"), false)
+        showAccessories = prefs.getBoolean(Editions.readKey("show_accessories"), false)
+        editionOrder = prefs.getString(Editions.readKey("edition_shortcuts"), null)?.let(PanelShortcut::decode)
         shortcuts = PanelShortcut.decode(prefs.getString("control_shortcuts", null))
     }
 
     fun chooseStatusStyle(value: Int) {
         if (value !in ICE..AUTO) return
         statusStyle = value
-        prefs.edit { putInt("pill_style", value) }
+        prefs.edit { putInt(Editions.key("pill_style"), value) }
     }
 
     fun chooseIdle(value: Int) {
         if (value !in idleSeconds) return
         idle = value
-        prefs.edit { putInt("idle_wallpaper", value) }
+        prefs.edit { putInt(Editions.key("idle_wallpaper"), value) }
     }
 
     fun chooseTimedSkin(value: Boolean) {
@@ -96,17 +103,23 @@ internal object SofaSettings {
 
     fun chooseRate(value: Boolean) {
         showRate = value
-        prefs.edit { putBoolean("show_rate", value) }
+        prefs.edit { putBoolean(Editions.key("show_rate"), value) }
     }
 
     fun chooseAccessories(value: Boolean) {
         showAccessories = value
-        prefs.edit { putBoolean("show_accessories", value) }
+        prefs.edit { putBoolean(Editions.key("show_accessories"), value) }
     }
 
+    private val featuredOrder = listOf(PanelShortcut.Personalize, PanelShortcut.Looks, PanelShortcut.Inputs, PanelShortcut.Network)
+    val panelOrder get() = if (!Editions.current.custom) shortcuts else
+        editionOrder ?: if (shortcuts == PanelShortcut.defaults) featuredOrder else shortcuts
+
     fun chooseShortcut(slot: Int, value: PanelShortcut) {
-        shortcuts = PanelShortcut.replace(shortcuts, slot, value)
-        prefs.edit { putString("control_shortcuts", shortcuts.joinToString(",") { it.name }) }
+        val next = PanelShortcut.replace(panelOrder, slot, value)
+        val themed = Editions.current.custom
+        if (themed) editionOrder = next else shortcuts = next
+        prefs.edit { putString(if (themed) Editions.key("edition_shortcuts") else "control_shortcuts", next.joinToString(",") { it.name }) }
     }
 
     fun panelSkin(hour: Int, manual: Int, automatic: Boolean = timedSkin): Int = when {

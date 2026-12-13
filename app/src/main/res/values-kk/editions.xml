@@ -1,0 +1,21 @@
+<resources>
+    <string name="edition_classic">Классика</string>
+    <string name="edition_coast">Арал</string>
+    <string name="edition_ocean">Мұхит</string>
+    <string name="edition_pine">Айлы бақ</string>
+    <string name="edition_silk">Жібек</string>
+    <string name="edition_dawn">Таң</string>
+    <string name="edition_bamboo">Бамбук</string>
+    <string name="edition_aurora">Шұғыла</string>
+    <string name="edition_desert">Шағыл</string>
+    <string name="edition_forest">Орман</string>
+    <string name="edition_stars">Жұлдыздар</string>
+    <string name="edition_maple">Күз</string>
+    <string name="edition_snow">Қар</string>
+    <string name="edition_blue">Көк</string>
+    <string name="edition_gold">Алтын</string>
+    <string name="edition_interface">Көрініс</string>
+    <string name="edition_switch">Стильді өзгерту</string>
+    <string name="edition_try">Қолданып көру</string>
+    <string name="edition_icon_glass">Жұмсақ әйнек</string>
+</resources>

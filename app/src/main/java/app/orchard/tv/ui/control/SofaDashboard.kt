@@ -48,6 +48,8 @@ import app.orchard.tv.HomeViewModel
 import app.orchard.tv.Overlay
 import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.Edition
+import app.orchard.tv.settings.Editions
 import app.orchard.tv.settings.PanelShortcut
 import app.orchard.tv.settings.SofaSettings
 import app.orchard.tv.system.LaunchFallback
@@ -184,7 +186,10 @@ internal fun SofaDashboard(
     active: Boolean, focus: ControlCenterFocus, close: () -> Unit, onOpen: (Intent) -> Unit,
 ) {
     val first = remember { FocusRequester() }
-    val shortcuts = SofaSettings.shortcuts
+    val design = Editions.current
+    val switch = remember { FocusRequester() }
+    val switching = remember { booleanArrayOf(false) }
+    val shortcuts = SofaSettings.panelOrder
     val brightness = SofaSettings.shows(SofaSettings.BRIGHTNESS) && dashboardHasBrightness()
     val sizes = SofaSettings.shows(SofaSettings.SIZES)
     val initial = when {
@@ -192,22 +197,97 @@ internal fun SofaDashboard(
         !sizes && (focus == ControlCenterFocus.IconSize || focus == ControlCenterFocus.ShelfSize) -> shortcuts.first().focus
         else -> focus
     }
-    LaunchedEffect(active, initial) {
+    LaunchedEffect(active, initial, design) {
         if (active) {
-            first.requestFocus()
+            if (switching[0]) switch.requestFocus() else first.requestFocus()
             vm.refreshSources()
         }
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BasicText(stringResource(R.string.cc_title), Modifier.weight(1f).padding(start = 4.dp),
-                style = Type.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (vm.breakAt > 0L) {
-                GlyphIcon(Glyph.Moon, Palette.Accent, 15.dp)
-                Spacer(Modifier.width(7.dp))
+    val silk = design == Edition.Silk
+    val coast = design == Edition.Coast
+    @Composable
+    fun Features(modifier: Modifier) {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (i in 0..1) {
+                val button = shortcuts[i]
+                PanelAction(button, vm, first.takeIf { button.focus == initial }, Modifier.weight(1f), i, onOpen)
             }
-            BasicText(timeText(now), style = Type.Headline)
-            Spacer(Modifier.width(12.dp))
+        }
+    }
+    @Composable
+    fun Controls(modifier: Modifier) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(if (silk) 14.dp else 9.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (i in 2..3) {
+                    val button = shortcuts[i]
+                    PanelAction(button, vm, first.takeIf { button.focus == initial }, Modifier.weight(1f), i, onOpen)
+                }
+                if (sizes) for (page in listOf(CcPage.IconSize, CcPage.ShelfSize)) {
+                    val control = sizeControl(page, iconMax, shelfMax)
+                    val caption = if (page == CcPage.IconSize) R.string.sofa_icon_size else R.string.sofa_shelf_size
+                    DashboardButton(
+                        stringResource(caption), control.glyph, Modifier.weight(1f),
+                        first.takeIf { page.returnFocus() == initial }, tile = true,
+                        value = stringResource(R.string.cc_scale_value, control.current()),
+                    ) { vm.overlay = Overlay.ControlCenter(page) }
+                }
+            }
+            if (brightness) DashboardBrightness(vm, active)
+            if (!coast && SofaSettings.shows(SofaSettings.MEMORY)) MemoryCard(vm.cleaner, active)
+        }
+    }
+    @Composable
+    fun Options() {
+        DashboardButton(stringResource(R.string.sofa_options), Glyph.Switches, Modifier.width(40.dp),
+            first.takeIf { initial == ControlCenterFocus.Options }, compact = true, iconOnly = true) {
+            vm.overlay = Overlay.ControlCenter(CcPage.PanelOptions)
+        }
+    }
+    @Composable
+    fun Actions(modifier: Modifier) {
+        @Composable
+        fun Recent(size: Modifier) {
+            DashboardButton(stringResource(R.string.quick_recent), Glyph.Play, size,
+                first.takeIf { initial == ControlCenterFocus.Quick }, compact = true) {
+                vm.overlay = Overlay.ControlCenter(CcPage.Quick)
+            }
+        }
+        @Composable
+        fun Scenes(size: Modifier) {
+            DashboardButton(stringResource(R.string.scene_title), Glyph.CloudSun, size,
+                first.takeIf { initial == ControlCenterFocus.Scenes }, compact = true) {
+                vm.overlay = Overlay.ControlCenter(CcPage.Scenes)
+            }
+        }
+        if (coast) {
+            Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Recent(Modifier.fillMaxWidth())
+                Scenes(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(modifier, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Recent(Modifier.weight(1.2f))
+                Scenes(Modifier.weight(1f))
+                if (!design.custom) Options()
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (design.side) 10.dp else 11.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val title = stringResource(R.string.cc_title)
+            if (design.custom) EditionHeading(title, Modifier.weight(1f))
+            else BasicText(title, Modifier.weight(1f), style = Type.Title.copy(fontSize = 18.sp),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (silk) Actions(Modifier.width(280.dp))
+            EditionSwitch(switch) { switching[0] = it }
+            if (design.custom) Options() else {
+                if (vm.breakAt > 0L) {
+                    GlyphIcon(Glyph.Moon, Palette.Accent, 15.dp)
+                    Spacer(Modifier.width(7.dp))
+                }
+                BasicText(timeText(now), style = Type.Headline)
+            }
             Pressable(onClick = close, label = stringResource(R.string.sofa_back)) { state ->
                 val ink = if (state.focused) controlInk(Palette.Accent) else Palette.Label
                 val fill = if (state.focused) Palette.Accent else Palette.Label.copy(.09f)
@@ -216,41 +296,24 @@ internal fun SofaDashboard(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (i in 0..1) {
-                val button = shortcuts[i]
-                PanelAction(button, vm, first.takeIf { button.focus == initial }, Modifier.weight(1f), i, onOpen)
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            for (i in 2..3) {
-                val button = shortcuts[i]
-                PanelAction(button, vm, first.takeIf { button.focus == initial }, Modifier.weight(1f), i, onOpen)
-            }
-            if (sizes) for (page in listOf(CcPage.IconSize, CcPage.ShelfSize)) {
-                val control = sizeControl(page, iconMax, shelfMax)
-                val caption = if (page == CcPage.IconSize) R.string.sofa_icon_size else R.string.sofa_shelf_size
-                DashboardButton(
-                    stringResource(caption), control.glyph, Modifier.weight(1f),
-                    first.takeIf { page.returnFocus() == initial }, tile = true,
-                    value = stringResource(R.string.cc_scale_value, control.current()),
-                ) { vm.overlay = Overlay.ControlCenter(page) }
-            }
-        }
-        if (brightness) DashboardBrightness(vm, active)
-        if (SofaSettings.shows(SofaSettings.MEMORY)) MemoryCard(vm.cleaner, active)
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            DashboardButton(stringResource(R.string.quick_recent), Glyph.Play, Modifier.weight(1.2f),
-                first.takeIf { initial == ControlCenterFocus.Quick }, compact = true) {
-                vm.overlay = Overlay.ControlCenter(CcPage.Quick)
-            }
-            DashboardButton(stringResource(R.string.scene_title), Glyph.CloudSun, Modifier.weight(1f),
-                first.takeIf { initial == ControlCenterFocus.Scenes }, compact = true) {
-                vm.overlay = Overlay.ControlCenter(CcPage.Scenes)
-            }
-            DashboardButton(stringResource(R.string.sofa_options), Glyph.Switches, Modifier.width(40.dp),
-                first.takeIf { initial == ControlCenterFocus.Options }, compact = true, iconOnly = true) {
-                vm.overlay = Overlay.ControlCenter(CcPage.PanelOptions)
+        if (design.side || !design.custom) {
+            Features(Modifier.fillMaxWidth())
+            Controls(Modifier.fillMaxWidth())
+            Actions(Modifier.fillMaxWidth())
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(if (silk) 18.dp else 15.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Features(Modifier.width(if (silk) 445.dp else 258.dp).height(if (silk) 205.dp else 124.dp))
+                if (silk) {
+                    Controls(Modifier.weight(1f).satinBlock().padding(14.dp))
+                } else {
+                    Controls(Modifier.weight(1f))
+                    Box(Modifier.size(1.dp, 116.dp).background(Palette.Hairline))
+                    Column(Modifier.width(215.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        if (SofaSettings.shows(SofaSettings.MEMORY)) MemoryCard(vm.cleaner, active)
+                        Actions(Modifier.fillMaxWidth())
+                    }
+                }
             }
         }
     }
@@ -287,7 +350,9 @@ private fun PanelAction(
             PanelShortcut.Personalize -> vm.overlay = Overlay.Wallpaper()
         }
     }
-    if (slot < 2) {
+    if (slot < 2 && Editions.current.custom) {
+        EditionFeature(title, icon, target, requester, open)
+    } else if (slot < 2) {
         FeatureTile(title, icon, level, slot == 0, target, requester, open)
     } else {
         DashboardButton(title, icon, target, requester, tile = true, level = level, click = open)
@@ -300,10 +365,10 @@ internal fun ShortcutOrder(back: () -> Unit) {
     LaunchedEffect(Unit) { first.requestFocus() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PanelHeader(stringResource(R.string.sofa_options), back)
-        SofaSettings.shortcuts.forEachIndexed { i, item ->
+        SofaSettings.panelOrder.forEachIndexed { i, item ->
             fun cycle(direction: Int) {
                 val items = PanelShortcut.entries
-                val index = SofaSettings.shortcuts[i].ordinal
+                val index = SofaSettings.panelOrder[i].ordinal
                 SofaSettings.chooseShortcut(i, items[(index + direction + items.size) % items.size])
             }
             DashboardButton(stringResource(R.string.sofa_slot, i + 1), item.glyph, Modifier.fillMaxWidth(),
@@ -369,12 +434,14 @@ internal fun DashboardButton(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 val rim = if (state.focused) Color.White.copy(.9f) else Palette.Label.copy(.16f)
                 Box(
-                    Modifier.size(51.dp).background(fill, CircleShape)
+                    Modifier.size(if (Editions.current.custom) 48.dp else 51.dp).background(fill, CircleShape)
                         .border(if (state.focused) 2.dp else 1.dp, rim, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (value == null) {
                         GlyphIcon(glyph, if (!state.focused && glyph == Glyph.Offline) Palette.Red else ink, 23.dp, level = level)
+                    } else if (Editions.current.custom) {
+                        BasicText(value, style = Type.Headline.copy(fontSize = 14.sp, color = ink), maxLines = 1)
                     } else {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             GlyphIcon(glyph, ink, 17.dp)
@@ -390,10 +457,11 @@ internal fun DashboardButton(
             return@Pressable
         }
         val radius = 13.dp
+        val flat = Editions.current.custom && compact && !state.focused && step == null && value == null
         Box(
             Modifier.fillMaxWidth().height(if (compact) 35.dp else 43.dp)
-                .background(fill, RoundedCornerShape(radius))
-                .smoothBorder(1.dp, if (state.focused) Color.White.copy(.4f) else Palette.Hairline, radius),
+                .then(if (flat) Modifier else Modifier.background(fill, RoundedCornerShape(radius))
+                    .smoothBorder(1.dp, if (state.focused) Color.White.copy(.4f) else Palette.Hairline, radius)),
             contentAlignment = Alignment.Center,
         ) {
             if (iconOnly) {

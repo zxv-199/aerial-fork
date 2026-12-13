@@ -9,6 +9,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShelfLayoutTest {
+    @Test fun desktopSizeAndOutlineDetermineUsablePanelSpace() {
+        for ((w, h) in listOf(960 to 540, 1024 to 576, 1120 to 540)) {
+            for (outline in PlateOutline.entries) for (columns in 3..7) {
+                val grid = GridMetrics(w.dp, h.dp, columns, false, true, true, columns, outline, true)
+                val small = grid.panelScale(AerialSettings.SHELF_SIZE_MIN)
+                val large = grid.panelScale(grid.shelfMax)
+                assertTrue(large in .91f..small && small <= 1.025f)
+                val limit = EditionPanelSpace * large
+                val zoom = grid.shelfZoom(grid.shelfMax, limit)
+                assertTrue(zoom.scale > 0 && zoom.y(grid.shelfPlate.top) >= limit - .01.dp)
+                assertTrue(large * 916 <= w - 24)
+            }
+        }
+    }
+
     @Test fun liveStudioKeepsTheEntireFrameBelowThePanelAtMaximumSize() {
         val limit = 336.dp
         for (outline in PlateOutline.entries) for (columns in 3..7) for (names in listOf(false, true)) {

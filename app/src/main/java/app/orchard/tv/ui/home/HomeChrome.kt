@@ -290,6 +290,11 @@ internal fun HomeBackground(
         if (plate != null) {
             Box(Modifier.fillMaxSize().diagLayer("plate").graphicsLayer { alpha = foreground() }) {
                 val look = LocalAssignedLook.current
+                val dock = look.dock
+                if (dock != null) {
+                    EditionDock(dock, plate, scroll, collapse, toSaver)
+                    return@Box
+                }
                 val material = look.material
                 val sample = when {
                     (wallpaper == Wallpapers.selectedId && Wallpapers.moves()) || shadeMoving -> null

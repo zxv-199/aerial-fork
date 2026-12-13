@@ -36,7 +36,7 @@ internal data class StudioOptions(
 
 /** Saved looks, favorites and the history of actually applied selections. */
 internal class LookLibrary(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("look_library", Context.MODE_PRIVATE)
+    private val prefs = context.applicationContext.getSharedPreferences(Editions.key("look_library"), Context.MODE_PRIVATE)
 
     var revision by mutableIntStateOf(0)
         private set
@@ -182,7 +182,9 @@ internal class LookLibrary(context: Context) {
                 putString("previous", before.toJson().toString())
                 putString("look_history", JSONArray(recent.map { it.toJson() }).toString())
             }
-            if (LookSet.entries.any { it.outline == selection.outline }) putRecent(LookKind.SET, selection.outline.id)
+            val cover = Cover.find(selection.wallpaperId)
+            if (cover != null && selection.dock != null) putRecent(LookKind.SET, cover.setId)
+            else if (LookSet.entries.any { it.outline == selection.outline }) putRecent(LookKind.SET, selection.outline.id)
             putRecent(LookKind.OUTLINE, selection.outline.id)
             putRecent(LookKind.MATERIAL, selection.material.id)
         }

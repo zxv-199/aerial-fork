@@ -57,7 +57,7 @@ internal class TileFaceDrawing(art: TileArt, w: Int, h: Int, val style: IconStyl
     private val layers = mutableListOf<Pair<android.graphics.Path, Paint>>()
 
     init {
-        val keepArtwork = style == IconStyle.Rounded || art.fore == null
+        val keepArtwork = style == IconStyle.Rounded || style == IconStyle.SoftGlass || art.fore == null
         val base = if (keepArtwork) {
             val bitmap = art.back.asAndroidBitmap()
             BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
@@ -74,10 +74,14 @@ internal class TileFaceDrawing(art: TileArt, w: Int, h: Int, val style: IconStyl
             IconStyle.Porcelain -> shade(Color(0xFFB6D1CC), Color(0xFF5A817F), Color(0xFF3C595E))
             IconStyle.Titanium -> shade(Color(0xFF39444E), Color(0xFF202933), Color(0xFF444F59), diagonal = true)
             IconStyle.AmberLens -> shade(Color(0xFF8C6347), Color(0xFF50372F), Color(0xFF34272B))
-            IconStyle.Rounded -> error("Rounded uses original artwork")
+            IconStyle.Rounded, IconStyle.SoftGlass -> error("Style uses original artwork")
         }
         layer(contour, base)
         when (style) {
+            IconStyle.SoftGlass -> {
+                layer(contour, shade(Color(0x24FFFFFF), Color.Transparent, Color(0x18001122)))
+                rim(.95f * unit, shade(Color(0x9FFFFFFF), Color(0x1FFFFFFF), Color(0x47CFDDF0)))
+            }
             IconStyle.Rounded -> rim(unit, shade(Color(0x71FFFFFF), Color(0x22FFFFFF)))
             IconStyle.Obsidian -> {
                 facet(floatArrayOf(0f,.23f, .27f,0f, .43f,0f, 0f,.58f), shade(Color(0x50DBE7F5), Color.Transparent, diagonal = true))

@@ -36,6 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.orchard.tv.R
+import app.orchard.tv.settings.Edition
+import app.orchard.tv.settings.Editions
 import app.orchard.tv.system.CleanupState
 import app.orchard.tv.system.Memory
 import app.orchard.tv.system.MemoryReading
@@ -98,26 +100,34 @@ internal fun MemoryCardContent(sample: MemoryReading?, state: CleanupState, acti
     Pressable(onClick = { if (active && !busy) clean() }, modifier = Modifier.fillMaxWidth(), focusedScale = 1.025f) { press ->
         val ink = if (press.focused) controlInk(accent) else Palette.Label
         val track = if (press.focused) ink else accent
-        val fill = if (press.focused) accent else Palette.Label.copy(alpha = .075f)
+        val simple = Editions.current.custom && state == CleanupState.Idle && sample != null
+        val fill = if (press.focused) accent else Palette.Label.copy(alpha = if (simple) 0f else .075f)
         Row(
             Modifier.fillMaxWidth().height(49.dp).background(fill, RoundedCornerShape(13.dp))
                 .smoothBorder(1.dp, if (press.focused) ink.copy(.4f) else Palette.Hairline, 13.dp)
                 .padding(horizontal = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            MemoryDial(sample?.percent, busy && active, track, ink)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                BasicText(headline, style = Type.Headline.copy(color = ink, fontSize = 13.sp),
+            if (simple) {
+                if (Editions.current != Edition.Coast) MemoryDial(sample.percent, false, track, ink)
+                BasicText(headline, Modifier.weight(1f), style = Type.Headline.copy(color = ink, fontSize = 13.sp),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                BasicText(capacity ?: "—", style = Type.Caption.copy(color = ink.copy(.82f), fontSize = 12.sp),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(Memory.text(sample.available), style = Type.Headline.copy(color = ink, fontSize = 14.sp))
+            } else {
+                MemoryDial(sample?.percent, busy && active, track, ink)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    BasicText(headline, style = Type.Headline.copy(color = ink, fontSize = 13.sp),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(capacity ?: "—", style = Type.Caption.copy(color = ink.copy(.82f), fontSize = 12.sp),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             Row(
                 Modifier.widthIn(max = 85.dp).background(track.copy(.14f), RoundedCornerShape(14.dp))
                     .padding(horizontal = 9.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                GlyphIcon(if (complete) Glyph.Check else Glyph.Trash, track, 13.dp)
+                if (!simple) GlyphIcon(if (complete) Glyph.Check else Glyph.Trash, track, 13.dp)
                 BasicText(stringResource(R.string.cc_clean), style = Type.Callout.copy(color = track, fontSize = 12.sp),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

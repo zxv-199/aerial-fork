@@ -1,5 +1,8 @@
 package app.orchard.tv.ui.theme
 
+import app.orchard.tv.settings.Edition
+import app.orchard.tv.settings.Editions
+
 import android.os.Build
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.runtime.mutableIntStateOf
@@ -82,7 +85,16 @@ object Palette {
         currentAccent = theme
         val tone = PanelTone.fromId(theme)
         val light = lightPanels
-        val accent = tone.accent(light)
+        val design = Editions.current
+        val accent = if (design.custom && theme == design.tint && light == design.light) {
+            when (design) {
+                Edition.Coast -> Color(0xFF073EE7)
+                Edition.Ocean -> Color(0xFF84EAFF)
+                Edition.Pine -> Color(0xFF13482F)
+                Edition.Silk -> Color(0xFFFFDEC5)
+                else -> tone.accent(light)
+            }
+        } else tone.accent(light)
         val panel = tone.surface(light)
         rainbowState.value = tone == PanelTone.Rainbow
         accentState.value = accent

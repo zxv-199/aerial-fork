@@ -1,6 +1,8 @@
 package app.orchard.tv.wallpaper
 
 import app.orchard.tv.R
+import app.orchard.tv.settings.Cover
+import app.orchard.tv.settings.Editions
 import app.orchard.tv.settings.LookSet
 import app.orchard.tv.settings.SceneProfiles
 import android.content.Context
@@ -131,7 +133,8 @@ object Wallpapers {
     }
 
     var items by mutableStateOf<List<Wallpaper>>(emptyList()); private set
-    var selectedId by mutableStateOf(LATEST_DAILY); private set
+    private var personalId by mutableStateOf(LATEST_DAILY)
+    val selectedId: String get() = Editions.wallpaper ?: personalId
     /** The screensaver the owner chose; null while it follows the wallpaper ([screensaver]). */
     private var chosenScreensaver by mutableStateOf<ScreensaverMode?>(ScreensaverMode.Aerial)
 
@@ -231,11 +234,14 @@ object Wallpapers {
 
     fun init(context: Context) {
         if (started) return
+        // A dream or receiver may start the loader before MainActivity. Resolve the
+        // paired cover before choosing the first frame, including on a cold start.
+        AerialSettings.init(context)
         started = true
         app = context.applicationContext
         measure(context).let { (w, h) -> screenW = w; screenH = h }
         saverPicks = prefs.getStringSet("saver_picks", null).orEmpty().toSet()
-        selectedId = (prefs.getString("selected", LATEST_DAILY) ?: LATEST_DAILY)
+        personalId = (prefs.getString("selected", LATEST_DAILY) ?: LATEST_DAILY)
             // A built-in wallpaper from before the Mac-style set: its nearest one now.
             .let { if (it.startsWith("grad:")) "grad:" + Gradients.currentKey(it.removePrefix("grad:")) else it }
         chosenScreensaver = when (val key = prefs.getString("screensaver", null)) {
@@ -293,7 +299,7 @@ object Wallpapers {
         saverPicks = prefs.getStringSet("saver_picks", null).orEmpty().toSet()
         val id = prefs.getString("selected", null) ?: LATEST_DAILY
         val valid = id == LIVE || id == LATEST_DAILY || id == AUTO || isVideo(id) || resolve(id) != null
-        selectedId = if (valid) id else LATEST_DAILY
+        personalId = if (valid) id else LATEST_DAILY
         chosenScreensaver = when (val mode = prefs.getString("screensaver", null)) {
             null, FOLLOW, "wallpaper" -> null
             else -> ScreensaverMode.of(mode)
@@ -305,8 +311,12 @@ object Wallpapers {
         if (SceneProfiles.manualWallpaper != null) {
             SceneProfiles.setManual(null)
         }
-        selectedId = id
-        prefs.edit { putString("selected", id) }
+        if (Editions.current.custom) {
+            Editions.chooseWallpaper(id)
+        } else {
+            personalId = id
+            prefs.edit { putString("selected", id) }
+        }
         rebuildBackdrop()
     }
 
@@ -525,6 +535,7 @@ object Wallpapers {
     }
 
     fun rebuildBackdrop() {
+        if (!started) return
         backdropJob?.cancel()
         val id = selectedId
         backdropJob = scope.launch {
@@ -547,7 +558,7 @@ object Wallpapers {
                 // screen, where the shading is darkest, and would read as a grey slab.
                 val frost = picture?.let(Images::frost)
                 // A film's picture is its frame as it was, as the film is not shaded (HomeBackground).
-                val home = if (wp?.kind == WallpaperKind.Live || wp?.kind == WallpaperKind.Video) picture
+                val home = if (wp?.kind == WallpaperKind.Live || wp?.kind == WallpaperKind.Video || Cover.find(id) != null) picture
                 else picture?.let(Images::shadeForHome)
                 // The window's copy comes from the shaded picture: it stands in for it.
                 Triple(home, frost, home?.let(Images::windowCopy))
@@ -932,7 +943,23 @@ object Wallpapers {
 
     internal fun builtinPicture(resources: Resources, id: String, w: Int, h: Int): Bitmap? {
         if (id.startsWith("grad:")) return Gradients.byKey(id.removePrefix("grad:"))?.let { Gradients.render(it, w, h) }
-        val res = illustrated.entries.firstOrNull { it.key.wallpaperId == id }?.value ?: return null
+        val cover = Cover.find(id)
+        val res = cover?.drawable ?: illustrated.entries.firstOrNull { it.key.wallpaperId == id }?.value ?: return null
+        if (cover != null && cover.cell >= 0) {
+            // Decode one 16:9 tile from the atlas without allocating the full image.
+            @Suppress("DEPRECATION")
+            val decoder = resources.openRawResource(res).use { android.graphics.BitmapRegionDecoder.newInstance(it, false) } ?: return null
+            try {
+                val x = cover.cell % 4
+                val y = cover.cell / 4
+                val area = android.graphics.Rect(x * decoder.width / 4 + 2, y * decoder.height / 4 + 2,
+                    (x + 1) * decoder.width / 4 - 2, (y + 1) * decoder.height / 4 - 2)
+                val part = decoder.decodeRegion(area, BitmapFactory.Options().apply { inMutable = true }) ?: return null
+                return Bitmap.createScaledBitmap(part, w, h, true).also { if (it !== part) part.recycle() }
+            } finally {
+                decoder.recycle()
+            }
+        }
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeResource(resources, res, options)
         options.inJustDecodeBounds = false
@@ -941,7 +968,7 @@ object Wallpapers {
         while (options.outWidth / (2 * options.inSampleSize) >= w.coerceAtLeast(1) &&
             options.outHeight / (2 * options.inSampleSize) >= h.coerceAtLeast(1)) options.inSampleSize *= 2
         val bitmap = BitmapFactory.decodeResource(resources, res, options) ?: return null
-        if (w >= bitmap.width && h >= bitmap.height) return bitmap
+        if (w == bitmap.width && h == bitmap.height || cover == null && w >= bitmap.width && h >= bitmap.height) return bitmap
         return Bitmap.createScaledBitmap(bitmap, w, h, true).also { if (it !== bitmap) bitmap.recycle() }
     }
 
@@ -949,7 +976,8 @@ object Wallpapers {
         val daily = readDailyIndex().map { Wallpaper("daily:${it.first}", WallpaperKind.Daily, it.second, it.third) }
         val zh = Locale.getDefault().language == "zh"
         val builtins = Gradients.presets.map { Wallpaper("grad:${it.key}", WallpaperKind.Builtin, if (zh) it.nameZh else it.nameEn) } +
-            illustrated.keys.map { Wallpaper(it.wallpaperId, WallpaperKind.Builtin, app.getString(it.outline.label)) }
+            illustrated.keys.map { Wallpaper(it.wallpaperId, WallpaperKind.Builtin, app.getString(it.outline.label)) } +
+            Cover.entries.map { Wallpaper(it.id, WallpaperKind.Builtin, app.getString(it.label)) }
         val photos = (photoDir.listFiles { f -> f.extension == "jpg" } ?: emptyArray())
             .sortedByDescending { it.lastModified() }
             .map { Wallpaper("photo:${it.nameWithoutExtension}", WallpaperKind.Photo, if (zh) "我的照片" else "My Photo") }
@@ -1152,7 +1180,12 @@ object Wallpapers {
         fileFor(photo)?.delete()
         synchronized(thumbs) { thumbs.remove(id); thumbs.remove(ROTATE_PHOTOS) }
         rebuildList()
-        if (selectedId == id) select(LATEST_DAILY)
-        else if (selectedId == ROTATE_PHOTOS) rebuildBackdrop()
+        val affected = selectedId == id || selectedId == ROTATE_PHOTOS
+        Editions.forgetWallpaper(id)
+        if (personalId == id) {
+            personalId = LATEST_DAILY
+            prefs.edit { putString("selected", LATEST_DAILY) }
+        }
+        if (affected) rebuildBackdrop()
     }
 }

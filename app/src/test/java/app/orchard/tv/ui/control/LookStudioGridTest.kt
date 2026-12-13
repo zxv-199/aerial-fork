@@ -15,6 +15,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.Editions
+import app.orchard.tv.settings.Edition
 import app.orchard.tv.settings.LookAssignments
 import app.orchard.tv.settings.LookLibrary
 import app.orchard.tv.settings.LookSelection
@@ -40,6 +42,50 @@ import org.robolectric.annotation.Config
 @Config(sdk = [28], qualifiers = "zh-rCN-w960dp-h540dp-land-xhdpi")
 class LookStudioGridTest {
     @get:Rule val compose = createEmptyComposeRule()
+
+    @Test fun remotePreviewsEveryEditionWithoutCommittingTheWallpaper() {
+        val context = RuntimeEnvironment.getApplication()
+        AerialSettings.init(context)
+        val look = AssignedLook(LookLibrary(context), LookAssignments("", true, emptyMap()))
+        for (style in Edition.entries.filter { it.custom }) {
+            val host = compose.runOnUiThread {
+                Editions.choose(style)
+                Robolectric.buildActivity(ComponentActivity::class.java).setup().also { controller ->
+                    controller.get().setContent {
+                        CompositionLocalProvider(LocalAssignedLook provides look) {
+                            Box(Modifier.width(if (style.side) 364.dp else 814.dp)) {
+                                LookStudio(false, {}, false, {}) { error("Navigation must not commit") }
+                            }
+                        }
+                    }
+                    controller.windowFocusChanged(true)
+                }
+            }
+            try {
+                compose.waitForIdle()
+                for (cover in style.covers) compose.onNodeWithText(context.getString(cover.label)).assertIsDisplayed()
+                val apply = compose.onNodeWithText(context.getString(R.string.studio_apply_set))
+                apply.assertIsDisplayed()
+                val bottom = apply.getUnclippedBoundsInRoot().bottom
+                assertTrue("Shelf space for $style, footer ends at $bottom", bottom < if (style.side) 365.dp else 300.dp)
+                for (code in listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                    compose.runOnUiThread {
+                        host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+                        host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+                    }
+                    compose.waitForIdle()
+                }
+                compose.mainClock.advanceTimeBy(100)
+                compose.runOnIdle {
+                    assertEquals(style.covers[1].id, LookStudioState.preview?.wallpaperId)
+                    assertEquals(style.covers[0].id, Wallpapers.selectedId)
+                }
+            } finally {
+                compose.runOnUiThread { host.close() }
+                compose.waitForIdle()
+            }
+        }
+    }
 
     @Test fun movingThroughTheGridChangesOnlyTheLiveShelf() {
         val context = RuntimeEnvironment.getApplication()

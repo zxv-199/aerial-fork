@@ -46,14 +46,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -92,6 +91,8 @@ import androidx.compose.ui.unit.sp
 import app.orchard.tv.BuildConfig
 import app.orchard.tv.WallpaperFocus
 import app.orchard.tv.R
+import app.orchard.tv.settings.Edition
+import app.orchard.tv.settings.Editions
 import app.orchard.tv.system.HomeStatus
 import app.orchard.tv.update.Updates
 import app.orchard.tv.guard.HomeGuardService
@@ -251,23 +252,16 @@ fun WallpaperSheet(
 
     // Keep the first page warm while the panel is offscreen.
     val sheet: @Composable () -> Unit = {
-        val railFocuses = remember { mutableStateMapOf<SheetSection, FocusRequester>() }
+        val railFocuses = remember { SheetSection.entries.associateWith { FocusRequester() } }
         val firstControls = remember { SheetSection.entries.associateWith { FocusRequester() } }
         val shelfSizeFocus = remember { FocusRequester() }
         var systemTab by remember { mutableStateOf(SystemTab.Info) }
         // Whether the page's settings have the focus, so Back knows which side it is leaving.
         var pageHasFocus by remember { mutableStateOf(false) }
         var section by remember { mutableStateOf(SheetSection.Appearance) }
-        CompositionLocalProvider(
-            LocalRailFocus provides { railFocuses[section] },
-        ) {
-        Row(
-            Modifier
-                .fillMaxSize()
-                .padding(horizontal = 28.dp, vertical = 24.dp)
-                .consumeTaps()
-                .controlSurface(),
-        ) {
+        val design = Editions.current
+        val custom = design.custom
+        CompositionLocalProvider(LocalRailFocus provides { railFocuses[section] }) {
             val scope = rememberCoroutineScope()
             // Focus moves across the rail faster than a page can be built. Wait for it to
             // rest before turning the page, so crossing three items builds one page, not three.
@@ -304,9 +298,12 @@ fun WallpaperSheet(
                     if (section != page) section = page
                 }
             }
-            LaunchedEffect(visible, focusTarget) {
+            LaunchedEffect(visible, focusTarget, design) {
                 pendingPick[0]?.cancel()
-                if (!visible) return@LaunchedEffect
+                if (!visible) {
+                    if (custom) section = SheetSection.Appearance
+                    return@LaunchedEffect
+                }
                 section = when (focusTarget) {
                     WallpaperFocus.HiddenApps -> SheetSection.System
                     WallpaperFocus.Saver -> SheetSection.Saver
@@ -317,8 +314,27 @@ fun WallpaperSheet(
                     systemTab = SystemTab.Family
                 } else {
                     withFrameNanos { }
-                    if (focusTarget == WallpaperFocus.ShelfSize) shelfSizeFocus.requestFocus()
-                    else firstControls.getValue(section).requestFocus()
+                    val target = if (focusTarget == WallpaperFocus.ShelfSize) shelfSizeFocus else firstControls.getValue(section)
+                    if (!modal) target.requestFocus()
+                }
+            }
+            fun enter(page: SheetSection) {
+                if (modal || returnFocus != null) return
+                pendingPick[0]?.cancel()
+                section = page
+                pendingPick[0] = scope.launch {
+                    // Wait for the selected page's controls to be placed.
+                    repeat(2) { withFrameNanos { } }
+                    if (section == page && !modal) firstControls.getValue(page).requestFocus()
+                }
+            }
+            fun pineDirectory() {
+                val previous = section
+                section = SheetSection.Appearance
+                pendingPick[0]?.cancel()
+                pendingPick[0] = scope.launch {
+                    repeat(2) { withFrameNanos { } }
+                    if (section == SheetSection.Appearance && !modal) railFocuses.getValue(previous).requestFocus()
                 }
             }
             // Back walks out the way focus came in: the settings on the right return to the rail's
@@ -328,6 +344,8 @@ fun WallpaperSheet(
                 pendingPick[0]?.cancel()
                 val first = SheetSection.entries.first()
                 when {
+                    design == Edition.Pine && section != first -> pineDirectory()
+                    custom && (section == first || !pageHasFocus) -> onDismiss()
                     pageHasFocus -> railFocuses[section]?.let { runCatching { it.requestFocus() } }
                     section != first -> {
                         // Turn the page first, then let the rail take the focus once it has been
@@ -341,16 +359,19 @@ fun WallpaperSheet(
                     else -> onDismiss()
                 }
             }
-            SheetRail(section, pickSection, railFocuses, firstControls.getValue(section))
-            Box(Modifier.width(1.dp).fillMaxHeight().background(Palette.Hairline))
-            Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 20.dp).onFocusChanged {
-                pageHasFocus = it.hasFocus
-            }) {
+            val settings: @Composable () -> Unit = {
             RetainedSectionHost(current = section, modifier = Modifier.fillMaxSize()) { page, active ->
                 // Fit the gallery, its six single-line rows and their contextual note in 492 dp.
                 CompositionLocalProvider(
                     LocalControlsFocusable provides (visible && active && !modal),
-                    LocalSettingHeight provides if (page == SheetSection.Saver) 43.dp else 51.dp,
+                    LocalSettingHeight provides when {
+                        // Four rows fit the horizontal panel. Keep room for the sound hint.
+                        design == Edition.Coast && page == SheetSection.Motion -> 39.dp
+                        design == Edition.Coast && page == SheetSection.Status -> 48.dp
+                        custom -> 44.dp
+                        page == SheetSection.Saver -> 43.dp
+                        else -> 51.dp
+                    },
                 ) {
                 val pageFirst = firstControls.getValue(page)
                 val pageScroll = remember { ScrollState(0) }
@@ -360,8 +381,10 @@ fun WallpaperSheet(
                         .verticalScroll(pageScroll).latestBringIntoView(pageScroll),
                 ) {
                 if (page == SheetSection.Wallpaper) {
-                Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.wp_wallpaper, R.string.wp_wallpaper_hint)
+                if (!custom) {
+                    Spacer(Modifier.height(22.dp))
+                    SectionTitle(R.string.wp_wallpaper, R.string.wp_wallpaper_hint)
+                }
                 WallpaperRows(pageFirst, wallpaperReturn, onRemoveAsk = { removing = it })
                 // The TV's own folders, for a picture or a film kept on the set or a stick: chosen
                 // on the TV, where the remote already is (the phone page stays the other way in).
@@ -553,15 +576,21 @@ fun WallpaperSheet(
                     }
                 }
                 if (page == SheetSection.Home) {
-                Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.atelier_layout)
+                if (!custom) {
+                    Spacer(Modifier.height(22.dp))
+                    SectionTitle(R.string.atelier_layout)
+                }
                 val rail = LocalRailFocus.current
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(CcPage.IconSize, CcPage.ShelfSize).forEach { target ->
                         val control = sizeControl(target, iconMax, shelfMax)
                         val first = target == CcPage.IconSize
                         DashboardButton(
-                            stringResource(control.label), control.glyph,
+                            stringResource(when {
+                                !design.side -> control.label
+                                first -> R.string.sofa_icon_size
+                                else -> R.string.sofa_shelf_size
+                            }), control.glyph,
                             Modifier.weight(1f).height(54.dp).focusProperties {
                                 if (first) left = rail?.invoke() ?: FocusRequester.Cancel
                             },
@@ -595,8 +624,10 @@ fun WallpaperSheet(
                 }
                 }
                 if (page == SheetSection.Motion) {
-                Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.atelier_motion)
+                if (!custom) {
+                    Spacer(Modifier.height(22.dp))
+                    SectionTitle(R.string.atelier_motion)
+                }
                 Group { note ->
                     Choices(
                         R.string.st_sounds, null, note,
@@ -644,8 +675,10 @@ fun WallpaperSheet(
                 }
                 }
                 if (page == SheetSection.Status) {
-                Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.st_status_and_clock)
+                if (!custom) {
+                    Spacer(Modifier.height(22.dp))
+                    SectionTitle(R.string.st_status_and_clock)
+                }
                 Group { note ->
                     Choices(
                         R.string.st_status_bar, stringResource(R.string.st_status_bar_hint), note,
@@ -719,8 +752,8 @@ fun WallpaperSheet(
 
                 }
                 if (page == SheetSection.System) {
-                    Spacer(Modifier.height(22.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!custom) Spacer(Modifier.height(22.dp))
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         SystemTab.entries.forEach { tab ->
                             Chip(
                                 stringResource(tab.title), systemTab == tab,
@@ -733,8 +766,8 @@ fun WallpaperSheet(
                 if (page == SheetSection.System && systemTab == SystemTab.Family) {
                 // The PIN, the modes that keep others out, and the apps taken off Home: what the
                 // family, rather than the owner, decides.
-                Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.st_section_family)
+                Spacer(Modifier.height(if (custom) 8.dp else 22.dp))
+                if (!custom) SectionTitle(R.string.st_section_family)
                 Group(stringResource(R.string.st_pin_hint)) { note ->
                     SettingRow(R.string.st_pin, null, note, first = true) {
                         // No scroll of its own here: About sits below now, and a scroll to the
@@ -764,8 +797,8 @@ fun WallpaperSheet(
                 }
                 if (page == SheetSection.System && systemTab == SystemTab.Info) {
                 // About Aerial, last (issue #1606): Control Center shows only a new version.
-                Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.st_section_system)
+                Spacer(Modifier.height(if (custom) 8.dp else 22.dp))
+                if (!custom) SectionTitle(R.string.st_section_system)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 20.dp)) {
                     Image(
                         painterResource(R.drawable.ic_brand_tile), contentDescription = null,
@@ -807,18 +840,31 @@ fun WallpaperSheet(
                 // The phone page answers what the remote cannot: pictures, icons, the weather's
                 // city. A page of its own, at the end of the rail.
                 if (page == SheetSection.System && systemTab == SystemTab.Phone) {
-                Spacer(Modifier.height(22.dp))
-                SectionTitle(R.string.st_section_phone)
+                Spacer(Modifier.height(if (custom) 8.dp else 22.dp))
+                if (!custom) SectionTitle(R.string.st_section_phone)
                 Spacer(Modifier.height(4.dp))
                 PhonePage(phoneUrl, qr)
                 }
                 // The gallery already reserves space below its last row for the contextual note.
-                if (page != SheetSection.Saver) Spacer(Modifier.height(24.dp))
+                if (page != SheetSection.Saver) Spacer(Modifier.height(if (custom) 8.dp else 24.dp))
                 }
                 }
             }
             }
-        }
+            val trackPage = Modifier.onFocusChanged { pageHasFocus = it.hasFocus }.focusGroup()
+            if (custom) {
+                EditionAppearance(section, railFocuses, firstControls.getValue(section), trackPage,
+                    onStudio, onDismiss, ::enter, ::pineDirectory, settings)
+            } else {
+                Row(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 24.dp)
+                    .consumeTaps().controlSurface()) {
+                    SheetRail(section, pickSection, railFocuses, firstControls.getValue(section))
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(Palette.Hairline))
+                    Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 20.dp).then(trackPage)) {
+                        settings()
+                    }
+                }
+            }
         }
     }
 
@@ -872,8 +918,11 @@ private fun WallpaperRows(first: FocusRequester, returnFocus: FocusRequester, on
     val dailyTitle = stringResource(R.string.wp_daily_latest)
     val rotateTitle = stringResource(R.string.wp_photos_rotate)
     val videosTitle = stringResource(R.string.wp_videos_rotate)
-    val list = remember(items, selected, dailyTitle, rotateTitle, videosTitle) {
+    val covers = Editions.current.covers
+    val list = remember(items, selected, dailyTitle, rotateTitle, videosTitle, covers) {
         buildList {
+            val featured = covers.mapNotNull { cover -> items.firstOrNull { it.id == cover.id } }
+            addAll(featured)
             addAll(items.filter { it.kind == WallpaperKind.Live })
             // Each video on its own, and with two or more one card that plays them in turn (#762).
             val videos = items.filter { it.kind == WallpaperKind.Video && it.id != Wallpapers.VIDEOS }
@@ -885,7 +934,7 @@ private fun WallpaperRows(first: FocusRequester, returnFocus: FocusRequester, on
             // With two or more, one card takes turns through all of them, one a day (#27).
             if (photos.size > 1) add(Wallpaper(Wallpapers.ROTATE_PHOTOS, WallpaperKind.Photo, rotateTitle))
             addAll(photos)
-            addAll(items.filter { it.kind == WallpaperKind.Builtin && (it.id in Wallpapers.FEATURED_BUILTINS || it.id == selected) })
+            addAll(items.filter { it.kind == WallpaperKind.Builtin && it !in featured && (it.id in Wallpapers.FEATURED_BUILTINS || it.id == selected) })
             addAll(items.filter { it.kind == WallpaperKind.Auto })
             // The inputs' pictures last: a choice for a home with a set-top box, not the usual one.
             addAll(items.filter { it.kind == WallpaperKind.Source })
@@ -943,7 +992,7 @@ private fun WallpaperRows(first: FocusRequester, returnFocus: FocusRequester, on
             )
         }
     }
-    Box(Modifier.height(42.dp).padding(start = 4.dp, top = 8.dp)) {
+    Box(Modifier.height(if (Editions.current.custom) 30.dp else 42.dp).padding(start = 4.dp, top = 5.dp)) {
         (message ?: note)?.let { BasicText(it, style = Type.Callout.copy(color = Palette.SecondaryLabel), maxLines = 2, overflow = TextOverflow.Ellipsis) }
     }
 }
@@ -982,8 +1031,11 @@ private fun WallpaperCard(
     // The picture is cut to the card's continuous outline once, at the size it is drawn, so the
     // card is one image draw and nothing is clipped (see SmoothCorners.kt).
     val density = LocalDensity.current
-    val cardW = with(density) { 168.dp.roundToPx() }
-    val cardH = with(density) { 94.dp.roundToPx() }
+    val compact = Editions.current.custom
+    val width = if (compact) 140.dp else 168.dp
+    val height = if (compact) 79.dp else 94.dp
+    val cardW = with(density) { width.roundToPx() }
+    val cardH = with(density) { height.roundToPx() }
     val corner = with(density) { CardCorner.toPx() }
     val thumb by produceState<ImageBitmap?>(null, wp.id, Wallpapers.items, picture, cardW, cardH) {
         value = withContext(Dispatchers.Default) {
@@ -1065,10 +1117,10 @@ private fun WallpaperCard(
             }
             if (state.focused) onFocused()
         }
-        Column(Modifier.width(168.dp)) {
+        Column(Modifier.width(width)) {
             Box(
                 Modifier
-                    .size(168.dp, 94.dp)
+                    .size(width, height)
                     .smoothBackground(if (thumb == null) Palette.Card.copy(alpha = 0.62f) else Color.Transparent, CardCorner)
                     .then(
                         if (state.focused && Palette.accentIsRainbow) {
@@ -1125,7 +1177,7 @@ private fun WallpaperCard(
 }
 
 /** The pages of this sheet, in the order the rail down the left lists them. */
-private enum class SheetSection(val title: Int, val glyph: Glyph) {
+internal enum class SheetSection(val title: Int, val glyph: Glyph) {
     Appearance(R.string.atelier_title, Glyph.Switches),
     Wallpaper(R.string.wp_wallpaper, Glyph.Photo),
     Saver(R.string.sg_gallery, Glyph.Moon),
@@ -1149,7 +1201,7 @@ private val LocalSettingHeight = compositionLocalOf { 51.dp }
 private fun SheetRail(
     section: SheetSection,
     onPick: (SheetSection) -> Unit,
-    railFocuses: MutableMap<SheetSection, FocusRequester>,
+    railFocuses: Map<SheetSection, FocusRequester>,
     pageFirst: FocusRequester,
 ) {
     val accent = controlAccent()
@@ -1164,8 +1216,7 @@ private fun SheetRail(
         Spacer(Modifier.height(17.dp))
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SheetSection.entries.forEach { page ->
-                val item = remember(page) { FocusRequester() }
-                SideEffect { railFocuses[page] = item }
+                val item = railFocuses.getValue(page)
                 val selected = section == page
                 Pressable(
                     onClick = {
@@ -1349,7 +1400,8 @@ private fun Group(note: String? = null, rows: @Composable ColumnScope.(note: (St
         }
     }
     @OptIn(ExperimentalFoundationApi::class)
-    Column(Modifier.fillMaxWidth().onSizeChanged { height = it.height.toFloat() }.bringIntoViewResponder(withNote)) {
+    Column(if (Editions.current.custom) Modifier.fillMaxWidth()
+        else Modifier.fillMaxWidth().onSizeChanged { height = it.height.toFloat() }.bringIntoViewResponder(withNote)) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -1384,13 +1436,14 @@ private fun SettingRow(
 ) {
     var focused by remember { mutableStateOf(false) }
     val accent = controlAccent()
+    val themed = Editions.current.custom
     LaunchedEffect(focused, hint) { if (focused) note(hint) }
     if (!first) Box(Modifier.padding(start = 18.dp).fillMaxWidth().height(1.dp).background(Palette.Hairline))
     Row(
         Modifier
             .fillMaxWidth()
             .height(height)
-            .padding(start = 18.dp, end = 10.dp)
+            .padding(start = if (themed) 11.dp else 18.dp, end = 10.dp)
             .onFocusChanged {
                 // At once as well, so the row above's note does not show for a frame under this row.
                 if (it.hasFocus && !focused) note(hint)
@@ -1398,14 +1451,23 @@ private fun SettingRow(
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val title = stringResource(label)
         BasicText(
-            stringResource(label),
+            title,
             style = Type.Body.copy(color = if (focused) accent else Palette.Label,
+                fontSize = if (themed) 14.sp else Type.Body.fontSize,
                 fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal),
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
+            modifier = if (themed) Modifier.width(when {
+                !Editions.current.side -> 172.dp
+                title.length <= 4 -> 70.dp
+                else -> 110.dp
+            }) else Modifier.weight(1f),
+            maxLines = if (themed) 2 else 1, overflow = TextOverflow.Ellipsis,
         )
-        control()
+        if (themed) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { control() }
+        } else control()
     }
 }
 
@@ -1439,7 +1501,7 @@ private fun <T> Choices(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             var seen = 0
             lines.forEach { line ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(if (Editions.current.side) 4.dp else 10.dp)) {
                     line.forEachIndexed { inLine, (value, text) ->
                         val index = seen + inLine
                         Chip(
@@ -1534,14 +1596,21 @@ private fun Chip(
             else -> Color.Transparent
         }
         Row(
-            Modifier.background(bg, RoundedCornerShape(11.dp)).height(36.dp)
-                .padding(horizontal = if (compact) 12.dp else 15.dp),
+            Modifier.background(bg, RoundedCornerShape(if (Editions.current.custom) 20.dp else 11.dp)).height(36.dp)
+                .padding(horizontal = when {
+                    Editions.current.side && compact -> 5.dp
+                    Editions.current.side -> 7.dp
+                    Editions.current.custom -> 9.dp
+                    compact -> 12.dp
+                    else -> 15.dp
+                }),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             if (on) GlyphIcon(Glyph.Check, fg, 13.dp)
             BasicText(label, maxLines = 1, softWrap = false,
-                style = Type.Body.copy(color = fg, fontWeight = if (state.focused) FontWeight.SemiBold else FontWeight.Normal))
+                style = Type.Body.copy(color = fg, fontSize = if (Editions.current.custom) 14.sp else Type.Body.fontSize,
+                    fontWeight = if (state.focused) FontWeight.SemiBold else FontWeight.Normal))
         }
     }
 }
@@ -1663,7 +1732,7 @@ private fun ScreensaverChoice(onFocusMode: (ScreensaverMode) -> Unit) {
     // Standby only where the guard can put the TV to sleep (issue #1436), or still chosen.
     val sleep = remember { HomeGuardService.canSleep } || Wallpapers.screensaver == ScreensaverMode.Sleep
     val modes = ScreensaverMode.entries.filter { sleep || it != ScreensaverMode.Sleep }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(if (Editions.current.side) 3.dp else 8.dp)) {
         modes.forEachIndexed { index, mode ->
             Chip(
                 stringResource(mode.title), on = Wallpapers.screensaver == mode, compact = true,
@@ -1682,7 +1751,7 @@ private fun ScreensaverChoice(onFocusMode: (ScreensaverMode) -> Unit) {
 private fun PhonePage(url: String?, qr: ImageBitmap?) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(212.dp).smoothBackground(Color.White, 20.dp).padding(14.dp),
+            Modifier.size(if (Editions.current.custom) 144.dp else 212.dp).smoothBackground(Color.White, 20.dp).padding(14.dp),
             contentAlignment = Alignment.Center,
         ) {
             if (qr != null) {
@@ -1691,7 +1760,7 @@ private fun PhonePage(url: String?, qr: ImageBitmap?) {
                 GlyphIcon(Glyph.Offline, Color.Black.copy(alpha = 0.35f), 40.dp)
             }
         }
-        Spacer(Modifier.width(30.dp))
+        Spacer(Modifier.width(if (Editions.current.custom) 14.dp else 30.dp))
         Column(Modifier.weight(1f)) {
             BasicText(
                 stringResource(if (url != null) R.string.wp_phone_title else R.string.wp_phone_offline),
@@ -1706,7 +1775,7 @@ private fun PhonePage(url: String?, qr: ImageBitmap?) {
                 )
                 Spacer(Modifier.height(14.dp))
                 // The whole address, token and all, to type into a computer's browser.
-                BasicText(url.removePrefix("http://"), style = Type.Body.copy(fontSize = 16.sp), maxLines = 1)
+                BasicText(url.removePrefix("http://"), style = Type.Body.copy(fontSize = 15.sp), maxLines = 2)
             }
         }
     }

@@ -114,6 +114,7 @@ adb shell cmd package compile -m speed -f app.fasttv.launcher
 
 | 版本 | 内容 |
 |---|---|
+| [1.0.4](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0.4) | 四种风格独立搭配控制中心、个性化和试搭，分别保存外观与快捷入口，面板适配底板大小 |
 | [1.0.3](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0.3) | 玻璃控制中心与尺寸调节浮窗，真实轮廓缩略图、底板动效和配套壁纸 |
 | [1.0.2](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0.2) | 动态天气图标、晨昏时钟、屏保画廊与本地和在线导入，修复删除壁纸后的焦点跳转 |
 | [1.0.1](https://github.com/zxv-199/aerial-fork/releases/tag/v1.0.1) | 首页翻页与连按优化，优先缓存焦点图标，复用阴影和焦点轮廓 |

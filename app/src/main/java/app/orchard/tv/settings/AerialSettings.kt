@@ -1,6 +1,7 @@
 package app.orchard.tv.settings
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -183,7 +184,7 @@ object AerialSettings {
     fun chooseFocusAccent(style: Int) {
         val chosen = style.takeIf { it in focusAccents } ?: FOCUS_PASTEL
         focusAccent = chosen
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("focus_accent", chosen) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt(Editions.key("focus_accent"), chosen) }
     }
 
     /** The frame's colour: cool white, or one of the panes, see [ringStyle]. */
@@ -391,8 +392,7 @@ object AerialSettings {
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         SofaSettings.init(prefs)
         SceneProfiles.init(prefs)
-        chosenFocusStyle = FocusStyle.of(prefs.getString("focus_style", null))
-        focusAccent = prefs.getInt("focus_accent", FOCUS_PASTEL).takeIf { it in focusAccents } ?: FOCUS_PASTEL
+        loadAppearance(prefs)
         pinnedSources = prefs.getStringSet("pinned_sources", null)?.toSet() ?: emptySet()
         hiddenSources = prefs.getStringSet("hidden_sources", null)?.toSet() ?: emptySet()
         cecSwitch = prefs.getBoolean("cec_switch", false)
@@ -401,48 +401,16 @@ object AerialSettings {
         pinHash = prefs.getString("pin_hash", null)
         pinSet = pinHash != null
         pinArrows = prefs.getBoolean("pin_arrows", false)
-        peekNextRow = prefs.getBoolean("peek_next_row", true)
-        chosenColumns = prefs.getInt("home_columns", DEFAULT_HOME_COLUMNS).takeIf { it in HOME_COLUMNS } ?: DEFAULT_HOME_COLUMNS
-        chosenIconSize = prefs.getInt("home_icon_size", DEFAULT_SCALE_PERCENT)
-            .coerceIn(APP_ICON_SIZE_MIN, APP_ICON_SIZE_MAX)
-        chosenShelfSize = prefs.getInt("home_shelf_size", DEFAULT_SCALE_PERCENT)
-            .coerceIn(SHELF_SIZE_MIN, SHELF_SIZE_MAX)
-        clockSide = prefs.getInt(
-            "clock_side",
-            if (prefs.getBoolean("clock_right", false)) CLOCK_RIGHT else CLOCK_LEFT,
-        )
-        largeClock = prefs.getBoolean("large_clock", false)
-        clockStyle = prefs.getInt("clock_style", CLOCK_STYLE_CLASSIC)
-            .takeIf { it in clockStyles } ?: CLOCK_STYLE_CLASSIC
-        clockHours = ClockHours.of(prefs.getString("clock_hours", null))
         homeLocked = prefs.getBoolean("home_locked", false)
         photoMinutes = prefs.getInt("photo_minutes", DAY_MINUTES).takeIf { it in PHOTO_MINUTES } ?: DAY_MINUTES
-        val savedOutline = prefs.getInt("plate_border", PlateOutline.CrystalWings.id)
-        val savedMaterial = prefs.getInt("plate_style", -1)
-        plateBorder = PlateOutline.fromId(savedOutline) ?: PlateOutline.CrystalWings
-        plateStyle = PlateMaterial.fromId(savedMaterial) ?: plateBorder.matchingMaterial
-        if (plateBorder.id != savedOutline || plateStyle.id != savedMaterial) {
-            prefs.edit {
-                putInt("plate_border", plateBorder.id)
-                putInt("plate_style", plateStyle.id)
-            }
-        }
-        ringStyle = prefs.getInt("ring_style", RING_ICE).takeIf { it in ringStyles } ?: RING_ICE
         filmFrame = prefs.getInt("film_frame", FRAME_30).takeIf { it in filmFrames } ?: FRAME_30
-        sharpBackdrop = prefs.getBoolean("sharp_backdrop", false)
-        chosenAllNames = prefs.getBoolean("show_all_names", false)
-        chosenShowNames = prefs.getBoolean("show_app_names", true)
         wallpaperAlwaysMoves = prefs.getBoolean("wallpaper_always_moves", false)
-        showWeather = prefs.getBoolean("show_weather", true)
-        pillOnFocusOnly = prefs.getBoolean("pill_on_focus_only", true)
         // Migrate the retired dock-following value once, preserving explicit swatches.
         val tint = prefs.getInt("panel_tint", prefs.getInt("accent_theme", ACCENT_ICE))
         accentTheme = tint.takeIf { it in accentThemes } ?: ACCENT_ICE
         if (!prefs.contains("panel_tint") || tint != accentTheme) prefs.edit { putInt("panel_tint", accentTheme) }
         panelStyle = prefs.getInt("panel_style", PANEL_BALANCED).takeIf { it in panelStyles } ?: PANEL_BALANCED
         surfaceStyle = prefs.getInt("surface_style", SURFACE_DARK).takeIf { it in surfaceStyles } ?: SURFACE_DARK
-        iconStyle = IconStyle.of(prefs.getInt("icon_style", IconStyle.Rounded.id))
-        statusDetailed = prefs.getBoolean("status_detailed_v2", true)
         screensaverClock = prefs.getBoolean("screensaver_clock", true)
         horizonClock = prefs.getBoolean("horizon_clock", true)
         slideDuration = prefs.getInt("saver_slide", 18).takeIf { it in slideSeconds } ?: 18
@@ -461,6 +429,43 @@ object AerialSettings {
         aerialQuality = AerialQuality.of(prefs.getString("aerial_quality", null))
         effects = Effects.of(prefs.getString("effects", null))
         lowEnd = DeviceClass.lowEnd(app)
+    }
+
+    internal fun loadAppearance(prefs: SharedPreferences) {
+        chosenFocusStyle = FocusStyle.of(prefs.getString(Editions.readKey("focus_style"), null))
+        focusAccent = prefs.getInt(Editions.readKey("focus_accent"), FOCUS_PASTEL).takeIf { it in focusAccents } ?: FOCUS_PASTEL
+        peekNextRow = prefs.getBoolean(Editions.readKey("peek_next_row"), true)
+        chosenColumns = prefs.getInt(Editions.readKey("home_columns"), DEFAULT_HOME_COLUMNS).takeIf { it in HOME_COLUMNS } ?: DEFAULT_HOME_COLUMNS
+        chosenIconSize = prefs.getInt(Editions.readKey("home_icon_size"), DEFAULT_SCALE_PERCENT)
+            .coerceIn(APP_ICON_SIZE_MIN, APP_ICON_SIZE_MAX)
+        chosenShelfSize = prefs.getInt(Editions.readKey("home_shelf_size"), DEFAULT_SCALE_PERCENT)
+            .coerceIn(SHELF_SIZE_MIN, SHELF_SIZE_MAX)
+        clockSide = prefs.getInt(
+            Editions.readKey("clock_side"),
+            if (prefs.getBoolean(Editions.readKey("clock_right"), false)) CLOCK_RIGHT else CLOCK_LEFT,
+        )
+        largeClock = prefs.getBoolean(Editions.readKey("large_clock"), false)
+        clockStyle = prefs.getInt(Editions.readKey("clock_style"), CLOCK_STYLE_CLASSIC)
+            .takeIf { it in clockStyles } ?: CLOCK_STYLE_CLASSIC
+        clockHours = ClockHours.of(prefs.getString(Editions.readKey("clock_hours"), null))
+        val savedOutline = prefs.getInt(Editions.readKey("plate_border"), PlateOutline.CrystalWings.id)
+        val savedMaterial = prefs.getInt(Editions.readKey("plate_style"), -1)
+        plateBorder = PlateOutline.fromId(savedOutline) ?: PlateOutline.CrystalWings
+        plateStyle = PlateMaterial.fromId(savedMaterial) ?: plateBorder.matchingMaterial
+        if (plateBorder.id != savedOutline || plateStyle.id != savedMaterial) {
+            prefs.edit {
+                putInt(Editions.key("plate_border"), plateBorder.id)
+                putInt(Editions.key("plate_style"), plateStyle.id)
+            }
+        }
+        ringStyle = prefs.getInt(Editions.readKey("ring_style"), RING_ICE).takeIf { it in ringStyles } ?: RING_ICE
+        sharpBackdrop = prefs.getBoolean(Editions.readKey("sharp_backdrop"), false)
+        chosenAllNames = prefs.getBoolean(Editions.readKey("show_all_names"), false)
+        chosenShowNames = prefs.getBoolean(Editions.readKey("show_app_names"), true)
+        showWeather = prefs.getBoolean(Editions.readKey("show_weather"), true)
+        pillOnFocusOnly = prefs.getBoolean(Editions.readKey("pill_on_focus_only"), true)
+        iconStyle = IconStyle.of(prefs.getInt(Editions.readKey("icon_style"), IconStyle.Rounded.id))
+        statusDetailed = prefs.getBoolean(Editions.readKey("status_detailed_v2"), true)
     }
 
     fun chooseBootSource(id: String?) {
@@ -508,26 +513,26 @@ object AerialSettings {
     fun chooseHomeColumns(columns: Int) {
         if (columns !in HOME_COLUMNS) return
         chosenColumns = columns
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("home_columns", columns) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt(Editions.key("home_columns"), columns) }
     }
 
     fun chooseIconSize(percent: Int) {
         val size = percent.coerceIn(APP_ICON_SIZE_MIN, APP_ICON_SIZE_MAX)
         if (size == chosenIconSize) return
         chosenIconSize = size
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("home_icon_size", size) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt(Editions.key("home_icon_size"), size) }
     }
 
     fun chooseShelfSize(percent: Int) {
         val size = percent.coerceIn(SHELF_SIZE_MIN, SHELF_SIZE_MAX)
         if (size == chosenShelfSize) return
         chosenShelfSize = size
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("home_shelf_size", size) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt(Editions.key("home_shelf_size"), size) }
     }
 
     fun choosePeekNextRow(on: Boolean) {
         peekNextRow = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("peek_next_row", on) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(Editions.key("peek_next_row"), on) }
     }
 
     fun chooseUiSounds(kind: UiSounds) {
@@ -537,14 +542,14 @@ object AerialSettings {
 
     fun choosePlateStyle(style: PlateMaterial) {
         plateStyle = style
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("plate_style", style.id) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt(Editions.key("plate_style"), style.id) }
     }
 
     /** The frame's colour: cool white, or one of the panes. */
     fun chooseRingStyle(style: Int) {
         val chosen = style.takeIf { it in ringStyles } ?: RING_ICE
         ringStyle = chosen
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("ring_style", chosen) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt(Editions.key("ring_style"), chosen) }
     }
 
     /**
@@ -567,12 +572,12 @@ object AerialSettings {
     /** The wallpaper sharp behind the apps instead of the screen-wide frost. */
     fun chooseSharpBackdrop(on: Boolean) {
         sharpBackdrop = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("sharp_backdrop", on) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(Editions.key("sharp_backdrop"), on) }
     }
 
     fun chooseClockSide(side: Int) {
         clockSide = side
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("clock_side", side) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt(Editions.key("clock_side"), side) }
     }
 
     /** The phone page's switch: top right or top left, as it was before the clock could be hidden. */
@@ -582,13 +587,13 @@ object AerialSettings {
 
     fun chooseLargeClock(on: Boolean) {
         largeClock = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("large_clock", on) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(Editions.key("large_clock"), on) }
     }
 
     fun chooseClockStyle(style: Int) {
         if (style !in clockStyles) return
         clockStyle = style
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("clock_style", style) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt(Editions.key("clock_style"), style) }
     }
 
     fun choosePhotoMinutes(minutes: Int) {
@@ -604,15 +609,15 @@ object AerialSettings {
 
     fun chooseClockHours(hours: ClockHours) {
         clockHours = hours
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("clock_hours", hours.key) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(Editions.key("clock_hours"), hours.key) }
     }
 
     fun chooseShowAllNames(on: Boolean) {
         chosenAllNames = on
         chosenShowNames = true
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
-            putBoolean("show_all_names", on)
-            putBoolean("show_app_names", true)
+            putBoolean(Editions.key("show_all_names"), on)
+            putBoolean(Editions.key("show_app_names"), true)
         }
     }
 
@@ -621,8 +626,8 @@ object AerialSettings {
         chosenShowNames = mode != APP_NAMES_NONE
         chosenAllNames = mode == APP_NAMES_ALL
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
-            putBoolean("show_app_names", chosenShowNames)
-            putBoolean("show_all_names", chosenAllNames)
+            putBoolean(Editions.key("show_app_names"), chosenShowNames)
+            putBoolean(Editions.key("show_all_names"), chosenAllNames)
         }
     }
 
@@ -633,12 +638,12 @@ object AerialSettings {
 
     fun chooseShowWeather(on: Boolean) {
         showWeather = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("show_weather", on) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(Editions.key("show_weather"), on) }
     }
 
     fun choosePillOnFocusOnly(on: Boolean) {
         pillOnFocusOnly = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("pill_on_focus_only", on) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(Editions.key("pill_on_focus_only"), on) }
     }
 
     fun chooseAccentTheme(theme: Int) {
@@ -663,19 +668,19 @@ object AerialSettings {
         if (plateStyle == plateBorder.matchingMaterial) plateStyle = style.matchingMaterial
         plateBorder = style
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
-            putInt("plate_border", style.id)
-            putInt("plate_style", plateStyle.id)
+            putInt(Editions.key("plate_border"), style.id)
+            putInt(Editions.key("plate_style"), plateStyle.id)
         }
     }
 
     fun chooseIconStyle(style: IconStyle) {
         iconStyle = style
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("icon_style", style.id) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt(Editions.key("icon_style"), style.id) }
     }
 
     fun chooseStatusDetailed(on: Boolean) {
         statusDetailed = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("status_detailed_v2", on) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(Editions.key("status_detailed_v2"), on) }
     }
 
     fun chooseHorizonClock(on: Boolean) {
@@ -738,7 +743,7 @@ object AerialSettings {
 
     fun chooseFocusStyle(style: FocusStyle) {
         chosenFocusStyle = style
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("focus_style", style.key) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(Editions.key("focus_style"), style.key) }
     }
 
 }

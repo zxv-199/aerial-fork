@@ -1,0 +1,21 @@
+<resources>
+    <string name="edition_classic">Классика</string>
+    <string name="edition_coast">Остров</string>
+    <string name="edition_ocean">Океан</string>
+    <string name="edition_pine">Лунный сад</string>
+    <string name="edition_silk">Шёлк</string>
+    <string name="edition_dawn">Рассвет</string>
+    <string name="edition_bamboo">Бамбук</string>
+    <string name="edition_aurora">Сияние</string>
+    <string name="edition_desert">Дюны</string>
+    <string name="edition_forest">Лес</string>
+    <string name="edition_stars">Звёзды</string>
+    <string name="edition_maple">Осень</string>
+    <string name="edition_snow">Снег</string>
+    <string name="edition_blue">Кобальт</string>
+    <string name="edition_gold">Золото</string>
+    <string name="edition_interface">Вид</string>
+    <string name="edition_switch">Сменить стиль</string>
+    <string name="edition_try">Примерить</string>
+    <string name="edition_icon_glass">Мягкое стекло</string>
+</resources>

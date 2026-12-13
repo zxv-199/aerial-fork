@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -68,6 +69,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpOffset
@@ -78,6 +80,8 @@ import androidx.compose.ui.zIndex
 import app.orchard.tv.CcPage
 import app.orchard.tv.ControlCenterFocus
 import app.orchard.tv.settings.SofaSettings
+import app.orchard.tv.settings.Edition
+import app.orchard.tv.settings.Editions
 import app.orchard.tv.settings.QuickGestureDetector
 import app.orchard.tv.settings.QuickAction
 import app.orchard.tv.apps.SourceLooks
@@ -165,6 +169,9 @@ internal fun gridGap(columns: Int): Dp = when (columns) {
 
 /** The unscaled width of one grid slot. */
 internal fun restTileWidth(screenW: Dp, columns: Int): Dp = (screenW - GridMargin * 2 - gridGap(columns) * (columns - 1)) / columns
+
+// Includes a gap above the shelf. This is the design canvas, not a fixed screen position.
+internal val EditionPanelSpace = 410.dp
 
 /** Grid geometry for the screen at hand. On a 1080p TV this is a 960×540 dp canvas. */
 internal class GridMetrics(
@@ -273,6 +280,12 @@ internal class GridMetrics(
     private val baseline = minOf(plateWidth / (plateWidth + (outsets?.side?.dp ?: 0.dp) * 2), fit / 1.04f)
     val shelfMax = (fit / baseline * AerialSettings.DEFAULT_SCALE_PERCENT + .001f).toInt()
         .coerceAtMost(AerialSettings.SHELF_SIZE_MAX)
+
+    /** Fit the panel to the unmodified shelf first. Keep TV text readable on three-column layouts. */
+    fun panelScale(percent: Int): Float {
+        val shelfTop = shelfZoom(percent).y(shelfPlate.top - topRoom)
+        return minOf(shelfTop / EditionPanelSpace, screenW / 948.dp).coerceIn(.91f, 1.025f)
+    }
 
     fun shelfZoom(percent: Int, previewTop: Dp = 0.dp): ShelfZoom {
         val requested = baseline * percent.coerceIn(AerialSettings.SHELF_SIZE_MIN, shelfMax) / AerialSettings.DEFAULT_SCALE_PERCENT
@@ -469,9 +482,11 @@ fun HomeScreen(
     val reduced = LocalReducedMotion.current
     val density = LocalDensity.current
     val now by rememberNow()
-    val skin = SofaSettings.panelSkin(now.hour, AerialSettings.surfaceStyle)
-    val accent = AerialSettings.accentTheme
-    LaunchedEffect(skin, accent) {
+    val design = Editions.current
+    val skin = if (design.custom) SofaSettings.panelSkin(now.hour, Editions.mode, Editions.mode == 2)
+        else SofaSettings.panelSkin(now.hour, AerialSettings.surfaceStyle)
+    val accent = if (design.custom) Editions.tint else AerialSettings.accentTheme
+    LaunchedEffect(design, skin, accent) {
         Palette.applyPanelSkin(skin)
         Palette.applyAccent(accent)
     }
@@ -797,6 +812,10 @@ fun HomeScreen(
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (e.nativeKeyEvent.keyCode) {
                     NativeKeyEvent.KEYCODE_MENU -> {
+                        if ((overlay as? Overlay.ControlCenter)?.page == CcPage.Main && !Restricted.active) {
+                            if (e.nativeKeyEvent.repeatCount == 0) app.orchard.tv.ui.control.switchEdition(design.next())
+                            return@onPreviewKeyEvent true
+                        }
                         if (kidsLock != null) return@onPreviewKeyEvent true
                         // On an app tile, Menu opens that app's menu (AppTile): remotes whose held
                         // OK never reads as held had no other way to it (issue #28). Control
@@ -853,7 +872,21 @@ fun HomeScreen(
         val shelfSize = AerialSettings.shelfSizePercent.coerceAtMost(metrics.shelfMax)
         val ccPage = (overlay as? Overlay.ControlCenter)?.page
         var previewTop by remember(ccPage) { mutableStateOf(0.dp) }
-        val shelfZoom = remember(metrics, shelfSize, previewTop) { metrics.shelfZoom(shelfSize, previewTop) }
+        val themed = design.custom && !Restricted.active
+        // During an audition the outline changes on every key. Keep the controls still and
+        // fit only the preview to the measured space below them.
+        val fitting = ccPage == CcPage.Looks
+        val panelScale = remember(themed, design, maxWidth, maxHeight, columns, plateNames, peek,
+            selectedName, largeClock, shelfSize, if (fitting) null else outline) {
+            if (themed) metrics.panelScale(shelfSize) else 1f
+        }
+        val panelDensity = remember(density, panelScale) {
+            if (panelScale == 1f) density else Density(density.density * panelScale, density.fontScale)
+        }
+        val reserve = if (themed && (ccPage == CcPage.Main || overlay is Overlay.Wallpaper)) {
+            EditionPanelSpace * panelScale
+        } else previewTop
+        val shelfZoom = remember(metrics, shelfSize, reserve) { metrics.shelfZoom(shelfSize, reserve) }
         val collapsePx = with(density) { metrics.collapse.toPx() }
         // The shelf gives way as the picture travels, not when a threshold is crossed: the top row
         // shrinks onto the plate by as much as the scroll has moved. A boolean at 55% flipped a
@@ -925,7 +958,9 @@ fun HomeScreen(
         val folderOpen = overlay is Overlay.HiddenApps || openFolder != null
         val ccOpen = overlay is Overlay.ControlCenter
         val livePreview = ccPage?.livePreview == true
-        val cacheHome = ccOpen && !livePreview
+        val showcase = design.custom && !Restricted.active &&
+            (ccPage == CcPage.Main || ccPage == CcPage.Looks || overlay is Overlay.Wallpaper)
+        val cacheHome = ccOpen && !livePreview && !showcase
         ImmersiveTimer(vm) { normalHome && !inGrid && !pastShelf && !pillFocused && !dragged }
         val foreground by animateFloatAsState(
             if (vm.immersive) 0f else 1f,
@@ -938,6 +973,7 @@ fun HomeScreen(
         val backdropFrost by animateFloatAsState(
             when {
                 folderOpen -> 1f
+                showcase -> 0f
                 cacheHome || wallpaperOpen -> .72f
                 else -> 0f
             },
@@ -946,7 +982,7 @@ fun HomeScreen(
         val backdropVeil by animateFloatAsState(
             // One continuous veil for Control Center and Personalize. Keeping the target unchanged
             // during their hand-off avoids the old veil-out / new veil-in flash.
-            when { livePreview -> 0f; wallpaperOpen -> 1f; ccOpen -> .52f; else -> 0f },
+            when { livePreview || showcase -> 0f; wallpaperOpen -> 1f; ccOpen -> .52f; else -> 0f },
             tween(320, easing = Motion.EaseOut), label = "backdrop-veil",
         )
         // With Control Center open, Home is still: once the panel is in, a picture of it stands in
@@ -1178,7 +1214,7 @@ fun HomeScreen(
                             // No offscreen buffer while it fades: it would be the clock's capBox, and the
                             // Chinese, the icon and the shadows above and below it were cut off (#727).
                             .graphicsLayer {
-                                alpha = if (ccPage == CcPage.Scenes || previewTop > 0.dp) 0f else 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
+                                alpha = if (showcase || ccPage == CcPage.Scenes || previewTop > 0.dp) 0f else 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
                             },
                         toSaver = { clockToSaver.value },
@@ -1394,21 +1430,26 @@ fun HomeScreen(
             repeat(3) { withFrameNanos { } }
             sheetWarm = false
         }
-        ControlCenter(
-            visible = overlay is Overlay.ControlCenter,
-            page = (overlay as? Overlay.ControlCenter)?.page ?: CcPage.Main,
-            vm = vm,
-            now = now,
-            onOpen = { vm.overlay = Overlay.None; onOpen(it) },
-            onLaunch = { vm.overlay = Overlay.None; onLaunch(it, null) },
-            onClose = { vm.overlay = Overlay.None },
-            warm = ccWarm,
-            onPreviewTop = { previewTop = it },
-            iconMax = metrics.iconMax,
-            shelfMax = metrics.shelfMax,
-            focusInputSettings = (overlay as? Overlay.ControlCenter)?.focusInputSettings == true,
-            focus = (overlay as? Overlay.ControlCenter)?.focus ?: ControlCenterFocus.Default,
-        )
+        CompositionLocalProvider(LocalDensity provides panelDensity) {
+            if (showcase && (ccPage != CcPage.Looks || previewTop > 0.dp)) {
+                EditionClock(design, now, weatherActive)
+            }
+            ControlCenter(
+                visible = overlay is Overlay.ControlCenter,
+                page = (overlay as? Overlay.ControlCenter)?.page ?: CcPage.Main,
+                vm = vm,
+                now = now,
+                onOpen = { vm.overlay = Overlay.None; onOpen(it) },
+                onLaunch = { vm.overlay = Overlay.None; onLaunch(it, null) },
+                onClose = { vm.overlay = Overlay.None },
+                warm = ccWarm,
+                onPreviewTop = { previewTop = it * panelScale },
+                iconMax = metrics.iconMax,
+                shelfMax = metrics.shelfMax,
+                focusInputSettings = (overlay as? Overlay.ControlCenter)?.focusInputSettings == true,
+                focus = (overlay as? Overlay.ControlCenter)?.focus ?: ControlCenterFocus.Default,
+            )
+        }
 
         FolderView(
             origin = folderOrigin,
@@ -1540,38 +1581,40 @@ fun HomeScreen(
             onDismiss = { vm.overlay = Overlay.Wallpaper(WallpaperFocus.HiddenApps) },
         )
 
-        WallpaperSheet(
-            iconMax = metrics.iconMax,
-            shelfMax = metrics.shelfMax,
-            onSize = { vm.overlay = Overlay.ControlCenter(it, focus = ControlCenterFocus.Personalize) },
-            onStudio = { vm.overlay = Overlay.ControlCenter(CcPage.Looks, focus = ControlCenterFocus.Personalize) },
-            visible = overlay is Overlay.Wallpaper,
-            focusTarget = (overlay as? Overlay.Wallpaper)?.focus ?: WallpaperFocus.Default,
-            warm = sheetWarm,
-            onDismiss = {
-                vm.overlay = Overlay.ControlCenter(focus = ControlCenterFocus.Personalize)
-            },
-            hiddenCount = vm.hiddenApps.size,
-            onHiddenApps = { vm.whenUnlocked { vm.overlay = Overlay.HiddenApps } },
-            // Locking needs nothing; unlocking, the PIN where one is set.
-            onHomeLock = { on ->
-                if (on == AerialSettings.homeLocked) Unit
-                else if (on) AerialSettings.chooseHomeLocked(true)
-                else vm.whenUnlocked { AerialSettings.chooseHomeLocked(false); vm.overlay = Overlay.Wallpaper() }
-            },
-            onKids = vm::setUpKidsMode,
-            homeStatus = vm.homeStatus,
-            onUpdate = { vm.overlay = Overlay.ControlCenter(CcPage.Update) },
-            onStartScreensaver = {
-                vm.overlay = Overlay.None
-                onStartScreensaver()
-            },
-            onPin = { on ->
-                if (on) vm.overlay = Overlay.Pin(PinMode.Create) { vm.overlay = Overlay.Wallpaper() }
-                // Kids mode cannot be left without a PIN: it goes with it.
-                else vm.whenUnlocked { AerialSettings.choosePin(null); Restricted.chooseEnabled(false); vm.overlay = Overlay.Wallpaper() }
-            },
-        )
+        CompositionLocalProvider(LocalDensity provides panelDensity) {
+            WallpaperSheet(
+                iconMax = metrics.iconMax,
+                shelfMax = metrics.shelfMax,
+                onSize = { vm.overlay = Overlay.ControlCenter(it, focus = ControlCenterFocus.Personalize) },
+                onStudio = { vm.overlay = Overlay.ControlCenter(CcPage.Looks, focus = ControlCenterFocus.Personalize) },
+                visible = overlay is Overlay.Wallpaper,
+                focusTarget = (overlay as? Overlay.Wallpaper)?.focus ?: WallpaperFocus.Default,
+                warm = sheetWarm,
+                onDismiss = {
+                    vm.overlay = Overlay.ControlCenter(focus = ControlCenterFocus.Personalize)
+                },
+                hiddenCount = vm.hiddenApps.size,
+                onHiddenApps = { vm.whenUnlocked { vm.overlay = Overlay.HiddenApps } },
+                // Locking needs nothing; unlocking, the PIN where one is set.
+                onHomeLock = { on ->
+                    if (on == AerialSettings.homeLocked) Unit
+                    else if (on) AerialSettings.chooseHomeLocked(true)
+                    else vm.whenUnlocked { AerialSettings.chooseHomeLocked(false); vm.overlay = Overlay.Wallpaper() }
+                },
+                onKids = vm::setUpKidsMode,
+                homeStatus = vm.homeStatus,
+                onUpdate = { vm.overlay = Overlay.ControlCenter(CcPage.Update) },
+                onStartScreensaver = {
+                    vm.overlay = Overlay.None
+                    onStartScreensaver()
+                },
+                onPin = { on ->
+                    if (on) vm.overlay = Overlay.Pin(PinMode.Create) { vm.overlay = Overlay.Wallpaper() }
+                    // Kids mode cannot be left without a PIN: it goes with it.
+                    else vm.whenUnlocked { AerialSettings.choosePin(null); Restricted.chooseEnabled(false); vm.overlay = Overlay.Wallpaper() }
+                },
+            )
+        }
 
         val pin = overlay as? Overlay.Pin
         PinPad(

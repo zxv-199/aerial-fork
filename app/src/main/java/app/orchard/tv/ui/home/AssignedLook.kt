@@ -12,6 +12,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.Cover
+import app.orchard.tv.settings.Editions
+import app.orchard.tv.settings.PlateOutline
 import app.orchard.tv.settings.LookAssignments
 import app.orchard.tv.settings.LookLibrary
 import app.orchard.tv.settings.LookSelection
@@ -35,9 +38,12 @@ internal class AssignedLook(val library: LookLibrary, val assignments: LookAssig
     private val effective get() = LookStudioState.preview ?: assignments.selection
 
     // Keep the reads separate. Browsing only materials must not invalidate every app tile.
-    val outline by derivedStateOf { effective?.outline ?: AerialSettings.plateBorder }
+    val dock by derivedStateOf { if (effective == null) Editions.nativeDock else effective?.dock }
+    val outline by derivedStateOf {
+        if (dock != null) PlateOutline.Glacier else effective?.outline ?: AerialSettings.plateBorder
+    }
     val material by derivedStateOf { effective?.material ?: AerialSettings.plateStyle }
-    val icon by derivedStateOf { effective?.iconStyle ?: AerialSettings.iconStyle }
+    val icon by derivedStateOf { effective?.iconStyle ?: Editions.nativeIcon ?: AerialSettings.iconStyle }
     val focus by derivedStateOf { effective?.focusStyle ?: AerialSettings.focusStyle }
     val accent by derivedStateOf { effective?.focusAccent ?: AerialSettings.focusAccent }
     val status by derivedStateOf { effective?.statusStyle ?: SofaSettings.statusStyle }
@@ -51,7 +57,7 @@ internal fun appliedLook() = LocalAssignedLook.current.assignments.selection ?: 
 @Composable
 internal fun WithAssignedLook(now: LocalDateTime, restricted: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val library = remember(context) { LookLibrary(context) }
+    val library = remember(context, Editions.current) { LookLibrary(context) }
     val selected = Wallpapers.selectedId
     val id = when (selected) {
         Wallpapers.ROTATE_PHOTOS, Wallpapers.LATEST_DAILY -> Wallpapers.resolve()?.id ?: selected
@@ -61,7 +67,9 @@ internal fun WithAssignedLook(now: LocalDateTime, restricted: Boolean, content: 
         val assignment = if (restricted) LookAssignments(id, false, emptyMap()) else library.assignments(id, now.hour)
         AssignedLook(library, assignment)
     }
-    CompositionLocalProvider(LocalAssignedLook provides current, content = content)
+    CompositionLocalProvider(LocalAssignedLook provides current) {
+        app.orchard.tv.ui.control.EditionArtHost(content)
+    }
 }
 
 internal data class StudioWallpaper(val id: String, val home: ImageBitmap, val frost: ImageBitmap)
@@ -91,7 +99,7 @@ internal fun rememberStudioWallpaper(): StudioWallpaper? {
                 val image = Wallpapers.picture(item, 960, 540) ?: return@withLock null
                 ensureActive()
                 val frost = Images.frost(image)
-                val home = if (item.kind == WallpaperKind.Video || item.kind == WallpaperKind.Live) image
+                val home = if (item.kind == WallpaperKind.Video || item.kind == WallpaperKind.Live || Cover.find(id) != null) image
                     else Images.shadeForHome(image)
                 StudioWallpaper(id, home.asImageBitmap(), frost.asImageBitmap())
             }

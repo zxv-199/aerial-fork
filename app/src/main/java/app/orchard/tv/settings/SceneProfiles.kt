@@ -66,27 +66,27 @@ internal object SceneProfiles {
 
     fun init(source: SharedPreferences) {
         prefs = source
-        finish = runCatching { Finish.read(JSONObject(prefs.getString("finish", null) ?: "{}")) }.getOrDefault(Finish())
-        manualWallpaper = prefs.getString("manual_scene", null)
+        finish = runCatching { Finish.read(JSONObject(prefs.getString(Editions.readKey("finish"), null) ?: "{}")) }.getOrDefault(Finish())
+        manualWallpaper = prefs.getString(Editions.key("manual_scene"), null)
     }
 
     fun setManual(id: String?) {
         manualWallpaper = id
-        prefs.edit { putString("manual_scene", id) }
+        prefs.edit { putString(Editions.key("manual_scene"), id) }
     }
 
     fun adjust(next: Finish) {
         if (finish == next) return
         finish = next
-        prefs.edit { putString("finish", next.json().toString()) }
+        prefs.edit { putString(Editions.key("finish"), next.json().toString()) }
     }
 
     fun save(scene: Scene, profile: SceneProfile) {
-        prefs.edit { putString("scene_" + scene.name, profile.json().toString()) }
+        prefs.edit { putString(Editions.key("scene_" + scene.name), profile.json().toString()) }
     }
 
     fun profile(scene: Scene, base: LookSelection): SceneProfile {
-        val saved = prefs.getString("scene_" + scene.name, null)
+        val saved = prefs.getString(Editions.key("scene_" + scene.name), null)
         return saved?.let { runCatching { SceneProfile.read(JSONObject(it)) }.getOrNull() }
             ?: SceneProfile(scene.set.wearing(base).copy(statusStyle = scene.status), scene.finish, scene.idle, 100, 100)
     }

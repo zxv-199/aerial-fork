@@ -19,6 +19,8 @@ import app.orchard.tv.Overlay
 import app.orchard.tv.R
 import app.orchard.tv.apps.CustomIcons
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.Editions
+import app.orchard.tv.settings.Edition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -35,6 +37,48 @@ import java.time.LocalDateTime
 @Config(sdk = [28], qualifiers = "zh-rCN-w960dp-h540dp-land-xhdpi")
 class SofaDashboardTest {
     @get:Rule val compose = createEmptyComposeRule()
+
+    @Test fun editionButtonCyclesEveryLayoutWithoutLosingControls() {
+        val context = RuntimeEnvironment.getApplication()
+        AerialSettings.init(context)
+        CustomIcons.init(context)
+        Shadows.shadowOf(context.packageManager).setSystemFeature("android.software.leanback", true)
+        val host = compose.runOnUiThread {
+            Robolectric.buildActivity(ComponentActivity::class.java).setup().also { controller ->
+                val activity = controller.get()
+                val vm = ViewModelProvider(activity)[HomeViewModel::class.java]
+                activity.setContent {
+                    val width = when (Editions.current) {
+                        Edition.Classic -> 324.dp
+                        Edition.Coast -> 826.dp
+                        Edition.Ocean -> 333.dp
+                        Edition.Pine -> 388.dp
+                        Edition.Silk -> 890.dp
+                    }
+                    Box(Modifier.width(width)) {
+                        SofaDashboard(vm, LocalDateTime.of(2026, 1, 1, 9, 0), 110, 112,
+                            false, ControlCenterFocus.Default, {}, {})
+                    }
+                }
+                controller.windowFocusChanged(true)
+            }
+        }
+        try {
+            val settings = context.getString(R.string.edition_switch)
+            for (style in Edition.entries) {
+                val current = style.code.ifEmpty { settings }
+                compose.onNodeWithText(current).assertIsDisplayed().performClick()
+                compose.runOnIdle { assertEquals(style.next(), Editions.current) }
+                for (label in listOf(R.string.wp_title, R.string.sofa_try, R.string.cc_network,
+                    R.string.cc_inputs, R.string.sofa_icon_size, R.string.sofa_shelf_size,
+                    R.string.sofa_free_ram, R.string.quick_recent, R.string.scene_title)) {
+                    compose.onNodeWithText(context.getString(label)).assertIsDisplayed()
+                }
+            }
+        } finally {
+            compose.runOnUiThread { host.close() }
+        }
+    }
 
     @Test fun networkBrightnessAndCleaningFitOnTheFirstPage() {
         val context = RuntimeEnvironment.getApplication()

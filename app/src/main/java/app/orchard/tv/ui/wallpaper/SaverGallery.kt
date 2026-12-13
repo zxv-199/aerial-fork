@@ -38,6 +38,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.orchard.tv.R
+import app.orchard.tv.settings.Edition
+import app.orchard.tv.settings.Editions
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
@@ -92,12 +94,14 @@ internal fun SaverGallery(
     }
     val canPreview = mode != ScreensaverMode.Sleep
     val pickedCount = photos.size + videos.size
-    Spacer(Modifier.height(18.dp))
+    val compact = Editions.current.custom
+    val shallow = Editions.current == Edition.Coast
+    Spacer(Modifier.height(if (compact) 4.dp else 18.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Pressable(
             onClick = start, enabled = canPreview, focusedScale = 1.015f,
             focusRequester = if (canPreview) first else null,
-            modifier = Modifier.weight(2f).height(76.dp).focusProperties {
+            modifier = Modifier.weight(if (compact) 1.55f else 2f).height(76.dp).focusProperties {
                 left = rail ?: FocusRequester.Cancel
                 right = local
             },
@@ -163,10 +167,12 @@ internal fun SaverGallery(
                 val picked = !Wallpapers.screensaverFollows && item.id in Wallpapers.saverPicks
                 Pressable(
                     onClick = { Wallpapers.pickForSaver(item.id, !picked) },
-                    modifier = Modifier.width(156.dp).height(70.dp).focusProperties {
-                        if (i == 0) left = rail ?: FocusRequester.Cancel
-                        if (i == media.lastIndex) right = FocusRequester.Cancel
-                    },
+                    // The horizontal panel keeps a complete row of mode controls below the filmstrip.
+                    modifier = Modifier.width(if (shallow) 104.dp else 156.dp)
+                        .height(if (shallow) 46.dp else 70.dp).focusProperties {
+                            if (i == 0) left = rail ?: FocusRequester.Cancel
+                            if (i == media.lastIndex) right = FocusRequester.Cancel
+                        },
                     focusedScale = 1.04f, label = item.title,
                 ) { state ->
                     val shape = RoundedCornerShape(12.dp)

@@ -39,7 +39,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import app.orchard.tv.settings.Cover
+import app.orchard.tv.settings.Edition
+import app.orchard.tv.settings.Editions
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.KeyEventType
@@ -183,9 +188,32 @@ private fun cardsFor(
                 LookFilter.Recent -> recent.mapNotNull { id -> LookSet.entries.find { it.outline.id == id } }
                 else -> LookSet.entries.filter { it.family() == filter }
             }
-            sets.map { set ->
+            val style = Editions.current
+            val featured = style.covers.filter { cover ->
+                when (filter) {
+                    LookFilter.All -> true
+                    LookFilter.Favorite -> cover.setId in favorites
+                    LookFilter.Recent -> cover.setId in recent
+                    else -> false
+                }
+            }.map { cover ->
+                val set = when (style) {
+                    Edition.Pine -> LookSet.Bamboo
+                    Edition.Silk -> LookSet.Silk
+                    Edition.Ocean -> LookSet.Moonbay
+                    else -> LookSet.Ice
+                }
+                val look = set.complete(draft).copy(wallpaperId = cover.id, dock = style, iconStyle = IconStyle.SoftGlass)
+                LookCard(cover.setId, options.combine(draft, look), cover.label, favorite = cover.setId in favorites)
+            }
+            val regular = sets.map { set ->
                 LookCard(set.outline.id, options.combine(draft, set.complete(draft)), set.outline.label,
                     favorite = set.outline.id in favorites)
+            }
+            when {
+                filter == LookFilter.Recent -> (featured + regular).sortedBy { recent.indexOf(it.key) }
+                style == Edition.Silk && filter == LookFilter.All -> featured.take(2) + regular + featured.drop(2)
+                else -> featured + regular
             }
         }
         LookTab.Outline -> {
@@ -212,7 +240,7 @@ private fun cardsFor(
                 LookFilter.Texture -> PlateMaterial.entries.filter { it.texture != null }
                 else -> PlateMaterial.entries
             }
-            materials.map { LookCard(it.id, draft.copy(material = it), it.label, favorite = it.id in favorites) }
+            materials.map { LookCard(it.id, draft.copy(material = it, dock = null), it.label, favorite = it.id in favorites) }
         }
         LookTab.Icons -> IconStyle.entries.map { LookCard(it.id, draft.copy(iconStyle = it), it.label) }
         LookTab.Focus -> when (filter) {
@@ -240,8 +268,10 @@ private const val COLUMNS = 3
 @Composable
 internal fun LookStudio(
     full: Boolean, onFull: (Boolean) -> Unit, comparing: Boolean, onCompare: (Boolean) -> Unit,
+    onTools: (Boolean) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
+    val design = Editions.current
     val assigned = LocalAssignedLook.current
     val library = assigned.library
     val assignments = assigned.assignments
@@ -250,7 +280,7 @@ internal fun LookStudio(
     val base = remember { assignments.selection ?: LookSelection.capture() }
     var draft by remember { mutableStateOf(base) }
     var priorToSet by remember { mutableStateOf(base) }
-    var tab by remember { mutableStateOf(LookTab.Outline) }
+    var tab by remember { mutableStateOf(if (design.custom) LookTab.Sets else LookTab.Outline) }
     var filter by remember { mutableStateOf(LookFilter.All) }
     var page by remember { mutableStateOf(StudioPage.Browse) }
     var options by remember { mutableStateOf(library.options) }
@@ -266,6 +296,7 @@ internal fun LookStudio(
             trimLookPreviews()
         }
     }
+    LaunchedEffect(page) { onTools(page != StudioPage.Browse) }
     LaunchedEffect(page, tab) { firstFocus.requestFocus() }
     LaunchedEffect(draft, comparing) {
         // Skip intermediate full-sized renders during a burst of D-pad events.
@@ -311,7 +342,9 @@ internal fun LookStudio(
     var index by remember(cards, tab, filter, revision) {
         val selected = cards.indexOfFirst { it.selection == draft && (schemeName == null || it.name == schemeName) }
         val last = cards.indexOfFirst { it.key == lastKeys[tab to filter] }
-        val matched = cards.indexOfFirst { it.selection.outline == draft.outline }
+        val matched = if (design.custom && tab == LookTab.Sets) {
+            cards.indexOfFirst { it.selection.wallpaperId == Wallpapers.selectedId }
+        } else cards.indexOfFirst { it.selection.outline == draft.outline }
         mutableIntStateOf(when {
             selected >= 0 -> selected
             last >= 0 -> last
@@ -331,7 +364,13 @@ internal fun LookStudio(
     LaunchedEffect(tab, filter) {
         if (tab == LookTab.Sets) preview(index)
     }
-    val capacity = if (options.grid) COLUMNS * 2 else COLUMNS
+    val capacity = when {
+        design.side -> if (options.grid || tab == LookTab.Sets) 4 else 2
+        design == Edition.Coast -> 4
+        design == Edition.Silk -> 3
+        options.grid -> COLUMNS * 2
+        else -> COLUMNS
+    }
     val start = index / capacity * capacity
     if (page == StudioPage.Browse && !full && tab != LookTab.Focus && tab != LookTab.Icons && cards.isNotEmpty()) {
         val resources = LocalContext.current.resources
@@ -415,22 +454,24 @@ internal fun LookStudio(
             }) { apply(LookSelection.defaults()) }
             return@Column
         }
-        Row(
-            Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicText(stringResource(R.string.wp_title), Modifier.width(112.dp).padding(start = 5.dp),
-                style = Type.LargeTitle.copy(fontSize = 25.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Box(Modifier.width(1.dp).height(23.dp).background(Palette.Hairline))
-            LookTab.entries.forEach { value ->
-                LookButton(
-                    stringResource(value.label), Modifier.weight(if (value == LookTab.Schemes) 1.35f else 1f),
-                    active = value == tab, focusRequester = firstFocus.takeIf { value == tab }, quiet = true,
-                ) {
-                    if (tab != value) pick(value, filters(value).firstOrNull() ?: LookFilter.All)
+        @Composable
+        fun Tabs(modifier: Modifier) {
+            Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (design.side) 1.dp else 5.dp)) {
+                LookTab.entries.forEach { value ->
+                    LookButton(
+                        stringResource(value.label), Modifier.weight(if (value == LookTab.Schemes) 1.35f else 1f),
+                        active = value == tab, focusRequester = firstFocus.takeIf { value == tab }, quiet = true,
+                    ) {
+                        if (tab != value) pick(value, filters(value).firstOrNull() ?: LookFilter.All)
+                    }
                 }
             }
-            Spacer(Modifier.width(28.dp))
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            val heading = stringResource(R.string.sofa_try)
+            EditionHeading(heading, if (design.side) Modifier.weight(1f) else Modifier)
+            if (!design.side) Tabs(Modifier.weight(1f))
             Pressable(onClick = onDismiss, label = stringResource(R.string.wp_cancel)) { state ->
                 val ink = if (state.focused) controlInk(controlAccent()) else Palette.Label
                 Box(Modifier.size(32.dp).background(if (state.focused) controlAccent() else Color.Transparent, CircleShape),
@@ -439,6 +480,7 @@ internal fun LookStudio(
                 }
             }
         }
+        if (design.side) Tabs(Modifier.fillMaxWidth())
         Spacer(Modifier.height(2.dp))
         if (cards.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(65.dp), contentAlignment = Alignment.Center) {
@@ -457,10 +499,14 @@ internal fun LookStudio(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (kind != null) {
-                val id = if (kind == LookKind.MATERIAL) draft.material.id else draft.outline.id
+                val id = when (kind) {
+                    LookKind.SET -> Cover.find(draft.wallpaperId)?.setId ?: draft.outline.id
+                    LookKind.MATERIAL -> draft.material.id
+                    else -> draft.outline.id
+                }
                 LookButton(
                     stringResource(if (id in favorites) R.string.look_unfavorite else R.string.look_favorites),
-                    Modifier.width(112.dp), enabled = tab != LookTab.Sets || draft.outline.isStudio,
+                    Modifier.width(if (design.side) 61.dp else 112.dp), enabled = tab != LookTab.Sets || id < 0 || draft.outline.isStudio,
                     quiet = true, glyph = Glyph.Heart,
                 ) {
                     library.toggleFavorite(kind, id)
@@ -489,10 +535,10 @@ internal fun LookStudio(
                 else -> listOfNotNull(position, filter.takeIf { it != choices.firstOrNull() }?.let { stringResource(it.label) },
                     assignments.active?.let { stringResource(it.title()) }).joinToString("  ·  ")
             }
-            LookText(status, Modifier.weight(1.4f), if (notice != 0) controlAccent() else Palette.SecondaryLabel)
-            LookButton(stringResource(R.string.atelier_more), Modifier.width(82.dp), quiet = true) { page = StudioPage.Tools }
-            LookButton(stringResource(R.string.atelier_full), Modifier.width(112.dp)) { onFull(true) }
-            LookButton(stringResource(R.string.look_save), Modifier.width(112.dp)) {
+            if (!design.side) LookText(status, Modifier.weight(1.4f), if (notice != 0) controlAccent() else Palette.SecondaryLabel)
+            LookButton(stringResource(R.string.atelier_more), Modifier.width(if (design.side) 44.dp else 82.dp), quiet = true) { page = StudioPage.Tools }
+            LookButton(stringResource(R.string.atelier_full), Modifier.width(if (design.side) 65.dp else 112.dp)) { onFull(true) }
+            LookButton(stringResource(R.string.look_save), Modifier.width(if (design.side) 65.dp else 112.dp)) {
                 val existing = library.schemes.mapTo(hashSetOf()) { it.name }
                 val title = (1..LookLibrary.MAX_SCHEMES + 1).map { format.format(it) }.first { it !in existing }
                 val saved = library.save(title, draft.copy(wallpaperId = draft.wallpaperId ?: Wallpapers.selectedId))
@@ -507,17 +553,53 @@ internal fun LookStudio(
                 tab == LookTab.Outline -> R.string.studio_apply_outline
                 else -> R.string.look_apply
             }
-            LookButton(stringResource(applyLabel), Modifier.width(118.dp), active = true) { apply(draft) }
+            LookButton(stringResource(applyLabel), Modifier.width(if (design.side) 74.dp else 118.dp), active = true) { apply(draft) }
         }
+        if (design.side && notice != 0) LookText(stringResource(notice), color = controlAccent())
     }
 }
 
 /** Keep a bounded number of focus nodes and thumbnails mounted, even for large catalogues. */
 @Composable
+private fun SilkCarousel(cards: List<LookCard>, index: Int, preview: (Int) -> Unit, apply: (LookCard) -> Unit) {
+    val targets = remember { List(3) { FocusRequester() } }
+    Row(Modifier.fillMaxWidth().focusProperties { onEnter = { targets[1].requestFocus() } }
+        .focusGroup().onPreviewKeyEvent { event ->
+            val delta = when (event.nativeKeyEvent.keyCode) {
+                NativeKey.KEYCODE_DPAD_LEFT -> -1
+                NativeKey.KEYCODE_DPAD_RIGHT -> 1
+                else -> return@onPreviewKeyEvent false
+            }
+            if (event.type == KeyEventType.KeyDown) preview((index + cards.size + delta) % cards.size)
+            true
+        }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (offset in -1..1) {
+            val i = (index + cards.size + offset) % cards.size
+            val center = offset == 0
+            LookOption(cards[i], LookTab.Sets, LookFilter.All, null, targets[offset + 1], center,
+                Modifier.weight(if (center) 1.3f else 1f).height(if (center) 183.dp else 148.dp)
+                    .graphicsLayer { rotationY = -offset * 16f; cameraDistance = 540f * density },
+                onFocus = { if (!center) targets[1].requestFocus() },
+                onClick = { if (center) apply(cards[i]) else preview(i) })
+        }
+    }
+}
+
+@Composable
 private fun StudioCards(
     cards: List<LookCard>, tab: LookTab, filter: LookFilter, index: Int, start: Int, capacity: Int,
     preview: (Int) -> Unit, apply: (LookCard) -> Unit,
 ) {
+    val design = Editions.current
+    val columns = when {
+        design.side -> 2
+        design == Edition.Coast -> 4
+        else -> COLUMNS
+    }
+    if (tab == LookTab.Sets && design == Edition.Silk && cards.size >= 3) {
+        SilkCarousel(cards, index, preview, apply)
+        return
+    }
     val scenery = if (tab == LookTab.Outline || tab == LookTab.Sets || tab == LookTab.Schemes) {
         rememberStudioScenery()
     } else null
@@ -534,10 +616,10 @@ private fun StudioCards(
             onEnter = { slots[index % capacity].requestFocus() }
         }.focusGroup(), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        for (row in 0 until capacity step COLUMNS) {
+        for (row in 0 until capacity step columns) {
             if (row + start >= cards.size) break
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                for (slot in row until row + COLUMNS) {
+                for (slot in row until row + columns) {
                     val i = start + slot
                     if (i >= cards.size) {
                         Box(Modifier.weight(1f))
@@ -679,20 +761,62 @@ private fun LookOption(
 ) {
     val label = card.label?.let { stringResource(it) } ?: card.name.orEmpty()
     val selection = card.selection
+    val design = Editions.current
+    val photo = tab == LookTab.Sets && design.custom
+    val height = when {
+        !photo -> 97.dp
+        design.side -> 101.dp
+        design == Edition.Silk -> 175.dp
+        else -> 130.dp
+    }
     Pressable(
         onClick,
-        modifier.height(97.dp).onFocusChanged { if (it.isFocused) onFocus() },
+        modifier.height(height).onFocusChanged { if (it.isFocused) onFocus() },
         focusRequester = requester,
         focusedScale = 1.012f,
     ) { state ->
         val accent = controlAccent()
         val focused = state.focused
         val ink = if (focused) controlInk(accent) else Palette.Label
-        val shape = RoundedCornerShape(12.dp)
+        val pine = photo && design == Edition.Pine
+        val shape = if (pine) RoundedCornerShape(22.dp, 6.dp, 22.dp, 6.dp) else RoundedCornerShape(12.dp)
         val rim = when {
             focused -> accent
             selected -> accent.copy(.72f)
             else -> Palette.Hairline
+        }
+        if (photo) {
+            val cover = Cover.find(selection.wallpaperId)
+            val backdrop = if (cover != null && cover.cell >= 0) Modifier.editionArt(cover.cell)
+                else Modifier.studioBackdrop(scenery, selection.outline, selection.wallpaperId)
+            Box(Modifier.fillMaxSize().clip(shape).then(backdrop)
+                .background(Brush.verticalGradient(0f to Color.Transparent, .55f to Color.Transparent, 1f to Color(0xbd05091a)))
+                .border(if (focused) 3.dp else 1.dp, if (selected && !focused) Color.White else rim, shape)
+                .padding(10.dp)) {
+                if (selected) Box(Modifier.align(Alignment.TopEnd).size(21.dp).background(Color.White, CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    GlyphIcon(Glyph.Check, if (Palette.lightPanels) accent else Color.Black, 14.dp)
+                }
+                if (pine) {
+                    Row(Modifier.align(Alignment.BottomStart).background(Color(0xeefbf5e8), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(5.dp, 10.dp).background(Color(0xffab452c), RoundedCornerShape(1.dp)))
+                        BasicText(label, style = Type.Title.copy(color = Color(0xff18372b), fontSize = 14.sp),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    return@Box
+                }
+                BasicText(label, Modifier.align(Alignment.BottomStart).padding(end = 70.dp), style = Type.Title.copy(
+                    color = Color.White, fontSize = if (design.side) 15.sp else 18.sp), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+                Row(Modifier.align(Alignment.BottomEnd).background(Color.White.copy(.17f), CircleShape)
+                    .padding(horizontal = 9.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    for (glyph in listOf(Glyph.ShelfSize, Glyph.Wand, Glyph.Photo))
+                        GlyphIcon(glyph, Color.White, 11.dp)
+                }
+            }
+            return@Pressable
         }
         Box(Modifier.fillMaxSize().background(if (focused) accent else Palette.Card.copy(.66f), shape)
             .border(if (focused || selected) 2.dp else 1.dp, rim, shape).padding(2.dp)) {
@@ -737,27 +861,30 @@ private fun LookButton(
     Pressable(onClick, modifier.height(31.dp), enabled, focusRequester, focusedScale = 1.035f) { state ->
         val accent = controlAccent()
         val shape = RoundedCornerShape(50)
+        val primary = active && !quiet && Editions.current.custom && enabled
         Box(
             Modifier.matchParentSize().background(
                 when {
                     state.focused -> accent
+                    primary -> accent.copy(.9f)
                     active -> accent.copy(alpha = .19f)
                     quiet -> Color.Transparent
                     else -> Palette.Label.copy(alpha = .075f)
                 },
                 shape,
-            ),
+            ).then(if (state.focused && primary) Modifier.border(2.dp, controlInk(accent), shape) else Modifier),
         )
         val ink = when {
-            state.focused -> controlInk(accent)
+            state.focused || primary -> controlInk(accent)
             !enabled -> Palette.SecondaryLabel
             active -> accent
             else -> Palette.Label
         }
-        Row(Modifier.align(Alignment.Center).padding(horizontal = 7.dp),
+        val side = Editions.current.side
+        Row(Modifier.align(Alignment.Center).padding(horizontal = if (side) 3.dp else 7.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             if (glyph != null) GlyphIcon(glyph, ink, 16.dp)
-            BasicText(label, style = Type.Headline.copy(color = ink, fontSize = if (quiet) 15.sp else 14.sp),
+            BasicText(label, style = Type.Headline.copy(color = ink, fontSize = if (side) 12.sp else if (quiet) 15.sp else 14.sp),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

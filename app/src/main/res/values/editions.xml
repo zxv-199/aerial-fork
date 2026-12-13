@@ -1,0 +1,21 @@
+<resources>
+    <string name="edition_classic">Classic</string>
+    <string name="edition_coast">Sunny Isles</string>
+    <string name="edition_ocean">Deep Ocean</string>
+    <string name="edition_pine">Moon Gate</string>
+    <string name="edition_silk">Crimson Silk</string>
+    <string name="edition_dawn">Peach Mist</string>
+    <string name="edition_bamboo">Bamboo</string>
+    <string name="edition_aurora">Polar Night</string>
+    <string name="edition_desert">Dunes</string>
+    <string name="edition_forest">Forest</string>
+    <string name="edition_stars">Star Trails</string>
+    <string name="edition_maple">Autumn</string>
+    <string name="edition_snow">Snow</string>
+    <string name="edition_blue">Cobalt</string>
+    <string name="edition_gold">Molten Gold</string>
+    <string name="edition_interface">Interface</string>
+    <string name="edition_switch">Switch style</string>
+    <string name="edition_try">Open studio</string>
+    <string name="edition_icon_glass">Soft glass</string>
+</resources>

@@ -29,7 +29,7 @@ internal enum class LookSet(
     fun complete(base: LookSelection) = wearing(base).copy(wallpaperId = wallpaperId)
 
     fun wearing(base: LookSelection) = base.copy(
-        outline = outline, material = outline.matchingMaterial,
+        outline = outline, material = outline.matchingMaterial, dock = null,
         focusStyle = focus, focusAccent = accent,
     )
 }
@@ -46,17 +46,19 @@ internal data class LookSelection(
     val statusStyle: Int,
     // Absent in older schemes and single-piece edits. Never infer a wallpaper from an outline.
     val wallpaperId: String? = null,
+    val dock: Edition? = null,
 ) {
     fun withOutline(value: PlateOutline) = copy(
-        outline = value,
+        outline = value, dock = null,
         material = if (material == outline.matchingMaterial) value.matchingMaterial else material,
     )
 
     /** Settings setters run on the main thread. */
     fun apply() {
+        Editions.chooseDock(dock, iconStyle)
         if (AerialSettings.plateBorder != outline) AerialSettings.choosePlateBorder(outline)
         if (AerialSettings.plateStyle != material) AerialSettings.choosePlateStyle(material)
-        if (AerialSettings.iconStyle != iconStyle) AerialSettings.chooseIconStyle(iconStyle)
+        if (Editions.nativeIcon == null && AerialSettings.iconStyle != iconStyle) AerialSettings.chooseIconStyle(iconStyle)
         if (AerialSettings.savedFocusStyle != focusStyle) AerialSettings.chooseFocusStyle(focusStyle)
         if (AerialSettings.focusAccent != focusAccent) AerialSettings.chooseFocusAccent(focusAccent)
         if (SofaSettings.statusStyle != statusStyle) SofaSettings.chooseStatusStyle(statusStyle)
@@ -70,6 +72,7 @@ internal data class LookSelection(
         .put("focusAccent", focusAccent)
         .put("statusStyle", statusStyle)
         .put("wallpaper", wallpaperId)
+        .put("dock", dock?.code)
 
     companion object {
         fun defaults() = LookSelection(
@@ -80,10 +83,11 @@ internal data class LookSelection(
         fun capture() = LookSelection(
             AerialSettings.plateBorder,
             AerialSettings.plateStyle,
-            AerialSettings.iconStyle,
+            Editions.nativeIcon ?: AerialSettings.iconStyle,
             AerialSettings.savedFocusStyle,
             AerialSettings.focusAccent,
             SofaSettings.statusStyle,
+            dock = Editions.nativeDock,
         )
 
         fun fromJson(json: JSONObject): LookSelection? {
@@ -94,7 +98,8 @@ internal data class LookSelection(
             val accent = (json.opt("focusAccent") as? Int)?.takeIf { it in AerialSettings.focusAccents } ?: return null
             val status = (json.opt("statusStyle") as? Int)?.takeIf { it in SofaSettings.ICE..SofaSettings.AUTO }
                 ?: return null
-            return LookSelection(outline, material, icon, focus, accent, status, json.opt("wallpaper") as? String)
+            return LookSelection(outline, material, icon, focus, accent, status, json.opt("wallpaper") as? String,
+                Edition.from(json.opt("dock") as? String).takeIf { it.custom })
         }
     }
 }

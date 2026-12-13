@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "1.0.4",
+      "zh": [
+        "新增晴屿、深海夜航、松间月、绯夜流光四种风格。在控制中心选择调色板按钮或按遥控器菜单键即可切换，也可以切回经典。",
+        "每种风格都有配套的控制中心、个性化和试搭页面。进入壁纸、屏保画廊等分类时保留当前风格，返回时回到原分类。",
+        "各风格分别记住壁纸、底板搭配、焦点、图标、收藏方案和快捷入口。亮度、网络等电视设置仍然共用。",
+        "面板根据屏幕、每排图标数量和底板尺寸调整大小。试搭时保持面板位置稳定，为下方预览留出空间。"
+      ],
+      "en": [
+        "Switch between four new designs and Classic with the palette button in Control Center or the Menu key on the remote.",
+        "Each design has a matching Control Center, Personalize panel and live style preview. Wallpaper, screensaver and other categories stay in the selected design.",
+        "Each design remembers its wallpaper, dock, focus style, icons, saved looks and shortcuts. Device settings such as brightness and network remain shared.",
+        "Panels adapt to the display, number of apps per row and dock size. Browsing outlines keeps the controls steady above the live preview."
+      ]
+    },
+    {
       "v": "1.0.3",
       "zh": [
         "控制中心采用一体式玻璃面板，保留深浅配色。壁纸和系统设置统一从「个性化」进入。",
