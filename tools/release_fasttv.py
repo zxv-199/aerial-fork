@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prepare a signed FastTV version locally and publish that exact APK on a tag push."""
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -68,9 +69,11 @@ def check_apk(path, version, code):
     badging = output(bt / ("aapt.exe" if suffix else "aapt"), "dump", "badging", path)
     expected = f"package: name='app.fasttv.launcher' versionCode='{code}' versionName='{version}'"
     require(badging.startswith(expected), f"Wrong package or version. Expected {expected}")
-    certs = output(bt / ("apksigner" + suffix), "verify", "--print-certs", path)
-    signers = re.findall(r"^Signer #\d+ certificate SHA-256 digest: (\w+)", certs, re.M)
-    require(signers == [CERT], "APK is not signed by the installed FastTV signer")
+    # Build Tools versions label signers differently. Hash the actual DER certificates.
+    certs = output(bt / ("apksigner" + suffix), "verify", "--print-certs-pem", path)
+    blocks = re.findall(r"-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----", certs, re.S)
+    signers = {hashlib.sha256(base64.b64decode(b)).hexdigest() for b in blocks}
+    require(signers == {CERT}, f"Unexpected FastTV signing fingerprints ({bt.name}): {signers}")
     return sha(path)
 
 
@@ -168,10 +171,19 @@ def validate_asset(asset, digest):
 def publish(version, digest, notes):
     tag = "v" + version
     commit = git("rev-parse", "HEAD")
-    require(os.environ.get("GITHUB_REF") == "refs/tags/" + tag, "Run on the matching version tag")
-    require(api("git/ref/tags/" + tag)["object"]["sha"] == commit, "Tag changed")
-    require(api("git/ref/heads/main")["object"]["sha"] == commit, "Tag must match main")
-    previous, code = app_version(git("show", "HEAD^:" + GRADLE.as_posix()))
+    require(api("git/ref/heads/main")["object"]["sha"] == commit, "Release from current main only")
+    ref = os.environ.get("GITHUB_REF")
+    if ref == "refs/heads/main" and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+        # A fix to the release tooling can be retried without moving the published tag.
+        tagged = git("rev-parse", "refs/tags/" + tag)
+        git("merge-base", "--is-ancestor", tagged, commit)
+        require(not git("diff", "--name-only", tagged, commit, "--", "app", "download"),
+                "App or download files changed after tagging")
+    else:
+        require(ref == "refs/tags/" + tag, "Run on the matching version tag")
+        tagged = commit
+    require(api("git/ref/tags/" + tag)["object"]["sha"] == tagged, "Tag changed")
+    previous, code = app_version(git("show", tagged + "^:" + GRADLE.as_posix()))
     require(number(version) > number(previous) and app_version(GRADLE.read_text("utf-8"))[1] > code,
             "Version must advance in the release commit")
     latest = api("releases/latest")["tag_name"]
@@ -180,7 +192,7 @@ def publish(version, digest, notes):
     require(len(matches) <= 1, "Duplicate releases")
     title = "FastTV " + version
     release = matches[0] if matches else api("releases", "POST", tag_name=tag, name=title,
-                                             target_commitish=commit, body=notes, draft=True)
+                                             target_commitish=tagged, body=notes, draft=True)
     require(release["name"] == title and release["body"].replace("\r\n", "\n").strip() == notes
             and not release["prerelease"], "Existing release metadata differs")
     rid = str(release["id"])

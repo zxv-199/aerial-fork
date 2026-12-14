@@ -26,17 +26,17 @@ class ReleaseTest(unittest.TestCase):
 
     def test_apk_identity(self):
         name = "package: name='app.fasttv.launcher' versionCode='297' versionName='1.0.14'"
-        cert = "Signer #1 certificate SHA-256 digest: " + release.CERT
+        cert = "-----BEGIN CERTIFICATE-----\nZmFrZQ==\n-----END CERTIFICATE-----"
         with patch.object(release, "build_tools", return_value=release.ROOT):
             for manifest, signer in ((name.replace("297", "296"), cert),
                                      (name.replace("launcher", "other"), cert),
                                      (name.replace("14", "14-guard"), cert),
-                                     (name, cert + "bad")):
+                                     (name, cert), (name, "")):
                 with patch.object(release, "output", side_effect=[manifest, signer]):
                     with self.assertRaises(SystemExit):
                         release.check_apk(release.MIRROR, "1.0.14", 297)
 
-    def simulate(self, existing, corrupt=False, latest="v1.0.13"):
+    def simulate(self, existing, corrupt=False, latest="v1.0.13", manual=False, changed=""):
         asset = dict(name=release.ASSET, state="uploaded", size=release.MIRROR.stat().st_size,
                      digest="sha256:" + ("bad" if corrupt else "good"))
         item = dict(id=123, name="FastTV 1.0.14", tag_name="v1.0.14", body="notes",
@@ -57,8 +57,10 @@ class ReleaseTest(unittest.TestCase):
             return records[path]
 
         old = 'versionName = "1.0.13"\nversionCode = 296'
-        with patch.dict(os.environ, GITHUB_REF="refs/tags/v1.0.14"), \
-                patch.object(release, "git", side_effect=["commit", old]), \
+        ref = "refs/heads/main" if manual else "refs/tags/v1.0.14"
+        results = ["commit", "commit", "", changed, old] if manual else ["commit", old]
+        with patch.dict(os.environ, GITHUB_REF=ref, GITHUB_EVENT_NAME="workflow_dispatch"), \
+                patch.object(release, "git", side_effect=results), \
                 patch.object(release, "api", fake_api), patch("builtins.print"):
             release.publish("1.0.14", "good", "notes")
 
@@ -81,3 +83,10 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.simulate(None, latest="v1.0.15")
         self.assertFalse(self.writes)
+
+    def test_manual_retry_rejects_changed_sources(self):
+        with self.assertRaises(SystemExit):
+            self.simulate("draft", manual=True, changed="download/aerial-standard.apk")
+        self.assertFalse(self.writes)
+        self.simulate("uploaded", manual=True)
+        self.assertEqual(self.writes, [("PATCH", "releases/123")])
