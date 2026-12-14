@@ -1,7 +1,5 @@
 package app.orchard.tv.ui.wallpaper
 
-import android.os.Build
-import android.os.SystemClock
 import android.view.KeyEvent as NativeKeyEvent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -12,7 +10,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
@@ -24,18 +21,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewResponder
 import androidx.compose.foundation.relocation.bringIntoViewResponder
@@ -51,7 +45,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -63,7 +56,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -73,7 +65,6 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -83,20 +74,17 @@ import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.orchard.tv.BuildConfig
 import app.orchard.tv.CcPage
 import app.orchard.tv.R
 import app.orchard.tv.WallpaperFocus
-import app.orchard.tv.guard.HomeGuardService
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.ClockSession
 import androidx.compose.runtime.MutableState
@@ -109,15 +97,12 @@ import app.orchard.tv.settings.SofaSettings
 import app.orchard.tv.settings.UiSounds
 import app.orchard.tv.system.HomeStatus
 import app.orchard.tv.system.Sounds
-import app.orchard.tv.system.SystemScreensaver
 import app.orchard.tv.ui.components.LocalControlsFocusable
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
 import app.orchard.tv.ui.components.dismissOnTap
-import app.orchard.tv.ui.components.isSelect
 import app.orchard.tv.ui.components.smoothBackground
 import app.orchard.tv.ui.components.smoothBorder
-import app.orchard.tv.ui.components.smoothCut
 import app.orchard.tv.ui.control.DashboardButton
 import app.orchard.tv.ui.control.LookPlatePreview
 import app.orchard.tv.ui.control.actionFace
@@ -136,19 +121,14 @@ import app.orchard.tv.ui.theme.PanelTone
 import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.update.Updates
-import app.orchard.tv.wallpaper.AerialFormats
-import app.orchard.tv.wallpaper.AerialQuality
-import app.orchard.tv.wallpaper.AerialSet
-import app.orchard.tv.wallpaper.AerialStream
+import app.orchard.tv.wallpaper.GalleryImport
 import app.orchard.tv.wallpaper.PhoneServer
-import app.orchard.tv.wallpaper.ScreensaverMode
 import app.orchard.tv.wallpaper.ScreensaverVideos
 import app.orchard.tv.wallpaper.Wallpaper
 import app.orchard.tv.wallpaper.WallpaperKind
 import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.weather.Weather
 import app.orchard.tv.weather.WeatherKind
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -173,7 +153,7 @@ internal fun WallpaperSheet(
     hiddenCount: Int,
     onHiddenApps: () -> Unit,
     onHomeLock: (on: Boolean) -> Unit,
-    onStartScreensaver: () -> Unit,
+    galleryOpen: MutableState<Boolean> = remember { mutableStateOf(false) },
     onPin: (on: Boolean) -> Unit,
     /** Kids and Elders mode's setup (behind the PIN). */
     onKids: () -> Unit,
@@ -187,19 +167,20 @@ internal fun WallpaperSheet(
     val context = LocalContext.current
     var editor by clockEditor
     val hiddenAppsFocus = remember { FocusRequester() }
-    val localFocus = remember { FocusRequester() }
+    var importing by remember { mutableStateOf(false) }
+    var imported by remember { mutableStateOf<String?>(null) }
     var localOpen by remember { mutableStateOf(false) }
-    val saverLocal = remember { FocusRequester() }
-    val saverOnline = remember { FocusRequester() }
+    var gallery by galleryOpen
     var importFiles by remember { mutableStateOf<List<android.net.Uri>?>(null) }
     var forSaver by remember { mutableStateOf(false) }
     val pickSaver = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        importing = false
         if (uris.isNotEmpty()) importFiles = uris
     }
     // The picture or film asked to be removed, while the question stands.
     var removing by remember { mutableStateOf<Wallpaper?>(null) }
-    val wallpaperReturn = remember { FocusRequester() }
-    val modal = localOpen || importFiles != null || removing != null
+    var wallpaperAnchor by remember { mutableStateOf<String?>(null) }
+    val modal = importing || localOpen || importFiles != null || removing != null
     var phoneUrl by remember { mutableStateOf<String?>(null) }
     var qr by remember { mutableStateOf<ImageBitmap?>(null) }
     // "From this TV": the set's own picker, the one that answers a request for a file (on this
@@ -207,17 +188,20 @@ internal fun WallpaperSheet(
     // a URI; the picture or film is read from it once and put where the phone page puts them.
     val pickScope = rememberCoroutineScope()
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        pickScope.launch {
-            val result = withContext(Dispatchers.IO) { importPicked(context, uri) }
-            Toast.makeText(context, result.text, if (result.ok) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+        if (uri == null) importing = false
+        else pickScope.launch {
+            try {
+                val result = importMedia(context, asWallpaper = true) {
+                    GalleryImport.fromDocument(context, uri, asWallpaper = true)
+                }
+                imported = result.id
+                Toast.makeText(context, result.text, if (result.ok) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+            } finally {
+                importing = false
+            }
         }
     }
 
-    // The phone page listens all along (PhoneServer.listen); the address is read again each time,
-    // as the TV's may have changed.
-    // The phone page's server is ready before the sheet is first opened. Starting it on the
-    // opening frame put a 200 ms main-thread spike under the entrance (owner, 2026-12-07).
     LaunchedEffect(Unit) {
         val url = withContext(Dispatchers.IO) { PhoneServer.start(context) }
         phoneUrl = url
@@ -250,7 +234,7 @@ internal fun WallpaperSheet(
         // A tap above the sheet closes it, back to Control Center as Back does. Home keeps the
         // same backdrop veil across Control Center and Personalize: no second black layer fades
         // in while the old one fades out, so the wallpaper never flashes during the hand-off.
-        Box(Modifier.fillMaxSize().dismissOnTap { if (editor == null) onDismiss() else editor = null })
+        Box(Modifier.fillMaxSize().dismissOnTap { if (gallery) gallery = false else if (editor == null) onDismiss() else editor = null })
     }
 
     // Keep the first page warm while the panel is offscreen.
@@ -273,30 +257,17 @@ internal fun WallpaperSheet(
             val pendingPick = remember { arrayOfNulls<Job>(1) }
             // Re-enabling focus after a modal can briefly put focus on the first rail item.
             // Hold the current section until its subcomposition has attached the return target.
-            var returnFocus by remember { mutableStateOf<FocusRequester?>(null) }
             LaunchedEffect(visible, modal) {
                 if (!visible) {
-                    returnFocus = null
+                    imported = null
+                    importing = false
                     importFiles = null
                     removing = null
-                } else if (modal) {
-                    pendingPick[0]?.cancel()
-                    returnFocus = when {
-                        removing != null -> wallpaperReturn
-                        !forSaver -> localFocus
-                        importFiles?.isEmpty() == true -> saverOnline
-                        else -> saverLocal
-                    }
-                } else returnFocus?.let { target ->
-                    repeat(2) { withFrameNanos { } }
-                    if (!runCatching { target.requestFocus() }.getOrDefault(false)) {
-                        railFocuses[section]?.requestFocus()
-                    }
-                    returnFocus = null
                 }
+                if (modal) pendingPick[0]?.cancel()
             }
             val pickSection: (SheetSection) -> Unit = pick@{ page ->
-                if (modal || returnFocus != null) return@pick
+                if (modal || gallery) return@pick
                 pendingPick[0]?.cancel()
                 pendingPick[0] = scope.launch {
                     delay(140)
@@ -306,6 +277,8 @@ internal fun WallpaperSheet(
             LaunchedEffect(visible, focusTarget, design) {
                 pendingPick[0]?.cancel()
                 if (!visible) {
+                    gallery = false
+                    wallpaperAnchor = null
                     if (!modal) section = SheetSection.Appearance
                     return@LaunchedEffect
                 }
@@ -314,6 +287,10 @@ internal fun WallpaperSheet(
                     WallpaperFocus.Saver -> SheetSection.Saver
                     WallpaperFocus.IconSize, WallpaperFocus.ShelfSize -> SheetSection.Home
                     WallpaperFocus.Default, WallpaperFocus.Studio -> SheetSection.Appearance
+                }
+                if (focusTarget == WallpaperFocus.Saver) {
+                    gallery = true
+                    return@LaunchedEffect
                 }
                 if (focusTarget == WallpaperFocus.HiddenApps) {
                     systemTab = SystemTab.Family
@@ -330,8 +307,13 @@ internal fun WallpaperSheet(
                 }
             }
             fun enter(page: SheetSection) {
-                if (modal || returnFocus != null) return
+                if (modal || gallery) return
                 pendingPick[0]?.cancel()
+                if (page == SheetSection.Saver || page == SheetSection.Wallpaper) {
+                    section = page
+                    gallery = true
+                    return
+                }
                 if (page == SheetSection.Status) {
                     section = page
                     editor = ClockSession(AerialSettings.display)
@@ -357,7 +339,7 @@ internal fun WallpaperSheet(
                     if (visible && section == SheetSection.Status) railFocuses.getValue(section).requestFocus()
                 }
             }
-            BackHandler(enabled = visible && !modal) {
+            BackHandler(enabled = visible && !modal && !gallery) {
                 pendingPick[0]?.cancel()
                 val first = SheetSection.entries.first()
                 when {
@@ -377,7 +359,6 @@ internal fun WallpaperSheet(
             }
             val settings: @Composable () -> Unit = {
             RetainedSectionHost(current = section, modifier = Modifier.fillMaxSize()) { page, active ->
-                // Fit the gallery, its six single-line rows and their contextual note in 492 dp.
                 CompositionLocalProvider(
                     LocalControlsFocusable provides (visible && active && !modal),
                     LocalSettingHeight provides when {
@@ -397,168 +378,10 @@ internal fun WallpaperSheet(
                         .verticalScroll(pageScroll).latestBringIntoView(pageScroll),
                 ) {
                 if (page == SheetSection.Wallpaper) {
-                if (!custom) {
-                    Spacer(Modifier.height(22.dp))
-                    SectionTitle(R.string.wp_wallpaper, R.string.wp_wallpaper_hint)
-                }
-                WallpaperRows(pageFirst, wallpaperReturn, onRemoveAsk = { removing = it })
-                // The TV's own folders, for a picture or a film kept on the set or a stick: chosen
-                // on the TV, where the remote already is (the phone page stays the other way in).
-                Group { note ->
-                    SettingRow(R.string.wp_local_in, stringResource(R.string.wp_local_in_hint), note, first = true) {
-                        ActionChip(
-                            stringResource(R.string.wp_local_in_action),
-                            Glyph.ChevronRight,
-                            {
-                                // The set's own picker first; Aerial's folders only where nothing
-                                // answers the intent (a TV with no documents screen at all).
-                                val shown = runCatching {
-                                    pickFile.launch(arrayOf("image/*", "video/*"))
-                                }.isSuccess
-                                if (!shown) {
-                                    forSaver = false
-                                    localOpen = true
-                                }
-                            },
-                            focusRequester = localFocus,
-                        )
-                    }
-                }
-                // What moves behind the tiles, and how often: the owner's film, the photo rotation,
-                // and the frame rate the film is decoded at.
-                Group { note ->
-                    Choices(
-                        R.string.st_backdrop, null, note,
-                        listOf(false to R.string.st_backdrop_frosted, true to R.string.st_backdrop_clear),
-                        AerialSettings.sharpBackdrop, AerialSettings::chooseSharpBackdrop, first = true,
-                        hintOf = {
-                            stringResource(
-                                if (it) R.string.st_backdrop_clear_hint else R.string.st_backdrop_frosted_hint,
-                            )
-                        },
-                    )
-                }
-                GroupTitle(R.string.wp_rotate)
-                Group { note ->
-                    // Only for the owner's videos: whether keys stop them. The aerial films always move.
-                    if (Wallpapers.isVideo()) Choices(
-                        R.string.st_play, stringResource(R.string.st_play_hint), note,
-                        listOf(false to R.string.st_play_still, true to R.string.st_play_always),
-                        AerialSettings.wallpaperAlwaysMoves, AerialSettings::chooseWallpaperAlwaysMoves,
-                        first = true,
-                    )
-                    // Only for "My Photos, in turn": how often the next photo comes (issue #1314).
-                    if (Wallpapers.selectedId == Wallpapers.ROTATE_PHOTOS) Choices(
-                        R.string.st_photo_every, stringResource(R.string.st_photo_every_hint), note,
-                        AerialSettings.PHOTO_MINUTES.map { m ->
-                            m to when {
-                                m >= AerialSettings.DAY_MINUTES -> stringResource(R.string.st_photo_every_day)
-                                m >= 60 -> stringResource(R.string.kids_h, m / 60)
-                                else -> stringResource(R.string.kids_m, m)
-                            }
-                        },
-                        AerialSettings.photoMinutes, { AerialSettings.choosePhotoMinutes(it); Wallpapers.rotateIfDue() },
-                        first = !Wallpapers.isVideo(),
-                    )
-                    Choices(
-                        R.string.st_frame, stringResource(R.string.st_frame_hint), note,
-                        listOf(
-                            AerialSettings.FRAME_30 to R.string.st_frame_30,
-                            AerialSettings.FRAME_60 to R.string.st_frame_60,
-                        ),
-                        AerialSettings.filmFrame, AerialSettings::chooseFilmFrame,
-                        compact = true, perLine = 2,
-                        first = !Wallpapers.isVideo() && Wallpapers.selectedId != Wallpapers.ROTATE_PHOTOS,
-                    )
-                }
+                    WallpaperSummary(pageFirst) { enter(SheetSection.Wallpaper) }
                 }
                 if (page == SheetSection.Saver) {
-                SaverGallery(
-                    pageFirst, railFocuses[page], saverLocal, saverOnline,
-                    browse = {
-                        forSaver = true
-                        if (runCatching { pickSaver.launch(arrayOf("image/*", "video/*")) }.isFailure) localOpen = true
-                    },
-                    fromLink = { forSaver = true; importFiles = emptyList() },
-                    start = onStartScreensaver,
-                )
-                Group { note ->
-                    var focusedMode by remember { mutableStateOf<ScreensaverMode?>(null) }
-                    val mode = focusedMode ?: Wallpapers.screensaver
-                    SettingRow(
-                        R.string.ss_kind,
-                        when {
-                            mode == ScreensaverMode.Videos -> stringResource(R.string.sg_auto)
-                            mode == ScreensaverMode.System -> stringResource(R.string.ss_system_hint)
-                            mode == ScreensaverMode.Sleep -> stringResource(R.string.ss_sleep_hint)
-                            mode == Wallpapers.screensaver && Wallpapers.screensaverFollows -> stringResource(R.string.sg_follow_hint)
-                            else -> null
-                        },
-                        note, first = true,
-                    ) {
-                        ScreensaverChoice(onFocusMode = { focusedMode = it })
-                    }
-                    if (Wallpapers.screensaver == ScreensaverMode.Clock) Choices(
-                        R.string.sg_clock_bg, null, note,
-                        listOf(true to R.string.sg_horizon, false to R.string.wp_wallpaper),
-                        AerialSettings.horizonClock, AerialSettings::chooseHorizonClock,
-                    )
-                    if (Wallpapers.screensaver == ScreensaverMode.Photos) Choices(
-                        R.string.sg_interval, null, note,
-                        AerialSettings.slideSeconds.map { it to stringResource(R.string.sg_seconds, it) },
-                        AerialSettings.slideDuration, AerialSettings::chooseSlideDuration, compact = true,
-                    )
-                    val qualities = remember { AerialFormats.supported(context) }
-                    if (Wallpapers.screensaver == ScreensaverMode.Aerial && qualities.size > 1) {
-                        val keeps = stringResource(
-                            R.string.ss_aerial_keeps,
-                            remember { android.text.format.Formatter.formatShortFileSize(context, AerialStream.keepLimit(context)) },
-                            AerialSet.MAX,
-                        )
-                        Choices(
-                            R.string.ss_quality, keeps, note,
-                            listOf(AerialQuality.Auto to R.string.ss_quality_auto, AerialQuality.Hd to R.string.ss_quality_hd) +
-                                listOf(AerialQuality.Uhd to R.string.ss_quality_uhd, AerialQuality.DolbyVision to R.string.ss_quality_dv)
-                                    .filter { it.first in qualities },
-                            AerialSettings.aerialQuality, AerialSettings::chooseAerialQuality,
-                        )
-                    }
-                    if (Wallpapers.screensaver == ScreensaverMode.Aerial || Wallpapers.screensaver == ScreensaverMode.Photos) Choices(
-                        R.string.ss_show_time, stringResource(R.string.ss_show_time_hint), note,
-                        listOf(true to R.string.st_on, false to R.string.st_off),
-                        AerialSettings.screensaverClock, AerialSettings::chooseScreensaverClock,
-                    )
-                    if (Wallpapers.screensaver == ScreensaverMode.Aerial || Wallpapers.screensaver == ScreensaverMode.Photos) Choices(
-                        R.string.ss_show_caption, stringResource(R.string.ss_show_caption_hint), note,
-                        listOf(true to R.string.st_on, false to R.string.st_off),
-                        AerialSettings.screensaverCaption, AerialSettings::chooseScreensaverCaption,
-                    )
-                    if (Wallpapers.screensaver == ScreensaverMode.System) SettingRow(R.string.ss_delay, null, note) {
-                        val delay = remember { SystemScreensaver.firmwareDelayMs(context) }
-                        BasicText(
-                            when {
-                                delay == null -> stringResource(R.string.ss_delay_system)
-                                delay == 0L -> stringResource(R.string.ss_delay_system_off)
-                                else -> stringResource(R.string.ss_delay_system_minutes, ((delay + 30_000) / 60_000).coerceAtLeast(1).toInt())
-                            },
-                            style = Type.Body.copy(color = Palette.SecondaryLabel),
-                            modifier = Modifier.padding(end = 8.dp),
-                        )
-                    } else Choices(
-                        R.string.ss_delay, null, note,
-                        AerialSettings.screensaverChoices.map {
-                            it to if (it == AerialSettings.NEVER) stringResource(R.string.ss_never) else stringResource(R.string.ss_minutes, it)
-                        },
-                        AerialSettings.screensaverMinutes, AerialSettings::chooseScreensaverMinutes,
-                    )
-                    Choices(
-                        R.string.sg_follow, stringResource(R.string.sg_follow_hint), note,
-                        listOf(true to R.string.st_on, false to R.string.st_off),
-                        Wallpapers.screensaverFollows,
-                        { follow -> Wallpapers.chooseScreensaver(if (follow) null else Wallpapers.screensaver) },
-                    )
-                }
-
+                    SaverSummary(pageFirst) { enter(SheetSection.Saver) }
                 }
                 if (page == SheetSection.Appearance) {
                     Spacer(Modifier.height(19.dp))
@@ -794,7 +617,6 @@ internal fun WallpaperSheet(
                 Spacer(Modifier.height(4.dp))
                 PhonePage(phoneUrl, qr)
                 }
-                // The gallery already reserves space below its last row for the contextual note.
                 if (page != SheetSection.Saver) Spacer(Modifier.height(if (custom) 8.dp else 24.dp))
                 }
                 }
@@ -802,7 +624,41 @@ internal fun WallpaperSheet(
             }
             val trackPage = Modifier.onFocusChanged { pageHasFocus = it.hasFocus }.focusGroup()
             val session = editor
-            if (session != null) {
+            if (gallery) {
+                val leave: () -> Unit = {
+                    gallery = false
+                    pendingPick[0]?.cancel()
+                    pendingPick[0] = scope.launch {
+                        repeat(2) { withFrameNanos { } }
+                        if (visible) railFocuses.getValue(section).requestFocus()
+                    }
+                }
+                if (section == SheetSection.Wallpaper) {
+                    WallpaperGallery(imported, { imported = null }, visible && !modal, wallpaperAnchor, { wallpaperAnchor = it },
+                        onRemove = { removing = it },
+                        browse = {
+                            forSaver = false
+                            importing = true
+                            if (runCatching { pickFile.launch(arrayOf("image/*", "video/*")) }.isFailure) {
+                                importing = false
+                                localOpen = true
+                            }
+                        }, close = leave)
+                } else {
+                    SaverGallery(imported, { imported = null }, visible && !modal,
+                        browse = {
+                            forSaver = true
+                            importing = true
+                            if (runCatching { pickSaver.launch(arrayOf("image/*", "video/*")) }.isFailure) {
+                                importing = false
+                                localOpen = true
+                            }
+                        },
+                        fromLink = { forSaver = true; importFiles = emptyList() },
+                        close = leave,
+                    )
+                }
+            } else if (session != null) {
                 ClockEditor(session, ::finishClock)
             } else if (custom) {
                 EditionAppearance(section, railFocuses, firstControls.getValue(section), trackPage,
@@ -838,9 +694,9 @@ internal fun WallpaperSheet(
             }
         }
         // Above the sheet, its own full screen: Back comes back to the sheet.
-        if (localOpen) LocalImportScreen(onDismiss = { localOpen = false }, saver = forSaver)
+        if (localOpen) LocalImportScreen(onDismiss = { localOpen = false }, saver = forSaver) { imported = it }
         if (visible) importFiles?.let { files ->
-            SaverImportPanel(files, phoneUrl) { importFiles = null }
+            SaverImportPanel(files, phoneUrl, { imported = it }) { importFiles = null }
         }
         removing?.let { wp ->
             RemoveWallpaperDialog(
@@ -857,283 +713,6 @@ internal fun WallpaperSheet(
                         else -> Unit
                     }
                 },
-            )
-        }
-    }
-}
-
-/**
- * Every wallpaper in one row, in the order most people want them: the moving aerial, Bing's photo
- * of the day, the owner's own photos, then a few of the built-in pictures and "Follow App". Past
- * daily photos and the rest of the built-ins are left out unless one of them is the current
- * choice. The focused card's note is under the row, as under a group of settings.
- */
-@Composable
-private fun WallpaperRows(first: FocusRequester, returnFocus: FocusRequester, onRemoveAsk: (Wallpaper) -> Unit) {
-    val items = Wallpapers.items
-    val selected = Wallpapers.selectedId
-    val dailyTitle = stringResource(R.string.wp_daily_latest)
-    val rotateTitle = stringResource(R.string.wp_photos_rotate)
-    val videosTitle = stringResource(R.string.wp_videos_rotate)
-    val covers = Editions.current.covers
-    val list = remember(items, selected, dailyTitle, rotateTitle, videosTitle, covers) {
-        buildList {
-            val featured = covers.mapNotNull { cover -> items.firstOrNull { it.id == cover.id } }
-            addAll(featured)
-            addAll(items.filter { it.kind == WallpaperKind.Live })
-            // Each video on its own, and with two or more one card that plays them in turn (#762).
-            val videos = items.filter { it.kind == WallpaperKind.Video && it.id != Wallpapers.VIDEOS }
-            if (videos.size > 1 || selected == Wallpapers.VIDEOS) add(Wallpaper(Wallpapers.VIDEOS, WallpaperKind.Video, videosTitle))
-            addAll(videos)
-            if (items.any { it.kind == WallpaperKind.Daily }) add(Wallpaper(Wallpapers.LATEST_DAILY, WallpaperKind.Daily, dailyTitle))
-            addAll(items.filter { it.kind == WallpaperKind.Daily && it.id == selected })
-            val photos = items.filter { it.kind == WallpaperKind.Photo }
-            // With two or more, one card takes turns through all of them, one a day (#27).
-            if (photos.size > 1) add(Wallpaper(Wallpapers.ROTATE_PHOTOS, WallpaperKind.Photo, rotateTitle))
-            addAll(photos)
-            addAll(items.filter { it.kind == WallpaperKind.Builtin && it !in featured && (it.id in Wallpapers.FEATURED_BUILTINS || it.id == selected) })
-            addAll(items.filter { it.kind == WallpaperKind.Auto })
-            // The inputs' pictures last: a choice for a home with a set-top box, not the usual one.
-            addAll(items.filter { it.kind == WallpaperKind.Source })
-        }
-    }
-    // The aggregate "in turn" card can disappear at the same time as a deleted item.
-    // Prefer the original card on cancel, then a surviving neighbour by id, never by stale index.
-    var candidates by remember { mutableStateOf(emptyList<String>()) }
-    val restoreId = remember(list, candidates) {
-        candidates.firstOrNull { id -> list.any { it.id == id } }
-    }
-    var note by remember { mutableStateOf<String?>(null) }
-    // Held OK on something that cannot go says so under the row, instead of doing nothing.
-    var message by remember { mutableStateOf<String?>(null) }
-    val builtinNote = stringResource(R.string.wp_remove_builtin)
-    // A row clips to its bounds, and the focused card grows by 8%: room on the left for that,
-    // with the row moved back by as much so the cards still line up with the titles.
-    // The first card leaves composition when scrolled away. Keep the page entry on the
-    // row and restore the last card by key, falling back to a placed card after removal.
-    LazyRow(
-        modifier = Modifier.focusRequester(first).focusRestorer().offset(x = (-10).dp).drawWithContent {
-            // Keep the cards out of the phone column on old GPUs (#557), independently of the
-            // scroll layer's clip. Leave vertical room for the focused card's 8% zoom.
-            val focusRoom = 16.dp.toPx()
-            clipRect(top = -focusRoom, bottom = size.height + focusRoom) {
-                this@drawWithContent.drawContent()
-            }
-        },
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-        contentPadding = PaddingValues(start = 14.dp, end = 24.dp, top = 6.dp, bottom = 4.dp),
-    ) {
-        items(list, key = { it.id }) { wp ->
-            val hint = wallpaperNote(wp)
-            // A picture or a film of the owner's can be taken away; the built-ins, Bing's photo and
-            // the films that came with Aerial stay.
-            val removable = when (wp.kind) {
-                WallpaperKind.Photo -> wp.id != Wallpapers.ROTATE_PHOTOS
-                WallpaperKind.Video -> wp.id != Wallpapers.VIDEOS
-                else -> false
-            }
-            WallpaperCard(
-                wp,
-                firstInRow = wp.id == list.first().id,
-                returnFocus = returnFocus.takeIf { wp.id == restoreId },
-                onFocused = {
-                    note = hint
-                    message = null
-                },
-                onLongPress = {
-                    if (removable) {
-                        val at = list.indexOf(wp)
-                        candidates = listOfNotNull(wp.id, list.getOrNull(at + 1)?.id, list.getOrNull(at - 1)?.id,
-                            list.getOrNull(at - 2)?.id, list.first().id)
-                        onRemoveAsk(wp)
-                    } else message = builtinNote
-                },
-            )
-        }
-    }
-    Box(Modifier.height(if (Editions.current.custom) 30.dp else 42.dp).padding(start = 4.dp, top = 5.dp)) {
-        (message ?: note)?.let { BasicText(it, style = Type.Callout.copy(color = Palette.SecondaryLabel), maxLines = 2, overflow = TextOverflow.Ellipsis) }
-    }
-}
-
-/** What a wallpaper card is, for the note under the row; null where its picture says it all. */
-@Composable
-private fun wallpaperNote(wp: Wallpaper): String? = when {
-    wp.kind == WallpaperKind.Live -> stringResource(R.string.wp_live)
-    wp.id == Wallpapers.VIDEOS -> stringResource(R.string.wp_videos_note)
-    wp.kind == WallpaperKind.Video -> stringResource(R.string.wp_video_note)
-    wp.kind == WallpaperKind.Source -> stringResource(R.string.wp_source_note)
-    wp.id == Wallpapers.LATEST_DAILY -> stringResource(R.string.wp_daily_note)
-    wp.id == Wallpapers.ROTATE_PHOTOS -> stringResource(R.string.wp_photos_rotate_note)
-    wp.kind == WallpaperKind.Photo -> stringResource(R.string.wp_photo_note)
-    wp.kind == WallpaperKind.Auto -> stringResource(R.string.wp_auto_note)
-    wp.kind == WallpaperKind.Daily -> wp.caption
-    else -> null
-}
-
-private val CardCorner = 12.dp
-
-@Composable
-private fun WallpaperCard(
-    wp: Wallpaper,
-    firstInRow: Boolean,
-    returnFocus: FocusRequester?,
-    onFocused: () -> Unit,
-    /** Held OK asks to remove it; null where the card cannot go (see [WallpaperRows]). */
-    onLongPress: (() -> Unit)? = null,
-) {
-    val selected = Wallpapers.selectedId == wp.id
-    val accent = controlAccent()
-    // A moving wallpaper's card is made again when the frame it stopped on changes, also while the
-    // sheet is open: the film stopped as the sheet opened is decoded seconds later (Xiaomi MiTV-MFTR0).
-    val picture = if (wp.kind == WallpaperKind.Live || wp.kind == WallpaperKind.Video) Wallpapers.pictureVersion else 0
-    // The picture is cut to the card's continuous outline once, at the size it is drawn, so the
-    // card is one image draw and nothing is clipped (see SmoothCorners.kt).
-    val density = LocalDensity.current
-    val compact = Editions.current.custom
-    val width = if (compact) 140.dp else 168.dp
-    val height = if (compact) 79.dp else 94.dp
-    val cardW = with(density) { width.roundToPx() }
-    val cardH = with(density) { height.roundToPx() }
-    val corner = with(density) { CardCorner.toPx() }
-    // Only aggregate cards can change picture when a different library item is added.
-    val library = when (wp.id) {
-        Wallpapers.LATEST_DAILY, Wallpapers.ROTATE_PHOTOS, Wallpapers.VIDEOS -> Wallpapers.items
-        else -> null
-    }
-    val thumb by produceState<ImageBitmap?>(null, wp, library, picture, cardW, cardH) {
-        value = withContext(Dispatchers.Default) {
-            Wallpapers.thumbnail(wp.id)?.let { smoothCut(it, cardW, cardH, corner).asImageBitmap() }
-        }
-    }
-    // A held OK opens the question while the key is still down. Waiting for the lift made the hold
-    // feel dead, and on some remotes the release landed on whichever dialog button had just focused.
-    var heldFrom by remember { mutableStateOf(0L) }
-    var longFired by remember { mutableStateOf(false) }
-    var hasFocus by remember { mutableStateOf(false) }
-    val holdScope = rememberCoroutineScope()
-    var holdJob by remember { mutableStateOf<Job?>(null) }
-    fun fireLongPress() {
-        if (!hasFocus || heldFrom == 0L || longFired) return
-        longFired = true
-        Sounds.select()
-        onLongPress?.invoke()
-    }
-    val railLeft = LocalRailFocus.current
-    Pressable(
-        onClick = { Wallpapers.select(wp.id) },
-        focusedScale = 1.08f,
-        // The first card is the row's left edge: Left from it is the rail, not a page picked by
-        // whatever item happens to sit nearest to the card's height.
-        modifier = Modifier.then(if (returnFocus != null) Modifier.focusRequester(returnFocus) else Modifier).focusProperties {
-            if (firstInRow) left = railLeft?.invoke() ?: FocusRequester.Cancel
-        },
-        // A finger held on the card asks as a held OK does (phone or touch screen on the TV).
-        onLongPress = onLongPress,
-        onKey = { e ->
-            if (onLongPress == null) false
-            // Old remotes rarely report a held OK as held: their Menu key asks the same question.
-            else if (e.nativeKeyEvent.keyCode == NativeKeyEvent.KEYCODE_MENU) {
-                if (e.type == KeyEventType.KeyUp) {
-                    Sounds.select()
-                    onLongPress()
-                }
-                true
-            } else if (!e.isSelect()) false
-            else when (e.type) {
-                KeyEventType.KeyDown -> {
-                    if (e.nativeKeyEvent.repeatCount == 0) {
-                        heldFrom = SystemClock.uptimeMillis()
-                        longFired = false
-                        holdJob?.cancel()
-                        // Remotes that do not auto-repeat still open the question on the hold itself.
-                        holdJob = holdScope.launch {
-                            delay(500)
-                            fireLongPress()
-                        }
-                    } else if (!longFired && heldFrom > 0 &&
-                        SystemClock.uptimeMillis() - heldFrom >= 450
-                    ) {
-                        holdJob?.cancel()
-                        fireLongPress()
-                    }
-                    // Once the hold fired, consume every repeat so it cannot select the wallpaper.
-                    longFired
-                }
-                KeyEventType.KeyUp -> {
-                    holdJob?.cancel()
-                    heldFrom = 0
-                    val held = longFired
-                    longFired = false
-                    // The lift belonging to a completed hold is not a fresh OK on the dialog.
-                    held
-                }
-                else -> false
-            }
-        },
-    ) { state ->
-        LaunchedEffect(state.focused) {
-            hasFocus = state.focused
-            if (!state.focused) {
-                holdJob?.cancel()
-                heldFrom = 0
-            }
-            if (state.focused) onFocused()
-        }
-        Column(Modifier.width(width)) {
-            Box(
-                Modifier
-                    .size(width, height)
-                    .smoothBackground(if (thumb == null) Palette.Card.copy(alpha = 0.62f) else Color.Transparent, CardCorner)
-                    .then(
-                        if (state.focused && Palette.accentIsRainbow) {
-                            Modifier.smoothBorder(5.dp, Palette.Rainbow, CardCorner)
-                        } else {
-                            Modifier.smoothBorder(
-                                when {
-                                    state.focused -> 5.dp
-                                    selected -> 3.dp
-                                    else -> 1.dp
-                                },
-                                when {
-                                    // A broad near-white focus ring cannot be confused with the chosen
-                                    // wallpaper's thinner accent ring. Light panels use their dark accent.
-                                    state.focused -> accent
-                                    selected -> accent.copy(alpha = 0.65f)
-                                    else -> Palette.Hairline
-                                },
-                                CardCorner,
-                            )
-                        },
-                    ),
-            ) {
-                thumb?.let {
-                    Canvas(Modifier.fillMaxSize()) {
-                        drawImage(it, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Medium)
-                    }
-                }
-                if (selected) {
-                    Box(
-                        Modifier.align(Alignment.TopEnd).padding(7.dp).size(22.dp).clip(CircleShape).background(accent),
-                        contentAlignment = Alignment.Center,
-                    ) { GlyphIcon(Glyph.Check, controlInk(accent), 13.dp) }
-                }
-                // The aerial wallpaper moves; its card shows the last frame it stopped on.
-                if (wp.kind == WallpaperKind.Live || wp.kind == WallpaperKind.Video) {
-                    GlyphIcon(Glyph.Play, Color.White, 22.dp, Modifier.align(Alignment.BottomStart).padding(7.dp))
-                }
-                // An input's picture cannot be copied for a card: its mark over the dark picture.
-                if (wp.kind == WallpaperKind.Source) {
-                    GlyphIcon(Glyph.Hdmi, Color.White, 34.dp, Modifier.align(Alignment.Center))
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            BasicText(
-                wp.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = Type.Caption.copy(
-                    color = if (state.focused) accent else Palette.SecondaryLabel,
-                    fontWeight = if (state.focused) FontWeight.SemiBold else FontWeight.Normal,
-                ),
             )
         }
     }
@@ -1344,22 +923,6 @@ private fun SectionTitle(title: Int, subtitle: Int? = null) {
         )
     }
     Spacer(Modifier.height(12.dp))
-}
-
-/**
- * A heading over one card inside a section, as tvOS Settings separates the cards of one page: the
- * section says what the page is about, this says what this card holds. The first card of a section
- * takes none — it follows the section title directly.
- */
-@Composable
-private fun GroupTitle(title: Int) {
-    Spacer(Modifier.height(20.dp))
-    BasicText(
-        stringResource(title),
-        style = Type.Callout.copy(color = Palette.SecondaryLabel),
-        modifier = Modifier.padding(start = 18.dp),
-    )
-    Spacer(Modifier.height(8.dp))
 }
 
 /**
@@ -1621,7 +1184,8 @@ private fun RemoveWallpaperDialog(wp: Wallpaper, onCancel: () -> Unit, onRemove:
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(6.dp))
-            BasicText(stringResource(R.string.wp_remove_hint), style = Type.Caption.copy(color = Palette.TertiaryLabel), maxLines = 2)
+            BasicText(stringResource(if (wp.id in Wallpapers.saverPicks || wp.id in Wallpapers.saverOptions.favorites)
+                R.string.wg_shared else R.string.wp_remove_hint), style = Type.Caption.copy(color = Palette.TertiaryLabel), maxLines = 2)
             Spacer(Modifier.height(22.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(TvUi.gutter)) {
                 DialogChip(
@@ -1695,22 +1259,6 @@ private fun ActionChip(label: String, glyph: Glyph, onClick: () -> Unit, focusRe
         ) {
             BasicText(label, style = Type.Body.copy(color = fg))
             GlyphIcon(glyph, fg, 18.dp)
-        }
-    }
-}
-
-@Composable
-private fun ScreensaverChoice(onFocusMode: (ScreensaverMode) -> Unit) {
-    // Standby only where the guard can put the TV to sleep (issue #1436), or still chosen.
-    val sleep = remember { HomeGuardService.canSleep } || Wallpapers.screensaver == ScreensaverMode.Sleep
-    val modes = ScreensaverMode.entries.filter { sleep || it != ScreensaverMode.Sleep }
-    Row(horizontalArrangement = Arrangement.spacedBy(if (Editions.current.side) 3.dp else 8.dp)) {
-        modes.forEachIndexed { index, mode ->
-            Chip(
-                stringResource(mode.title), on = Wallpapers.screensaver == mode, compact = true,
-                onFocused = { onFocusMode(mode) },
-                rowStart = index == 0, rowEnd = index == modes.lastIndex,
-            ) { Wallpapers.chooseScreensaver(mode) }
         }
     }
 }

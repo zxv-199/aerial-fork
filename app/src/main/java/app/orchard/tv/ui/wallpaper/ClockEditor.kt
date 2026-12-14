@@ -27,7 +27,7 @@ import app.orchard.tv.ui.control.editionPanel
 import app.orchard.tv.ui.home.ClockDigits
 import app.orchard.tv.ui.theme.*
 
-private val faces = listOf(
+internal val clockFaces = listOf(
     AerialSettings.CLOCK_STYLE_MINIMAL to R.string.clock_face_thin,
     AerialSettings.CLOCK_STYLE_GLASS to R.string.clock_face_glass,
     AerialSettings.CLOCK_STYLE_INK to R.string.clock_face_ink,
@@ -75,7 +75,7 @@ private fun Control(
 internal fun ClockSummary(first: FocusRequester, open: () -> Unit) {
     val display = AerialSettings.display
     val items = listOf(
-        R.string.st_clock to if (display.on) faces.first { it.first == display.style }.second else R.string.st_off,
+        R.string.st_clock to if (display.on) clockFaces.first { it.first == display.style }.second else R.string.st_off,
         R.string.st_status_bar to modes.first { it.first == display.status }.second,
         R.string.wp_weather to weatherModes.first { it.first == display.weather }.second,
     )
@@ -125,7 +125,7 @@ private fun ClockOptions(session: ClockSession) {
         BasicText(stringResource(R.string.clock_off_hint), style = Type.Body.copy(color = Palette.SecondaryLabel))
     } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            for ((style, label) in faces) {
+            for ((style, label) in clockFaces) {
                 val next = option.copy(style = style)
                 Control(stringResource(label), Modifier.weight(1f).onFocusChanged {
                     if (it.isFocused) session.browse(next)

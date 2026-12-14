@@ -161,7 +161,7 @@ internal class LookLibrary(context: Context) {
     /** Apply from a committed UI action, so browsing never changes the undo point or recent items. */
     fun apply(selection: LookSelection, assignments: LookAssignments? = null) = synchronized(writeLock) {
         val target = selection.wallpaperId?.takeIf { id ->
-            id == Wallpapers.LATEST_DAILY || id == Wallpapers.ROTATE_PHOTOS || Wallpapers.items.any { it.id == id }
+            id == Wallpapers.LATEST_DAILY || id == Wallpapers.ROTATE_PHOTOS || Wallpapers.desktopItems().any { it.id == id }
         }
         val current = assignments?.selection ?: LookSelection.capture()
         val before = if (target == null) current else current.copy(wallpaperId = Wallpapers.selectedId)

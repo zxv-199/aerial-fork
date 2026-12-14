@@ -50,9 +50,8 @@ import app.orchard.tv.ui.control.floatingSurface
 import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
+import app.orchard.tv.wallpaper.GalleryImport
 import app.orchard.tv.wallpaper.LocalMedia
-import app.orchard.tv.wallpaper.ScreensaverVideos
-import app.orchard.tv.wallpaper.Wallpapers
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -64,7 +63,7 @@ import kotlinx.coroutines.withContext
  * into the app's own storage, as a stick is not there the next morning.
  */
 @Composable
-fun LocalImportScreen(onDismiss: () -> Unit, saver: Boolean = false) {
+fun LocalImportScreen(onDismiss: () -> Unit, saver: Boolean, onAdded: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var granted by remember { mutableStateOf(LocalMedia.granted(context)) }
@@ -180,15 +179,16 @@ fun LocalImportScreen(onDismiss: () -> Unit, saver: Boolean = false) {
                                 busy = file.name
                                 note = null
                                 scope.launch {
-                                    val result = if (saver) importSaver(context) {
-                                        app.orchard.tv.wallpaper.SaverImport.fromFile(context, file)
-                                    } else withContext(Dispatchers.IO) { importFile(context, file) }
+                                    val result = importMedia(context, asWallpaper = !saver) {
+                                        GalleryImport.fromFile(context, file, asWallpaper = !saver)
+                                    }
                                     busy = null
                                     note = result.text
                                     // Taken: back to the wallpapers, where it now is, rather than
                                     // left standing in the folders.
                                     if (result.ok) {
-                                        if (saver) android.widget.Toast.makeText(context, result.text, android.widget.Toast.LENGTH_SHORT).show()
+                                        result.id?.let(onAdded)
+                                        android.widget.Toast.makeText(context, result.text, android.widget.Toast.LENGTH_SHORT).show()
                                         onDismiss()
                                     }
                                 }
@@ -317,53 +317,10 @@ private fun thumbOf(file: File): ImageBitmap? = runCatching {
 }.getOrNull()
 
 /** What came of one pick: taken (the picker then closes) or not, and the line to say. */
-internal class Imported(val ok: Boolean, val text: String)
-
-/** Copies one picture or film into the app, where the wallpapers and the films already live. */
-private suspend fun importFile(context: android.content.Context, file: File): Imported {
-    val zh = java.util.Locale.getDefault().language == "zh"
-    if (LocalMedia.isImage(file)) {
-        val id = Wallpapers.addPhoto(file.inputStream())
-        return if (id != null) {
-            Imported(true, if (zh) "已作为壁纸加入：${file.name}" else "Added as a wallpaper: ${file.name}")
-        } else {
-            Imported(false, if (zh) "这张图片读不了：${file.name}" else "Could not read that picture: ${file.name}")
-        }
-    }
-    if (file.length() > LocalMedia.MAX_VIDEO_BYTES) {
-        return Imported(
-            false,
-            if (zh) {
-                "视频超过 ${LocalMedia.readableSize(LocalMedia.MAX_VIDEO_BYTES)}，没有导入：${file.name}"
-            } else {
-                "Larger than ${LocalMedia.readableSize(LocalMedia.MAX_VIDEO_BYTES)}, not taken: ${file.name}"
-            },
-        )
-    }
-    val cache = File(context.cacheDir, "local-import-" + System.currentTimeMillis() + "." + file.extension)
-    return try {
-        file.inputStream().use { input -> cache.outputStream().use { input.copyTo(it) } }
-        val video = ScreensaverVideos.add(context, cache, file.name)
-        if (video == null) {
-            Imported(false, if (zh) "这段视频读不了，没有导入：${file.name}" else "Could not read that film: ${file.name}")
-        } else {
-            Wallpapers.videosChanged()
-            // The film just taken is the one now behind Home: the picker closes onto it, not onto
-            // whatever was there before.
-            Wallpapers.select(Wallpapers.VIDEO_PREFIX + video.id)
-            val busyLine = bitrateWarning(context, video.file)
-            Imported(
-                true,
-                if (zh) "已作为视频壁纸加入：${video.name}$busyLine" else "Added as a video wallpaper: ${video.name}$busyLine",
-            )
-        }
-    } finally {
-        cache.delete()
-    }
-}
+internal class Imported(val ok: Boolean, val text: String, val id: String? = null)
 
 /** A word for a film whose bitrate may stutter behind Home; empty when it is fine. */
-private fun bitrateWarning(context: android.content.Context, file: File): String {
+internal fun bitrateWarning(file: File): String {
     val bps = runCatching {
         val retriever = MediaMetadataRetriever()
         try {
@@ -377,67 +334,4 @@ private fun bitrateWarning(context: android.content.Context, file: File): String
     val mbps = bps / 1_000_000
     return if (java.util.Locale.getDefault().language == "zh") "（码率约 ${mbps}Mbps，可能卡顿）"
     else " (about ${mbps} Mbps, may stutter)"
-}
-
-/**
- * One picture or film from the system picker (a URI), taken in where the folders' own pick is:
- * pictures become wallpapers through the same [Wallpapers.addPhoto], films are copied to the cache
- * first, as a film picked in a folder is. Nothing is kept from the URI itself: what the picker
- * lends us is read once, here, and the file goes into the app's own storage.
- */
-internal suspend fun importPicked(context: android.content.Context, uri: android.net.Uri): Imported {
-    val zh = java.util.Locale.getDefault().language == "zh"
-    val resolver = context.contentResolver
-    var name = "import"
-    var size = -1L
-    runCatching {
-        resolver.query(uri, null, null, null, null)?.use { c ->
-            if (c.moveToFirst()) {
-                val n = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                if (n >= 0) c.getString(n)?.let { name = it }
-                val s = c.getColumnIndex(android.provider.OpenableColumns.SIZE)
-                if (s >= 0 && !c.isNull(s)) size = c.getLong(s)
-            }
-        }
-    }
-    val mime = runCatching { resolver.getType(uri) }.getOrNull().orEmpty()
-    val leaf = name.substringAfterLast('/')
-    if (mime.startsWith("image/") || LocalMedia.isImage(File(leaf))) {
-        val read = runCatching { resolver.openInputStream(uri) }.getOrNull()
-            ?: return Imported(false, if (zh) "这个文件读不了：$name" else "Could not read that file: $name")
-        val id = read.use { Wallpapers.addPhoto(it) }
-        return if (id != null) {
-            Imported(true, if (zh) "已作为壁纸加入：$name" else "Added as a wallpaper: $name")
-        } else {
-            Imported(false, if (zh) "这张图片读不了：$name" else "Could not read that picture: $name")
-        }
-    }
-    val tooBig = if (zh) {
-        "视频超过 ${LocalMedia.readableSize(LocalMedia.MAX_VIDEO_BYTES)}，没有导入：$name"
-    } else {
-        "Larger than ${LocalMedia.readableSize(LocalMedia.MAX_VIDEO_BYTES)}, not taken: $name"
-    }
-    if (size > LocalMedia.MAX_VIDEO_BYTES) return Imported(false, tooBig)
-    val ext = leaf.substringAfterLast('.', "").ifEmpty { mime.substringAfter('/', "mp4") }
-    val cache = File(context.cacheDir, "picked-" + System.currentTimeMillis() + "." + ext)
-    return try {
-        val input = runCatching { resolver.openInputStream(uri) }.getOrNull()
-            ?: return Imported(false, if (zh) "这个文件读不了：$name" else "Could not read that file: $name")
-        input.use { i -> cache.outputStream().use { i.copyTo(it) } }
-        if (cache.length() > LocalMedia.MAX_VIDEO_BYTES) return Imported(false, tooBig)
-        val video = ScreensaverVideos.add(context, cache, name)
-        if (video == null) {
-            Imported(false, if (zh) "这段视频读不了，没有导入：$name" else "Could not read that film: $name")
-        } else {
-            Wallpapers.videosChanged()
-            Wallpapers.select(Wallpapers.VIDEO_PREFIX + video.id)
-            val busyLine = bitrateWarning(context, video.file)
-            Imported(
-                true,
-                if (zh) "已作为视频壁纸加入：${video.name}$busyLine" else "Added as a video wallpaper: ${video.name}$busyLine",
-            )
-        }
-    } finally {
-        cache.delete()
-    }
 }

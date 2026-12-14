@@ -1920,6 +1920,7 @@ let sendingVideo = '';
 function renderScreensaver() {
   document.querySelectorAll('#ss [data-mode]').forEach(b => b.setAttribute('aria-checked', b.dataset.mode === state.screensaver ? 'true' : 'false'));
   // Standby only where the TV's guard can put it to sleep (Android 9+), or while still chosen.
+  $('#ss [data-mode="aerial"]').hidden = state.screensaver !== 'aerial';
   $('#ss [data-mode="sleep"]').hidden = !state.canSleep && state.screensaver !== 'sleep';
   $('#powerBox').hidden = !state.canSleep;
   $('#ssFoot').textContent = state.screensaverFollows ? t('hint_follows') : state.screensaver === 'system' ? hints.system : '';

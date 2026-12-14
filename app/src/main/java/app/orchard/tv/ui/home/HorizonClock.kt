@@ -6,7 +6,15 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.ContentScale
+import app.orchard.tv.wallpaper.ClockGround
+import app.orchard.tv.wallpaper.NightHours
+import app.orchard.tv.wallpaper.SaverOptions
+import app.orchard.tv.wallpaper.Wallpapers
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -112,15 +120,25 @@ internal fun Modifier.horizon(now: LocalDateTime) = drawWithCache {
     onDrawBehind { art.draw(drawContext.canvas.nativeCanvas) }
 }
 
+internal fun Modifier.saverNight(night: NightHours, hour: Int): Modifier =
+    if (!night.active(hour)) this else drawWithContent {
+        drawContent()
+        drawRect(Color.Black.copy(alpha = .42f))
+    }
+
 @Composable
-internal fun HorizonClock(now: LocalDateTime) {
-    Box(Modifier.fillMaxSize().horizon(now), contentAlignment = Alignment.CenterStart) {
-        HorizonReadout(now)
+internal fun SaverClock(now: LocalDateTime, options: SaverOptions) {
+    val background = if (options.ground == ClockGround.Horizon) Modifier.horizon(now) else Modifier.background(Color.Black)
+    Box(Modifier.fillMaxSize().then(background), contentAlignment = Alignment.CenterStart) {
+        if (options.ground == ClockGround.Wallpaper) Wallpapers.backdrop?.let {
+            Image(it, null, Modifier.fillMaxSize(), alpha = .72f, contentScale = ContentScale.Crop)
+        }
+        HorizonReadout(now, options.face)
     }
 }
 
 @Composable
-private fun HorizonReadout(now: LocalDateTime) {
+private fun HorizonReadout(now: LocalDateTime, face: Int) {
     val drift = saverDrift(now)
     val instant = remember(now) { now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
     Column(
@@ -130,7 +148,7 @@ private fun HorizonReadout(now: LocalDateTime) {
         },
     ) {
         BasicText(dateText(now), style = Type.ClockDate.copy(color = Color.White.copy(.88f)))
-        BasicText(timeText(now), style = Type.Clock.copy(color = Color.White, fontWeight = FontWeight.W500))
+        ClockDigits(timeText(now), face, Type.Clock.copy(color = Color.White, fontWeight = FontWeight.W500))
         if (AerialSettings.showWeather) Weather.shown(instant)?.let { reading ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 WeatherIcon(reading, now.minute, 32.dp, { true })

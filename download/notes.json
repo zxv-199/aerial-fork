@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "v": "1.0.16",
+      "zh": [
+        "壁纸图库和屏保画廊改用大图预览。移动焦点浏览，按确定选中，按应用保存。未应用就返回，会保留原来的选择。",
+        "屏保画廊按精选、照片、视频、时钟和收藏分类。照片和视频可分别设置播放列表，支持顺序或随机播放，还可设置夜间调暗。",
+        "屏保时钟提供六款表盘和三种背景，可独立设置。导入屏保素材不会更换桌面壁纸，删除共用素材前会提示影响范围。",
+        "修复导入后跳回精选的问题。添加照片或视频后，焦点会落在相应分类的新素材上。取消导入也会留在原分类。",
+        "修复部分电视从文件管理器导入壁纸时桌面可能重启的问题。"
+      ],
+      "en": [
+        "Browse large previews in both galleries. Move to preview, press OK to select, then Apply to save. Back keeps your previous selection.",
+        "Browse Featured, Photos, Videos, Clocks and Favorites in the screensaver gallery. Create separate photo and video playlists, choose sequential or shuffle playback, and set nighttime dimming.",
+        "Choose from six clock faces and three backgrounds independently of the desktop clock. Screensaver imports leave the wallpaper in place. A warning appears before removing media shared by both galleries.",
+        "After importing a photo or video, focus now lands on the new item in its category. Canceling an import keeps the current category open.",
+        "Fix a launcher restart on some TVs when importing wallpaper through the file manager."
+      ]
+    },
+    {
       "v": "1.0.15",
       "zh": [
         "加宽 C 版「松间月」的控制中心、个性化和试搭面板，调整卡片和选项间距，让电视上的内容更容易看清。",

@@ -109,6 +109,10 @@ internal object Editions {
         }
     }
 
+    internal fun usesWallpaper(id: String): Boolean = ::prefs.isInitialized && Edition.entries.any {
+        it.custom && prefs.getString("design_" + it.code + "_wallpaper", null) == id
+    }
+
     fun forgetWallpaper(id: String) {
         if (!::prefs.isInitialized) return
         for (style in Edition.entries) {

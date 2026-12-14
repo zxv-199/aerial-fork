@@ -1,9 +1,13 @@
 package app.orchard.tv.ui.wallpaper
 
-import android.content.Context
-import android.net.Uri
-import android.view.KeyEvent
-import android.widget.Toast
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import app.orchard.tv.ui.components.LocalControlsFocusable
+import app.orchard.tv.ui.control.actionFace
+import app.orchard.tv.ui.control.editionPanel
+import app.orchard.tv.ui.control.controlSurface
+import app.orchard.tv.ui.home.ClockDigits
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -14,38 +18,27 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.orchard.tv.R
-import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.Edition
 import app.orchard.tv.settings.Editions
 import app.orchard.tv.ui.components.Pressable
+import app.orchard.tv.ui.components.isSelect
 import app.orchard.tv.ui.components.consumeTaps
-import app.orchard.tv.ui.control.DashboardButton
 import app.orchard.tv.ui.control.controlAccent
-import app.orchard.tv.ui.control.controlInk
 import app.orchard.tv.ui.control.floatingSurface
 import app.orchard.tv.ui.home.horizon
 import app.orchard.tv.ui.home.rememberNow
@@ -56,9 +49,7 @@ import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.wallpaper.*
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal val ScreensaverMode.title: Int get() = when (this) {
@@ -70,262 +61,371 @@ internal val ScreensaverMode.title: Int get() = when (this) {
     ScreensaverMode.System -> R.string.ss_system
 }
 
-@Composable
-internal fun SaverGallery(
-    first: FocusRequester, rail: FocusRequester?, local: FocusRequester, online: FocusRequester,
-    browse: () -> Unit, fromLink: () -> Unit, start: () -> Unit,
-) {
-    val now by rememberNow()
-    val mode = Wallpapers.screensaver
-    val accent = controlAccent()
-    val media = remember(Wallpapers.items) {
-        Wallpapers.items.filter { it.kind == WallpaperKind.Photo || it.kind == WallpaperKind.Video && it.id != Wallpapers.VIDEOS }
-    }
-    val photos = Wallpapers.pickedMedia(WallpaperKind.Photo)
-    val videos = Wallpapers.pickedMedia(WallpaperKind.Video)
-    val preview = when (mode) {
-        ScreensaverMode.Photos -> photos.firstOrNull()?.id ?: Wallpapers.screensaverPicture()?.id
-            ?: media.firstOrNull { it.kind == WallpaperKind.Photo }?.id ?: Wallpapers.LATEST_DAILY
-        ScreensaverMode.Videos -> videos.firstOrNull()?.id
-            ?: Wallpapers.selectedId.takeIf { Wallpapers.isVideo(it) && it != Wallpapers.VIDEOS }
-            ?: media.firstOrNull { it.kind == WallpaperKind.Video }?.id
-        ScreensaverMode.Clock -> if (AerialSettings.horizonClock) null else Wallpapers.selectedId
-        ScreensaverMode.Aerial -> Wallpapers.LIVE
-        else -> null
-    }
-    val canPreview = mode != ScreensaverMode.Sleep
-    val pickedCount = photos.size + videos.size
-    val compact = Editions.current.custom
-    val shallow = Editions.current == Edition.Coast
-    Spacer(Modifier.height(if (compact) 4.dp else 18.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvUi.gutter)) {
-        Pressable(
-            onClick = start, enabled = canPreview, focusedScale = 1.015f,
-            focusRequester = if (canPreview) first else null,
-            modifier = Modifier.weight(if (compact) 1.55f else 2f).height(76.dp).focusProperties {
-                left = rail ?: FocusRequester.Cancel
-                right = local
-            },
-        ) { state ->
-            val shape = RoundedCornerShape(15.dp)
-            Box(Modifier.fillMaxSize().clip(shape).horizon(now)
-                .border(if (state.focused) 2.dp else 1.dp, if (state.focused) accent else Palette.Hairline, shape)) {
-                if (preview != null) GalleryImage(preview, Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                    listOf(Color(0xEB071124), Color(0xA0071124), Color(0x20071124)))))
-                Row(Modifier.align(Alignment.CenterStart).padding(horizontal = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-                    val fill = if (state.focused) accent else Color.White.copy(.20f)
-                    Box(Modifier.size(38.dp).background(fill, CircleShape), contentAlignment = Alignment.Center) {
-                        GlyphIcon(if (canPreview) Glyph.Play else Glyph.Moon,
-                            if (state.focused) controlInk(accent) else Color.White, 20.dp)
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        BasicText(stringResource(if (canPreview) R.string.sg_preview else mode.title),
-                            style = Type.Title.copy(color = Color.White), maxLines = 1)
-                        val subtitle = when {
-                            !canPreview -> stringResource(R.string.sg_gallery)
-                            pickedCount > 0 && (mode == ScreensaverMode.Photos || mode == ScreensaverMode.Videos) ->
-                                stringResource(R.string.sg_picked, pickedCount, media.size)
-                            mode == ScreensaverMode.Photos || mode == ScreensaverMode.Videos ->
-                                stringResource(R.string.sg_selection, media.count { it.kind == WallpaperKind.Photo },
-                                    media.count { it.kind == WallpaperKind.Video })
-                            else -> stringResource(if (Wallpapers.screensaverFollows) R.string.sg_follow else mode.title)
-                        }
-                        BasicText(subtitle, style = Type.Callout.copy(color = Color.White.copy(.88f)),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    if (mode == ScreensaverMode.Clock) {
-                        BasicText(timeText(now), style = Type.Clock.copy(fontSize = 32.sp, color = Color.White))
-                    }
-                }
-            }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            DashboardButton(stringResource(R.string.sg_local), Glyph.Usb,
-                Modifier.fillMaxWidth().then(if (canPreview) Modifier else Modifier.focusRequester(first))
-                    .focusProperties {
-                        left = if (canPreview) first else rail ?: FocusRequester.Cancel
-                        right = FocusRequester.Cancel
-                        down = online
-                    }, local, compact = true, click = browse)
-            DashboardButton(stringResource(R.string.sg_online), Glyph.Globe,
-                Modifier.fillMaxWidth().focusProperties {
-                    left = if (canPreview) first else rail ?: FocusRequester.Cancel
-                    right = FocusRequester.Cancel
-                    up = local
-                }, online, compact = true, click = fromLink)
-        }
-    }
-    if (media.isEmpty()) {
-        BasicText(stringResource(R.string.sg_empty), Modifier.padding(top = 14.dp, bottom = 4.dp),
-            style = Type.Callout, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    } else {
-        // Four complete cards on the TV canvas, with room for the focus scale on both edges.
-        Spacer(Modifier.height(8.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(4.dp)) {
-            itemsIndexed(media, key = { _, item -> item.id }) { i, item ->
-                val picked = !Wallpapers.screensaverFollows && item.id in Wallpapers.saverPicks
-                Pressable(
-                    onClick = { Wallpapers.pickForSaver(item.id, !picked) },
-                    // The horizontal panel keeps a complete row of mode controls below the filmstrip.
-                    modifier = Modifier.width(if (shallow) 104.dp else 156.dp)
-                        .height(if (shallow) 46.dp else 70.dp).focusProperties {
-                            if (i == 0) left = rail ?: FocusRequester.Cancel
-                            if (i == media.lastIndex) right = FocusRequester.Cancel
-                        },
-                    focusedScale = 1.04f, label = item.title,
-                ) { state ->
-                    val shape = RoundedCornerShape(TvUi.control)
-                    Box(Modifier.fillMaxSize().clip(shape).background(Palette.Card)
-                        .border(if (state.focused) 3.dp else 1.dp, if (state.focused) accent else Palette.Hairline, shape)) {
-                        GalleryImage(item.id, Modifier.fillMaxSize())
-                        if (item.kind == WallpaperKind.Video) {
-                            GlyphIcon(Glyph.Play, Color.White, 20.dp, Modifier.align(Alignment.Center))
-                        }
-                        if (picked) Box(Modifier.align(Alignment.TopEnd).padding(6.dp)
-                            .background(accent, RoundedCornerShape(10.dp)).padding(3.dp)) {
-                            GlyphIcon(Glyph.Check, controlInk(accent), 13.dp)
-                        }
-                    }
-                }
-            }
-        }
-    }
-    Spacer(Modifier.height(7.dp))
+private enum class Shelf(val label: Int) {
+    Featured(R.string.sg_featured), Photos(R.string.ss_photos),
+    Videos(R.string.ss_videos), Clock(R.string.ss_clock), Favorites(R.string.sg_likes)
+}
+
+private enum class Dialog { Playback, Advanced, Add, Delete, Full }
+
+private fun SaverPlan.shelf(): Shelf = when (mode ?: Wallpapers.followingMode()) {
+    ScreensaverMode.Videos -> Shelf.Videos
+    ScreensaverMode.Clock -> Shelf.Clock
+    ScreensaverMode.Photos -> if (picks.any { it.startsWith("photo:") }) Shelf.Photos else Shelf.Featured
+    else -> Shelf.Featured
 }
 
 @Composable
-private fun GalleryImage(id: String, modifier: Modifier) = key(id) {
+internal fun SaverSummary(first: FocusRequester, open: () -> Unit) {
+    val now by rememberNow()
+    val mode = Wallpapers.screensaver
+    val title = if (Wallpapers.screensaverFollows) R.string.sg_follow else mode.title
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.fillMaxWidth().height(if (Editions.current == Edition.Coast) 92.dp else 127.dp)
+            .clip(RoundedCornerShape(18.dp)).horizon(now)) {
+            val id = when (mode) {
+                ScreensaverMode.Photos -> Wallpapers.pickedMedia(WallpaperKind.Photo).firstOrNull()?.id ?: Wallpapers.selectedId
+                ScreensaverMode.Videos -> Wallpapers.pickedMedia(WallpaperKind.Video).firstOrNull()?.id
+                ScreensaverMode.Aerial -> Wallpapers.LIVE
+                else -> null
+            }
+            if (id != null) GalleryImage(id, Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xc0071124), Color.Transparent))))
+            Row(Modifier.align(Alignment.CenterStart).padding(start = 24.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlyphIcon(Glyph.Moon, Color.White, 23.dp)
+                BasicText(stringResource(title), style = Type.Title.copy(color = Color.White))
+            }
+        }
+        GalleryAction(R.string.clock_edit, Modifier.fillMaxWidth(), first, primary = true, click = open)
+    }
+}
+
+@Composable
+internal fun GalleryAction(
+    title: Int, modifier: Modifier, target: FocusRequester? = null,
+    selected: Boolean = false, primary: Boolean = false, glyph: Glyph? = null, click: () -> Unit,
+) {
+    Pressable(click, modifier.height(37.dp).semantics { this.selected = selected },
+        focusRequester = target, focusedScale = TvUi.buttonScale) { state ->
+        val face = actionFace(state.focused, selected, primary = primary)
+        Box(face.paint(Modifier.matchParentSize(), RoundedCornerShape(13.dp)))
+        Row(Modifier.align(Alignment.Center).padding(horizontal = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (glyph != null) GlyphIcon(glyph, face.ink, 16.dp)
+            BasicText(stringResource(title), style = Type.Headline.copy(color = face.ink, fontSize = 14.sp),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+internal fun GalleryImage(id: String, modifier: Modifier) = key(id) {
     val image by produceState<ImageBitmap?>(null) {
         value = withContext(Dispatchers.IO) { Wallpapers.thumbnail(id)?.asImageBitmap() }
     }
     image?.let { Image(it, null, modifier, contentScale = ContentScale.Crop) }
 }
 
-internal suspend fun importSaver(context: Context, load: suspend () -> String): Imported = try {
-    load()
-    Imported(true, context.getString(R.string.sg_saved))
-} catch (e: CancellationException) {
-    throw e
-} catch (e: Exception) {
-    val resource = when ((e as? SaverImportFailure)?.reason) {
-        ImportError.Link -> R.string.sg_invalid
-        ImportError.Format -> R.string.sg_format
-        ImportError.Space -> R.string.sg_space
-        else -> R.string.sg_transfer
+@Composable
+internal fun SaverGallery(
+    imported: String?, consumed: () -> Unit, active: Boolean,
+    browse: () -> Unit, fromLink: () -> Unit, close: () -> Unit,
+) {
+    val add = remember { FocusRequester() }
+    val mediaFocus = remember { FocusRequester() }
+    var importedCard by remember { mutableStateOf<String?>(null) }
+    var navigating by remember { mutableStateOf(false) }
+    val initial = remember { SaverPlan.current() }
+    var draft by remember { mutableStateOf(initial) }
+    var shelf by remember { mutableStateOf(initial.shelf()) }
+    val catalog = Wallpapers.items
+    val favorites = draft.options.favorites
+    val library = remember(catalog) { catalog.filter { it.isSaverMedia }.sortedByDescending { it.id.startsWith("edition:") } }
+    val tiles = remember(shelf, library, favorites) {
+        library.filter { item -> when (shelf) {
+            Shelf.Featured -> item.kind == WallpaperKind.Builtin
+            Shelf.Photos -> item.kind == WallpaperKind.Photo
+            Shelf.Videos -> item.kind == WallpaperKind.Video
+            Shelf.Favorites -> item.id in favorites
+            else -> false
+        } }
     }
-    Imported(false, context.getString(resource))
+    val context = LocalContext.current
+    val now by rememberNow()
+    val tabs = remember { Shelf.entries.associateWith { FocusRequester() } }
+    val playback = remember { FocusRequester() }
+    val full = remember { FocusRequester() }
+    var dialog by remember { mutableStateOf<Dialog?>(null) }
+    val positions = remember { mutableStateMapOf<Shelf, String>() }
+    val hovered = positions[shelf] ?: tiles.firstOrNull { it.id in draft.picks }?.id
+    var dial by remember(shelf) { mutableIntStateOf(draft.options.face) }
+    val item = tiles.find { it.id == hovered } ?: tiles.firstOrNull()
+    val mode = when (shelf) {
+        Shelf.Clock -> ScreensaverMode.Clock
+        Shelf.Videos -> ScreensaverMode.Videos
+        else -> if (item?.kind == WallpaperKind.Video) ScreensaverMode.Videos else ScreensaverMode.Photos
+    }
+    val canPreview = item != null || shelf == Shelf.Clock
+    val checked = draft.mode == mode
+    val browsing = dialog == null && active
+    val design = Editions.current
+    val surface = if (design.custom) Modifier.editionPanel(design, solid = true) else Modifier.controlSurface()
+    val selectedMode = draft.mode
+    val selectedLabel = stringResource(selectedMode?.title ?: R.string.sg_follow)
+    val count = remember(catalog, draft.picks, selectedMode) {
+        catalog.count { it.id in draft.picks && when (selectedMode) {
+            ScreensaverMode.Photos -> it.kind == WallpaperKind.Photo || it.kind == WallpaperKind.Builtin
+            ScreensaverMode.Videos -> it.kind == WallpaperKind.Video
+            else -> false
+        } }
+    }
+    var restore by remember { mutableStateOf<FocusRequester?>(null) }
+    var deletion by remember { mutableStateOf<Wallpaper?>(null) }
+    fun open(next: Dialog, from: FocusRequester) {
+        restore = from
+        dialog = next
+    }
+    fun back() {
+        when (dialog) {
+            Dialog.Advanced -> dialog = Dialog.Playback
+            null -> close()
+            else -> dialog = null
+        }
+    }
+    BackHandler(enabled = active, onBack = ::back)
+    LaunchedEffect(browsing, imported) {
+        if (!browsing) {
+            navigating = false
+            return@LaunchedEffect
+        }
+        if (navigating && imported == null) return@LaunchedEffect
+        navigating = false
+        val added = library.find { it.id == imported }
+        if (added != null) {
+            shelf = if (added.kind == WallpaperKind.Video) Shelf.Videos else Shelf.Photos
+            positions[shelf] = added.id
+            importedCard = added.id
+            restore = mediaFocus
+        }
+        // A new import may be outside the previous row's viewport. Wait for its lazy item to attach.
+        repeat(2) { withFrameNanos { } }
+        val target = restore ?: tabs.getValue(shelf)
+        if (!runCatching { target.requestFocus() }.getOrDefault(false)) tabs.getValue(shelf).requestFocus()
+        restore = null
+        navigating = true
+        if (imported != null) consumed()
+    }
+    LaunchedEffect(catalog) { draft = draft.retained(catalog) }
+    Box(Modifier.fillMaxSize().consumeTaps(), contentAlignment = Alignment.Center) {
+        CompositionLocalProvider(LocalControlsFocusable provides browsing) {
+            Column(Modifier.width(900.dp).height(488.dp).then(surface).padding(horizontal = 22.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(stringResource(R.string.sg_gallery), Modifier.weight(1f),
+                        style = Type.Title.copy(fontSize = 22.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Shelf.entries.forEach { tab ->
+                        GalleryAction(tab.label, Modifier.width(if (tab == Shelf.Favorites) 121.dp else 97.dp)
+                            .onFocusChanged { if (navigating && it.isFocused) shelf = tab }, tabs.getValue(tab), selected = shelf == tab) {
+                            shelf = tab
+                            if (tab == Shelf.Clock ||
+                                tab == Shelf.Photos || tab == Shelf.Videos && tiles.isNotEmpty()) {
+                                draft = draft.copy(mode = when (tab) {
+                                    Shelf.Clock -> ScreensaverMode.Clock
+                                    Shelf.Videos -> ScreensaverMode.Videos
+                                    else -> ScreensaverMode.Photos
+                                })
+                            }
+                        }
+                    }
+                    Pressable({ close() }, Modifier.size(37.dp), label = stringResource(R.string.wp_cancel)) { state ->
+                        val face = actionFace(state.focused, false)
+                        Box(face.paint(Modifier.matchParentSize(), CircleShape))
+                        GlyphIcon(Glyph.Close, face.ink, 17.dp, Modifier.align(Alignment.Center))
+                    }
+                }
+                Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(21.dp)).horizon(now)) {
+                    if (canPreview && dialog != Dialog.Full) {
+                        SaverStage(mode, item, draft.copy(options = draft.options.copy(face = dial)), now, browsing)
+                    } else if (!canPreview) {
+                        BasicText(stringResource(if (shelf == Shelf.Favorites) R.string.sg_liked_empty else R.string.sg_empty),
+                            Modifier.align(Alignment.Center).padding(28.dp),
+                            style = Type.Body.copy(color = Color.White))
+                    }
+                }
+                Row(Modifier.fillMaxWidth().height(78.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    when (shelf) {
+                        Shelf.Clock -> clockFaces.forEach { (face, label) ->
+                            GalleryTile(Modifier.weight(1f).onFocusChanged { if (navigating && it.isFocused) dial = face },
+                                checked && draft.options.face == face, stringResource(label), click = {
+                                    dial = face
+                                    draft = draft.copy(mode = mode, options = draft.options.copy(face = face))
+                                }) {
+                                ClockDigits(timeText(now), face, Type.Title.copy(color = Color.White, fontSize = 24.sp),
+                                    Modifier.align(Alignment.Center).padding(bottom = 17.dp), sample = true)
+                            }
+                        }
+                        else -> {
+                            if (tiles.isNotEmpty()) key(shelf, importedCard) {
+                                val scroll = rememberLazyListState(tiles.indexOf(item).coerceAtLeast(0))
+                                LazyRow(Modifier.weight(1f), state = scroll, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    contentPadding = PaddingValues(4.dp)) {
+                                    itemsIndexed(tiles, key = { _, m -> m.id }) { _, tile ->
+                                        GalleryTile(Modifier.width(128.dp)
+                                            .then(if (tile.id == importedCard) Modifier.focusRequester(mediaFocus) else Modifier)
+                                            .onFocusChanged { if (navigating && it.isFocused) positions[shelf] = tile.id },
+                                            tile.id in draft.picks && draft.mode == if (tile.kind == WallpaperKind.Video)
+                                                ScreensaverMode.Videos else ScreensaverMode.Photos,
+                                            tile.title, click = { positions[shelf] = tile.id; draft = draft.toggleMedia(tile) },
+                                            liked = tile.id in favorites, imageId = tile.id) {
+                                            if (tile.kind == WallpaperKind.Video)
+                                                GlyphIcon(Glyph.Play, Color.White, 18.dp, Modifier.align(Alignment.Center))
+                                        }
+                                    }
+                                }
+                            } else Spacer(Modifier.weight(1f))
+                            GalleryAction(R.string.sg_add, Modifier.width(137.dp), add, glyph = Glyph.Download) {
+                                open(Dialog.Add, add)
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (item != null) GalleryAction(R.string.sg_likes, Modifier.width(101.dp), selected = item.id in favorites,
+                        glyph = Glyph.Heart) {
+                        draft = draft.favorite(item.id)
+                        if (shelf == Shelf.Favorites && favorites.size == 1) tabs.getValue(shelf).requestFocus()
+                    }
+                    if (item != null && Wallpapers.canRemoveFromSaver(item)) {
+                        GalleryAction(R.string.wp_remove, Modifier.width(90.dp), glyph = Glyph.Trash) {
+                            deletion = item
+                            open(Dialog.Delete, tabs.getValue(shelf))
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        BasicText(stringResource(R.string.sg_mode) + "  ·  " + selectedLabel +
+                            if (count > 0) "  ·  $count" else if (selectedMode == ScreensaverMode.Photos ||
+                                selectedMode == ScreensaverMode.Videos) "  ·  " + stringResource(R.string.sg_all) else "",
+                            style = Type.Headline.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        BasicText(stringResource(R.string.sg_tip), style = Type.Callout.copy(color = Palette.SecondaryLabel),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    GalleryAction(R.string.sg_playback, Modifier.width(132.dp), playback, glyph = Glyph.Switches) {
+                        open(Dialog.Playback, playback)
+                    }
+                    if (canPreview) GalleryAction(R.string.sg_preview, Modifier.width(134.dp), full, glyph = Glyph.Play) {
+                        open(Dialog.Full, full)
+                    }
+                    GalleryAction(R.string.sg_apply, Modifier.width(127.dp), primary = true) {
+                        Wallpapers.applySaver(draft)
+                        close()
+                    }
+                }
+            }
+        }
+        val page = dialog
+        if (page == Dialog.Full) {
+            Pressable(::back, Modifier.fillMaxSize().background(Color.Black), focusRequester = fullScreenFocus(), focusedScale = 1f) {
+                SaverStage(mode, item, draft.copy(options = draft.options.copy(face = dial)), now, active, full = true)
+            }
+        } else if (page != null) {
+            val first = remember(page) { FocusRequester() }
+            LaunchedEffect(page, active) { if (active) { withFrameNanos { }; first.requestFocus() } }
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(.54f)).consumeTaps(), contentAlignment = Alignment.Center) {
+                Column(Modifier.width(696.dp).floatingSurface().padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    when (page) {
+                        Dialog.Add -> {
+                            BasicText(stringResource(R.string.sg_add), style = Type.Title)
+                            BasicText(stringResource(R.string.sg_library), style = Type.Body)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                GalleryAction(R.string.sg_local, Modifier.weight(1f), first, glyph = Glyph.Usb) {
+                                    dialog = null
+                                    browse()
+                                }
+                                GalleryAction(R.string.sg_online, Modifier.weight(1f), glyph = Glyph.Globe) {
+                                    dialog = null
+                                    fromLink()
+                                }
+                            }
+                        }
+                        Dialog.Delete -> {
+                            BasicText(stringResource(R.string.sg_delete), style = Type.Title)
+                            val target = deletion
+                            BasicText(target?.title.orEmpty(), style = Type.Body)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                GalleryAction(R.string.wp_cancel, Modifier.weight(1f), first, click = ::back)
+                                GalleryAction(R.string.wp_remove, Modifier.weight(1f)) {
+                                    if (target != null && Wallpapers.canRemoveFromSaver(target)) {
+                                        if (target.kind == WallpaperKind.Photo) Wallpapers.deletePhoto(target.id)
+                                        else if (ScreensaverVideos.delete(context, target.id.removePrefix(Wallpapers.VIDEO_PREFIX)))
+                                            Wallpapers.saverVideosChanged()
+                                    }
+                                    deletion = null
+                                    back()
+                                }
+                            }
+                        }
+                        Dialog.Playback, Dialog.Advanced -> SaverControls(draft, { draft = it }, page == Dialog.Advanced, first,
+                            advanced = { dialog = Dialog.Advanced }, back = ::back)
+                        Dialog.Full -> Unit
+                    }
+                }
+            }
+        }
+    }
 }
 
-/** Null closes the form, an empty list asks for a link, documents import in order. */
 @Composable
-internal fun SaverImportPanel(files: List<Uri>, phone: String?, dismiss: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val field = remember { FocusRequester() }
-    val confirm = remember { FocusRequester() }
-    val cancel = remember { FocusRequester() }
+internal fun fullScreenFocus(): FocusRequester {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    return focus
+}
+
+@Composable
+internal fun GalleryTile(
+    modifier: Modifier, checked: Boolean, title: String, click: () -> Unit, liked: Boolean = false, imageId: String? = null,
+    remove: (() -> Unit)? = null, content: @Composable BoxScope.() -> Unit,
+) {
     val accent = controlAccent()
-    var text by remember { mutableStateOf("") }
-    var editing by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(files.isNotEmpty()) }
-    var message by remember { mutableStateOf("") }
-    var progress by remember { mutableFloatStateOf(0f) }
-    var index by remember { mutableIntStateOf(0) }
-    val qr by produceState<ImageBitmap?>(null, phone) {
-        if (files.isEmpty() && phone != null) value = withContext(Dispatchers.Default) {
-            PhoneServer.qr("$phone#screensaver").asImageBitmap()
-        }
-    }
-
-    suspend fun transfer() {
-        val update: (Long, Long) -> Unit = { bytes, length ->
-            if (length > 0) progress = (bytes.toFloat() / length).coerceIn(0f, 1f)
-        }
-        var saved = 0
-        val total = files.size.coerceAtLeast(1)
-        repeat(total) { i ->
-            index = i
-            progress = 0f
-            val result = importSaver(context) {
-                if (files.isEmpty()) SaverImport.fromLink(context, text, update)
-                else SaverImport.fromDocument(context, files[i], update)
-            }
-            if (result.ok) saved++ else message = result.text
-        }
-        if (saved > 0 || files.isNotEmpty()) {
-            val note = if (total > 1) context.getString(R.string.sg_result, saved, total - saved)
-                else if (saved == 1) context.getString(R.string.sg_saved) else message
-            Toast.makeText(context, note, Toast.LENGTH_LONG).show()
-            dismiss()
-        } else busy = false
-    }
-
-    BackHandler(onBack = dismiss)
-    LaunchedEffect(Unit) { if (files.isNotEmpty()) transfer() }
-    LaunchedEffect(busy) {
-        withFrameNanos { }
-        if (busy) cancel.requestFocus() else confirm.requestFocus()
-    }
-    DisposableEffect(busy, text.isBlank()) {
-        if (!busy && text.isBlank()) SaverInbox.receiver = { link ->
-            text = link
-            message = ""
-            confirm.requestFocus()
-        }
-        onDispose { SaverInbox.receiver = null }
-    }
-
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(.65f)).consumeTaps(), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(612.dp).floatingSurface().padding(TvUi.dialogInset), verticalArrangement = Arrangement.spacedBy(TvUi.inset)) {
-            if (busy) {
-                val part = if (files.size > 1) "  ${index + 1} / ${files.size}" else ""
-                val percent = if (progress > 0f) "  ${(100 * progress).toInt()}%" else ""
-                BasicText(stringResource(R.string.sg_loading) + part + percent, style = Type.Title)
-                Box(Modifier.fillMaxWidth().height(5.dp).background(Palette.Hairline)) {
-                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(accent))
+    var held by remember { mutableStateOf(false) }
+    Pressable(click, modifier.height(70.dp).semantics { selected = checked }, focusedScale = 1.035f,
+        label = title, onLongPress = remove, onKey = { event ->
+            val key = event.nativeKeyEvent
+            when {
+                remove == null -> false
+                key.keyCode == android.view.KeyEvent.KEYCODE_MENU -> {
+                    if (key.action == android.view.KeyEvent.ACTION_UP) remove()
+                    true
                 }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        BasicText(stringResource(R.string.sg_online), style = Type.LargeTitle)
-                        BasicText(stringResource(R.string.sg_link_hint), style = Type.Body.copy(color = Palette.SecondaryLabel))
+                !event.isSelect() -> false
+                key.action == android.view.KeyEvent.ACTION_DOWN -> {
+                    if (key.repeatCount == 0) held = false
+                    if (!held && key.eventTime - key.downTime >= 500) {
+                        held = true
+                        remove()
                     }
-                    qr?.let { Image(it, null, Modifier.size(130.dp).background(Color.White, RoundedCornerShape(10.dp)).padding(TvUi.gap),
-                        filterQuality = FilterQuality.None) }
+                    held
                 }
-                BasicTextField(
-                    text, { text = it.take(2048); message = "" }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth().focusRequester(field).onFocusChanged { editing = it.hasFocus }
-                        .onPreviewKeyEvent {
-                            if (it.nativeKeyEvent.keyCode != KeyEvent.KEYCODE_DPAD_DOWN) false
-                            else { if (it.type == KeyEventType.KeyDown) confirm.requestFocus(); true }
-                        }
-                        .border(1.dp, if (editing) accent else Palette.Hairline, RoundedCornerShape(TvUi.control)).padding(13.dp),
-                    textStyle = Type.Body.copy(color = Palette.Label), cursorBrush = SolidColor(accent),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { confirm.requestFocus() }),
-                    decorationBox = { inner ->
-                        Box { if (text.isEmpty()) BasicText(stringResource(R.string.sg_link), style = Type.Callout); inner() }
-                    },
-                )
-                if (message.isNotBlank()) BasicText(message, style = Type.Callout.copy(color = Palette.Red))
-                else saverLink(text)?.host?.let { BasicText(it, style = Type.Headline.copy(color = accent), maxLines = 1) }
+                else -> held
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(TvUi.gutter)) {
-                if (!busy) DashboardButton(stringResource(R.string.sg_confirm), Glyph.Download,
-                    Modifier.weight(1f).focusProperties { up = field }, confirm) {
-                    if (saverLink(text) == null) {
-                        message = context.getString(R.string.sg_invalid)
-                        field.requestFocus()
-                    } else {
-                        busy = true
-                        scope.launch { transfer() }
-                    }
-                }
-                DashboardButton(stringResource(R.string.wp_cancel), Glyph.ChevronLeft, Modifier.weight(1f), cancel, click = dismiss)
-            }
+        }) { state ->
+        val shape = RoundedCornerShape(13.dp)
+        Box(Modifier.fillMaxSize().clip(shape).background(Color(0xff132139))) {
+            if (imageId != null) GalleryImage(imageId, Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xaa020513)))))
+            content()
+            BasicText(title, Modifier.align(Alignment.BottomCenter).padding(horizontal = 7.dp, vertical = 4.dp),
+                style = Type.Callout.copy(color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (checked) GlyphIcon(Glyph.Check, Color.White, 16.dp, Modifier.align(Alignment.TopEnd)
+                .padding(4.dp).background(Color(0xff1672de), CircleShape).padding(2.dp))
+            if (liked) GlyphIcon(Glyph.Heart, Color.White, 14.dp, Modifier.align(Alignment.TopStart).padding(6.dp))
         }
+        Box(Modifier.matchParentSize().border(if (state.focused) 3.dp else 1.dp,
+            if (state.focused) accent else Palette.Hairline, shape))
     }
 }

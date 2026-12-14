@@ -50,6 +50,7 @@ data class Wallpaper(
     val title: String,
     /** Where the picture was taken, or who took it; shown in the screensaver. */
     val caption: String? = null,
+    val saverOnly: Boolean = false,
 )
 
 /** System: none of Aerial's; the TV's own screensaver starts as the firmware has it (SystemScreensaver). */
@@ -135,6 +136,8 @@ object Wallpapers {
     private var personalId by mutableStateOf(LATEST_DAILY)
     val selectedId: String get() = Editions.wallpaper ?: personalId
     /** The screensaver the owner chose; null while it follows the wallpaper ([screensaver]). */
+    internal var saverOptions by mutableStateOf(SaverOptions())
+        private set
     private var chosenScreensaver by mutableStateOf<ScreensaverMode?>(ScreensaverMode.Aerial)
 
     /**
@@ -143,7 +146,9 @@ object Wallpapers {
      * from that picture.
      */
     val screensaver: ScreensaverMode
-        get() = chosenScreensaver ?: when {
+        get() = chosenScreensaver ?: followingMode()
+
+    internal fun followingMode() = when {
             isVideo(selectedId) -> ScreensaverMode.Videos
             selectedId == LIVE || selectedId == AUTO || isSource(selectedId) -> ScreensaverMode.Aerial
             else -> ScreensaverMode.Photos
@@ -159,7 +164,7 @@ object Wallpapers {
     fun videoFilms(id: String = selectedId): List<ScreensaverVideo> {
         val all = ScreensaverVideos.all(app)
         return if (id.startsWith(VIDEO_PREFIX)) all.filter { it.id == id.removePrefix(VIDEO_PREFIX) }
-        else all.filterNot { it.saverOnly }.ifEmpty { all }
+        else all.filterNot { it.saverOnly }
     }
 
     /** Whether the frame the videos last stopped on is one of [id]'s films. */
@@ -245,6 +250,7 @@ object Wallpapers {
         started = true
         app = context.applicationContext
         measure(context).let { (w, h) -> screenW = w; screenH = h }
+        saverOptions = SaverOptions.read(prefs)
         saverPicks = prefs.getStringSet("saver_picks", null).orEmpty().toSet()
         personalId = (prefs.getString("selected", LATEST_DAILY) ?: LATEST_DAILY)
             // A built-in wallpaper from before the Mac-style set: its nearest one now.
@@ -301,6 +307,7 @@ object Wallpapers {
     }
 
     internal fun reloadSelection() {
+        saverOptions = SaverOptions.read(prefs)
         saverPicks = prefs.getStringSet("saver_picks", null).orEmpty().toSet()
         val id = prefs.getString("selected", null) ?: LATEST_DAILY
         val valid = id == LIVE || id == LATEST_DAILY || id == AUTO || isVideo(id) || resolve(id) != null
@@ -313,6 +320,7 @@ object Wallpapers {
     }
 
     fun select(id: String) {
+        if (id != selectedId && items.any { it.id == id && it.saverOnly }) return
         if (SceneProfiles.manualWallpaper != null) {
             SceneProfiles.setManual(null)
         }
@@ -350,23 +358,31 @@ object Wallpapers {
         private set
 
     internal fun pickedMedia(kind: WallpaperKind): List<Wallpaper> = if (screensaverFollows) emptyList() else items.filter {
-        it.kind == kind && it.id in saverPicks && it.id != VIDEOS
+        it.id in saverPicks && it.isSaverMedia && (it.kind == kind || kind == WallpaperKind.Photo && it.kind == WallpaperKind.Builtin)
     }
 
-    internal fun pickForSaver(id: String, selected: Boolean) {
-        val item = items.firstOrNull { it.id == id && it.id != VIDEOS } ?: return
-        val mode = when (item.kind) {
-            WallpaperKind.Photo -> ScreensaverMode.Photos
-            WallpaperKind.Video -> ScreensaverMode.Videos
-            else -> return
+    internal fun applySaver(plan: SaverPlan) {
+        val next = plan.retained(items)
+        val changedMode = chosenScreensaver != next.mode
+        saverPicks = next.picks
+        saverOptions = next.options
+        chosenScreensaver = next.mode
+        prefs.edit {
+            putStringSet("saver_picks", next.picks)
+            putString("screensaver", next.mode?.key ?: FOLLOW)
+            next.options.write(this)
         }
-        val next = if (selected) saverPicks + id else saverPicks - id
-        if (next != saverPicks) {
-            saverPicks = next
-            prefs.edit { putStringSet("saver_picks", next) }
-        }
-        if (selected && (screensaver != mode || screensaverFollows)) chooseScreensaver(mode)
+        if (next.time != AerialSettings.screensaverClock) AerialSettings.chooseScreensaverClock(next.time)
+        if (next.caption != AerialSettings.screensaverCaption) AerialSettings.chooseScreensaverCaption(next.caption)
+        if (next.seconds != AerialSettings.slideDuration) AerialSettings.chooseSlideDuration(next.seconds)
+        if (next.minutes != AerialSettings.screensaverMinutes) AerialSettings.chooseScreensaverMinutes(next.minutes)
+        if (changedMode) GuardSetup.screensaverModeChanged(app)
     }
+
+    internal fun canRemoveFromSaver(item: Wallpaper) =
+        item.saverOnly && selectedId != item.id && personalId != item.id && !Editions.usesWallpaper(item.id)
+
+    internal fun desktopItems(): List<Wallpaper> = items.filter { !it.saverOnly || it.id == selectedId }
 
     fun chooseScreensaver(mode: ScreensaverMode?) {
         chosenScreensaver = mode
@@ -374,10 +390,10 @@ object Wallpapers {
         GuardSetup.screensaverModeChanged(app)
     }
 
-    /** Saver imports remain available as individual cards without reordering a running rotation. */
+    /** Only desktop photos participate in automatic wallpaper changes. */
     internal fun rotatingPhotos(library: List<Wallpaper>): List<Wallpaper> {
         val photos = library.filter { it.kind == WallpaperKind.Photo }
-        return photos.filterNot { it.id.startsWith("photo:saver-") }.ifEmpty { photos }.sortedBy { it.id }
+        return photos.filterNot { it.saverOnly }.sortedBy { it.id }
     }
 
     /** The concrete wallpaper the selection points at today. */
@@ -845,6 +861,11 @@ object Wallpapers {
     }
 
     /** The owner's videos changed (sent or deleted from the phone): their cards come or go. */
+    internal fun saverVideosChanged() {
+        synchronized(thumbs) { thumbs.keys.removeAll { key -> isVideo(key) && items.any { it.id == key && it.saverOnly } } }
+        rebuildList()
+    }
+
     fun videosChanged() {
         synchronized(thumbs) { thumbs.keys.removeAll { isVideo(it) } }
         rebuildList()
@@ -855,7 +876,9 @@ object Wallpapers {
             prefs.edit { remove("video_film").remove("video_at") }
         }
         // The chosen one deleted: the others in turn, if any are left.
-        if (isVideo() && items.none { it.id == selectedId }) select(if (items.any { it.id == VIDEOS }) VIDEOS else LATEST_DAILY)
+        if (isVideo() && items.none { it.id == selectedId && (it.id != VIDEOS || !it.saverOnly) }) {
+            select(if (items.any { it.id == VIDEOS && !it.saverOnly }) VIDEOS else LATEST_DAILY)
+        }
         else if (isVideo()) rebuildBackdrop()
     }
 
@@ -999,21 +1022,25 @@ object Wallpapers {
             Cover.entries.map { Wallpaper(it.id, WallpaperKind.Builtin, app.getString(it.label)) }
         val photos = (photoDir.listFiles { f -> f.extension == "jpg" } ?: emptyArray())
             .sortedByDescending { it.lastModified() }
-            .map { Wallpaper("photo:${it.nameWithoutExtension}", WallpaperKind.Photo, if (zh) "我的照片" else "My Photo") }
+            .map { Wallpaper("photo:${it.nameWithoutExtension}", WallpaperKind.Photo, if (zh) "我的照片" else "My Photo", saverOnly = it.name.startsWith("saver-")) }
         val auto = Wallpaper(AUTO, WallpaperKind.Auto, if (zh) "跟随 App" else "Follow App")
         val live = Wallpaper(LIVE, WallpaperKind.Live, if (zh) "航拍" else "Aerial")
         // All of them in turn, then each on its own (#762); the pickers show the first only for two or more.
         val films = ScreensaverVideos.all(app)
         val videos = if (films.isEmpty()) emptyList() else
-            listOf(Wallpaper(VIDEOS, WallpaperKind.Video, if (zh) "我的视频 · 轮播" else "My Videos, In Turn")) +
-                films.map { Wallpaper(VIDEO_PREFIX + it.id, WallpaperKind.Video, it.name.substringBeforeLast('.').ifBlank { it.name }) }
+            listOf(Wallpaper(VIDEOS, WallpaperKind.Video, if (zh) "我的视频 · 轮播" else "My Videos, In Turn", saverOnly = films.all { it.saverOnly })) +
+                films.map { Wallpaper(VIDEO_PREFIX + it.id, WallpaperKind.Video, it.name.substringBeforeLast('.').ifBlank { it.name }, saverOnly = it.saverOnly) }
         val inputs = sources.map { (id, name) -> Wallpaper(SOURCE_PREFIX + id, WallpaperKind.Source, name) }
         items = listOf(live) + videos + daily + builtins + photos + auto + inputs
-        if (saverPicks.isNotEmpty()) {
-            val retained = saverPicks.intersect((photos + videos).map { it.id }.toSet())
-            if (retained != saverPicks) {
-                saverPicks = retained
-                prefs.edit { putStringSet("saver_picks", retained) }
+        if (saverPicks.isNotEmpty() || saverOptions.favorites.isNotEmpty()) {
+            val valid = items.filter { it.isSaverMedia }.map { it.id }.toSet()
+            if (!valid.containsAll(saverPicks) || !valid.containsAll(saverOptions.favorites)) {
+                saverPicks = saverPicks.intersect(valid)
+                saverOptions = saverOptions.copy(favorites = saverOptions.favorites.intersect(valid))
+                prefs.edit {
+                    putStringSet("saver_picks", saverPicks)
+                    putStringSet("saver_favorites", saverOptions.favorites)
+                }
             }
         }
     }
@@ -1135,7 +1162,7 @@ object Wallpapers {
     // ---- uploads ----
 
     /** Stores an uploaded picture, halved until its longer side is under 5120 px, and returns its id. */
-    suspend fun addPhoto(input: InputStream): String? {
+    suspend fun addPhoto(input: InputStream, selectNow: Boolean = true): String? {
         val staged = withContext(Dispatchers.IO) {
             val tmp = File.createTempFile("upload", ".bin", app.cacheDir)
             try {
@@ -1147,14 +1174,14 @@ object Wallpapers {
             }
         }
         return try {
-            addPhotoFile(staged, asWallpaper = true)
+            addPhotoFile(staged, asWallpaper = true, selectNow = selectNow)
         } finally {
             staged.delete()
         }
     }
 
     /** Reuse the importer's staged file. Only complete, upright JPEGs enter the shared library. */
-    internal suspend fun addPhotoFile(tmp: File, asWallpaper: Boolean): String? = io.withLock {
+    internal suspend fun addPhotoFile(tmp: File, asWallpaper: Boolean, selectNow: Boolean = asWallpaper): String? = io.withLock {
         val id = withContext(Dispatchers.IO) {
             val output = File.createTempFile("photo-", ".part", photoDir)
             try {
@@ -1187,7 +1214,7 @@ object Wallpapers {
         if (id != null) {
             if (asWallpaper) synchronized(thumbs) { thumbs.remove(ROTATE_PHOTOS) }
             rebuildList()
-            if (asWallpaper) select(id)
+            if (asWallpaper && selectNow) select(id)
         }
         id
     }
@@ -1197,9 +1224,9 @@ object Wallpapers {
         // would otherwise reach other files (#57).
         val photo = items.firstOrNull { it.id == id && it.kind == WallpaperKind.Photo } ?: return
         fileFor(photo)?.delete()
-        synchronized(thumbs) { thumbs.remove(id); thumbs.remove(ROTATE_PHOTOS) }
+        synchronized(thumbs) { thumbs.remove(id); if (!photo.saverOnly) thumbs.remove(ROTATE_PHOTOS) }
         rebuildList()
-        val affected = selectedId == id || selectedId == ROTATE_PHOTOS
+        val affected = selectedId == id || selectedId == ROTATE_PHOTOS && !photo.saverOnly
         Editions.forgetWallpaper(id)
         if (personalId == id) {
             personalId = LATEST_DAILY

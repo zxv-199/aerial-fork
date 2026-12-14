@@ -269,7 +269,7 @@ class PhoneServer private constructor(private val context: Context, private val 
     private fun state(): JSONObject {
         val list = JSONArray()
         val selected = Wallpapers.selectedId
-        Wallpapers.items.forEach { w ->
+        Wallpapers.desktopItems().forEach { w ->
             list.put(JSONObject().put("id", w.id).put("kind", w.kind.name.lowercase()).put("title", w.title).put("caption", w.caption ?: ""))
         }
         return JSONObject()
@@ -289,7 +289,7 @@ class PhoneServer private constructor(private val context: Context, private val 
             .put("canSleep", HomeGuardService.canSleep)
             .put("screensaverFollows", Wallpapers.screensaverFollows)
             .put("videos", JSONArray().apply {
-                ScreensaverVideos.all(context).forEach { put(JSONObject().put("id", it.id).put("name", it.name)) }
+                ScreensaverVideos.all(context).filterNot { it.saverOnly }.forEach { put(JSONObject().put("id", it.id).put("name", it.name)) }
             })
             .put("videoRoom", ScreensaverVideos.room(context))
             .put("focusStyle", AerialSettings.focusStyle.key)

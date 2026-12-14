@@ -872,6 +872,7 @@ fun HomeScreen(
         val peek = AerialSettings.peekNextRow
         val wallpaperOpen = overlay is Overlay.Wallpaper
         // The prewarmed sheet keeps focus callbacks across openings. Keep their state holder stable.
+        val galleryOpen = remember { mutableStateOf(false) }
         val clockEditor = remember { mutableStateOf<ClockSession?>(null) }
         LaunchedEffect(wallpaperOpen, design) { if (!wallpaperOpen) clockEditor.value = null }
         val editingClock = wallpaperOpen && clockEditor.value != null
@@ -1048,6 +1049,7 @@ fun HomeScreen(
         val filmStandsIn = overlay == Overlay.None || overlay is Overlay.ControlCenter || overlay is Overlay.Wallpaper ||
             (overlay is Overlay.AppMenu && overlay.inFolder == null)
         when {
+            galleryOpen.value && wallpaperOpen -> Unit
             Wallpapers.selectedId == Wallpapers.LIVE -> key("live", epoch) { LiveWallpaper(
                 shouldMove = filmMoves,
                 keep = vm.filmFront && (!vm.screensaverVisible || filmSaver),
@@ -1643,10 +1645,7 @@ fun HomeScreen(
                     onKids = vm::setUpKidsMode,
                     homeStatus = vm.homeStatus,
                     onUpdate = { vm.overlay = Overlay.ControlCenter(CcPage.Update) },
-                    onStartScreensaver = {
-                        vm.overlay = Overlay.None
-                        onStartScreensaver()
-                    },
+                    galleryOpen = galleryOpen,
                     onPin = { on ->
                         if (on) vm.overlay = Overlay.Pin(PinMode.Create) { vm.overlay = Overlay.Wallpaper() }
                         // Kids mode cannot be left without a PIN: it goes with it.
@@ -1666,7 +1665,7 @@ fun HomeScreen(
             NoticeBanner(vm.notice, Modifier.align(Alignment.TopCenter).padding(top = 24.dp), vm.noticeGlyph)
         }
 
-        Screensaver(visible = vm.screensaverVisible, apps = apps, now = now, skips = vm.screensaverSkips, carry = when {
+        Screensaver(visible = vm.screensaverVisible, now = now, skips = vm.screensaverSkips, carry = when {
                 filmSaver -> if (Wallpapers.isVideo()) SaverCarry.Video(homeVideo) else SaverCarry.Film(liveFilm)
                 stillCarry != null -> stillCarry
                 else -> null

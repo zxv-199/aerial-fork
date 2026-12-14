@@ -1,6 +1,10 @@
 package app.orchard.tv.ui.wallpaper
 
+import android.graphics.Bitmap
 import android.view.KeyEvent
+import androidx.compose.runtime.mutableStateOf
+import java.io.File
+import kotlinx.coroutines.runBlocking
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.key
@@ -25,6 +29,8 @@ import app.orchard.tv.system.HomeStatus
 import app.orchard.tv.ui.home.WithAssignedLook
 import java.time.LocalDateTime
 import app.orchard.tv.wallpaper.Wallpapers
+import app.orchard.tv.wallpaper.SaverPlan
+import app.orchard.tv.wallpaper.ScreensaverMode
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -53,7 +59,7 @@ class EditionNavigationTest {
                         WithAssignedLook(LocalDateTime.of(2026, 1, 1, 12, 0), false) {
                             WallpaperSheet(onStudio = {}, iconMax = 110, shelfMax = 110, onSize = {},
                                 focusTarget = focus, visible = true, onDismiss = dismiss, hiddenCount = 0,
-                                onHiddenApps = {}, onHomeLock = {}, onStartScreensaver = {}, onPin = {}, onKids = {},
+                                onHiddenApps = {}, onHomeLock = {}, onPin = {}, onKids = {},
                                 homeStatus = HomeStatus.Default, onUpdate = {})
                         }
                     }
@@ -93,6 +99,104 @@ class EditionNavigationTest {
             assertEquals(WeatherMode.Icon, AerialSettings.display.weather)
         } finally {
             compose.runOnUiThread { host.close() }
+        }
+    }
+
+    @Test fun galleryPreviewCancelApplyAndReentryKeepTheWallpaperAndDesktopClock() {
+        val host = openSheet(Edition.Pine, WallpaperFocus.Saver)
+        val app = RuntimeEnvironment.getApplication()
+        fun press(label: Int) {
+            compose.onNode(hasText(app.getString(label)) and hasClickAction()).performClick()
+            compose.mainClock.advanceTimeBy(300)
+        }
+        fun back() {
+            compose.runOnUiThread { host.get().onBackPressedDispatcher.onBackPressed() }
+            compose.mainClock.advanceTimeBy(300)
+        }
+        val before = SaverPlan.current()
+        val wallpaper = Wallpapers.selectedId
+        val clock = AerialSettings.display
+        try {
+            compose.mainClock.advanceTimeBy(500)
+            press(R.string.ss_clock)
+            press(R.string.clock_face_flip)
+            press(R.string.sg_playback)
+            press(R.string.st_ring_black)
+            back()
+            press(R.string.sg_preview)
+            back()
+            compose.onNodeWithText(app.getString(R.string.sg_preview)).assertIsFocused()
+            back()
+            assertEquals(before, SaverPlan.current())
+            press(R.string.sg_gallery)
+            press(R.string.ss_clock)
+            press(R.string.clock_face_flip)
+            press(R.string.sg_apply)
+            assertEquals(ScreensaverMode.Clock, Wallpapers.screensaver)
+            assertEquals(AerialSettings.CLOCK_STYLE_FLIP, Wallpapers.saverOptions.face)
+            assertEquals(wallpaper, Wallpapers.selectedId)
+            assertEquals(clock, AerialSettings.display)
+        } finally {
+            compose.runOnUiThread {
+                Wallpapers.applySaver(before)
+                host.close()
+            }
+        }
+    }
+
+    @Test fun returningFromImportFocusesTheNewPhotoWithoutChangingThePlaylist() =
+        checkGalleryImport(asWallpaper = false)
+
+    @Test fun returningFromImportFocusesTheNewWallpaperWithoutApplyingIt() =
+        checkGalleryImport(asWallpaper = true)
+
+    private fun checkGalleryImport(asWallpaper: Boolean) {
+        val app = RuntimeEnvironment.getApplication()
+        val active = mutableStateOf(true)
+        val added = mutableStateOf<String?>(null)
+        val host = compose.runOnUiThread {
+            Wallpapers.init(app)
+            Editions.choose(Edition.Classic)
+            Robolectric.buildActivity(ComponentActivity::class.java).setup().also { activity ->
+                activity.get().setContent {
+                    WithAssignedLook(LocalDateTime.of(2026, 1, 1, 12, 0), false) {
+                        val consume = { added.value = null }
+                        if (asWallpaper) {
+                            WallpaperGallery(added.value, consume, active.value, null, {}, {}, {}, {})
+                        } else {
+                            SaverGallery(added.value, consume, active.value, {}, {}, {})
+                        }
+                    }
+                }
+                activity.windowFocusChanged(true)
+            }
+        }
+        val before = SaverPlan.current()
+        val original = Wallpapers.selectedId
+        val path = File(app.cacheDir, "gallery-test.png")
+        val photo = Bitmap.createBitmap(90, 50, Bitmap.Config.ARGB_8888)
+        path.outputStream().use { photo.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        var id: String? = null
+        try {
+            compose.mainClock.advanceTimeBy(400)
+            compose.onNodeWithText(app.getString(R.string.sg_featured))
+                .performSemanticsAction(SemanticsActions.RequestFocus)
+            compose.runOnUiThread { active.value = false }
+            compose.mainClock.advanceTimeBy(100)
+            id = requireNotNull(runBlocking { Wallpapers.addPhotoFile(path, asWallpaper, selectNow = false) })
+            compose.runOnUiThread { added.value = id; active.value = true }
+            compose.mainClock.advanceTimeBy(550)
+            val title = Wallpapers.items.single { it.id == id }.title
+            compose.onNode(hasText(title) and isFocused()).assertIsDisplayed()
+            assertEquals(null, added.value)
+            assertEquals(original, Wallpapers.selectedId)
+            assertEquals(before, SaverPlan.current())
+        } finally {
+            compose.runOnUiThread {
+                host.close()
+                id?.let(Wallpapers::deletePhoto)
+            }
+            path.delete()
         }
     }
 
@@ -142,14 +246,21 @@ class EditionNavigationTest {
                     if (compose.onAllNodes(hasText(goal.title) and isFocused()).fetchSemanticsNodes().isNotEmpty()) break
                     press(KeyEvent.KEYCODE_DPAD_RIGHT)
                 }
-                compose.onNodeWithText(goal.title).assertIsFocused()
+                compose.onNode(hasText(goal.title) and isFocused()).assertIsFocused()
                 compose.runOnUiThread { host.get().onBackPressedDispatcher.onBackPressed() }
                 compose.mainClock.advanceTimeBy(400)
                 open()
                 val expected = goal
-                compose.onNodeWithText(expected.title).assertIsFocused()
+                compose.onNode(hasText(expected.title) and isFocused()).assertIsFocused()
+                val before = Wallpapers.selectedId
+                val saver = SaverPlan.current()
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
+                assertEquals(before, Wallpapers.selectedId)
+                compose.onNodeWithText(context.getString(R.string.wg_apply)).performClick()
+                compose.mainClock.advanceTimeBy(400)
                 assertEquals(expected.id, Wallpapers.selectedId)
+                assertEquals(saver, SaverPlan.current())
+                compose.runOnUiThread { Wallpapers.select(before) }
             }
         } finally {
             compose.runOnUiThread { host.close() }
@@ -167,8 +278,8 @@ class EditionNavigationTest {
                 compose.mainClock.advanceTimeBy(200)
             }
             val destinations = listOf(
-                SheetSection.Wallpaper to R.string.wp_local_in,
-                SheetSection.Saver to R.string.sg_online,
+                SheetSection.Wallpaper to R.string.wg_view,
+                SheetSection.Saver to R.string.sg_playback,
                 SheetSection.Home to R.string.st_peek,
                 SheetSection.Status to R.string.st_status_bar,
                 SheetSection.Motion to R.string.st_sounds,

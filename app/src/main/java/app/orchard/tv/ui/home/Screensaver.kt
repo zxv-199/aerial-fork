@@ -4,10 +4,8 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.SurfaceHolder
-import android.view.SurfaceView
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -19,21 +17,18 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -53,7 +48,6 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.orchard.tv.ui.components.FilmSlot
-import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.system.DiagLog
 import app.orchard.tv.ui.components.Dissolve
 import app.orchard.tv.ui.components.diagLayer
@@ -71,6 +65,7 @@ import app.orchard.tv.wallpaper.Aerials
 import app.orchard.tv.wallpaper.ScreensaverMode
 import app.orchard.tv.wallpaper.WallpaperKind
 import app.orchard.tv.wallpaper.Wallpapers
+import app.orchard.tv.wallpaper.inPlayOrder
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -104,13 +99,13 @@ import kotlin.random.Random
  * from it. Home fades away around it (HomeScreen, whose clock becomes the screensaver's).
  */
 @Composable
-fun Screensaver(visible: Boolean, apps: List<AppEntry>, now: LocalDateTime, skips: ScreensaverSkips, carry: SaverCarry? = null) {
+fun Screensaver(visible: Boolean, now: LocalDateTime, skips: ScreensaverSkips, carry: SaverCarry? = null) {
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(tween(1200, easing = Motion.EaseOut)),
         // Leaves quickly: the viewer pressed a key and wants Home back.
         exit = fadeOut(tween(220, easing = Motion.EaseOut)),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().saverNight(Wallpapers.saverOptions.night, now.hour),
     ) {
         // Follows Home while up (the film may fail and hand over to the screensaver's own), and
         // stays as it was through the fade out, so leaving does not start a player.
@@ -138,8 +133,7 @@ fun Screensaver(visible: Boolean, apps: List<AppEntry>, now: LocalDateTime, skip
                     },
                 )
                 ScreensaverMode.Photos -> PhotoSaver(now, skips.steps, remember { Wallpapers.screensaverPicture() })
-                ScreensaverMode.Clock -> if (AerialSettings.horizonClock) HorizonClock(now) else ClockSaver(apps, now)
-                ScreensaverMode.System, ScreensaverMode.Sleep -> ClockSaver(apps, now)
+                ScreensaverMode.Clock, ScreensaverMode.System, ScreensaverMode.Sleep -> SaverClock(now, Wallpapers.saverOptions)
                 ScreensaverMode.Videos -> if (videosFailed) PhotoSaver(now, skips.steps) else VideoSaver(skips.steps, leaving = !visible, onUnavailable = { videosFailed = true })
             }
         }
@@ -228,7 +222,7 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDrawingIn(image: ImageB
  */
 fun saverCarriesWallpaper(context: android.content.Context): Boolean = when {
     Wallpapers.selectedId == Wallpapers.LIVE -> Wallpapers.screensaver == ScreensaverMode.Aerial && AerialFormats.screensaverCarriesWallpaper(context)
-    Wallpapers.isVideo() -> Wallpapers.screensaver == ScreensaverMode.Videos && Wallpapers.pickedMedia(WallpaperKind.Video).isEmpty()
+    Wallpapers.isVideo() -> Wallpapers.screensaverFollows && Wallpapers.screensaver == ScreensaverMode.Videos
     else -> false
 }
 
@@ -680,12 +674,13 @@ private fun PhotoSaver(
     carried: SaverCarry.Still? = null,
 ) {
     val reduced = LocalReducedMotion.current
-    val pool = remember(Wallpapers.items, Wallpapers.saverPicks, first) {
+    val pool = remember(Wallpapers.items, Wallpapers.saverPicks, Wallpapers.saverOptions.shuffle, first) {
         // The owner's own photos when there are any, else the daily ones (issue #27).
         val pictures = Wallpapers.pickedMedia(WallpaperKind.Photo)
             .ifEmpty { Wallpapers.items.filter { it.kind == WallpaperKind.Photo } }
             .ifEmpty { Wallpapers.items.filter { it.kind == WallpaperKind.Daily } }
-        val rest = (pictures.ifEmpty { Wallpapers.items.filter { it.kind == WallpaperKind.Builtin } }).shuffled()
+        val rest = pictures.ifEmpty { Wallpapers.items.filter { it.kind == WallpaperKind.Builtin } }
+            .inPlayOrder(Wallpapers.saverOptions.shuffle)
         if (first == null) rest else listOf(first) + rest.filter { it.id != first.id }
     }
     var slide by remember { mutableIntStateOf(0) }
@@ -740,44 +735,3 @@ private fun PhotoSaver(
     val wp = image?.wallpaper ?: pool.firstOrNull()
     Labels(wp?.let(::stillCaption), now, showTime = carried == null || image != null)
 }
-
-/** A large clock that moves once a minute over the wallpaper or the apps' light. */
-@Composable
-private fun ClockSaver(apps: List<AppEntry>, now: LocalDateTime) {
-    val minute = now.withSecond(0).withNano(0)
-    val scene = remember(minute, apps.size, Wallpapers.backdrop) {
-        val rnd = Random(minute.hashCode())
-        Scene(
-            light = Wallpapers.backdrop ?: apps.takeIf { it.isNotEmpty() }?.get(rnd.nextInt(apps.size))?.art?.backdrop,
-            x = rnd.nextFloat(),
-            y = rnd.nextFloat(),
-        )
-    }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val w = maxWidth
-        val h = maxHeight
-        // The light apart from the clock: with a wallpaper it is the same picture every minute, and
-        // crossfaded against itself it dimmed for two seconds each time the clock moved. Opaque
-        // (black under it), so a new one can fade in over the old.
-        Dissolve(targetState = scene.light, durationMs = 2400, easing = Motion.EaseInOut, modifier = Modifier.fillMaxSize(), label = "clock-light") { light ->
-            Canvas(Modifier.fillMaxSize()) {
-                drawRect(Color.Black)
-                if (light != null) {
-                    drawImage(light, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Low, alpha = 0.75f)
-                }
-            }
-        }
-        Crossfade(targetState = scene, animationSpec = tween(2400, easing = Motion.EaseInOut), label = "clock-scene") { s ->
-            Box(Modifier.fillMaxSize()) {
-                Column(
-                    Modifier.offset(
-                        x = 64.dp + (w - 64.dp * 2 - 420.dp) * s.x,
-                        y = 56.dp + (h - 56.dp * 2 - 170.dp) * s.y,
-                    ),
-                ) { ShelfClock(now = now) }
-            }
-        }
-    }
-}
-
-private data class Scene(val light: ImageBitmap?, val x: Float, val y: Float)

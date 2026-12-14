@@ -72,7 +72,7 @@ class AerialDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
                 setContent {
                     CompositionLocalProvider(LocalDensity provides Density(canvas, LocalDensity.current.fontScale)) {
                         val now by rememberNow()
-                        Screensaver(visible = true, apps = emptyList(), now = now, skips = skips)
+                        Screensaver(visible = true, now = now, skips = skips)
                     }
                 }
             },

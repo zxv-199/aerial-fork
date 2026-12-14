@@ -34,6 +34,7 @@ import app.orchard.tv.wallpaper.ScreensaverVideo
 import app.orchard.tv.wallpaper.ScreensaverVideos
 import app.orchard.tv.wallpaper.WallpaperKind
 import app.orchard.tv.wallpaper.Wallpapers
+import app.orchard.tv.wallpaper.inPlayOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
@@ -41,21 +42,22 @@ import kotlinx.coroutines.withContext
 
 /**
  * A local, silent playlist, shared by Home and AerialDream. An empty or broken set falls back.
- * Over the owner's video wallpaper it goes on from it: the wallpaper's films in its order, from the
+ * In Follow mode over a video wallpaper it continues from the wallpaper's films in its order, from the
  * film and moment it is at (HomeVideo.start), and Home comes back on where it got to
  * (VideoSaverFrames), so wallpaper and screensaver are one film, as with the aerials. Over any
- * other wallpaper, all the videos shuffled.
+ * other wallpaper, use the gallery selection and its playback order.
  */
 @Composable
 internal fun VideoSaver(steps: SharedFlow<Int>, leaving: Boolean = false, onUnavailable: () -> Unit) {
     val context = LocalContext.current
     val selected = remember { Wallpapers.pickedMedia(WallpaperKind.Video).map { it.id.removePrefix(Wallpapers.VIDEO_PREFIX) }.toSet() }
-    val wallpaper = remember { selected.isEmpty() && Wallpapers.isVideo() }
+    val wallpaper = remember { Wallpapers.screensaverFollows && Wallpapers.isVideo() }
     val start = remember { if (wallpaper) HomeVideo.start() else null }
+    val shuffle = Wallpapers.saverOptions.shuffle
     val films by produceState<List<ScreensaverVideo>?>(null) {
         value = withContext(Dispatchers.IO) {
-            if (wallpaper) Wallpapers.videoFilms().ifEmpty { ScreensaverVideos.all(context).shuffled() }
-            else ScreensaverVideos.all(context).filter { selected.isEmpty() || it.id in selected }.shuffled()
+            if (wallpaper) Wallpapers.videoFilms().ifEmpty { ScreensaverVideos.all(context).inPlayOrder(shuffle) }
+            else ScreensaverVideos.all(context).filter { selected.isEmpty() || it.id in selected }.inPlayOrder(shuffle)
         }
     }
     LocalFilms(films, start, follows = wallpaper, leaving, steps, onUnavailable)

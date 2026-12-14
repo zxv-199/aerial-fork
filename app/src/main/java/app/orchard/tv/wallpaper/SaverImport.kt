@@ -66,13 +66,15 @@ internal suspend fun copySaverMedia(
     if (total == 0L || length >= 0 && total != length) throw SaverImportFailure(ImportError.Transfer)
 }
 
-internal object SaverImport {
+internal object GalleryImport {
     /** Each source is read once. Only media accepted by the normal library enters a playlist. */
-    suspend fun fromFile(context: Context, file: File): String = withContext(Dispatchers.IO) {
-        file.inputStream().use { save(context, it, file.name, "", file.length()) { _, _ -> } }
+    suspend fun fromFile(context: Context, file: File, asWallpaper: Boolean): String = withContext(Dispatchers.IO) {
+        file.inputStream().use { save(context, it, file.name, "", file.length(), asWallpaper) { _, _ -> } }
     }
 
-    suspend fun fromDocument(context: Context, uri: Uri, progress: (Long, Long) -> Unit): String =
+    suspend fun fromDocument(
+        context: Context, uri: Uri, asWallpaper: Boolean, progress: (Long, Long) -> Unit = { _, _ -> },
+    ): String =
         withContext(Dispatchers.IO) {
             // VIDAA Android 11: a provider recursively queries itself for metadata and Android
             // kills its clients. Read the descriptor without a query or a stable dependency.
@@ -87,7 +89,7 @@ internal object SaverImport {
                         val type = URLConnection.guessContentTypeFromStream(stream)
                             ?: if (LocalMedia.isImage(File(name)) || LocalMedia.isVideo(File(name))) ""
                             else provider.getType(uri).orEmpty()
-                        save(context, stream, name, type, length, progress)
+                        save(context, stream, name, type, length, asWallpaper, progress)
                     }
                 }
             } finally {
@@ -120,7 +122,7 @@ internal object SaverImport {
                             val type = connection.contentType.orEmpty().substringBefore(';').trim().lowercase()
                             val length = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
                             if (type.startsWith("text/")) throw SaverImportFailure(ImportError.Format)
-                            return@withContext connection.inputStream.use { save(context, it, name, type, length, progress) }
+                            return@withContext connection.inputStream.use { save(context, it, name, type, length, asWallpaper = false, progress) }
                         }
                         else -> throw SaverImportFailure(ImportError.Transfer)
                     }
@@ -132,7 +134,8 @@ internal object SaverImport {
         }
 
     private suspend fun save(
-        context: Context, input: InputStream, name: String, type: String, size: Long, progress: (Long, Long) -> Unit,
+        context: Context, input: InputStream, name: String, type: String, size: Long,
+        asWallpaper: Boolean, progress: (Long, Long) -> Unit,
     ): String {
         val leaf = name.substringAfterLast('/').substringAfterLast('\\').filterNot(Char::isISOControl)
         val file = File(leaf)
@@ -143,14 +146,18 @@ internal object SaverImport {
             LocalMedia.isVideo(file) -> false
             else -> throw SaverImportFailure(ImportError.Format)
         }
-        val limit = if (photo) minOf(PHOTO_LIMIT, context.cacheDir.usableSpace / 3)
-            else minOf(ScreensaverVideos.room(context), ScreensaverVideos.MAX_FILE_BYTES)
+        val limit = when {
+            photo && asWallpaper -> context.cacheDir.usableSpace / 3
+            photo -> minOf(PHOTO_LIMIT, context.cacheDir.usableSpace / 3)
+            asWallpaper -> minOf(ScreensaverVideos.room(context), LocalMedia.MAX_VIDEO_BYTES)
+            else -> ScreensaverVideos.room(context)
+        }
         val tmp = File.createTempFile("upload-saver-", ".part", context.cacheDir)
         try {
             tmp.outputStream().use { copySaverMedia(input, it, size, limit, progress) }
             currentCoroutineContext().ensureActive()
             val id = if (photo) {
-                withContext(Dispatchers.Main) { Wallpapers.addPhotoFile(tmp, asWallpaper = false) }
+                withContext(Dispatchers.Main) { Wallpapers.addPhotoFile(tmp, asWallpaper, selectNow = false) }
             } else {
                 val title = if (LocalMedia.isVideo(file)) leaf else leaf.ifBlank { "Video" } + when (type) {
                     "video/webm" -> ".webm"
@@ -158,11 +165,10 @@ internal object SaverImport {
                     "video/x-matroska" -> ".mkv"
                     else -> ".mp4"
                 }
-                ScreensaverVideos.add(context, tmp, title, saverOnly = true)?.let { Wallpapers.VIDEO_PREFIX + it.id }
+                ScreensaverVideos.add(context, tmp, title, saverOnly = !asWallpaper)?.let { Wallpapers.VIDEO_PREFIX + it.id }
             } ?: throw SaverImportFailure(ImportError.Format)
-            withContext(Dispatchers.Main) {
-                if (!photo) Wallpapers.videosChanged()
-                Wallpapers.pickForSaver(id, selected = true)
+            if (!photo) withContext(Dispatchers.Main) {
+                if (asWallpaper) Wallpapers.videosChanged() else Wallpapers.saverVideosChanged()
             }
             return id
         } finally {

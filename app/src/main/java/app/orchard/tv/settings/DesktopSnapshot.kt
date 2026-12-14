@@ -26,7 +26,8 @@ internal object DesktopSnapshot {
     fun allowed(group: String, key: String) = when (group) {
         "settings" -> key in settings || Scene.entries.any { key == "scene_" + it.name }
         "layout" -> key in setOf("order", "folders", "hidden", "initialized")
-        "wallpaper" -> key == "selected" || key == "screensaver"
+        "wallpaper" -> key in setOf("selected", "screensaver", "saver_picks", "saver_favorites",
+            "saver_face", "saver_ground", "saver_night", "saver_shuffle")
         "look_library" -> key in setOf("schemes", "previous", "look_history", "grid", "keep_material", "keep_focus",
             "at_day", "at_night") || key.startsWith("wall:") || key.startsWith("favorites_") || key.startsWith("recent_")
         "icon_library" -> key == "use_own" || key == "use_library" || key.startsWith("choice:") || key.startsWith("borrow:")
