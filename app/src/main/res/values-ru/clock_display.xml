@@ -1,0 +1,25 @@
+<resources>
+    <string name="clock_face_shadow">Тень</string>
+    <string name="clock_face_glass">Стекло</string>
+    <string name="clock_face_thin">Минимализм</string>
+    <string name="clock_face_aurora">Сияние</string>
+    <string name="clock_face_ink">Тушь</string>
+    <string name="clock_face_flip">Перекидные</string>
+    <string name="clock_date">Дата</string>
+    <string name="clock_position">Положение</string>
+    <string name="clock_auto_hide">Автоскрытие</string>
+    <string name="clock_minimal">Минимум</string>
+    <string name="clock_standard">Обычный</string>
+    <string name="clock_detail">Подробно</string>
+    <string name="clock_custom">Свой</string>
+    <string name="clock_memory">Свободная память</string>
+    <string name="clock_icon">Значок</string>
+    <string name="clock_temperature">Значок и градусы</string>
+    <string name="clock_help">Стрелки — просмотр · ОК — выбор · Применить — сохранить</string>
+    <string name="clock_minimal_hint">Сеть и панель управления</string>
+    <string name="clock_standard_hint">Сеть, время и погода без повторов</string>
+    <string name="clock_detail_hint">Скорость, память и заряд поддерживаемых устройств</string>
+    <string name="clock_edit">Просмотр и настройка</string>
+    <string name="clock_location_help">Для выбора города сканируйте код в разделе %1$s → %2$s.</string>
+    <string name="clock_off_hint">Выберите угол, чтобы настроить часы и дату.</string>
+</resources>

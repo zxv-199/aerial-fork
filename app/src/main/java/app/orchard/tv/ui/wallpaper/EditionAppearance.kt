@@ -45,7 +45,6 @@ internal fun EditionAppearance(
     studio: () -> Unit,
     dismiss: () -> Unit,
     enter: (SheetSection) -> Unit,
-    directory: () -> Unit,
     settings: @Composable () -> Unit,
 ) {
     val design = Editions.current
@@ -53,10 +52,10 @@ internal fun EditionAppearance(
     val title = stringResource(R.string.wp_title)
     val nav: @Composable (SheetSection, Modifier) -> Unit = { entry, modifier ->
         val active = entry == page
-        val vertical = design == Edition.Ocean || design == Edition.Silk
         val pine = design == Edition.Pine
         val coast = design == Edition.Coast
-        val target = if (pine) modifier else modifier.enterSectionOnArrow(horizontalTabs = coast) { enter(entry) }
+        val vertical = !coast
+        val target = modifier.enterSectionOnArrow(horizontalTabs = coast) { enter(entry) }
         Pressable({ enter(entry) }, target, focusRequester = targets.getValue(entry), focusedScale = 1f) { state ->
             val accent = Palette.Accent
             val ink = when {
@@ -72,13 +71,13 @@ internal fun EditionAppearance(
             }
             val shape = RoundedCornerShape(if (pine || coast) 22.dp else 12.dp)
             val width = if (coast) Modifier else Modifier.fillMaxWidth()
-            Box(width.height(if (pine) 33.dp else 35.dp).background(fill, shape)) {
+            Box(width.height(if (pine) 36.dp else 35.dp).background(fill, shape)) {
                 Row(Modifier.align(if (coast) Alignment.Center else Alignment.CenterStart).padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvUi.gap)) {
                     if (!coast) GlyphIcon(entry.glyph, ink, 15.dp)
                     val name = if (entry == SheetSection.Appearance) R.string.edition_interface else entry.title
                     BasicText(stringResource(name), style = Type.Headline.copy(color = ink,
-                        fontSize = if (coast) 15.sp else 14.sp,
+                        fontSize = if (coast || pine) 15.sp else 14.sp,
                         fontFamily = if (pine) FontFamily.Serif else Type.Headline.fontFamily),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -152,42 +151,17 @@ internal fun EditionAppearance(
         }
         Edition.Pine -> {
             Box(Modifier.fillMaxSize().padding(start = 20.dp, top = 14.dp), contentAlignment = Alignment.TopStart) {
-                Column(Modifier.width(452.dp).consumeTaps().editionPanel(design).padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    if (overview) {
-                        Heading()
-                        val all = SheetSection.entries
-                        for (i in all.indices step 2) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                nav(all[i], Modifier.weight(1f))
-                                val partner = all.getOrNull(i + 1)
-                                if (partner != null) nav(partner, Modifier.weight(1f))
-                                else Pressable(studio, Modifier.weight(1f), focusRequester = studioFocus, focusedScale = 1.02f) { state ->
-                                    Row(Modifier.fillMaxWidth().height(33.dp).clip(CircleShape).editionArt(PanelArt.Bamboo)
-                                        .background(if (state.focused) Palette.Accent else Color.White.copy(.48f))
-                                        .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        val ink = if (state.focused) controlInk(Palette.Accent) else Color(0xff123829)
-                                        BasicText(stringResource(R.string.edition_try), Modifier.weight(1f),
-                                            style = Type.Headline.copy(color = ink, fontSize = TvUi.body), maxLines = 1)
-                                        GlyphIcon(Glyph.ChevronRight, ink, 13.dp)
-                                    }
-                                }
-                            }
-                        }
-                        PanelPreferences(Modifier.fillMaxWidth().then(track), first)
-                    } else {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Pressable(directory, focusRequester = targets.getValue(page), label = title) { state ->
-                                val accent = Palette.Accent
-                                Box(Modifier.size(32.dp).background(if (state.focused) accent else Palette.Label.copy(.08f), CircleShape),
-                                    contentAlignment = Alignment.Center) {
-                                    GlyphIcon(Glyph.ChevronLeft, if (state.focused) controlInk(accent) else Palette.Label, 16.dp)
-                                }
-                            }
-                            EditionHeading(stringResource(page.title), Modifier.weight(1f))
-                            Close()
-                        }
-                        Content(Modifier.fillMaxWidth().height(288.dp))
+                Column(Modifier.width(600.dp).consumeTaps().editionPanel(design).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Heading()
+                    Row(Modifier.height(286.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Menu(Modifier.width(152.dp))
+                        Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0xffba9956).copy(.36f)))
+                        if (overview) Column(Modifier.weight(1f).then(track),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Banner(design, Modifier.fillMaxWidth().height(108.dp).focusRequester(studioFocus), studio)
+                            PanelPreferences(Modifier.fillMaxWidth(), first)
+                        } else Content(Modifier.weight(1f).fillMaxHeight())
                     }
                 }
             }
@@ -234,6 +208,7 @@ private fun Banner(design: Edition, modifier: Modifier, open: () -> Unit) {
         val shape = RoundedCornerShape(TvUi.card)
         val art = Modifier.editionArt(when (design) {
             Edition.Ocean -> PanelArt.Aurora
+            Edition.Pine -> PanelArt.Bamboo
             Edition.Silk -> PanelArt.SilkRed
             else -> PanelArt.CoastBanner
         })

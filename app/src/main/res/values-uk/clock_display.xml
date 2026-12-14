@@ -1,0 +1,25 @@
+<resources>
+    <string name="clock_face_shadow">Тінь</string>
+    <string name="clock_face_glass">Скло</string>
+    <string name="clock_face_thin">Мінімалізм</string>
+    <string name="clock_face_aurora">Сяйво</string>
+    <string name="clock_face_ink">Туш</string>
+    <string name="clock_face_flip">Перекидний</string>
+    <string name="clock_date">Дата</string>
+    <string name="clock_position">Позиція</string>
+    <string name="clock_auto_hide">Автоховання</string>
+    <string name="clock_minimal">Мінімум</string>
+    <string name="clock_standard">Звичайний</string>
+    <string name="clock_detail">Докладно</string>
+    <string name="clock_custom">Власний</string>
+    <string name="clock_memory">Вільна пам’ять</string>
+    <string name="clock_icon">Значок</string>
+    <string name="clock_temperature">Значок і температура</string>
+    <string name="clock_help">Стрілки — перегляд · ОК — вибір · Застосувати — зберегти</string>
+    <string name="clock_minimal_hint">Мережа та центр керування</string>
+    <string name="clock_standard_hint">Мережа, час і погода без повторів</string>
+    <string name="clock_detail_hint">Швидкість, пам’ять і заряд сумісних пристроїв</string>
+    <string name="clock_edit">Перегляд і налаштування</string>
+    <string name="clock_location_help">Для зміни міста скануйте код у розділі %1$s → %2$s.</string>
+    <string name="clock_off_hint">Виберіть кут, щоб налаштувати годинник і дату.</string>
+</resources>

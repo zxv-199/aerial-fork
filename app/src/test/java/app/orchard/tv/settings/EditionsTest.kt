@@ -15,6 +15,50 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class EditionsTest {
+    @Test fun clockPreviewDoesNotWriteUntilApplyAndIsScopedToOneEdition() {
+        val app = RuntimeEnvironment.getApplication()
+        AerialSettings.init(app)
+        Editions.choose(Edition.Pine)
+        val initial = AerialSettings.display
+        val session = ClockSession(initial)
+        val chosen = initial.copy(date = false, opacity = 60, status = StatusMode.Custom,
+            speed = true, weather = WeatherMode.Icon, style = AerialSettings.CLOCK_STYLE_FLIP)
+        session.browse(chosen)
+        assertEquals(initial, session.selected)
+        session.select(chosen)
+        session.browse(initial)
+        assertEquals(initial, AerialSettings.display)
+        AerialSettings.applyDisplay(session.selected)
+        Editions.choose(Edition.Coast)
+        assertEquals(ClockDisplay.defaults(Edition.Coast).style, AerialSettings.clockStyle)
+        Editions.choose(Edition.Pine)
+        AerialSettings.reload(app)
+        assertEquals(chosen, AerialSettings.display)
+    }
+
+    @Test fun classicChangesDoNotOverrideTheOtherEditionDefaults() {
+        val app = RuntimeEnvironment.getApplication()
+        AerialSettings.init(app)
+        Editions.choose(Edition.Classic)
+        AerialSettings.applyDisplay(AerialSettings.display.copy(style = AerialSettings.CLOCK_STYLE_FLIP, date = false))
+        Editions.choose(Edition.Pine)
+        assertEquals(AerialSettings.CLOCK_STYLE_INK, AerialSettings.clockStyle)
+        assertTrue(AerialSettings.display.date)
+    }
+
+    @Test fun legacyWeatherAndStatusAreRetainedAndUnknownModesFallBack() {
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("legacy_clock", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("show_weather", false).putBoolean("show_rate", true)
+            .putBoolean("status_detailed_v2", false).putInt("clock_opacity", 500)
+            .putString("status_mode", "future").putInt("clock_side", AerialSettings.CLOCK_OFF).commit()
+        Editions.init(prefs)
+        val display = ClockDisplay.read(prefs)
+        assertEquals(StatusMode.Custom, display.status)
+        assertEquals(WeatherMode.Off, display.weather)
+        assertEquals(100, display.opacity)
+        assertTrue(!display.on && display.detail(display.speed) && !display.detail(display.memory))
+    }
+
     @Test fun cycleRestoresClassicAndEachStyleKeepsItsOwnPreferences() {
         val context = RuntimeEnvironment.getApplication()
         AerialSettings.init(context)

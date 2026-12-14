@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "1.0.15",
+      "zh": [
+        "加宽 C 版「松间月」的控制中心、个性化和试搭面板，调整卡片和选项间距，让电视上的内容更容易看清。",
+        "重新整理「时钟与状态栏」，将时钟、状态栏和天气分开设置。六款时钟支持实时预览，按确定选中、应用保存，返回可取消修改。",
+        "状态栏可选极简、标准、详细或自定义，天气可单独选择显示内容。各界面风格独立保存设置。",
+        "修复经典版和 A、B、C、D 风格下「时钟与状态栏」偶尔无法进入的问题，调整复古翻页时钟的日期间距。"
+      ],
+      "en": [
+        "Widen Control Center, Personalization and the style preview in edition C, with more space between cards and controls.",
+        "Adjust the clock, status bar and weather in separate tabs. Preview six clock faces live, press OK to select, then Apply to save or Back to cancel.",
+        "Choose a minimal, standard, detailed or custom status bar and set the weather detail separately. Each interface style keeps its own settings.",
+        "Fix intermittent failures to open Clock and Status Bar in Classic and editions A–D, and make room for the date above the flip clock."
+      ]
+    },
+    {
       "v": "1.0.14",
       "zh": [
         "A、B、C、D 四款界面保留各自布局。控制中心、个性化、文件夹和应用菜单统一了圆角、间距、字号、阴影和选中反馈。",

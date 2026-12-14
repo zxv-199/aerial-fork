@@ -1,0 +1,25 @@
+<resources>
+    <string name="clock_face_shadow">Көлеңке</string>
+    <string name="clock_face_glass">Шыны</string>
+    <string name="clock_face_thin">Ықшам</string>
+    <string name="clock_face_aurora">Шұғыла</string>
+    <string name="clock_face_ink">Сия</string>
+    <string name="clock_face_flip">Аударма</string>
+    <string name="clock_date">Күн</string>
+    <string name="clock_position">Орны</string>
+    <string name="clock_auto_hide">Авто жасыру</string>
+    <string name="clock_minimal">Ықшам</string>
+    <string name="clock_standard">Қалыпты</string>
+    <string name="clock_detail">Толық</string>
+    <string name="clock_custom">Жеке</string>
+    <string name="clock_memory">Бос жад</string>
+    <string name="clock_icon">Белгіше</string>
+    <string name="clock_temperature">Белгіше мен температура</string>
+    <string name="clock_help">Көрсеткілер — көру · OK — таңдау · Қолдану — сақтау</string>
+    <string name="clock_minimal_hint">Желі және басқару орталығы</string>
+    <string name="clock_standard_hint">Желі, уақыт пен ауа райы қайталанбайды</string>
+    <string name="clock_detail_hint">Желі жылдамдығы, бос жад және құрылғы заряды</string>
+    <string name="clock_edit">Қарау және өзгерту</string>
+    <string name="clock_location_help">Қаланы ауыстыру үшін %1$s → %2$s бөліміндегі кодты сканерлеңіз.</string>
+    <string name="clock_off_hint">Сағат пен күнді баптау үшін бұрышты таңдаңыз.</string>
+</resources>

@@ -1,0 +1,25 @@
+<resources>
+    <string name="clock_face_shadow">Floating</string>
+    <string name="clock_face_glass">Liquid glass</string>
+    <string name="clock_face_thin">Minimal</string>
+    <string name="clock_face_aurora">Aurora</string>
+    <string name="clock_face_ink">Ink</string>
+    <string name="clock_face_flip">Flip</string>
+    <string name="clock_date">Date</string>
+    <string name="clock_position">Position</string>
+    <string name="clock_auto_hide">Auto-hide</string>
+    <string name="clock_minimal">Minimal</string>
+    <string name="clock_standard">Standard</string>
+    <string name="clock_detail">Detailed</string>
+    <string name="clock_custom">Custom</string>
+    <string name="clock_memory">Free memory</string>
+    <string name="clock_icon">Icon only</string>
+    <string name="clock_temperature">Icon and temperature</string>
+    <string name="clock_help">Move to preview · OK to select · Apply to save</string>
+    <string name="clock_minimal_hint">Network and Control Center</string>
+    <string name="clock_standard_hint">Network, time and weather. Shared items appear once.</string>
+    <string name="clock_detail_hint">Adds network speed, free memory and supported accessory batteries.</string>
+    <string name="clock_edit">Preview and edit</string>
+    <string name="clock_location_help">To change the city, scan the code under %1$s → %2$s.</string>
+    <string name="clock_off_hint">Select a corner to see clock faces and date settings.</string>
+</resources>

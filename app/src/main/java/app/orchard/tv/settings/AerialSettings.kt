@@ -211,25 +211,22 @@ object AerialSettings {
     const val CLOCK_LEFT = 1
     const val CLOCK_RIGHT = 2
 
-    /** Off, top left, or top right. */
-    var clockSide by mutableStateOf(CLOCK_LEFT); private set
+    internal var display by mutableStateOf(ClockDisplay())
+        private set
+    val clockRight get() = display.right
+    val clockOn get() = display.on
+    val largeClock get() = display.large
+    val clockStyle get() = display.style
+    val clockHours get() = display.hours
+    val showWeather get() = display.showWeather
 
-    /** The clock, with the date and weather, in the top right instead of the top left. */
-    val clockRight: Boolean get() = clockSide == CLOCK_RIGHT
-
-    /** False hides the clock on Home; the status pill carries the time instead. */
-    val clockOn: Boolean get() = clockSide != CLOCK_OFF
-
-    /** The date and weather over a big clock above the top row, instead of one small line in the corner. */
-    var largeClock by mutableStateOf(false); private set
-
-    /** How the big clock is set: white digits, a dark card behind them, light digits, or a glow. */
     const val CLOCK_STYLE_CLASSIC = 0
     const val CLOCK_STYLE_GLASS = 1
     const val CLOCK_STYLE_MINIMAL = 2
     const val CLOCK_STYLE_NEON = 3
-    val clockStyles = CLOCK_STYLE_CLASSIC..CLOCK_STYLE_NEON
-    var clockStyle by mutableIntStateOf(CLOCK_STYLE_CLASSIC); private set
+    const val CLOCK_STYLE_INK = 4
+    const val CLOCK_STYLE_FLIP = 5
+    val clockStyles = CLOCK_STYLE_CLASSIC..CLOCK_STYLE_FLIP
 
     /**
      * How often "My Photos, in turn" moves to the next photo, in minutes; a day (1440) unless the
@@ -237,24 +234,12 @@ object AerialSettings {
      */
     var photoMinutes by mutableIntStateOf(DAY_MINUTES); private set
 
-    /** 24- or 12-hour time, or as the TV is set (issues #1324 #1044). */
-    var clockHours by mutableStateOf(ClockHours.System); private set
-
     /**
      * The moving wallpaper (aerial films, the owner's own videos) plays on the top row whatever the
      * keys do, under a little shade, rather than only once Home has sat still (issues #360, #456).
      * The grid below and panels still stop it: they cover it.
      */
     var wallpaperAlwaysMoves by mutableStateOf(false); private set
-
-    /** The weather beside the clock; off for those who want the time alone (issue #472). */
-    var showWeather by mutableStateOf(true); private set
-
-    /**
-     * The status pill in the top right (network, time, Control Center) on Home only while it holds
-     * the focus, so the corner stays empty the rest of the time. Off keeps it always there.
-     */
-    var pillOnFocusOnly by mutableStateOf(true); private set
 
     /** Accent used by focused controls, selection marks and the memory meter. */
     const val ACCENT_GREEN = 0
@@ -290,9 +275,6 @@ object AerialSettings {
     var plateBorder by mutableStateOf(PlateOutline.Chain); private set
 
     var iconStyle by mutableStateOf(IconStyle.Rounded); private set
-
-    /** Compact status icons by default; Detailed brings back names, place and free memory. */
-    var statusDetailed by mutableStateOf(false); private set
 
     /**
      * The time over Aerial's aerial and photo screensavers (issue #240: TCL's firmware puts its own
@@ -440,14 +422,7 @@ object AerialSettings {
             .coerceIn(APP_ICON_SIZE_MIN, APP_ICON_SIZE_MAX)
         chosenShelfSize = prefs.getInt(Editions.readKey("home_shelf_size"), DEFAULT_SCALE_PERCENT)
             .coerceIn(SHELF_SIZE_MIN, SHELF_SIZE_MAX)
-        clockSide = prefs.getInt(
-            Editions.readKey("clock_side"),
-            if (prefs.getBoolean(Editions.readKey("clock_right"), false)) CLOCK_RIGHT else CLOCK_LEFT,
-        )
-        largeClock = prefs.getBoolean(Editions.readKey("large_clock"), false)
-        clockStyle = prefs.getInt(Editions.readKey("clock_style"), CLOCK_STYLE_CLASSIC)
-            .takeIf { it in clockStyles } ?: CLOCK_STYLE_CLASSIC
-        clockHours = ClockHours.of(prefs.getString(Editions.readKey("clock_hours"), null))
+        display = ClockDisplay.read(prefs)
         val savedOutline = prefs.getInt(Editions.readKey("plate_border"), PlateOutline.Chain.id)
         val savedMaterial = prefs.getInt(Editions.readKey("plate_style"), -1)
         plateBorder = PlateOutline.fromId(savedOutline) ?: PlateOutline.Chain
@@ -462,10 +437,7 @@ object AerialSettings {
         sharpBackdrop = prefs.getBoolean(Editions.readKey("sharp_backdrop"), false)
         chosenAllNames = prefs.getBoolean(Editions.readKey("show_all_names"), false)
         chosenShowNames = prefs.getBoolean(Editions.readKey("show_app_names"), true)
-        showWeather = prefs.getBoolean(Editions.readKey("show_weather"), true)
-        pillOnFocusOnly = prefs.getBoolean(Editions.readKey("pill_on_focus_only"), true)
         iconStyle = IconStyle.of(prefs.getInt(Editions.readKey("icon_style"), IconStyle.Rounded.id))
-        statusDetailed = prefs.getBoolean(Editions.readKey("status_detailed_v2"), true)
     }
 
     fun chooseBootSource(id: String?) {
@@ -575,25 +547,17 @@ object AerialSettings {
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(Editions.key("sharp_backdrop"), on) }
     }
 
-    fun chooseClockSide(side: Int) {
-        clockSide = side
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt(Editions.key("clock_side"), side) }
+    internal fun applyDisplay(next: ClockDisplay) {
+        if (next == display) return
+        next.write(app.getSharedPreferences(PREFS, Context.MODE_PRIVATE))
+        display = next
     }
 
-    /** The phone page's switch: top right or top left, as it was before the clock could be hidden. */
-    fun chooseClockRight(on: Boolean) {
-        chooseClockSide(if (on) CLOCK_RIGHT else CLOCK_LEFT)
-    }
-
-    fun chooseLargeClock(on: Boolean) {
-        largeClock = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(Editions.key("large_clock"), on) }
-    }
+    fun chooseClockRight(on: Boolean) = applyDisplay(display.copy(side = if (on) CLOCK_RIGHT else CLOCK_LEFT))
+    fun chooseLargeClock(on: Boolean) = applyDisplay(display.copy(large = on))
 
     fun chooseClockStyle(style: Int) {
-        if (style !in clockStyles) return
-        clockStyle = style
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt(Editions.key("clock_style"), style) }
+        if (style in clockStyles) applyDisplay(display.copy(style = style))
     }
 
     fun choosePhotoMinutes(minutes: Int) {
@@ -605,11 +569,6 @@ object AerialSettings {
     fun chooseHomeLocked(on: Boolean) {
         homeLocked = on
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("home_locked", on) }
-    }
-
-    fun chooseClockHours(hours: ClockHours) {
-        clockHours = hours
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(Editions.key("clock_hours"), hours.key) }
     }
 
     fun chooseShowAllNames(on: Boolean) {
@@ -637,13 +596,11 @@ object AerialSettings {
     }
 
     fun chooseShowWeather(on: Boolean) {
-        showWeather = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(Editions.key("show_weather"), on) }
-    }
-
-    fun choosePillOnFocusOnly(on: Boolean) {
-        pillOnFocusOnly = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(Editions.key("pill_on_focus_only"), on) }
+        if (showWeather != on) applyDisplay(display.copy(weather = when {
+            !on -> WeatherMode.Off
+            largeClock -> WeatherMode.Detail
+            else -> WeatherMode.Temperature
+        }))
     }
 
     fun chooseAccentTheme(theme: Int) {
@@ -676,11 +633,6 @@ object AerialSettings {
     fun chooseIconStyle(style: IconStyle) {
         iconStyle = style
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt(Editions.key("icon_style"), style.id) }
-    }
-
-    fun chooseStatusDetailed(on: Boolean) {
-        statusDetailed = on
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(Editions.key("status_detailed_v2"), on) }
     }
 
     fun chooseHorizonClock(on: Boolean) {

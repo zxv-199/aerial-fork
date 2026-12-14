@@ -214,7 +214,7 @@ internal fun SofaDashboard(
     @Composable
     fun Controls(modifier: Modifier) {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(if (silk) 14.dp else 9.dp)) {
-            Row(Modifier.fillMaxWidth().then(topRow), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.fillMaxWidth().then(topRow), horizontalArrangement = Arrangement.spacedBy(if (design.side) 10.dp else 2.dp)) {
                 for (i in 2..3) {
                     val button = shortcuts[i]
                     PanelAction(button, vm, first.takeIf { button.focus == initial }, Modifier.weight(1f), i, onOpen)
@@ -269,7 +269,7 @@ internal fun SofaDashboard(
             }
         }
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (design.side) 10.dp else 11.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(TvUi.gap)) {
             val title = stringResource(R.string.cc_title)

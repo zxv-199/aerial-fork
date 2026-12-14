@@ -211,7 +211,7 @@ private enum class StudioPage { Browse, Tools, Bindings, Rename }
 
 /** Use the same page size for thumbnail prefetch, D-pad focus and rendering. */
 private fun studioPageSize(design: Edition, grid: Boolean, count: Int): Int = when {
-    design.side -> if (grid) 4 else 2
+    design.side -> if (grid) 6 else 3
     grid -> 6
     design == Edition.Coast || count == 4 -> 4
     else -> 3
@@ -452,7 +452,7 @@ internal fun LookStudio(
         }
         @Composable
         fun Tabs(modifier: Modifier) {
-            Row(modifier, horizontalArrangement = Arrangement.spacedBy(if (design.side) 1.dp else 5.dp)) {
+            Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 LookTab.entries.forEach { value ->
                     LookButton(
                         stringResource(value.label), showDraft.weight(if (value == LookTab.Schemes) 1.35f else 1f),
@@ -499,7 +499,7 @@ internal fun LookStudio(
                 val id = if (kind == LookKind.MATERIAL) candidate.material.id else candidate.outline.id
                 LookButton(
                     stringResource(if (id in favorites) R.string.look_unfavorite else R.string.look_favorites),
-                    Modifier.width(if (design.side) 61.dp else 112.dp),
+                    Modifier.width(if (design.side) 86.dp else 112.dp),
                     quiet = true, glyph = Glyph.Heart,
                 ) {
                     library.toggleFavorite(kind, id)
@@ -528,10 +528,10 @@ internal fun LookStudio(
                 else -> listOfNotNull(position, filter.takeIf { it != choices.firstOrNull() }?.let { stringResource(it.label) },
                     assignments.active?.let { stringResource(it.title()) }).joinToString("  ·  ")
             }
-            if (!design.side) LookText(status, Modifier.weight(1.4f), if (notice != 0) controlAccent() else Palette.SecondaryLabel)
-            LookButton(stringResource(R.string.atelier_more), showDraft.width(if (design.side) 44.dp else 82.dp), quiet = true) { page = StudioPage.Tools }
-            LookButton(stringResource(R.string.atelier_full), Modifier.width(if (design.side) 65.dp else 112.dp)) { onFull(true) }
-            LookButton(stringResource(R.string.look_save), showDraft.width(if (design.side) 65.dp else 112.dp)) {
+            LookText(status, Modifier.weight(1.4f), if (notice != 0) controlAccent() else Palette.SecondaryLabel)
+            LookButton(stringResource(R.string.atelier_more), showDraft.width(if (design.side) 62.dp else 82.dp), quiet = true) { page = StudioPage.Tools }
+            LookButton(stringResource(R.string.atelier_full), Modifier.width(if (design.side) 92.dp else 112.dp)) { onFull(true) }
+            LookButton(stringResource(R.string.look_save), showDraft.width(if (design.side) 92.dp else 112.dp)) {
                 val existing = library.schemes.mapTo(hashSetOf()) { it.name }
                 val title = (1..LookLibrary.MAX_SCHEMES + 1).map { format.format(it) }.first { it !in existing }
                 val saved = library.save(title, draft.copy(wallpaperId = draft.wallpaperId ?: Wallpapers.selectedId))
@@ -546,9 +546,8 @@ internal fun LookStudio(
                 tab == LookTab.Outline -> R.string.studio_apply_outline
                 else -> R.string.look_apply
             }
-            LookButton(stringResource(applyLabel), showDraft.width(if (design.side) 74.dp else 118.dp), active = true) { apply(draft) }
+            LookButton(stringResource(applyLabel), showDraft.width(if (design.side) 104.dp else 118.dp), active = true) { apply(draft) }
         }
-        if (design.side && notice != 0) LookText(stringResource(notice), color = controlAccent())
     }
 }
 
@@ -756,6 +755,7 @@ private fun LookOption(
     val isSet = tab == LookTab.Sets
     val height = when {
         grid && design == Edition.Coast -> 81.dp
+        design.side -> if (grid) 86.dp else 134.dp
         grid -> 97.dp
         design == Edition.Ocean -> 147.dp
         isSet && design == Edition.Coast -> 130.dp
@@ -836,7 +836,7 @@ private fun LookButton(
         Row(Modifier.align(Alignment.Center).padding(horizontal = if (side) 3.dp else 7.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             if (glyph != null) GlyphIcon(glyph, ink, 16.dp)
-            BasicText(label, style = Type.Headline.copy(color = ink, fontSize = if (side) 12.sp else if (quiet) 15.sp else 14.sp),
+            BasicText(label, style = Type.Headline.copy(color = ink, fontSize = if (side) 14.sp else if (quiet) 15.sp else 14.sp),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

@@ -62,8 +62,6 @@ internal object SofaSettings {
     var statusStyle by mutableIntStateOf(AUTO); private set
     var idle by mutableIntStateOf(0); private set
     var timedSkin by mutableStateOf(false); private set
-    var showRate by mutableStateOf(false); private set
-    var showAccessories by mutableStateOf(false); private set
     private var editionOrder by mutableStateOf<List<PanelShortcut>?>(null)
     var shortcuts by mutableStateOf(PanelShortcut.defaults); private set
 
@@ -75,11 +73,15 @@ internal object SofaSettings {
     internal fun loadPanel(source: SharedPreferences) {
         prefs = source
         hidden = prefs.getInt(Editions.readKey("hidden_rows"), 0) and ALL_ROWS
-        statusStyle = prefs.getInt(Editions.readKey("pill_style"), AUTO).takeIf { it in ICE..AUTO } ?: AUTO
+        val defaultStyle = when (Editions.current) {
+            Edition.Coast -> ICE
+            Edition.Ocean -> DARK
+            Edition.Pine -> MINIMAL
+            else -> AUTO
+        }
+        statusStyle = prefs.getInt(Editions.readKey("pill_style"), defaultStyle).takeIf { it in ICE..AUTO } ?: AUTO
         idle = prefs.getInt(Editions.readKey("idle_wallpaper"), 0).takeIf { it in idleSeconds } ?: 0
         timedSkin = prefs.getBoolean("timed_skin", false)
-        showRate = prefs.getBoolean(Editions.readKey("show_rate"), false)
-        showAccessories = prefs.getBoolean(Editions.readKey("show_accessories"), false)
         editionOrder = prefs.getString(Editions.readKey("edition_shortcuts"), null)?.let(PanelShortcut::decode)
         shortcuts = PanelShortcut.decode(prefs.getString("control_shortcuts", null))
     }
@@ -99,16 +101,6 @@ internal object SofaSettings {
     fun chooseTimedSkin(value: Boolean) {
         timedSkin = value
         prefs.edit { putBoolean("timed_skin", value) }
-    }
-
-    fun chooseRate(value: Boolean) {
-        showRate = value
-        prefs.edit { putBoolean(Editions.key("show_rate"), value) }
-    }
-
-    fun chooseAccessories(value: Boolean) {
-        showAccessories = value
-        prefs.edit { putBoolean(Editions.key("show_accessories"), value) }
     }
 
     // All editions start on Try. An explicit shortcut order still belongs to its edition.

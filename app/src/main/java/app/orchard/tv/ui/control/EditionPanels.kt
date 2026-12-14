@@ -100,8 +100,11 @@ internal fun Modifier.editionPanel(design: Edition, solid: Boolean = false): Mod
     val shown = LookStudioState.preview?.wallpaperId ?: Wallpapers.selectedId
     val paired = shown == design.covers.firstOrNull()?.id
     if (design.side) {
-        val alpha = if (!forced && paired) .22f + strength * .32f else .58f + strength * .36f
-        return panelGlass(SolidColor(surface), alpha)
+        val jade = if (light) Color(0xffc4e3d6) else Color(0xff103e37)
+        val paper = if (light) Color(0xfffffbef) else Color(0xff0b2024)
+        val gold = if (light) Color(0xfff4e7cd) else Color(0xff39342c)
+        val alpha = if (!forced && paired) .46f + strength * .35f else .63f + strength * .32f
+        return panelGlass(Brush.linearGradient(listOf(paper, jade, paper, gold)), alpha)
     }
     if (design == Edition.Silk) {
         if (forced || !paired) return panelGlass(SolidColor(surface), .68f + strength * .26f)
@@ -189,7 +192,7 @@ internal fun Modifier.editionArt(cell: PanelArt): Modifier {
 internal fun EditionFeature(title: String, glyph: Glyph, modifier: Modifier, requester: FocusRequester?, open: () -> Unit) {
     val style = Editions.current
     val first = glyph != Glyph.Wand
-    val shape = RoundedCornerShape(if (style == Edition.Pine) 34.dp else 15.dp)
+    val shape = RoundedCornerShape(if (style == Edition.Pine) 18.dp else 15.dp)
     Pressable(open, modifier, focusRequester = requester, focusedScale = TvUi.buttonScale) { state ->
         val focused = state.focused
         val accent = Palette.Accent
@@ -198,14 +201,16 @@ internal fun EditionFeature(title: String, glyph: Glyph, modifier: Modifier, req
         if (style == Edition.Ocean) {
             OceanFeature(title, glyph, focused)
         } else if (style.side) {
-            val fill = if (focused) accent else Palette.Label.copy(.07f)
-            val ink = if (focused) controlInk(fill) else Palette.Label
-            Row(Modifier.fillMaxWidth().height(45.dp)
-                .clip(shape).background(fill).border(line, rim, shape).padding(horizontal = 8.dp),
+            val ink = if (focused) controlInk(accent) else Palette.Label
+            val fill = if (focused) accent else Palette.Panel.copy(.83f)
+            Row(Modifier.fillMaxWidth().height(58.dp)
+                .clip(shape).editionArt(PanelArt.Bamboo)
+                .background(Brush.horizontalGradient(listOf(fill, fill, fill.copy(.52f))))
+                .border(line, if (focused) rim else Color(0xffc6a36a).copy(.48f), shape).padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically) {
-                GlyphIcon(glyph, ink, 20.dp)
-                BasicText(title, style = Type.Title.copy(fontSize = 17.sp, color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                GlyphIcon(glyph, ink, 23.dp)
+                BasicText(title, style = Type.Title.copy(fontSize = 19.sp, color = ink, fontFamily = FontFamily.Serif), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {
             val silk = style == Edition.Silk

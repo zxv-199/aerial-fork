@@ -189,9 +189,11 @@ class LookLibraryTest {
     @Config(sdk = [33], application = android.app.Application::class)
     fun applyingASetAndUndoingItRestoresTheWallpaperWithoutRewritingBindings() {
         val original = "grad:hills_night"
-        context.getSharedPreferences("wallpaper", 0).edit().putString("selected", original).commit()
         AerialSettings.init(context)
         Wallpapers.init(context)
+        // The process may have initialized the wallpaper singleton in another test.
+        Wallpapers.select(original)
+        assertEquals(original, Wallpapers.selectedId)
         val library = LookLibrary(context)
         library.bind(LookSlot.Wallpaper, original, first)
         val next = LookSet.Butterfly.wearing(first).copy(wallpaperId = "set:wisteria")

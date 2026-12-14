@@ -21,7 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.orchard.tv.HomeViewModel
 import app.orchard.tv.R
-import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.ClockDisplay
 import app.orchard.tv.settings.SofaSettings
 import app.orchard.tv.system.Memory
 import app.orchard.tv.ui.theme.Type
@@ -59,10 +59,10 @@ internal fun darkInkFor(image: ImageBitmap?, region: Rect, fallback: Boolean = f
     }
 
 @Composable
-internal fun StatusDetails(fg: Color) {
+internal fun StatusDetails(fg: Color, display: ClockDisplay) {
     val context = LocalContext.current
     val text = Type.Callout.copy(color = fg)
-    if (AerialSettings.statusDetailed) {
+    if (display.detail(display.memory)) {
         var free by remember { mutableStateOf<Int?>(null) }
         LaunchedEffect(context) {
             while (true) {
@@ -76,7 +76,7 @@ internal fun StatusDetails(fg: Color) {
         }
         free?.let { BasicText(stringResource(R.string.sofa_free, it), style = text, maxLines = 1) }
     }
-    if (SofaSettings.showRate) {
+    if (display.detail(display.speed)) {
         var rate by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(context) {
             fun received() = runCatching { TrafficStats.getTotalRxBytes() }.getOrDefault(-1L)
@@ -94,7 +94,7 @@ internal fun StatusDetails(fg: Color) {
         }
         rate?.let { BasicText(stringResource(R.string.sofa_rate, it), style = text, maxLines = 1) }
     }
-    if (SofaSettings.showAccessories && Build.VERSION.SDK_INT >= 31) {
+    if (display.detail(display.accessories) && Build.VERSION.SDK_INT >= 31) {
         var battery by remember { mutableStateOf<Int?>(null) }
         LaunchedEffect(Unit) {
             while (true) {

@@ -14,7 +14,7 @@ import java.util.zip.ZipOutputStream
 internal object DesktopSnapshot {
     private val settings = setOf(
         "focus_style", "focus_accent", "peek_next_row", "home_columns", "home_icon_size", "home_shelf_size",
-        "clock_side", "large_clock", "clock_style", "clock_hours", "photo_minutes", "plate_border", "plate_style",
+        "clock_side", "clock_date", "clock_opacity", "weather_mode", "status_mode", "large_clock", "clock_style", "clock_hours", "photo_minutes", "plate_border", "plate_style",
         "ring_style", "film_frame", "sharp_backdrop", "show_all_names", "show_app_names", "wallpaper_always_moves",
         "show_weather", "pill_on_focus_only", "panel_tint", "panel_style", "surface_style", "icon_style",
         "status_detailed_v2", "screensaver_clock", "screensaver_caption", "ui_sounds_kind", "screensaver_minutes",

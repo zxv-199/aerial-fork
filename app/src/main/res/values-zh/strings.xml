@@ -200,7 +200,7 @@
     <string name="st_icon_style">App 图标样式</string>
     <string name="st_icon_style_hint">统一改变所有 App 的圆角、描边与表面质感，保留原图标内容。</string>
     <string name="st_icon_rounded">圆润</string>
-    <string name="st_status_and_clock">状态栏与时钟</string>
+    <string name="st_status_and_clock">时钟与状态栏</string>
     <string name="st_status_detailed">完整状态信息</string>
     <string name="st_status_detailed_hint">在右上状态栏显示 VPN 与内存占用。</string>
     <string name="status_memory">%1$d%%</string>

@@ -4,6 +4,7 @@ import android.view.KeyEvent as NativeKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -206,10 +207,10 @@ fun ControlCenter(
     val themed = design.custom && !Restricted.active
     val primary = themed && (page == CcPage.Main || page == CcPage.Looks)
     val centered = page.livePreview || page == CcPage.Quick || page == CcPage.PanelOptions
-    val panelWidth = if (primary && tools && design.side) 576.dp else if (primary) when (design) {
+    val panelWidth = if (primary) when (design) {
         Edition.Coast -> 854.dp
         Edition.Ocean -> if (page == CcPage.Looks) 764.dp else 712.dp
-        Edition.Pine -> 416.dp
+        Edition.Pine -> if (page == CcPage.Looks) 680.dp else 520.dp
         else -> 918.dp
     } else when (page) {
         CcPage.Main -> if (Restricted.active) 372.dp else 352.dp
@@ -218,6 +219,10 @@ fun ControlCenter(
         CcPage.Quick -> 428.dp
         else -> 372.dp
     }
+    val width by animateDpAsState(panelWidth,
+        tween(if (reduced || !design.side || !primary) 0 else 240, easing = Motion.Glide),
+        label = "control-width",
+    )
     val panelTop = when {
         primary && tools -> if (design.side) 18.dp else 64.dp
         primary && design == Edition.Coast -> if (page == CcPage.Looks) 118.dp else 192.dp
@@ -277,7 +282,7 @@ fun ControlCenter(
             CompositionLocalProvider(LocalControlsFocusable provides visible) {
             Column(
                 Modifier
-                    .width(panelWidth)
+                    .width(width)
                     .consumeTaps()
                     .then(if (themed) Modifier.editionPanel(design, solid = !primary || tools) else Modifier.controlSurface()),
             ) {

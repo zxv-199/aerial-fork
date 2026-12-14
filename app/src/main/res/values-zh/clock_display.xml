@@ -1,0 +1,25 @@
+<resources>
+    <string name="clock_face_shadow">悬浮光影</string>
+    <string name="clock_face_glass">液态玻璃</string>
+    <string name="clock_face_thin">极简数字</string>
+    <string name="clock_face_aurora">极光渐变</string>
+    <string name="clock_face_ink">东方雅韵</string>
+    <string name="clock_face_flip">复古翻页</string>
+    <string name="clock_date">显示日期</string>
+    <string name="clock_position">位置</string>
+    <string name="clock_auto_hide">自动隐藏</string>
+    <string name="clock_minimal">极简</string>
+    <string name="clock_standard">标准</string>
+    <string name="clock_detail">详细</string>
+    <string name="clock_custom">自定义</string>
+    <string name="clock_memory">可用内存</string>
+    <string name="clock_icon">仅图标</string>
+    <string name="clock_temperature">图标与温度</string>
+    <string name="clock_help">移动预览  ·  确定选中  ·  应用保存</string>
+    <string name="clock_minimal_hint">只显示网络和控制中心入口</string>
+    <string name="clock_standard_hint">网络、时间和天气，与桌面时钟重复的内容只显示一次。</string>
+    <string name="clock_detail_hint">增加网速、可用内存和设备支持的配件电量。</string>
+    <string name="clock_edit">预览与编辑</string>
+    <string name="clock_location_help">更换城市请前往「%1$s → %2$s」，用手机扫码设置。</string>
+    <string name="clock_off_hint">选择左上或右上，预览时钟样式并设置日期。</string>
+</resources>

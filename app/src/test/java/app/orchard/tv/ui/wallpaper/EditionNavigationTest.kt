@@ -19,6 +19,8 @@ import app.orchard.tv.WallpaperFocus
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.Edition
 import app.orchard.tv.settings.Editions
+import app.orchard.tv.settings.StatusMode
+import app.orchard.tv.settings.WeatherMode
 import app.orchard.tv.system.HomeStatus
 import app.orchard.tv.ui.home.WithAssignedLook
 import java.time.LocalDateTime
@@ -59,6 +61,40 @@ class EditionNavigationTest {
                 activity.windowFocusChanged(true)
             }
         }
+
+    @Test fun pineClockChoicesAreStagedUntilAppliedAndReturnToTheRail() {
+        val app = RuntimeEnvironment.getApplication()
+        val host = openSheet(Edition.Pine)
+        fun item(id: Int) = compose.onNode(hasText(app.getString(id)) and hasClickAction())
+        fun press(id: Int) {
+            item(id).performClick()
+            compose.mainClock.advanceTimeBy(250)
+        }
+        try {
+            compose.mainClock.advanceTimeBy(500)
+            val original = AerialSettings.display
+            press(R.string.st_status_and_clock)
+            press(R.string.clock_face_flip)
+            assertEquals(original, AerialSettings.display)
+            press(R.string.wp_cancel)
+            item(R.string.st_status_and_clock).assertIsFocused()
+            assertEquals(original, AerialSettings.display)
+            press(R.string.st_status_and_clock)
+            press(R.string.clock_face_flip)
+            item(R.string.clock_face_glass).performSemanticsAction(SemanticsActions.RequestFocus)
+            press(R.string.st_status_bar)
+            press(R.string.clock_custom)
+            press(R.string.wp_weather)
+            press(R.string.clock_icon)
+            press(R.string.look_apply)
+            item(R.string.st_status_and_clock).assertIsFocused()
+            assertEquals(AerialSettings.CLOCK_STYLE_FLIP, AerialSettings.clockStyle)
+            assertEquals(StatusMode.Custom, AerialSettings.display.status)
+            assertEquals(WeatherMode.Icon, AerialSettings.display.weather)
+        } finally {
+            compose.runOnUiThread { host.close() }
+        }
+    }
 
     @Test fun returningFromUpdateFocusesTheUpdateButtonAcrossEditions() =
         checkReturnFocus(WallpaperFocus.Update) { R.string.cc_about_latest }
@@ -110,10 +146,7 @@ class EditionNavigationTest {
                 compose.runOnUiThread { host.get().onBackPressedDispatcher.onBackPressed() }
                 compose.mainClock.advanceTimeBy(400)
                 open()
-                // Pine replaces its directory and builds a new row on every visit.
-                val expected = if (style == Edition.Pine) {
-                    Wallpapers.items.first { it.id == style.covers.first().id }
-                } else goal
+                val expected = goal
                 compose.onNodeWithText(expected.title).assertIsFocused()
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
                 assertEquals(expected.id, Wallpapers.selectedId)
@@ -148,7 +181,7 @@ class EditionNavigationTest {
                 text(R.string.look_panels).assertIsDisplayed()
                 for ((category, setting) in destinations) {
                     // The arrow must enter the highlighted category, even while the old page is visible.
-                    if (style != Edition.Pine && category == SheetSection.Home) {
+                    if (category == SheetSection.Home) {
                         text(category.title).performSemanticsAction(SemanticsActions.RequestFocus)
                         text(category.title).assertIsFocused()
                         val arrow = if (style == Edition.Coast) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_RIGHT

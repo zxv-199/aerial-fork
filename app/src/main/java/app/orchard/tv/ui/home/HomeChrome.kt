@@ -90,6 +90,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.ClockHours
+import app.orchard.tv.settings.ClockDisplay
+import app.orchard.tv.settings.WeatherMode
 import app.orchard.tv.settings.SofaSettings
 import app.orchard.tv.system.DiagLog
 import app.orchard.tv.system.NetKind
@@ -175,8 +177,8 @@ fun rememberNow(): State<LocalDateTime> {
  * must read the same.
  */
 @Composable
-fun timeText(now: LocalDateTime): String {
-    val twelve = twelveHour(LocalContext.current, AerialSettings.clockHours)
+fun timeText(now: LocalDateTime, hours: ClockHours = AerialSettings.clockHours): String {
+    val twelve = twelveHour(LocalContext.current, hours)
     return now.format(DateTimeFormatter.ofPattern(if (twelve) "h:mm" else "H:mm"))
 }
 
@@ -498,7 +500,8 @@ private class GlassCard(
  * keeps them readable on bright photos. The clock screensaver shows the same.
  */
 @Composable
-fun ShelfClock(
+internal fun ShelfClock(
+    display: ClockDisplay = AerialSettings.display,
     now: LocalDateTime,
     modifier: Modifier = Modifier,
     alignEnd: Boolean = false,
@@ -514,32 +517,19 @@ fun ShelfClock(
     showTime: Boolean = true,
 ) {
     val drift = heldDrift(saving, now)
-    val style = AerialSettings.clockStyle
-    val neon = style == AerialSettings.CLOCK_STYLE_NEON
-    val accent = Palette.Accent
+    val style = display.style
     // Neon keeps the digits white-hot and puts the colour in the halo: a sign, not a filter.
-    val dark = darkInk && !saving && !away && !neon && style != AerialSettings.CLOCK_STYLE_GLASS
+    val dark = darkInk && !saving && !away && style != AerialSettings.CLOCK_STYLE_GLASS
     val ink = if (dark) Color(0xff0a172b) else Color.White.copy(alpha = .98f)
     val halo = remember(dark) {
         Shadow(if (dark) Color.White.copy(.58f) else Color.Black.copy(.55f), Offset(0f, 2f), blurRadius = 20f)
     }
     // Held per style: the clock recomposes every second, and a new Shadow or TextStyle each time is
     // churn the renderer pays for on the biggest text on screen.
-    val shadow = remember(style, accent, halo) {
-        when (style) {
-            AerialSettings.CLOCK_STYLE_MINIMAL -> null
-            AerialSettings.CLOCK_STYLE_NEON -> Shadow(accent.copy(alpha = 0.95f), Offset.Zero, blurRadius = 20f)
-            else -> halo
-        }
+    val timeStyle = remember(style, ink, halo) {
+        Type.Clock.copy(color = ink, shadow = if (style == AerialSettings.CLOCK_STYLE_MINIMAL) null else halo)
     }
-    val timeStyle = remember(style, ink, shadow) {
-        if (style == AerialSettings.CLOCK_STYLE_MINIMAL) {
-            Type.Clock.copy(color = ink, shadow = null, fontWeight = FontWeight.W300)
-        } else {
-            Type.Clock.copy(color = ink, shadow = shadow)
-        }
-    }
-    val subInk = if (neon) Color.White.copy(alpha = .92f) else ink
+    val subInk = ink
     val subShadow = if (style == AerialSettings.CLOCK_STYLE_MINIMAL) null else halo
     val second = SpanStyle(fontWeight = FontWeight.W500)
     // Gone in the first 400 ms, while the time has barely set off (its 2 s ease-in-out). Fading
@@ -559,7 +549,7 @@ fun ShelfClock(
         // as the fade ended (the owner, Xiaomi MiTV-MFTR0).
         compositingStrategy = CompositingStrategy.ModulateAlpha
     }
-    val glass = style == AerialSettings.CLOCK_STYLE_GLASS
+    val glass = style == AerialSettings.CLOCK_STYLE_GLASS && (showTime || display.showWeather)
     // The glass card's geometry in pixels, worked out once per density rather than on every frame
     // of the film playing under it. The drawing itself is unchanged.
     val density = LocalDensity.current
@@ -569,14 +559,20 @@ fun ShelfClock(
         }
     }
     Column(
-        modifier.then(
+        modifier.graphicsLayer {
+            alpha = if (saving || away) 1f else display.opacity / 100f
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        }.then(
             if (glass) {
                 Modifier.drawBehind {
                     val at = Offset(-card.padX, -card.padY)
                     val box = Size(size.width + card.growW, size.height + card.growH)
                     val corner = CornerRadius(card.corner)
-                    drawRoundRect(Color.Black.copy(alpha = if (darkInk) .6f else .32f), at, box, corner)
-                    drawRoundRect(Color.White.copy(alpha = 0.12f), at, box, corner, style = card.stroke)
+                    drawRoundRect(Brush.verticalGradient(listOf(
+                        if (darkInk) Color(0x9c203949) else Color(0x58273c49),
+                        if (darkInk) Color(0xcf091725) else Color(0x8a041225),
+                    )), at, box, corner)
+                    drawRoundRect(Color.White.copy(alpha = 0.36f), at, box, corner, style = card.stroke)
                 }
             } else {
                 Modifier
@@ -598,7 +594,7 @@ fun ShelfClock(
         }
         val dateStyle = remember(subInk, subShadow) { Type.ClockDate.copy(color = subInk, shadow = subShadow) }
         if (showTime) {
-            BasicText(
+            if (display.date) BasicText(
                 dateLine,
                 style = dateStyle,
                 modifier = aside.capBox(Type.ClockDate.fontSize),
@@ -611,8 +607,8 @@ fun ShelfClock(
             // instead of measuring and drawing it again. The saver's progress is read inside the
             // lambda, so one held reference follows the animation.
             val saverProgress = remember { toSaver }
-            val timeModifier = remember(softDigits, drift, saverProgress) {
-                Modifier.padding(top = 16.dp)
+            val timeModifier = remember(softDigits, drift, saverProgress, display.date) {
+                Modifier.padding(top = if (display.date) 16.dp else 0.dp)
                     .toSaverClock(saverProgress, Type.Clock.fontSize, 0.dp, drift)
                     .capBox(Type.Clock.fontSize)
                     .then(if (softDigits) Modifier.softwareText({ timeLayout.value }, saverProgress) else Modifier)
@@ -620,15 +616,11 @@ fun ShelfClock(
             val onTimeLayout = remember {
                 { layout: TextLayoutResult -> timeLayout.value = layout }
             }
-            BasicText(
-                timeText(now),
-                style = timeStyle,
-                modifier = timeModifier,
-                onTextLayout = onTimeLayout,
-            )
+            ClockDigits(timeText(now, display.hours), style, timeStyle, timeModifier,
+                sample = saving || away, onLayout = onTimeLayout)
         }
         val atMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        Weather.shown(atMs)?.takeIf { AerialSettings.showWeather }?.let { w ->
+        Weather.shown(atMs)?.takeIf { display.showWeather }?.let { w ->
             val place = Weather.place?.takeIf { it.length <= 12 }
             val range = if (w.high != null && w.low != null) stringResource(R.string.weather_high_low, w.high, w.low) else null
             val age = Weather.hoursOld(w, atMs)?.let { stringResource(R.string.weather_hours_ago, it) }
@@ -639,16 +631,16 @@ fun ShelfClock(
                 listOfNotNull(place, condition, range, age).joinToString(" · ")
             }
             val temperature = stringResource(R.string.weather_temperature, w.celsius)
-            val weatherLine = remember(temperature, detail) {
+            val weatherLine = remember(temperature, detail, display.weather) {
                 buildAnnotatedString {
                     append(temperature)
-                    withStyle(second) { append("  $detail") }
+                    if (display.weather == WeatherMode.Detail) withStyle(second) { append("  $detail") }
                 }
             }
             val detailStyle = remember(subInk, subShadow) { Type.ClockDetail.copy(color = subInk, shadow = subShadow) }
             Row(aside.padding(top = 18.dp).capBox(Type.ClockDetail.fontSize), verticalAlignment = Alignment.CenterVertically) {
                 WeatherIcon(w, now.minute, 28.dp, weatherActive, Modifier.padding(end = 7.dp))
-                BasicText(weatherLine, style = detailStyle)
+                if (display.weather != WeatherMode.Icon) BasicText(weatherLine, style = detailStyle, maxLines = 1)
             }
         }
     }
@@ -757,7 +749,8 @@ internal fun conditionName(kind: WeatherKind): Int = when (kind) {
  * No date: tried for issue #104, the owner found the line too busy (2026-11-08).
  */
 @Composable
-fun CornerClock(
+internal fun CornerClock(
+    display: ClockDisplay,
     now: LocalDateTime,
     darkInk: Boolean,
     weatherActive: () -> Boolean,
@@ -768,27 +761,39 @@ fun CornerClock(
     showTime: Boolean = true,
 ) {
     val drift = heldDrift(saving, now)
-    val dark = darkInk && !saving
+    val dark = darkInk && !saving && display.style != AerialSettings.CLOCK_STYLE_GLASS
     val dim = if (dark) Color(0xff0a172b) else Color.White.copy(alpha = .96f)
     val shadow = remember(dark) {
         Shadow((if (dark) Color.White else Color.Black).copy(.7f), Offset(0f, 1f), blurRadius = 6f)
     }
     Row(
-        modifier.height(38.dp),
+        modifier.height(38.dp).graphicsLayer {
+            alpha = if (saving) 1f else display.opacity / 100f
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        }.then(if (display.style == AerialSettings.CLOCK_STYLE_GLASS && !saving)
+            Modifier.background(Color.Black.copy(.42f), RoundedCornerShape(16.dp))
+                .border(1.dp, Color.White.copy(.38f), RoundedCornerShape(16.dp)).padding(horizontal = 12.dp)
+            else Modifier),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (showTime) {
-            BasicText(
-                timeText(now), style = Type.SmallClock.copy(fontSize = Type.Title.fontSize, color = dim, shadow = shadow),
+            ClockDigits(
+                timeText(now, display.hours), display.style, base = Type.SmallClock.copy(fontSize = Type.Title.fontSize, color = dim, shadow = shadow),
                 modifier = Modifier.toSaverClock(toSaver, Type.Title.fontSize, Type.Title.fontSize.value.dp * CAP_TOP, drift),
             )
-            BasicText(dateText(now), style = Type.Callout.copy(color = dim.copy(.89f), shadow = shadow))
+            if (display.date) BasicText(dateText(now), style = Type.Callout.copy(color = dim.copy(.89f), shadow = shadow))
         }
-        if (AerialSettings.showWeather && !saving) {
+        if (display.showWeather && !saving) {
             Weather.shown(now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())?.let { w ->
                 WeatherIcon(w, now.minute, 22.dp, weatherActive)
-                BasicText(stringResource(R.string.weather_temperature, w.celsius), style = Type.Callout.copy(color = dim, shadow = shadow))
+                if (display.weather != WeatherMode.Icon) {
+                    val temperature = stringResource(R.string.weather_temperature, w.celsius)
+                    val label = if (display.weather == WeatherMode.Detail)
+                        listOfNotNull(Weather.place?.take(12), stringResource(conditionName(w.kind)), temperature).joinToString(" · ")
+                    else temperature
+                    BasicText(label, style = Type.Callout.copy(color = dim, shadow = shadow), maxLines = 1)
+                }
             }
         }
     }
@@ -817,7 +822,9 @@ fun VpnBadge(color: Color, modifier: Modifier = Modifier, fontSize: TextUnit = 1
  * where Up from the top row leads, and it opens Control Center.
  */
 @Composable
-fun StatusPill(
+internal fun StatusPill(
+    display: ClockDisplay,
+    editing: Boolean,
     now: LocalDateTime,
     frost: ImageBitmap?,
     network: NetworkStatus,
@@ -841,7 +848,7 @@ fun StatusPill(
         focusedScale = 1.035f, modifier = modifier, label = stringResource(R.string.cc_title),
     ) { state ->
         LaunchedEffect(state.focused) { onFocused(state.focused) }
-        val visible = active && (state.focused || !AerialSettings.pillOnFocusOnly || previewing || offline)
+        val visible = active && (state.focused || !display.autoHide || editing || previewing || offline)
         val focus = state.focused
         val bright = visible && minimal && brightCorner(frost, right = true)
         val light = style == SofaSettings.ICE || style == SofaSettings.AUTO && Palette.lightPanels
@@ -880,9 +887,13 @@ fun StatusPill(
         ) {
             if (visible) {
                 val atMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                Weather.shown(atMs)?.takeIf { AerialSettings.showWeather && !AerialSettings.clockOn && !AerialSettings.largeClock }?.let { w ->
+                Weather.shown(atMs)?.takeIf { display.pillInfo && display.showWeather && !display.on && !display.large }?.let { w ->
                     WeatherIcon(w, now.minute, 21.dp, weatherActive)
-                    BasicText(stringResource(R.string.weather_temperature, w.celsius), style = Type.Callout.copy(color = fg))
+                    if (display.weather != WeatherMode.Icon) BasicText(
+                        stringResource(R.string.weather_temperature, w.celsius), style = Type.Callout.copy(color = fg),
+                    )
+                    if (display.weather == WeatherMode.Detail)
+                        BasicText(stringResource(conditionName(w.kind)), style = Type.Callout.copy(color = fg))
                 }
                 val glyph = when (network.kind) {
                     NetKind.Wifi -> Glyph.Wifi
@@ -892,9 +903,9 @@ fun StatusPill(
                 GlyphIcon(glyph, if (offline && !focus) Palette.Red else fg, 16.dp, level = network.level)
                 if (offline) BasicText(stringResource(R.string.net_offline), style = Type.Callout.copy(color = fg))
                 if (network.vpn) VpnBadge(fg)
-                if (!previewing) StatusDetails(fg)
+                if (!previewing) StatusDetails(fg, display)
                 rememberBattery()?.let { BatteryBadge(it, fg) }
-                if (showTime()) BasicText(timeText(now), style = Type.Headline.copy(color = fg,
+                if (display.pillInfo && showTime()) BasicText(timeText(now, display.hours), style = Type.Headline.copy(color = fg,
                     shadow = if (clear) Shadow(if (bright) Color.White else Color.Black, blurRadius = 5f) else null))
                 GlassDivider(fg)
             }

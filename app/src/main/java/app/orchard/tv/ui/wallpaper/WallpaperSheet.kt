@@ -98,7 +98,8 @@ import app.orchard.tv.R
 import app.orchard.tv.WallpaperFocus
 import app.orchard.tv.guard.HomeGuardService
 import app.orchard.tv.settings.AerialSettings
-import app.orchard.tv.settings.ClockHours
+import app.orchard.tv.settings.ClockSession
+import androidx.compose.runtime.MutableState
 import app.orchard.tv.settings.Edition
 import app.orchard.tv.settings.Editions
 import app.orchard.tv.settings.Effects
@@ -160,7 +161,8 @@ import kotlinx.coroutines.withContext
  * right opens the same settings on a phone, where sending photos is easy.
  */
 @Composable
-fun WallpaperSheet(
+internal fun WallpaperSheet(
+    clockEditor: MutableState<ClockSession?> = remember { mutableStateOf(null) },
     onStudio: () -> Unit,
     iconMax: Int,
     shelfMax: Int,
@@ -183,6 +185,7 @@ fun WallpaperSheet(
     warm: Boolean = false,
 ) {
     val context = LocalContext.current
+    var editor by clockEditor
     val hiddenAppsFocus = remember { FocusRequester() }
     val localFocus = remember { FocusRequester() }
     var localOpen by remember { mutableStateOf(false) }
@@ -247,7 +250,7 @@ fun WallpaperSheet(
         // A tap above the sheet closes it, back to Control Center as Back does. Home keeps the
         // same backdrop veil across Control Center and Personalize: no second black layer fades
         // in while the old one fades out, so the wallpaper never flashes during the hand-off.
-        Box(Modifier.fillMaxSize().dismissOnTap(onDismiss))
+        Box(Modifier.fillMaxSize().dismissOnTap { if (editor == null) onDismiss() else editor = null })
     }
 
     // Keep the first page warm while the panel is offscreen.
@@ -329,6 +332,11 @@ fun WallpaperSheet(
             fun enter(page: SheetSection) {
                 if (modal || returnFocus != null) return
                 pendingPick[0]?.cancel()
+                if (page == SheetSection.Status) {
+                    section = page
+                    editor = ClockSession(AerialSettings.display)
+                    return
+                }
                 if (section == page) {
                     firstControls.getValue(page).requestFocus()
                     return
@@ -340,22 +348,20 @@ fun WallpaperSheet(
                     if (section == page && !modal) firstControls.getValue(page).requestFocus()
                 }
             }
-            fun pineDirectory() {
-                val previous = section
-                section = SheetSection.Appearance
+            fun finishClock(apply: Boolean) {
+                if (apply) editor?.let { AerialSettings.applyDisplay(it.selected) }
+                editor = null
                 pendingPick[0]?.cancel()
                 pendingPick[0] = scope.launch {
                     repeat(2) { withFrameNanos { } }
-                    if (section == SheetSection.Appearance && !modal) railFocuses.getValue(previous).requestFocus()
+                    if (visible && section == SheetSection.Status) railFocuses.getValue(section).requestFocus()
                 }
             }
-            // Leave the controls before leaving Personalize, even on the Interface overview.
-            // Pine replaces its directory with the page, so restore the directory first.
             BackHandler(enabled = visible && !modal) {
                 pendingPick[0]?.cancel()
                 val first = SheetSection.entries.first()
                 when {
-                    design == Edition.Pine && section != first -> pineDirectory()
+                    editor != null -> finishClock(false)
                     pageHasFocus -> railFocuses.getValue(section).requestFocus()
                     !custom && section != first -> {
                         // Turn the page first, then let the rail take the focus once it has been
@@ -631,6 +637,12 @@ fun WallpaperSheet(
                         AerialSettings.appNameMode, AerialSettings::chooseAppNameMode,
                         perLine = 3,
                     )
+                    Choices(
+                        R.string.sofa_idle, stringResource(R.string.sofa_idle_hint), note,
+                        SofaSettings.idleSeconds.map { it to if (it == 0) stringResource(R.string.st_off)
+                            else stringResource(R.string.sofa_seconds, it) },
+                        SofaSettings.idle, SofaSettings::chooseIdle, compact = true, perLine = 5,
+                    )
                 }
                 }
                 if (page == SheetSection.Motion) {
@@ -685,81 +697,7 @@ fun WallpaperSheet(
                 }
                 }
                 if (page == SheetSection.Status) {
-                if (!custom) {
-                    Spacer(Modifier.height(22.dp))
-                    SectionTitle(R.string.st_status_and_clock)
-                }
-                Group { note ->
-                    Choices(
-                        R.string.st_status_bar, stringResource(R.string.st_status_bar_hint), note,
-                        listOf(false to R.string.st_status_bar_on, true to R.string.st_status_bar_hide),
-                        AerialSettings.pillOnFocusOnly, AerialSettings::choosePillOnFocusOnly, first = true, focusRequester = pageFirst,
-                    )
-                    Choices(
-                        R.string.st_status_detailed, stringResource(R.string.sofa_detail_hint), note,
-                        listOf(false to R.string.st_off, true to R.string.st_on),
-                        AerialSettings.statusDetailed, AerialSettings::chooseStatusDetailed,
-                    )
-                    Choices(
-                        R.string.sofa_speed, null, note,
-                        listOf(false to R.string.st_off, true to R.string.st_on),
-                        SofaSettings.showRate, SofaSettings::chooseRate,
-                    )
-                    if (android.os.Build.VERSION.SDK_INT >= 31) Choices(
-                        R.string.sofa_battery, stringResource(R.string.sofa_battery_hint), note,
-                        listOf(false to R.string.st_off, true to R.string.st_on),
-                        SofaSettings.showAccessories, SofaSettings::chooseAccessories,
-                    )
-                    Choices(
-                        R.string.sofa_idle, stringResource(R.string.sofa_idle_hint), note,
-                        SofaSettings.idleSeconds.map { it to if (it == 0) stringResource(R.string.st_off)
-                            else stringResource(R.string.sofa_seconds, it) },
-                        SofaSettings.idle, SofaSettings::chooseIdle, compact = true, perLine = 5,
-                    )
-                    Choices(
-                        R.string.st_clock, stringResource(R.string.st_clock_hint), note,
-                        listOf(
-                            AerialSettings.CLOCK_LEFT to R.string.st_clock_left,
-                            AerialSettings.CLOCK_RIGHT to R.string.st_clock_right,
-                            AerialSettings.CLOCK_OFF to R.string.st_clock_off,
-                        ),
-                        AerialSettings.clockSide, AerialSettings::chooseClockSide,
-                    )
-                    Choices(
-                        R.string.st_clock_size, stringResource(R.string.st_clock_size_hint), note,
-                        listOf(false to R.string.st_clock_small, true to R.string.st_clock_large),
-                        AerialSettings.largeClock, AerialSettings::chooseLargeClock,
-                    )
-                    // Only the big clock has room for a look of its own: the small one is a line.
-                    if (AerialSettings.largeClock) Choices(
-                        R.string.st_clock_style, stringResource(R.string.st_clock_style_hint), note,
-                        listOf(
-                            AerialSettings.CLOCK_STYLE_CLASSIC to R.string.st_clock_style_classic,
-                            AerialSettings.CLOCK_STYLE_GLASS to R.string.st_clock_style_glass,
-                            AerialSettings.CLOCK_STYLE_MINIMAL to R.string.st_clock_style_minimal,
-                            AerialSettings.CLOCK_STYLE_NEON to R.string.st_clock_style_neon,
-                        ),
-                        AerialSettings.clockStyle, AerialSettings::chooseClockStyle,
-                        compact = true, perLine = 4,
-                    )
-                    Choices(
-                        R.string.st_clock_hours, stringResource(R.string.st_clock_hours_hint), note,
-                        listOf(ClockHours.System to R.string.st_clock_hours_system, ClockHours.H24 to R.string.st_clock_hours_24, ClockHours.H12 to R.string.st_clock_hours_12),
-                        AerialSettings.clockHours, AerialSettings::chooseClockHours,
-                    )
-                }
-                // The weather sits with the clock it shows beside (the owner, 2026-12-03), not on
-                // Home Screen where a page of layout put it a screen away from the line it lives on.
-                GroupTitle(R.string.wp_weather)
-                Group(stringResource(if (Weather.chosen) R.string.wp_weather_chosen else R.string.wp_weather_guessed)) { note ->
-                    Choices(
-                        R.string.wp_weather_show, null, note,
-                        listOf(true to R.string.st_on, false to R.string.st_off),
-                        AerialSettings.showWeather, AerialSettings::chooseShowWeather, first = true,
-                    )
-                    SettingRow(R.string.wp_weather_city, null, note) { WeatherValue() }
-                }
-
+                    ClockSummary(pageFirst) { enter(SheetSection.Status) }
                 }
                 if (page == SheetSection.System) {
                     if (!custom) Spacer(Modifier.height(22.dp))
@@ -863,9 +801,12 @@ fun WallpaperSheet(
             }
             }
             val trackPage = Modifier.onFocusChanged { pageHasFocus = it.hasFocus }.focusGroup()
-            if (custom) {
+            val session = editor
+            if (session != null) {
+                ClockEditor(session, ::finishClock)
+            } else if (custom) {
                 EditionAppearance(section, railFocuses, firstControls.getValue(section), trackPage,
-                    studioFocus, onStudio, onDismiss, ::enter, ::pineDirectory, settings)
+                    studioFocus, onStudio, onDismiss, ::enter, settings)
             } else {
                 Row(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 24.dp)
                     .consumeTaps().controlSurface()) {
@@ -1583,7 +1524,7 @@ private fun PinChoice(onPin: (on: Boolean) -> Unit) {
 
 /** Where the weather is for and what it is now. The city is set on the phone page. */
 @Composable
-private fun WeatherValue() {
+internal fun WeatherValue() {
     val w = Weather.now
     val place = Weather.place
     val kind = w?.let {

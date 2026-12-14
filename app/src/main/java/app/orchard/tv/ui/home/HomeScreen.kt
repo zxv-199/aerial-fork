@@ -87,6 +87,7 @@ import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.apps.SourceLooks
 import app.orchard.tv.guard.KidsWatch
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.ClockSession
 import app.orchard.tv.settings.Editions
 import app.orchard.tv.settings.PlateOutline
 import app.orchard.tv.settings.QuickAction
@@ -869,7 +870,13 @@ fun HomeScreen(
         // With every name shown, the top row's go on its glass plate, which grows to hold them.
         val plateNames = AerialSettings.showAppNames && AerialSettings.showAllNames
         val peek = AerialSettings.peekNextRow
-        val largeClock = AerialSettings.largeClock
+        val wallpaperOpen = overlay is Overlay.Wallpaper
+        // The prewarmed sheet keeps focus callbacks across openings. Keep their state holder stable.
+        val clockEditor = remember { mutableStateOf<ClockSession?>(null) }
+        LaunchedEffect(wallpaperOpen, design) { if (!wallpaperOpen) clockEditor.value = null }
+        val editingClock = wallpaperOpen && clockEditor.value != null
+        val display = if (editingClock) clockEditor.value?.preview ?: AerialSettings.display else AerialSettings.display
+        val largeClock = display.large
         val look = LocalAssignedLook.current
         val outline = look.outline
         val selectedName = AerialSettings.showAppNames && !plateNames
@@ -976,14 +983,13 @@ fun HomeScreen(
             tween(if (reduced) 0 else if (vm.immersive) 550 else 140, easing = Motion.EaseOut),
             label = "wallpaper-only",
         )
-        val wallpaperOpen = overlay is Overlay.Wallpaper
         var ccWarm by remember { mutableStateOf(PanelWarm.None) }
         var sheetWarm by remember { mutableStateOf(false) }
         // Frost the wallpaper behind the dock for the four editions. Auditioning a look
         // needs the unmodified scene. Moving films keep playing beneath a lighter blend.
         val homeFrost by animateFloatAsState(
             targetValue = when {
-                !showcase || livePreview || AerialSettings.lite -> 0f
+                !showcase || editingClock || livePreview || AerialSettings.lite -> 0f
                 Wallpapers.moves() -> .22f
                 wallpaperOpen -> .62f
                 else -> .46f
@@ -995,7 +1001,7 @@ fun HomeScreen(
         val backdropFrost by animateFloatAsState(
             when {
                 folderOpen -> 1f
-                showcase -> 0f
+                showcase || editingClock -> 0f
                 cacheHome || wallpaperOpen -> .72f
                 else -> 0f
             },
@@ -1004,7 +1010,7 @@ fun HomeScreen(
         val backdropVeil by animateFloatAsState(
             // One continuous veil for Control Center and Personalize. Keeping the target unchanged
             // during their hand-off avoids the old veil-out / new veil-in flash.
-            when { livePreview || showcase -> 0f; wallpaperOpen -> 1f; ccOpen -> .52f; else -> 0f },
+            when { livePreview || showcase || editingClock -> 0f; wallpaperOpen -> 1f; ccOpen -> .52f; else -> 0f },
             tween(if (reduced) 0 else Motion.PanelEnterMs, easing = Motion.EaseOut), label = "backdrop-veil",
         )
         // Reuse the full-resolution Home render target from the first panel frame. HWUI
@@ -1034,7 +1040,7 @@ fun HomeScreen(
                 (AerialSettings.sharpBackdrop || (!inGrid && !pastShelf))
         }
         val weatherActive = {
-            gridEnabled && vm.resumed && !vm.screenOff && !vm.immersive && !vm.screensaverVisible &&
+            (gridEnabled || editingClock) && vm.resumed && !vm.screenOff && !vm.immersive && !vm.screensaverVisible &&
                 !dragged && moving == null && !inGrid && !scroll.isRunning
         }
         val sourceInput = Wallpapers.sourceInput
@@ -1199,16 +1205,17 @@ fun HomeScreen(
                     accent = look.accent,
                     opacity = { (1f - gridOpacity) * (1f - toSaver.value) },
                 )
-                val clockRight = AerialSettings.clockRight
+                val clockRight = display.right
                 // The large clock stands over the top row; the small one is the time and weather in
                 // one line, top left or beside the pill, so the wallpaper keeps the screen.
-                if ((AerialSettings.clockOn || AerialSettings.showWeather) && AerialSettings.largeClock) {
+                if ((display.on || display.showWeather) && display.large) {
                     ShelfClock(
+                        display = display,
                         now = now,
                         weatherActive = weatherActive,
                         alignEnd = clockRight,
                         darkInk = brightCorner(panelFrost, clockRight, large = true),
-                        showTime = AerialSettings.clockOn,
+                        showTime = display.on,
                         modifier = Modifier
                             .diagLayer("clock")
                             .align(if (clockRight) Alignment.TopEnd else Alignment.TopStart)
@@ -1217,7 +1224,7 @@ fun HomeScreen(
                             // No offscreen buffer while it fades: it would be the clock's capBox, and the
                             // Chinese, the icon and the shadows above and below it were cut off (#727).
                             .graphicsLayer {
-                                alpha = if (showcase || ccPage == CcPage.Scenes || previewTop > 0.dp) 0f else 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
+                                alpha = if (editingClock) 1f else if (showcase || ccPage == CcPage.Scenes || previewTop > 0.dp) 0f else 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
                             },
                         toSaver = { clockToSaver.value },
@@ -1344,17 +1351,18 @@ fun HomeScreen(
                 .height(48.dp)
                 .padding(start = metrics.margin, top = 18.dp, end = 32.dp)
                 .graphicsLayer {
-                    alpha = if (overlay != Overlay.None && (ccPage != CcPage.Looks || previewTop > 0.dp)) 0f
+                    alpha = if (editingClock) 1f else if (overlay != Overlay.None && (ccPage != CcPage.Looks || previewTop > 0.dp)) 0f
                         else foreground * (1f - (toSaver.value * 2f).coerceIn(0f, 1f))
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val smallClock = AerialSettings.clockOn && !AerialSettings.largeClock
+            val smallClock = display.on && !display.large
             Box(Modifier.weight(1f)) {
-                if (smallClock && !AerialSettings.clockRight) {
+                if (smallClock && !display.right) {
                     CornerClock(
+                        display = display,
                         now = now,
-                        darkInk = brightCorner(panelFrost, AerialSettings.clockRight),
+                        darkInk = brightCorner(panelFrost, display.right),
                         weatherActive = weatherActive,
                         showTime = true,
                         modifier = Modifier.diagLayer("clock").align(Alignment.CenterStart),
@@ -1364,10 +1372,11 @@ fun HomeScreen(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (smallClock && AerialSettings.clockRight) {
+                if (smallClock && display.right) {
                     CornerClock(
+                        display = display,
                         now = now,
-                        darkInk = brightCorner(panelFrost, AerialSettings.clockRight),
+                        darkInk = brightCorner(panelFrost, display.right),
                         weatherActive = weatherActive,
                         showTime = true,
                         modifier = Modifier.diagLayer("clock").padding(end = 14.dp),
@@ -1376,14 +1385,15 @@ fun HomeScreen(
                     )
                 }
                 StatusPill(
+                    display = display, editing = editingClock,
                     now = now,
                     frost = panelFrost,
                     weatherActive = weatherActive,
-                    active = (gridEnabled || ccPage == CcPage.Looks) && vm.resumed &&
+                    active = (gridEnabled || editingClock || ccPage == CcPage.Looks) && vm.resumed &&
                         !vm.screenOff && !vm.screensaverVisible && !vm.immersive,
                     previewing = ccPage == CcPage.Looks || ccPage == CcPage.Scenes,
                     network = vm.network,
-                    showTime = { !AerialSettings.clockOn || (if (dragged) pastShelf else inGrid) },
+                    showTime = { !display.on || (!editingClock && (if (dragged) pastShelf else inGrid)) },
                     enabled = gridEnabled && moving == null,
                     focusRequester = pillRequester,
                     modifier = Modifier
@@ -1459,7 +1469,7 @@ fun HomeScreen(
         }
         CompositionLocalProvider(LocalPanelFrost provides frostBlend) {
             CompositionLocalProvider(LocalDensity provides panelDensity) {
-                if (showcase && (ccPage != CcPage.Looks || previewTop > 0.dp)) {
+                if (!editingClock && showcase && (ccPage != CcPage.Looks || previewTop > 0.dp)) {
                     EditionClock(design, now, weatherActive)
                 }
                 ControlCenter(
@@ -1611,6 +1621,7 @@ fun HomeScreen(
 
             CompositionLocalProvider(LocalDensity provides panelDensity) {
                 WallpaperSheet(
+                    clockEditor = clockEditor,
                     iconMax = metrics.iconMax,
                     shelfMax = metrics.shelfMax,
                     onSize = { vm.overlay = Overlay.ControlCenter(it, focus = ControlCenterFocus.Personalize) },

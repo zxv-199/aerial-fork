@@ -201,7 +201,7 @@
     <string name="st_icon_style">App icon style</string>
     <string name="st_icon_style_hint">Change the shape and finish of app tiles while keeping the original artwork.</string>
     <string name="st_icon_rounded">Rounded</string>
-    <string name="st_status_and_clock">Status &amp; clock</string>
+    <string name="st_status_and_clock">Clock &amp; status</string>
     <string name="st_status_detailed">Detailed status</string>
     <string name="st_status_detailed_hint">Shows VPN and used memory in the status line.</string>
     <string name="status_memory">%1$d%%</string>
