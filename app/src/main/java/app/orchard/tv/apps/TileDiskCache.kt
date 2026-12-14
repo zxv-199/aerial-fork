@@ -66,7 +66,7 @@ object TileDiskCache {
                 val back = image() ?: return null
                 val fore = image()
                 val backdrop = image() ?: return null
-                label to TileArt(back.asImageBitmap(), fore?.asImageBitmap(), foreAt, tint, backdrop.asImageBitmap())
+                label to TileArt(TileBackgrounds.share(back), fore?.asImageBitmap(), foreAt, tint, backdrop.asImageBitmap())
             }
         }.onFailure { Log.w(TAG, "could not read the kept tile of $pkg", it) }.getOrNull()
     }

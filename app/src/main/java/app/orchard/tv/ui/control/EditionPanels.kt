@@ -124,20 +124,27 @@ internal fun Modifier.satinBlock(): Modifier {
         Palette.Panel.copy(.72f + Editions.opacity / 380f)))).border(1.dp, Palette.Label.copy(.18f), shape)
 }
 
-internal enum class PanelArt(val cell: Int) {
-    CoastLight(0), CoastBlue(1), CoastBanner(2), Bamboo(4), Aurora(5), Stars(8),
-    OceanNetwork(9), SilkLight(12), SilkRed(13), OceanInput(14),
+internal enum class PanelArt(val cell: Int, val edition: Edition) {
+    CoastLight(0, Edition.Coast), CoastBlue(1, Edition.Coast), CoastBanner(2, Edition.Coast),
+    Bamboo(4, Edition.Pine),
+    Aurora(5, Edition.Ocean), Stars(8, Edition.Ocean), OceanNetwork(9, Edition.Ocean), OceanInput(14, Edition.Ocean),
+    SilkLight(12, Edition.Silk), SilkRed(13, Edition.Silk),
 }
 
-// Keep every panel ready for an instant edition change, without retaining or uploading the
-// wallpaper-only cells. Decode the WebP once so seams and colour match the source exactly.
-internal fun panelArt(resources: Resources): Map<PanelArt, ImageBitmap> {
+/** Edition switching is cyclic. Keep the next panel ready without pinning every other skin. */
+internal fun panelArt(
+    resources: Resources, edition: Edition, previous: Map<PanelArt, ImageBitmap> = emptyMap(),
+): Map<PanelArt, ImageBitmap> {
+    if (!edition.custom) return emptyMap()
+    val next = edition.next()
+    val needed = PanelArt.entries.filter { it.edition == edition || it.edition == next }
+    if (needed.all { it in previous }) return needed.associateWith(previous::getValue)
     val atlas = BitmapFactory.decodeResource(resources, R.drawable.edition_art)
     val w = atlas.width / 4
     val h = atlas.height / 4
     return try {
-        PanelArt.entries.associateWith { tile ->
-            Bitmap.createBitmap(atlas, tile.cell % 4 * w, tile.cell / 4 * h, w, h).asImageBitmap()
+        needed.associateWith { tile ->
+            previous[tile] ?: Bitmap.createBitmap(atlas, tile.cell % 4 * w, tile.cell / 4 * h, w, h).asImageBitmap()
         }
     } finally {
         atlas.recycle()
@@ -149,9 +156,12 @@ private val LocalArt = compositionLocalOf<Map<PanelArt, ImageBitmap>> { emptyMap
 @Composable
 internal fun EditionArtHost(content: @Composable () -> Unit) {
     val res = LocalContext.current.resources
-    val enabled = Editions.current.custom
-    val atlas by produceState<Map<PanelArt, ImageBitmap>>(emptyMap(), res, enabled) {
-        value = if (!enabled) emptyMap() else withContext(Dispatchers.Default) { panelArt(res) }
+    val edition = Editions.current
+    val atlas by produceState<Map<PanelArt, ImageBitmap>>(emptyMap(), res, edition) {
+        val loaded = value
+        value = if (!edition.custom) emptyMap() else withContext(Dispatchers.Default) {
+            panelArt(res, edition, loaded)
+        }
     }
     CompositionLocalProvider(LocalArt provides atlas, content = content)
 }

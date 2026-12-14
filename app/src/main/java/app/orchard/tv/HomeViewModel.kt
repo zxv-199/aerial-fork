@@ -462,6 +462,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             folderEntry(folder, art)
         }
         // With a PIN set the phone page can set the mode up too.
+        folderArt.keys.retainAll(arrangement.folders.keys)
         val kids = Restricted.enabled || overlay == Overlay.Kids || AerialSettings.pinSet
         kidsCandidates = if (!kids) emptyList() else {
             val unpinned = shownSources.filter { it.id !in AerialSettings.pinnedSources }.map { sourceEntry(context, it) }

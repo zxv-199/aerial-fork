@@ -15,6 +15,20 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [28])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class FrameMemoryTest {
+    @Test fun keyFrameStripesMatchFullBufferIncludingTheLastPartialRowGroup() {
+        for ((w, h) in listOf(1 to 1, 31 to 64, 103 to 65, 128 to 241, 1920 to 1080)) {
+            val src = IntArray(w * h) { 0xff000000.toInt() or (it * 7919) }
+            val reference = Bitmap.createBitmap(src, w, h, Bitmap.Config.ARGB_8888)
+            val result = FilmKeyFrame.renderRows(w, h) { row, buffer, start ->
+                assertTrue(buffer.size <= w * 64)
+                src.copyInto(buffer, start, row * w, (row + 1) * w)
+            }
+            assertTrue("$w x $h", reference.sameAs(result))
+            result.recycle()
+            reference.recycle()
+        }
+    }
+
     @Test fun exactSizedFrameIsReusedOnlyWhenWritable() {
         val source = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
         assertSame(source, Images.drawableFrame(source, 320, 180, crop = true))

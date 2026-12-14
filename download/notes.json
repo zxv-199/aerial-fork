@@ -1,6 +1,23 @@
 {
   "releases": [
     {
+      "v": "1.0.18",
+      "zh": [
+        "相同的应用图标底图可共用一份，文件夹预览绘制完成后及时释放临时图片，保留原有图标细节与焦点效果。",
+        "控制中心按当前风格和下一套风格预加载图片，减少未使用的图片占用。",
+        "壁纸、屏保和手机端同时请求同一张缩略图时只需解码一次，轮播入口也可复用对应照片的缩略图。",
+        "视频关键帧改为分块转换，减少取帧时的临时内存，保留原有分辨率和色彩转换。",
+        "连续试搭多套外观时，内存占用仍可能短时超过 200 MiB。"
+      ],
+      "en": [
+        "Share identical app tile backgrounds and release temporary folder artwork after drawing. Icon detail and focus effects are preserved.",
+        "Preload Control Center artwork for the current and next styles to keep fewer unused images in memory.",
+        "Reuse thumbnails across concurrent wallpaper, screensaver and phone requests. Rotation cards can also share the current photo’s thumbnail.",
+        "Convert video keyframes in strips to reduce temporary memory while preserving resolution and color conversion.",
+        "Memory usage can still briefly exceed 200 MiB when previewing several looks in succession."
+      ]
+    },
+    {
       "v": "1.0.17",
       "zh": [
         "修复壁纸和屏保照片进入全屏预览时短暂黑屏的问题。高清图加载期间保留预览画面，返回图库时也能接续显示。",

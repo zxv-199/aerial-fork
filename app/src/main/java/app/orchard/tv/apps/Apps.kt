@@ -94,7 +94,7 @@ fun sourceEntry(context: Context, source: TvSource): AppEntry {
     val made = SourceArt(look, source.label, source.deviceName, CustomIcons.stamp(key), TileArtFactory.W)
     val art = synchronized(sourceArt) { sourceArt[key]?.takeIf { it.first == made }?.second } ?: run {
         val custom = CustomIcons.load(key)
-        (if (custom != null) TileArtFactory.fromBanner(android.graphics.drawable.BitmapDrawable(android.content.res.Resources.getSystem(), custom))
+        (if (custom != null) TileArtFactory.fromOwnedBanner(custom)
         // A chosen device's mark goes on alone, its name on the caption; a typed name still shows.
         else if (look?.device != null && look.name == null) TileArtFactory.forSource(source.kind, null, null, look.device)
         else if (name != null) TileArtFactory.forSource(source.kind, name, source.label, look?.device)
@@ -359,7 +359,7 @@ object AppCatalog {
                 removable = false,
                 // A picture chosen on the phone page, as for apps (issue #530).
                 art = CustomIcons.load(KIDS_KEY)?.let {
-                    runCatching { TileArtFactory.fromBanner(android.graphics.drawable.BitmapDrawable(android.content.res.Resources.getSystem(), it)) }.getOrNull()
+                    runCatching { TileArtFactory.fromOwnedBanner(it) }.getOrNull()
                 } ?: TileArtFactory.forSystem(SystemTile.Kids),
                 shortcut = kids,
             ),
@@ -508,8 +508,8 @@ object AppCatalog {
             // Android's default one, so it is always there.
             art = runCatching {
                 when {
-                    custom != null -> TileArtFactory.fromBanner(android.graphics.drawable.BitmapDrawable(android.content.res.Resources.getSystem(), custom))
-                    library != null -> TileArtFactory.fromBanner(android.graphics.drawable.BitmapDrawable(android.content.res.Resources.getSystem(), library))
+                    custom != null -> TileArtFactory.fromOwnedBanner(custom)
+                    library != null -> TileArtFactory.fromOwnedBanner(library)
                     own != null -> TileArtFactory.forSystem(own)
                     else -> fromApp(pm, info, banner, recipe)
                 }

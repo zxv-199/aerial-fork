@@ -3,6 +3,9 @@ package app.orchard.tv.wallpaper
 import android.app.Application
 import android.graphics.Bitmap
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -60,6 +63,18 @@ class SaverLibraryTest {
         assertTrue(Wallpapers.desktopItems().any { it.id == desktop })
         assertEquals(desktop, Wallpapers.rotatingPhotos(Wallpapers.items).single().id)
         assertEquals(original, Wallpapers.selectedId)
+        Wallpapers.trimMemory()
+        val requests = List(8) { i ->
+            async(Dispatchers.IO) {
+                checkNotNull(Wallpapers.thumbnail(if (i % 2 == 0) desktop else Wallpapers.ROTATE_PHOTOS))
+            }
+        }.awaitAll()
+        val card = requests.first()
+        requests.forEach { assertSame(card, it) }
+        assertSame(card, Wallpapers.cachedThumbnail(Wallpapers.ROTATE_PHOTOS))
+        Wallpapers.trimMemory()
+        assertNull(Wallpapers.cachedThumbnail(desktop))
+        assertFalse(card.isRecycled)
         Wallpapers.select(desktop)
         assertEquals(saved, SaverPlan.current())
         assertNull(Wallpapers.screensaverPicture())

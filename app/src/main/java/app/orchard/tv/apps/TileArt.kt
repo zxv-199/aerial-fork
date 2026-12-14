@@ -33,6 +33,7 @@ import androidx.core.graphics.scale
 import app.orchard.tv.ui.components.frozen
 import app.orchard.tv.ui.components.smoothRectPath
 import app.orchard.tv.wallpaper.boxBlur
+import java.lang.ref.WeakReference
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -59,6 +60,36 @@ class TileArt(
     /** A stand-in in the app's color while its picture is still being read (see AppCatalog.load). */
     val placeholder: Boolean = false,
 )
+
+/**
+ * Many system glyphs sit on the same gradient. Only compare completed, immutable
+ * backgrounds, never the moving foreground. The index owns no bitmap and stays
+ * bounded even when custom art is replaced repeatedly.
+ */
+internal object TileBackgrounds {
+    private val entries = android.util.LruCache<Int, WeakReference<Bitmap>>(64)
+
+    /** Takes ownership of an unpublished software bitmap. */
+    fun share(image: Bitmap): ImageBitmap {
+        if (image.isMutable) return image.asImageBitmap()
+        val key = 31 * (image.width * 31 + image.height) + image.getPixel(image.width / 2, image.height / 2)
+        val existing = synchronized(entries) {
+            val prior = entries.get(key)?.get()
+            if (prior == null || prior.isRecycled) {
+                entries.put(key, WeakReference(image))
+                return image.asImageBitmap()
+            }
+            prior
+        }
+        // A sampled colour is only a lookup hint. Never merge on a hash match.
+        if (existing !== image && existing.density == image.density && existing.hasAlpha() == image.hasAlpha() &&
+            (Build.VERSION.SDK_INT < 26 || existing.colorSpace == image.colorSpace) && existing.sameAs(image)) {
+            image.recycle()
+            return existing.asImageBitmap()
+        }
+        return image.asImageBitmap()
+    }
+}
 
 /** Firmware apps Aerial draws its own tile for, each in the color that tells the kind apart. */
 enum class SystemTile(top: Long, bottom: Long, val glyph: Glyph) {
@@ -128,6 +159,12 @@ object TileArtFactory {
 
     private const val GRAPHITE_TOP = 0xFF3A3A3C.toInt()
     private const val GRAPHITE_BOTTOM = 0xFF242426.toInt()
+
+    internal fun fromOwnedBanner(bitmap: Bitmap): TileArt = try {
+        fromBanner(BitmapDrawable(android.content.res.Resources.getSystem(), bitmap))
+    } finally {
+        bitmap.recycle()
+    }
 
     /**
      * A banner that is a picture keeps its own pixels (up to twice the tile), cut to 16:9 only, so
@@ -291,11 +328,14 @@ object TileArtFactory {
             apps.take(9).forEachIndexed { i, art ->
                 val x = left + (i % 3) * (tw + gap)
                 val y = pad + (i / 3) * (th + gap)
-                val flat = flatten(art)
+                val flat = if (art.fore == null) art.back.asAndroidBitmap() else flatten(art)
                 paint.shader = android.graphics.BitmapShader(flat, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
                     setLocalMatrix(android.graphics.Matrix().apply { setScale(tw / flat.width, th / flat.height); postTranslate(x, y) })
                 }
                 drawPath(smoothRect(RectF(x, y, x + tw, y + th), th * 0.14f), paint)
+                // This software canvas has consumed the temporary composite synchronously.
+                paint.shader = null
+                if (art.fore != null) flat.recycle()
             }
         }
         return finish(back, null)
@@ -863,7 +903,7 @@ object TileArtFactory {
         return TileArt(
             // The tile can be drawn directly from its source shader on a cache miss. An
             // immutable source lets HWUI share the texture across those recordings.
-            back = (if (back.isMutable) back.frozen() else back).asImageBitmap(),
+            back = TileBackgrounds.share(if (back.isMutable) back.frozen() else back),
             fore = trimmed?.let { (if (it.isMutable) it.frozen() else it).asImageBitmap() },
             foreAt = foreAt,
             tint = Color(tint),
@@ -973,7 +1013,8 @@ object TileArtFactory {
                 shader = LinearGradient(0f, 0f, bw * 0.55f, 0f, black(0.38f), 0, Shader.TileMode.CLAMP)
             })
         }
-        small.recycle(); blurred.recycle()
+        if (small !== src) small.recycle()
+        blurred.recycle()
         return out
     }
 

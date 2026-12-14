@@ -35,6 +35,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -128,8 +130,8 @@ object Wallpapers {
     // The gallery may contain hundreds of photos. Retain a few screens of full-quality cards;
     // an evicted bitmap may still belong to a visible card, so let its last owner release it.
     @Volatile internal var thumbnailLimit = 24
-    private val thumbs = object : LinkedHashMap<String, Bitmap>(32, .75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?) = size > thumbnailLimit
+    private val thumbs = object : LinkedHashMap<String, FutureTask<Bitmap?>>(32, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, FutureTask<Bitmap?>>?) = size > thumbnailLimit
     }
 
     var items by mutableStateOf<List<Wallpaper>>(emptyList()); private set
@@ -548,22 +550,46 @@ object Wallpapers {
         }
     }
 
-    internal fun cachedThumbnail(id: String): Bitmap? = synchronized(thumbs) { thumbs[id] }
+    // A rotation card and the photo it resolves to must share the same pixels.
+    private fun thumbnailKey(id: String): String? =
+        if (id == LATEST_DAILY || id == ROTATE_PHOTOS) resolve(id)?.id else id
 
-    /** A 16:9 thumbnail for pickers and the phone page. Call off the main thread. */
+    /** Preview handoff runs on the UI thread. Never wait for a pending decode here. */
+    internal fun cachedThumbnail(id: String): Bitmap? {
+        val key = thumbnailKey(id) ?: return null
+        val task = synchronized(thumbs) { thumbs[key] } ?: return null
+        return if (task.isDone) runCatching { task.get() }.getOrNull() else null
+    }
+
+    /** The gallery and phone page can request a card concurrently. Only the first worker
+     * decodes it. Removing a task during a trim or film change prevents stale re-insertion. */
     fun thumbnail(id: String): Bitmap? {
-        cachedThumbnail(id)?.let { return it }
-        // A frame kept meanwhile (useLiveFrame) makes this one old: shown, not kept.
-        val version = pictureVersion
-        val wp = (if (id == LATEST_DAILY || id == ROTATE_PHOTOS) resolve(id) else items.firstOrNull { it.id == id }) ?: return null
-        val b = when (wp.kind) {
-            WallpaperKind.Auto -> Gradients.render(Gradients.autoThumb, 384, 216)
-            // Not kept while no frame of the film can be had: the next look tries again (issue #1158).
-            WallpaperKind.Video -> videoPicture(id, 384, 216) ?: return Gradients.render(Gradients.presets.first(), 384, 216)
-            else -> picture(wp, 384, 216)
+        val key = thumbnailKey(id) ?: return null
+        val task = synchronized(thumbs) {
+            thumbs.getOrPut(key) {
+                val wp = items.firstOrNull { it.id == key } ?: return null
+                FutureTask<Bitmap?> {
+                    when (wp.kind) {
+                        WallpaperKind.Auto -> Gradients.render(Gradients.autoThumb, 384, 216)
+                        WallpaperKind.Video -> videoPicture(key, 384, 216)
+                        else -> picture(wp, 384, 216)
+                    }
+                }
+            }
         }
-        if (b != null) synchronized(thumbs) { if (version == pictureVersion) thumbs[id] = b }
-        return b
+        task.run()
+        try {
+            task.get()?.let { return it }
+        } catch (e: ExecutionException) {
+            forgetFailedCard(key, task)
+            throw e.cause ?: e
+        }
+        forgetFailedCard(key, task)
+        return if (isVideo(key)) Gradients.render(Gradients.presets.first(), 384, 216) else null
+    }
+
+    private fun forgetFailedCard(key: String, task: FutureTask<Bitmap?>) {
+        synchronized(thumbs) { if (thumbs[key] === task) thumbs.remove(key) }
     }
 
     fun rebuildBackdrop() {
@@ -1148,7 +1174,6 @@ object Wallpapers {
         }
         retryDailyLater()
         if (added) {
-            synchronized(thumbs) { thumbs.remove(LATEST_DAILY) }
             rebuildList()
             if (selectedId.startsWith("daily:")) rebuildBackdrop()
         }
@@ -1214,7 +1239,6 @@ object Wallpapers {
             }
         }
         if (id != null) {
-            if (asWallpaper) synchronized(thumbs) { thumbs.remove(ROTATE_PHOTOS) }
             rebuildList()
             if (asWallpaper && selectNow) select(id)
         }
@@ -1226,7 +1250,7 @@ object Wallpapers {
         // would otherwise reach other files (#57).
         val photo = items.firstOrNull { it.id == id && it.kind == WallpaperKind.Photo } ?: return
         fileFor(photo)?.delete()
-        synchronized(thumbs) { thumbs.remove(id); if (!photo.saverOnly) thumbs.remove(ROTATE_PHOTOS) }
+        synchronized(thumbs) { thumbs.remove(id) }
         rebuildList()
         val affected = selectedId == id || selectedId == ROTATE_PHOTOS && !photo.saverOnly
         Editions.forgetWallpaper(id)
