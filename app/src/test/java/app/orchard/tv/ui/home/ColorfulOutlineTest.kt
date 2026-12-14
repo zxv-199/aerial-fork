@@ -1,6 +1,7 @@
 package app.orchard.tv.ui.home
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.RectF
@@ -25,6 +26,26 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ColorfulOutlineTest {
     private val designs = PlateOutline.entries
+
+    @Test fun everyMaskAndRimShareOneDecodeBufferAtBothScales() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        for (outline in designs) for (sample in listOf(1, 2)) {
+            val options = BitmapFactory.Options().apply {
+                inScaled = false
+                inMutable = true
+                inSampleSize = sample
+            }
+            val mask = BitmapFactory.decodeResource(resources, outline.artwork.mask, options)
+            val width = mask.width
+            val height = mask.height
+            options.inBitmap = mask
+            val rim = BitmapFactory.decodeResource(resources, outline.artwork.drawable, options)
+            assertTrue(outline.name, mask === rim)
+            assertEquals(width, rim.width)
+            assertEquals(height, rim.height)
+            rim.recycle()
+        }
+    }
 
     @Test fun customOpacityIsAppliedOnceToTheCombinedCoats() {
         val resources = RuntimeEnvironment.getApplication().resources

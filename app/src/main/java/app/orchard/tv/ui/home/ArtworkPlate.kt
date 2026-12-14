@@ -2,6 +2,7 @@ package app.orchard.tv.ui.home
 
 import android.content.res.Resources
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas as BitmapCanvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -42,6 +43,8 @@ import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.wallpaper.boxBlur
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -76,26 +79,40 @@ internal fun ArtworkPlate(
     val (side, top, bottom) = artwork.frameOutsets(sourceShelf.width, clearance)
     val frame by produceState<PlateRaster?>(null, resources, outline, material, sourceShelf, clearance, screen, wallpaperSample, moving, finish) {
         if (screen.width <= 0 || screen.height <= 0 || sourceShelf.width <= 0f || sourceShelf.height <= 0f) return@produceState
-        value = rasterLock.withLock {
-            withContext(Dispatchers.Default) {
-                ensureActive()
-                val sample = wallpaperSample?.asAndroidBitmap()?.takeUnless {
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && it.config == Bitmap.Config.HARDWARE
-                }?.let { PlateSample(it, screen, shelf, moving) }
-                val image = bakePlateArtwork(resources, artwork, material, sourceShelf, clearance,
-                    side, top, bottom, sample, finish)
-                ensureActive()
-                val inset = (side + clearance.horizontal) / (sourceShelf.width + 2 * side)
-                val height = sourceShelf.height + top + bottom
-                val opening = Rect(inset, (top + clearance.vertical) / height,
-                    1f - inset, 1f - (bottom + clearance.vertical) / height)
-                val (spill, track) = plateSpill(image, opening, sample?.light?.mean ?: .5f)
-                PlateRaster(image, spill, sourceShelf.width, sourceShelf.height, side, top, bottom, outline, track)
+        rasterLock.withLock {
+            var pending: ImageBitmap? = null
+            var glow: ImageBitmap? = null
+            try {
+                val raster = withContext(Dispatchers.Default) {
+                    ensureActive()
+                    val sample = wallpaperSample?.asAndroidBitmap()?.takeUnless {
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && it.config == Bitmap.Config.HARDWARE
+                    }?.let { PlateSample(it, screen, shelf, moving) }
+                    val image = bakePlateArtwork(resources, artwork, material, sourceShelf, clearance,
+                        side, top, bottom, sample, finish, coroutineContext.job)
+                    pending = image
+                    ensureActive()
+                    val inset = (side + clearance.horizontal) / (sourceShelf.width + 2 * side)
+                    val height = sourceShelf.height + top + bottom
+                    val opening = Rect(inset, (top + clearance.vertical) / height,
+                        1f - inset, 1f - (bottom + clearance.vertical) / height)
+                    val (spill, track) = plateSpill(image, opening, sample?.light?.mean ?: .5f)
+                    glow = spill
+                    ensureActive()
+                    image.prepareToDraw()
+                    spill.prepareToDraw()
+                    PlateRaster(image, spill, sourceShelf.width, sourceShelf.height, side, top, bottom, outline, track)
+                }
+                value = raster
+                pending = null
+                glow = null
+            } finally {
+                // Only buffers that never reached Compose can be recycled immediately.
+                pending?.asAndroidBitmap()?.recycle()
+                glow?.asAndroidBitmap()?.recycle()
             }
         }
     }
-    // The ornament is fully gone after the first fifth of the transition. Do not
-    // invalidate its full-screen draw node for every pixel of later grid scrolling.
     val fadeDistance = (collapse * .2f).coerceAtLeast(1f)
     val distance by remember(scroll, fadeDistance) {
         derivedStateOf { scroll().coerceAtMost(fadeDistance) }
@@ -191,7 +208,6 @@ private fun plateSpill(image: ImageBitmap, opening: Rect, brightness: Float): Pa
     paint.clearShadowLayer()
     paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
     repeat(2) { canvas.drawBitmap(frame, null, area, paint) }
-    out.prepareToDraw()
     return out.asImageBitmap() to track
 }
 
@@ -217,7 +233,7 @@ internal fun PlateArtwork.frameOutsets(shelfWidth: Float, clearance: PlateCleara
 internal fun bakePlateArtwork(
     resources: Resources, artwork: PlateArtwork, material: PlateMaterial, shelf: Rect,
     clearance: PlateClearance, side: Float, top: Float, bottom: Float, sample: PlateSample?,
-    finish: Finish = Finish(),
+    finish: Finish = Finish(), job: Job? = null,
 ): ImageBitmap {
     val width = shelf.width + 2f * side
     val height = shelf.height + top + bottom
@@ -225,67 +241,94 @@ internal fun bakePlateArtwork(
     val scale = minOf(1f, 1920f / width, 768f / height)
     val w = (width * scale).roundToInt().coerceAtLeast(4)
     val h = (height * scale).roundToInt().coerceAtLeast(4)
-    val art = decodePlateBitmap(resources, artwork.drawable, w)
-    val band = art.height / 2
-    val xSource = sliceEdges(art.width, art.width * artwork.left, art.width * artwork.right)
-    val ySource = sliceEdges(band, band * artwork.top, band * artwork.bottom)
-    // The rim surrounds the focus area. Its outer decorative sections can contract at the
-    // screen edge without stretching into the first or last app.
-    val safeX = (side + clearance.horizontal).coerceIn(0f, width / 2f)
-    val safeY = clearance.vertical
-    val xTarget = sliceEdges(w, safeX * scale, (width - safeX) * scale)
-    val yTarget = sliceEdges(h, (top + safeY) * scale, (top + shelf.height - safeY) * scale)
-    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-    val canvas = BitmapCanvas(out)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    val source = PixelRect()
-    val target = PixelRect()
-    fun drawAtlasBand(offset: Int) {
-        for (row in 0..2) {
-            for (column in 0..2) {
-                source.set(xSource[column], offset + ySource[row], xSource[column + 1], offset + ySource[row + 1])
-                target.set(xTarget[column], yTarget[row], xTarget[column + 1], yTarget[row + 1])
-                canvas.drawBitmap(art, source, target, paint)
+    val options = BitmapFactory.Options().apply {
+        inScaled = false
+        inMutable = true
+        inSampleSize = if (w <= 400) 2 else 1
+    }
+    val mask = BitmapFactory.decodeResource(resources, artwork.mask, options)
+    var trim: Bitmap? = null
+    var pending: Bitmap? = null
+    try {
+        job?.ensureActive()
+        val band = mask.height
+        val xSource = sliceEdges(mask.width, mask.width * artwork.left, mask.width * artwork.right)
+        val ySource = sliceEdges(band, band * artwork.top, band * artwork.bottom)
+        // The rim surrounds the focus area. Its outer decorative sections can contract at the
+        // screen edge without stretching into the first or last app.
+        val safeX = (side + clearance.horizontal).coerceIn(0f, width / 2f)
+        val safeY = clearance.vertical
+        val xTarget = sliceEdges(w, safeX * scale, (width - safeX) * scale)
+        val yTarget = sliceEdges(h, (top + safeY) * scale, (top + shelf.height - safeY) * scale)
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        pending = out
+        val canvas = BitmapCanvas(out)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val source = PixelRect()
+        val target = PixelRect()
+        fun drawBand(art: Bitmap) {
+            for (row in 0..2) {
+                for (column in 0..2) {
+                    source.set(xSource[column], ySource[row], xSource[column + 1], ySource[row + 1])
+                    target.set(xTarget[column], yTarget[row], xTarget[column + 1], yTarget[row + 1])
+                    canvas.drawBitmap(art, source, target, paint)
+                }
             }
         }
-    }
 
-    val body = RectF(side * scale, top * scale, (side + shelf.width) * scale, (top + shelf.height) * scale)
-    val surface = RectF(0f, 0f, w.toFloat(), h.toFloat())
-    if (finish.opacity == 100) {
-        // The nine rectangles partition the output. Mask in place to avoid a second full-size
-        // layer for every picker preview and standard finish.
-        paintPlateSurface(canvas, surface, body, material, sample, finish)
-        paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-        drawAtlasBand(band)
-        paint.xfermode = null
-    } else {
-        // User opacity belongs to the combined coats. Scaling the mask instead rounds differently.
-        drawAtlasBand(band)
-        paintPlateFill(canvas, surface, body, material, sample, finish)
-    }
-
-    // Treat the entire app row as protected space. Even an irregular leaf or stone shard
-    // can only be drawn outside this area. The material remains visible underneath.
-    val detailArea = Path().apply {
-        fillType = Path.FillType.EVEN_ODD
-        addRect(0f, 0f, w.toFloat(), h.toFloat(), Path.Direction.CW)
-        val left = safeX * scale
-        val right = (width - safeX) * scale
-        val upper = (top + clearance.vertical).coerceAtLeast(0f) * scale
-        val lower = (top + shelf.height - clearance.vertical).coerceAtMost(height) * scale
-        if (left < right && upper < lower) {
-            addRect(left, upper, right, lower, Path.Direction.CW)
+        val body = RectF(side * scale, top * scale, (side + shelf.width) * scale, (top + shelf.height) * scale)
+        val surface = RectF(0f, 0f, w.toFloat(), h.toFloat())
+        if (finish.opacity == 100) {
+            // The nine rectangles partition the output. Mask in place to avoid a second full-size
+            // layer for every picker preview and standard finish.
+            paintPlateSurface(canvas, surface, body, material, sample, finish)
+            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+            drawBand(mask)
+            paint.xfermode = null
+        } else {
+            // User opacity belongs to the combined coats. Scaling the mask instead rounds differently.
+            drawBand(mask)
+            paintPlateFill(canvas, surface, body, material, sample, finish)
         }
+
+        // Treat the entire app row as protected space. Even an irregular leaf or stone shard
+        // can only be drawn outside this area. The material remains visible underneath.
+        job?.ensureActive()
+        // This is a software canvas. No draw command retains the mask after drawBand returns.
+        options.inBitmap = mask
+        val detail = try {
+            BitmapFactory.decodeResource(resources, artwork.drawable, options)
+        } catch (_: IllegalArgumentException) {
+            // Some vendor decoders reject reuse, even with identical dimensions.
+            options.inBitmap = null
+            BitmapFactory.decodeResource(resources, artwork.drawable, options)
+        }
+        trim = detail
+        job?.ensureActive()
+        val detailArea = Path().apply {
+            fillType = Path.FillType.EVEN_ODD
+            addRect(0f, 0f, w.toFloat(), h.toFloat(), Path.Direction.CW)
+            val left = safeX * scale
+            val right = (width - safeX) * scale
+            val upper = (top + clearance.vertical).coerceAtLeast(0f) * scale
+            val lower = (top + shelf.height - clearance.vertical).coerceAtMost(height) * scale
+            if (left < right && upper < lower) {
+                addRect(left, upper, right, lower, Path.Direction.CW)
+            }
+        }
+        canvas.save()
+        canvas.clipPath(detailArea)
+        drawBand(detail)
+        canvas.restore()
+        lightPlate(canvas, body, sample, finish.reflection)
+        job?.ensureActive()
+        pending = null
+        return out.asImageBitmap()
+    } finally {
+        pending?.recycle()
+        if (trim !== mask) trim?.recycle()
+        mask.recycle()
     }
-    canvas.save()
-    canvas.clipPath(detailArea)
-    drawAtlasBand(0)
-    canvas.restore()
-    lightPlate(canvas, body, sample, finish.reflection)
-    art.recycle()
-    out.prepareToDraw()
-    return out.asImageBitmap()
 }
 
 private fun sliceEdges(size: Int, first: Float, last: Float): IntArray {

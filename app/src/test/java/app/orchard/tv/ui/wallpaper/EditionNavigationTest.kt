@@ -15,9 +15,12 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import app.orchard.tv.ui.home.ApplyPanelPalette
+import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.R
 import app.orchard.tv.WallpaperFocus
 import app.orchard.tv.settings.AerialSettings
@@ -56,6 +59,7 @@ class EditionNavigationTest {
             Editions.choose(edition)
             Robolectric.buildActivity(ComponentActivity::class.java).setup().also { activity ->
                 activity.get().setContent {
+                    ApplyPanelPalette(Editions.current, 12)
                     key(Editions.current) {
                         WithAssignedLook(LocalDateTime.of(2026, 1, 1, 12, 0), false) {
                             WallpaperSheet(onStudio = {}, iconMax = 110, shelfMax = 110, onSize = {},
@@ -68,6 +72,43 @@ class EditionNavigationTest {
                 activity.windowFocusChanged(true)
             }
         }
+
+    @Test fun rainbowSwatchAppliesToTheLivePanelAcrossEditions() {
+        val host = openSheet(Edition.Classic)
+        val context = RuntimeEnvironment.getApplication()
+        val label = context.getString(R.string.st_accent_rainbow)
+        val output = System.getenv("FASTTV_PLATE_PREVIEWS")
+        try {
+            for (style in Edition.entries) {
+                compose.runOnUiThread { Editions.choose(style) }
+                compose.mainClock.advanceTimeBy(600)
+                compose.onNodeWithContentDescription(label).performClick()
+                for (light in listOf(false, true)) {
+                    val mode = if (light) R.string.look_light else R.string.look_night
+                    compose.onNodeWithText(context.getString(mode)).performClick()
+                    compose.mainClock.advanceTimeBy(450)
+                    compose.runOnIdle {
+                        assertEquals(style.name, true, Palette.accentIsRainbow)
+                        assertEquals(style.name, light, Palette.lightPanels)
+                        if (output != null) {
+                            val root = host.get().findViewById<android.view.View>(android.R.id.content)
+                            val frame = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+                            root.draw(android.graphics.Canvas(frame))
+                            File(output, "Rainbow-" + style.name + "-" + light + ".png").outputStream().use {
+                                frame.compress(Bitmap.CompressFormat.PNG, 100, it)
+                            }
+                            frame.recycle()
+                        }
+                    }
+                }
+                compose.onNodeWithContentDescription(context.getString(R.string.st_accent_ice)).performClick()
+                compose.mainClock.advanceTimeBy(250)
+                compose.runOnIdle { assertEquals(style.name, false, Palette.accentIsRainbow) }
+            }
+        } finally {
+            compose.runOnUiThread { host.close() }
+        }
+    }
 
     @Test fun pineClockChoicesAreStagedUntilAppliedAndReturnToTheRail() {
         val app = RuntimeEnvironment.getApplication()

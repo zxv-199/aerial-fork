@@ -52,6 +52,10 @@ internal fun Modifier.panelGlass(tint: Brush, opacity: Float): Modifier {
     val frost = images?.current
     val light = Palette.lightPanels
     val accent = Palette.Accent
+    val rainbow = Palette.accentIsRainbow
+    val surface = if (rainbow) remember(light) {
+        Brush.horizontalGradient(Palette.rainbowGlass(light))
+    } else tint
     val area = remember { mutableStateOf(Rect(.1f, .2f, .9f, .72f)) }
     val positioned = if (frost == null) this else onGloballyPositioned { node ->
         val root = node.findRootCoordinates()
@@ -85,7 +89,7 @@ internal fun Modifier.panelGlass(tint: Brush, opacity: Float): Modifier {
                 0f to Color.White.copy(if (light) .28f else .105f),
                 .24f to Color.Transparent, .74f to Color.Transparent, 1f to accent.copy(.075f),
             )
-            val edge = Brush.linearGradient(
+            val edge = if (rainbow) Brush.horizontalGradient(Palette.Rainbow) else Brush.linearGradient(
                 0f to Color.White.copy(.92f), .34f to Color.White.copy(.34f),
                 .68f to accent.copy(.23f), 1f to Color.White.copy(.65f),
             )
@@ -109,7 +113,7 @@ internal fun Modifier.panelGlass(tint: Brush, opacity: Float): Modifier {
                         }
                         drawImage(frost, src, crop, dstSize = dst, alpha = blend)
                     }
-                    drawRect(tint, alpha = strength)
+                    drawRect(surface, alpha = strength)
                     if (!lite) drawRect(gloss)
                     drawRoundRect(edge, Offset(inset, inset), extent, rim, style = stroke)
                 }
@@ -124,12 +128,16 @@ internal fun Modifier.floatingSurface(): Modifier {
     return if (design.custom) editionPanel(design, solid = true) else controlSurface()
 }
 
-/** Focus is a solid target. A saved choice stays tinted when the remote moves away. */
+/** Do not tint artwork, inactive controls or destructive actions. */
+internal fun Modifier.focusFill(focused: Boolean, fill: Color, shape: Shape): Modifier =
+    if (focused && Palette.accentIsRainbow) background(Palette.AccentBrush, shape) else background(fill, shape)
+
+/** A saved choice stays tinted when the remote moves away. */
 internal class ActionFace(
-    val ink: Color, private val fill: Color, private val rim: Color,
+    val ink: Color, private val fill: Color, private val rim: Color, private val useAccent: Boolean,
 ) {
     fun paint(base: Modifier, shape: Shape = RoundedCornerShape(TvUi.control)): Modifier {
-        val surface = base.background(fill, shape)
+        val surface = base.focusFill(useAccent, fill, shape)
         return if (rim == Color.Transparent) surface else surface.border(2.dp, rim, shape)
     }
 }
@@ -146,7 +154,7 @@ internal fun actionFace(
     val solid = enabled && (focused || primary)
     val ink = when {
         !enabled -> Palette.SecondaryLabel
-        solid -> controlInk(accent)
+        solid -> if (danger) controlInk(accent) else controlInk()
         selected || danger -> accent
         else -> Palette.Label
     }
@@ -156,5 +164,5 @@ internal fun actionFace(
         quiet -> Color.Transparent
         else -> Palette.Label.copy(.08f)
     }
-    return ActionFace(ink, fill, if (focused && primary && enabled) ink else Color.Transparent)
+    return ActionFace(ink, fill, if (focused && primary && enabled) ink else Color.Transparent, solid && !danger)
 }

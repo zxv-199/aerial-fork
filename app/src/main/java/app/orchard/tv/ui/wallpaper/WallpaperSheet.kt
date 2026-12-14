@@ -110,6 +110,7 @@ import app.orchard.tv.ui.control.controlAccent
 import app.orchard.tv.ui.control.controlInk
 import app.orchard.tv.ui.control.controlSurface
 import app.orchard.tv.ui.control.floatingSurface
+import app.orchard.tv.ui.control.focusFill
 import app.orchard.tv.ui.control.sizeControl
 import app.orchard.tv.ui.home.appliedLook
 import app.orchard.tv.ui.theme.Glyph
@@ -798,7 +799,7 @@ private fun SheetRail(
                     focusRequester = item, focusedScale = TvUi.rowScale,
                 ) { state ->
                     val fg = when {
-                        state.focused -> controlInk(accent)
+                        state.focused -> controlInk()
                         selected && !railActive -> accent
                         else -> Palette.Label
                     }
@@ -807,7 +808,7 @@ private fun SheetRail(
                         selected && !railActive -> accent.copy(alpha = .14f)
                         else -> Color.Transparent
                     }
-                    Row(Modifier.fillMaxSize().background(bg, RoundedCornerShape(13.dp)).padding(horizontal = 12.dp),
+                    Row(Modifier.fillMaxSize().focusFill(state.focused, bg, RoundedCornerShape(13.dp)).padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         GlyphIcon(page.glyph, fg, 18.dp)
                         Spacer(Modifier.width(10.dp))
@@ -836,7 +837,7 @@ private fun StudioEntry(first: FocusRequester, onStudio: () -> Unit) {
     ) { state ->
         val focused = state.focused
         val ink = Palette.Label
-        val button = if (focused) controlInk(tint) else tint
+        val button = if (focused) controlInk() else tint
         val wash = Brush.horizontalGradient(listOf(tint.copy(if (focused) .21f else .09f), ink.copy(.035f)))
         Row(
             Modifier.fillMaxSize()
@@ -847,7 +848,7 @@ private fun StudioEntry(first: FocusRequester, onStudio: () -> Unit) {
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
-                    Modifier.background(if (focused) tint else tint.copy(.14f), RoundedCornerShape(9.dp))
+                    Modifier.focusFill(focused, if (focused) tint else tint.copy(.14f), RoundedCornerShape(9.dp))
                         .padding(horizontal = 11.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

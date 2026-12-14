@@ -99,12 +99,12 @@ internal fun MemoryCardContent(sample: MemoryReading?, state: CleanupState, acti
     }
     val capacity = sample?.let { stringResource(R.string.st_mem_of, Memory.text(it.available), Memory.text(it.total)) }
     Pressable(onClick = { if (active && !busy) clean() }, modifier = Modifier.fillMaxWidth(), focusedScale = TvUi.rowScale) { press ->
-        val ink = if (press.focused) controlInk(accent) else Palette.Label
+        val ink = if (press.focused) controlInk() else Palette.Label
         val track = if (press.focused) ink else accent
         val simple = Editions.current.custom && state == CleanupState.Idle && sample != null
         val fill = if (press.focused) accent else Palette.Label.copy(alpha = if (simple) 0f else .075f)
         Row(
-            Modifier.fillMaxWidth().height(49.dp).background(fill, RoundedCornerShape(13.dp))
+            Modifier.fillMaxWidth().height(49.dp).focusFill(press.focused, fill, RoundedCornerShape(13.dp))
                 .smoothBorder(1.dp, if (press.focused) ink.copy(.4f) else Palette.Hairline, 13.dp)
                 .padding(horizontal = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,

@@ -172,7 +172,14 @@ public final class ShelfAtlas {
         scaled.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
         scaled.drawImage(layers, 0, 0, W, height * 2, null);
         scaled.dispose();
-        ImageIO.write(atlas, "png", new File(output, "jewel_" + name + ".png"));
+        writeBands(atlas, name);
+    }
+
+    // The software renderer consumes the mask first, then reuses its pixels for the trim.
+    private void writeBands(BufferedImage atlas, String name) throws IOException {
+        int height = atlas.getHeight() / 2;
+        ImageIO.write(atlas.getSubimage(0, 0, W, height), "png", new File(output, "jewel_" + name + ".png"));
+        ImageIO.write(atlas.getSubimage(0, height, W, height), "png", new File(output, "mask_" + name + ".png"));
     }
 
     private static final int COLORED = -1;
@@ -364,7 +371,7 @@ public final class ShelfAtlas {
             fitGlass(atlas, inset, top - start - 1, -1);
             fitGlass(atlas, inset, bottom - start + 1, 1);
         }
-        ImageIO.write(atlas, "png", new File(output, "jewel_" + name + ".png"));
+        writeBands(atlas, name);
     }
 
     // Keep the rim separate from reflections painted into the sample pane. Otherwise the

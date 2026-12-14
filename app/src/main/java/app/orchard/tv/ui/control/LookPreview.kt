@@ -52,8 +52,12 @@ import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.drawGlyph
+import app.orchard.tv.wallpaper.WallpaperKind
 import app.orchard.tv.wallpaper.Wallpapers
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -78,7 +82,11 @@ internal fun Modifier.studioBackdrop(atlas: ImageBitmap?, outline: PlateOutline,
     val picture by key(wallpaper) {
         produceState<ImageBitmap?>(null, resources) {
             value = withContext(Dispatchers.Default) {
-                plateRenderer.withLock { Wallpapers.builtinPicture(resources, wallpaper, 384, 216)?.asImageBitmap() }
+                plateRenderer.withLock {
+                    val card = if (Wallpapers.resolve(wallpaper)?.kind == WallpaperKind.Builtin)
+                        Wallpapers.cachedThumbnail(wallpaper) else null
+                    (card ?: Wallpapers.builtinPicture(resources, wallpaper, 384, 216))?.asImageBitmap()
+                }
             }
         }
     }
@@ -144,7 +152,12 @@ internal suspend fun prepareLookPreview(resources: Resources, outline: PlateOutl
 private suspend fun loadLookPlate(resources: Resources, key: LookPlateKey): LookPlateImage =
     plateImages.get(key) ?: withContext(Dispatchers.Default) {
         plateRenderer.withLock {
-            plateImages.get(key) ?: renderLookPlate(resources, key).also { plateImages.put(key, it) }
+            plateImages.get(key) ?: renderLookPlate(resources, key, coroutineContext.job).also {
+                // A page may have been dismissed while decoding. Never repopulate its trimmed cache.
+                ensureActive()
+                it.bitmap.prepareToDraw()
+                plateImages.put(key, it)
+            }
         }
     }
 
@@ -184,14 +197,15 @@ internal fun LookPlatePreview(
     }
 }
 
-private fun renderLookPlate(resources: Resources, key: LookPlateKey): LookPlateImage {
+private fun renderLookPlate(resources: Resources, key: LookPlateKey, job: Job): LookPlateImage {
     val outline = key.outline
     val art = outline?.artwork
     if (art != null) {
         val shelf = Rect(0f, 0f, 260f, 49f)
         val clearance = PlateClearance(11f, 5f)
         val edges = art.frameOutsets(shelf.width, clearance)
-        val result = bakePlateArtwork(resources, art, key.material, shelf, clearance, edges.side, edges.top, edges.bottom, null)
+        val result = bakePlateArtwork(resources, art, key.material, shelf, clearance,
+            edges.side, edges.top, edges.bottom, null, job = job)
         return LookPlateImage(result, edges.top + shelf.height / 2f, shelf.opening(clearance))
     }
     val bounds = RectF(0f, 0f, 164f, 42f)
@@ -200,7 +214,6 @@ private fun renderLookPlate(resources: Resources, key: LookPlateKey): LookPlateI
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
     canvas.drawRoundRect(bounds, 8f, 8f, paint)
     paintPlateFill(canvas, bounds, bounds, key.material, null)
-    bitmap.prepareToDraw()
     return LookPlateImage(bitmap.asImageBitmap())
 }
 

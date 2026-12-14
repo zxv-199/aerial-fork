@@ -59,7 +59,7 @@ internal fun EditionAppearance(
         Pressable({ enter(entry) }, target, focusRequester = targets.getValue(entry), focusedScale = 1f) { state ->
             val accent = Palette.Accent
             val ink = when {
-                state.focused -> controlInk(accent)
+                state.focused -> controlInk()
                 active -> accent
                 else -> Palette.Label
             }
@@ -71,7 +71,7 @@ internal fun EditionAppearance(
             }
             val shape = RoundedCornerShape(if (pine || coast) 22.dp else 12.dp)
             val width = if (coast) Modifier else Modifier.fillMaxWidth()
-            Box(width.height(if (pine) 36.dp else 35.dp).background(fill, shape)) {
+            Box(width.height(if (pine) 36.dp else 35.dp).focusFill(state.focused, fill, shape)) {
                 Row(Modifier.align(if (coast) Alignment.Center else Alignment.CenterStart).padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvUi.gap)) {
                     if (!coast) GlyphIcon(entry.glyph, ink, 15.dp)
@@ -244,8 +244,8 @@ private fun PanelPreferences(modifier: Modifier, first: FocusRequester) {
                 val chosen = Editions.mode == mode
                 Pressable({ Editions.chooseMode(mode) }, Modifier.weight(1f), focusRequester = first.takeIf { chosen }) { state ->
                     val fill = if (state.focused) Palette.Accent else if (chosen) Palette.Accent.copy(.16f) else Color.Transparent
-                    val ink = if (state.focused) controlInk(fill) else if (chosen) Palette.Accent else Palette.Label
-                    Row(Modifier.fillMaxWidth().height(33.dp).background(fill, CircleShape),
+                    val ink = if (state.focused) controlInk() else if (chosen) Palette.Accent else Palette.Label
+                    Row(Modifier.fillMaxWidth().height(33.dp).focusFill(state.focused, fill, CircleShape),
                         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically) {
                         if (chosen) GlyphIcon(Glyph.Check, ink, 13.dp)
@@ -265,7 +265,7 @@ private fun PanelPreferences(modifier: Modifier, first: FocusRequester) {
                     Box(Modifier.align(Alignment.Center).size(if (compact) 24.dp else 30.dp)
                         .border(2.dp, color, CircleShape).padding(3.dp).background(Brush.linearGradient(colors), CircleShape),
                         contentAlignment = Alignment.Center) {
-                        if (active) GlyphIcon(Glyph.Check, Color.White, 13.dp)
+                        if (active) GlyphIcon(Glyph.Check, if (tone == PanelTone.Rainbow) Color(0xff041429) else Color.White, 13.dp)
                     }
                 }
             }

@@ -222,8 +222,8 @@ private fun StudioLayoutButton(grid: Boolean, toggle: () -> Unit) {
     val label = stringResource(if (grid) R.string.atelier_row else R.string.atelier_grid)
     Pressable(toggle, label = label) { state ->
         val accent = controlAccent()
-        val ink = if (state.focused) controlInk(accent) else Palette.Label
-        Box(Modifier.size(32.dp).background(if (state.focused) accent else ink.copy(.08f), CircleShape),
+        val ink = if (state.focused) controlInk() else Palette.Label
+        Box(Modifier.size(32.dp).focusFill(state.focused, if (state.focused) accent else ink.copy(.08f), CircleShape),
             contentAlignment = Alignment.Center) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 repeat(if (grid) 1 else 2) {
@@ -470,8 +470,8 @@ internal fun LookStudio(
             if (!design.side) Tabs(Modifier.weight(1f))
             StudioLayoutButton(options.grid) { update(options.copy(grid = !options.grid)) }
             Pressable(onClick = onDismiss, label = stringResource(R.string.wp_cancel)) { state ->
-                val ink = if (state.focused) controlInk(controlAccent()) else Palette.Label
-                Box(Modifier.size(32.dp).background(if (state.focused) controlAccent() else Color.Transparent, CircleShape),
+                val ink = if (state.focused) controlInk() else Palette.Label
+                Box(Modifier.size(32.dp).focusFill(state.focused, if (state.focused) controlAccent() else Color.Transparent, CircleShape),
                     contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.Close, ink, 19.dp)
                 }
@@ -770,7 +770,7 @@ private fun LookOption(
     ) { state ->
         val accent = controlAccent()
         val focused = state.focused
-        val ink = if (focused) controlInk(accent) else Palette.Label
+        val ink = if (focused) controlInk() else Palette.Label
         val pine = design == Edition.Pine
         val ocean = design == Edition.Ocean
         val shape = when {
@@ -783,7 +783,7 @@ private fun LookOption(
             selected -> accent.copy(.72f)
             else -> Palette.Hairline
         }
-        Box(Modifier.fillMaxSize().background(if (focused) accent else Palette.Card.copy(.66f), shape)
+        Box(Modifier.fillMaxSize().focusFill(focused, if (focused) accent else Palette.Card.copy(.66f), shape)
             .border(if (focused || selected) 2.dp else 1.dp, rim, shape).padding(2.dp)) {
             val wallpaper = selection.wallpaperId.takeIf { tab == LookTab.Sets || tab == LookTab.Schemes }
             val preview = Modifier.fillMaxSize().padding(bottom = 25.dp).clip(RoundedCornerShape(10.dp))
@@ -800,9 +800,9 @@ private fun LookOption(
             }
             if (selected && !ocean) {
                 Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(21.dp)
-                    .background(accent, CircleShape).border(1.dp, Color.White, CircleShape),
+                    .background(Palette.AccentBrush, CircleShape).border(1.dp, Color.White, CircleShape),
                     contentAlignment = Alignment.Center) {
-                    GlyphIcon(Glyph.Check, controlInk(accent), 15.dp)
+                    GlyphIcon(Glyph.Check, controlInk(), 15.dp)
                 }
             }
             Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(25.dp).padding(horizontal = 10.dp),

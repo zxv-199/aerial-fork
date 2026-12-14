@@ -85,10 +85,9 @@ internal fun panelGradient(tone: PanelTone, light: Boolean, alpha: Float): Brush
     val body = tone.surface(light)
     val top = if (light) lerp(body, Color.White, .82f) else lerp(body, tone.bright, .16f)
     val end = if (light) lerp(body, tone.deep, .048f) else lerp(body, Color.Black, .48f)
-    val middle = if (tone == PanelTone.Rainbow) lerp(body, Color(0xFF388AB6), .16f) else body
-    val gleam = lerp(middle, if (light) Color.White else tone.bright, if (light) .66f else .11f)
+    val gleam = lerp(body, if (light) Color.White else tone.bright, if (light) .66f else .11f)
     return Brush.linearGradient(
-        0f to top.copy(alpha), .29f to middle.copy(alpha), .55f to end.copy(alpha),
+        0f to top.copy(alpha), .29f to body.copy(alpha), .55f to end.copy(alpha),
         .76f to gleam.copy(alpha), 1f to end.copy(alpha),
     )
 }
@@ -286,9 +285,9 @@ internal fun SofaDashboard(
                 BasicText(timeText(now), style = Type.Headline)
             }
             Pressable(onClick = close, label = stringResource(R.string.sofa_back)) { state ->
-                val ink = if (state.focused) controlInk(Palette.Accent) else Palette.Label
+                val ink = if (state.focused) controlInk() else Palette.Label
                 val fill = if (state.focused) Palette.Accent else Palette.Label.copy(.09f)
-                Box(Modifier.size(28.dp).background(fill, CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(28.dp).focusFill(state.focused, fill, CircleShape), contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.Close, ink, 13.dp)
                 }
             }
@@ -400,6 +399,9 @@ internal fun ShortcutOrder(back: () -> Unit) {
 @Composable
 internal fun controlAccent(): Color = Palette.Accent
 
+/** A rainbow focus uses the same bright band in both skins. Solid text follows its own tone. */
+internal fun controlInk(): Color = if (Palette.accentIsRainbow) Color(0xFF041429) else controlInk(Palette.Accent)
+
 internal fun controlInk(accent: Color): Color {
     val dark = Color(0xFF041429)
     val light = accent.luminance() + .05f
@@ -434,7 +436,7 @@ internal fun DashboardButton(
             tween(if (LocalReducedMotion.current) 0 else 90, easing = Motion.EaseOut), label = "quick-tile",
         )
         val ink = when {
-            state.focused -> controlInk(accent)
+            state.focused -> controlInk()
             !enabled -> Palette.SecondaryLabel
             else -> Palette.Label
         }
@@ -442,7 +444,7 @@ internal fun DashboardButton(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 val rim = if (state.focused) Color.White.copy(.9f) else Palette.Label.copy(.16f)
                 Box(
-                    Modifier.size(if (Editions.current.custom) 48.dp else 51.dp).background(fill, CircleShape)
+                    Modifier.size(if (Editions.current.custom) 48.dp else 51.dp).focusFill(state.focused, fill, CircleShape)
                         .border(if (state.focused) 2.dp else 1.dp, rim, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -468,7 +470,7 @@ internal fun DashboardButton(
         val flat = Editions.current.custom && compact && !state.focused && step == null && value == null
         Box(
             Modifier.fillMaxWidth().height(if (compact) TvUi.chipHeight else TvUi.rowHeight)
-                .then(if (flat) Modifier else Modifier.background(fill, RoundedCornerShape(radius))
+                .then(if (flat) Modifier else Modifier.focusFill(state.focused, fill, RoundedCornerShape(radius))
                     .smoothBorder(1.dp, if (state.focused) Color.White.copy(.4f) else Palette.Hairline, radius)),
             contentAlignment = Alignment.Center,
         ) {

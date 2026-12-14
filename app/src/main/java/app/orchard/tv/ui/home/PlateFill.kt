@@ -1,8 +1,6 @@
 package app.orchard.tv.ui.home
 
-import android.content.res.Resources
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
@@ -31,13 +29,6 @@ internal class PlateSample(
     val light = bitmap.backdropLight(Rect(shelf.left / screen.width, shelf.top / screen.height,
         shelf.right / screen.width, shelf.bottom / screen.height))
 }
-
-internal fun decodePlateBitmap(resources: Resources, drawable: Int, width: Int): Bitmap =
-    BitmapFactory.decodeResource(resources, drawable, BitmapFactory.Options().apply {
-        inScaled = false
-        // Each picker tile is below 400 px. Decode at half resolution, preserving fine diamonds.
-        inSampleSize = if (width <= 400) 2 else 1
-    })
 
 /** Composite the combined coats onto the existing swatch or custom-opacity shelf mask. */
 internal fun paintPlateFill(

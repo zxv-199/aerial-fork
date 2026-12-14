@@ -47,8 +47,8 @@ internal fun FeatureTile(
     }
     Pressable(onClick, modifier, focusRequester = requester, focusedScale = 1.04f) { state ->
         val shape = RoundedCornerShape(15.dp)
-        val ink = if (state.focused) controlInk(accent) else Palette.Label
-        val surface = if (state.focused) Modifier.background(accent) else Modifier.background(glass)
+        val ink = if (state.focused) controlInk() else Palette.Label
+        val surface = if (state.focused) Modifier.background(Palette.AccentBrush) else Modifier.background(glass)
         val rim = if (state.focused) Color.White else Palette.Label.copy(.15f)
         Column(
             Modifier.fillMaxWidth().height(65.dp).clip(shape).then(surface)

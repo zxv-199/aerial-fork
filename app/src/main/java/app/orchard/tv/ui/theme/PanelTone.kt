@@ -12,7 +12,7 @@ internal enum class PanelTone(
     Ice(1, R.string.st_accent_ice, Color(0xFF67CFFF), Color(0xFF075877), Color(0xFF102740)),
     Gold(2, R.string.st_accent_gold, Color(0xFFFFC66E), Color(0xFF814505), Color(0xFF382718)),
     Violet(3, R.string.st_accent_violet, Color(0xFFC7A0FF), Color(0xFF643693), Color(0xFF281D41)),
-    Rainbow(4, R.string.st_accent_rainbow, Color(0xFFE8C8FF), Color(0xFF6C3873), Color(0xFF28233E)),
+    Rainbow(4, R.string.st_accent_rainbow, Color(0xFFF0F7FF), Color(0xFF142541), Color(0xFF121D31)),
     Lagoon(6, R.string.tone_lagoon, Color(0xFF51E6DA), Color(0xFF005D5D), Color(0xFF082E34)),
     Coral(7, R.string.tone_coral, Color(0xFFFFA089), Color(0xFF933924), Color(0xFF3B2121)),
     Rose(8, R.string.tone_rose, Color(0xFFFFABCB), Color(0xFF8B2954), Color(0xFF381E32)),

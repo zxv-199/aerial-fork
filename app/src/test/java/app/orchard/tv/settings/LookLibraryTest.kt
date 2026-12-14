@@ -3,6 +3,7 @@ package app.orchard.tv.settings
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import app.orchard.tv.ui.control.controlInk
+import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.PanelTone
 import app.orchard.tv.wallpaper.Wallpapers
 import org.json.JSONArray
@@ -61,12 +62,26 @@ class LookLibraryTest {
     }
 
     @Test
-    fun everyPanelToneHasDistinctStorageAndLegibleSelectionText() {
-        fun contrast(a: Color, b: Color): Float {
-            val x = a.luminance()
-            val y = b.luminance()
-            return (maxOf(x, y) + .05f) / (minOf(x, y) + .05f)
+    fun rainbowHasSevenDistinctStopsAndReadableControlsInBothModes() {
+        assertEquals(PanelTone.Rainbow, PanelTone.fromId(4))
+        assertEquals(7, Palette.Rainbow.distinct().size)
+        for (stop in Palette.Rainbow) assertTrue(contrast(Color(0xFF041429), stop) >= 4.5f)
+        for (light in listOf(true, false)) {
+            val glass = Palette.rainbowGlass(light)
+            val ink = if (light) PanelTone.Rainbow.deep else Color.White
+            assertEquals(7, glass.distinct().size)
+            for (stop in glass) assertTrue(contrast(ink, stop) >= 4.5f)
         }
+    }
+
+    private fun contrast(a: Color, b: Color): Float {
+        val x = a.luminance()
+        val y = b.luminance()
+        return (maxOf(x, y) + .05f) / (minOf(x, y) + .05f)
+    }
+
+    @Test
+    fun everyPanelToneHasDistinctStorageAndLegibleSelectionText() {
         assertEquals(AerialSettings.accentThemes.toList(), PanelTone.entries.map { it.id })
         assertEquals(PanelTone.Ice, PanelTone.fromId(5))
         for (tone in PanelTone.entries) {

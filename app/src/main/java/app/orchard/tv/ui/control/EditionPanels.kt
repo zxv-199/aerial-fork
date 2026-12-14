@@ -62,8 +62,8 @@ internal fun EditionSwitch(requester: FocusRequester, onFocus: (Boolean) -> Unit
     Pressable({ switchEdition(style.next()) }, Modifier.onFocusChanged { onFocus(it.isFocused) },
         label = "$action · $name", focusRequester = requester) { state ->
         val fill = if (state.focused) Palette.Accent else Palette.Label.copy(.09f)
-        val color = if (state.focused) controlInk(fill) else Palette.Label
-        Row(Modifier.height(27.dp).background(fill, CircleShape).padding(horizontal = 9.dp),
+        val color = if (state.focused) controlInk() else Palette.Label
+        Row(Modifier.height(27.dp).focusFill(state.focused, fill, CircleShape).padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             GlyphIcon(Glyph.Palette, color, 14.dp)
             BasicText(if (style.custom) style.code else action, Modifier.widthIn(max = 75.dp),
@@ -119,6 +119,10 @@ internal fun Modifier.editionPanel(design: Edition, solid: Boolean = false): Mod
 @Composable
 internal fun Modifier.satinBlock(): Modifier {
     val shape = RoundedCornerShape(18.dp)
+    if (Palette.accentIsRainbow) {
+        val shade = if (Palette.lightPanels) Color.White else Color(0xff040a1a)
+        return clip(shape).background(shade.copy(.24f)).border(1.dp, Palette.Label.copy(.18f), shape)
+    }
     val tint = if (Palette.lightPanels) Color.White else Color(0xff461419)
     return clip(shape).background(Brush.linearGradient(listOf(tint.copy(.40f + Editions.opacity / 220f),
         Palette.Panel.copy(.72f + Editions.opacity / 380f)))).border(1.dp, Palette.Label.copy(.18f), shape)
@@ -211,11 +215,12 @@ internal fun EditionFeature(title: String, glyph: Glyph, modifier: Modifier, req
         if (style == Edition.Ocean) {
             OceanFeature(title, glyph, focused)
         } else if (style.side) {
-            val ink = if (focused) controlInk(accent) else Palette.Label
+            val ink = if (focused) controlInk() else Palette.Label
             val fill = if (focused) accent else Palette.Panel.copy(.83f)
             Row(Modifier.fillMaxWidth().height(58.dp)
                 .clip(shape).editionArt(PanelArt.Bamboo)
-                .background(Brush.horizontalGradient(listOf(fill, fill, fill.copy(.52f))))
+                .background(if (focused && Palette.accentIsRainbow) Palette.AccentBrush
+                    else Brush.horizontalGradient(listOf(fill, fill, fill.copy(.52f))))
                 .border(line, if (focused) rim else Color(0xffc6a36a).copy(.48f), shape).padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -232,7 +237,8 @@ internal fun EditionFeature(title: String, glyph: Glyph, modifier: Modifier, req
             }
             Box(Modifier.fillMaxSize().clip(shape).background(if (dark) Palette.Panel else Color.White)
                 .editionArt(cell).background(if (focused) Color.Transparent else Color.Black.copy(.12f))
-                .border(if (focused) 2.5.dp else 1.dp, rim, shape).padding(TvUi.gutter)) {
+                .then(if (focused && Palette.accentIsRainbow) Modifier.border(2.5.dp, Palette.AccentBrush, shape)
+                    else Modifier.border(if (focused) 2.5.dp else 1.dp, rim, shape)).padding(TvUi.gutter)) {
                 BasicText(title, Modifier.align(Alignment.BottomStart), style = Type.Title.copy(
                     color = if (dark) Color.White else Color(0xff161317), fontSize = if (silk) 22.sp else 17.sp),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)

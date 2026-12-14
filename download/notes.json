@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "v": "1.0.19",
+      "zh": [
+        "修复外观工坊「七彩斑斓」配色偏紫的问题。经典版和 A、B、C、D 四种风格的面板、焦点和按钮现在使用一致的七色渐变，深浅模式下的文字更易辨认。",
+        "优化连续试搭时的图像处理。24 款轮廓的填充遮罩与边框共用解码内存，快速翻页时及时取消过期的预览任务，保留原有分辨率和光影效果。"
+      ],
+      "en": [
+        "Fixed the purple cast of the Rainbow theme. Panels, focus highlights and buttons now share the same seven colors across Classic and styles A through D, with clearer text in light and dark modes.",
+        "Improved preview rendering for all 24 frames. Each mask and border now share a decode buffer, and obsolete previews are cancelled during fast navigation. Resolution and lighting effects are preserved."
+      ]
+    },
+    {
       "v": "1.0.18",
       "zh": [
         "相同的应用图标底图可共用一份，文件夹预览绘制完成后及时释放临时图片，保留原有图标细节与焦点效果。",

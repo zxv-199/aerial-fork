@@ -87,6 +87,7 @@ import app.orchard.tv.apps.SourceLooks
 import app.orchard.tv.guard.KidsWatch
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.ClockSession
+import app.orchard.tv.settings.Edition
 import app.orchard.tv.settings.Editions
 import app.orchard.tv.settings.PlateOutline
 import app.orchard.tv.settings.QuickAction
@@ -472,6 +473,17 @@ private const val FILM_SAVER_WAIT_MS = 10_000L
 /** How long the large clock's time takes back from the screensaver's corner (ShelfClock waits for it). */
 internal const val CLOCK_BACK_MS = 1000
 
+@Composable
+internal fun ApplyPanelPalette(design: Edition, hour: Int) {
+    val skin = if (design.custom) SofaSettings.panelSkin(hour, Editions.mode, Editions.mode == 2)
+        else SofaSettings.panelSkin(hour, AerialSettings.surfaceStyle)
+    val accent = if (design.custom) Editions.tint else AerialSettings.accentTheme
+    LaunchedEffect(design, skin, accent) {
+        Palette.applyPanelSkin(skin)
+        Palette.applyAccent(accent)
+    }
+}
+
 @SuppressLint("NewApi")
 @Composable
 fun HomeScreen(
@@ -489,13 +501,7 @@ fun HomeScreen(
     val density = LocalDensity.current
     val now by rememberNow()
     val design = Editions.current
-    val skin = if (design.custom) SofaSettings.panelSkin(now.hour, Editions.mode, Editions.mode == 2)
-        else SofaSettings.panelSkin(now.hour, AerialSettings.surfaceStyle)
-    val accent = if (design.custom) Editions.tint else AerialSettings.accentTheme
-    LaunchedEffect(design, skin, accent) {
-        Palette.applyPanelSkin(skin)
-        Palette.applyAccent(accent)
-    }
+    ApplyPanelPalette(design, now.hour)
     val scope = rememberCoroutineScope()
 
     val requesters = remember { HashMap<String, FocusRequester>() }

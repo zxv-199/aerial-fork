@@ -79,6 +79,11 @@ object Palette {
         Color(0xFF45DDF5), Color(0xFF5B8CFF), Color(0xFFC77DFF),
     )
     val accentIsRainbow: Boolean get() = rainbowState.value
+    // Match the swatch across both skins. Darken or lighten only the glass behind the labels.
+    internal fun rainbowGlass(light: Boolean) = Rainbow.map {
+        lerp(PanelTone.Rainbow.surface(light), it, if (light) .31f else .37f)
+    }
+
     val AccentBrush: Brush get() = if (accentIsRainbow) Brush.horizontalGradient(Rainbow) else SolidColor(Accent)
 
     /** Applied from MainActivity; reading Accent remains ordinary Compose state everywhere. */

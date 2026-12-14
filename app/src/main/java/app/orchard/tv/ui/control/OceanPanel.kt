@@ -57,10 +57,12 @@ internal fun OceanFeature(title: String, glyph: Glyph, focused: Boolean) {
     val rim = if (focused) Palette.Accent else Color.White.copy(.28f)
     val shade = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(.07f), Color(0xe802091b)))
     Box(Modifier.fillMaxSize().clip(shape).background(Color(0xff0b2036)).editionArt(cell)
-        .background(shade).border(if (focused) 3.dp else 1.dp, rim, shape).padding(14.dp)) {
+        .background(shade)
+        .then(if (focused && Palette.accentIsRainbow) Modifier.border(3.dp, Palette.AccentBrush, shape)
+            else Modifier.border(if (focused) 3.dp else 1.dp, rim, shape)).padding(14.dp)) {
         val fill = if (focused) rim else Color(0x880b1b30)
-        Box(Modifier.size(33.dp).background(fill, CircleShape), contentAlignment = Alignment.Center) {
-            GlyphIcon(glyph, if (focused) controlInk(fill) else Color.White, 18.dp)
+        Box(Modifier.size(33.dp).focusFill(focused, fill, CircleShape), contentAlignment = Alignment.Center) {
+            GlyphIcon(glyph, if (focused) controlInk() else Color.White, 18.dp)
         }
         Row(Modifier.align(Alignment.BottomStart), verticalAlignment = Alignment.CenterVertically) {
             BasicText(title, Modifier.weight(1f), style = Type.Title.copy(fontSize = 20.sp, color = Color.White),
