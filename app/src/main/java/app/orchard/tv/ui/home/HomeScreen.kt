@@ -3,7 +3,6 @@ package app.orchard.tv.ui.home
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
-import android.os.Build
 import android.os.SystemClock
 import android.view.KeyEvent as NativeKeyEvent
 import androidx.activity.compose.BackHandler
@@ -977,7 +976,16 @@ fun HomeScreen(
         val livePreview = ccPage?.livePreview == true
         val showcase = design.custom && !Restricted.active &&
             (ccPage == CcPage.Main || ccPage == CcPage.Looks || overlay is Overlay.Wallpaper)
-        val cacheHome = ccOpen && !livePreview && !showcase
+        val controlIn = animateFloatAsState(if (ccOpen) 1f else 0f,
+            Motion.panel(ccOpen, reduced), label = "control-center")
+        val backdropMotion = Motion.panel(ccOpen || wallpaperOpen || folderOpen, reduced)
+        val clockHidden = !editingClock && (showcase || ccPage == CcPage.Scenes || previewTop > 0.dp)
+        val clockFade by animateFloatAsState(if (clockHidden) 1f else 0f, backdropMotion, label = "panel-clock")
+        val showEditionClock = !editingClock && showcase && (ccPage != CcPage.Looks || previewTop > 0.dp)
+        val editionClock by animateFloatAsState(if (showEditionClock) 1f else 0f, backdropMotion, label = "edition-clock")
+        val clockVisible by remember { derivedStateOf { editionClock > 0f } }
+        val statusHidden = !editingClock && overlay != Overlay.None && (ccPage != CcPage.Looks || previewTop > 0.dp)
+        val statusFade by animateFloatAsState(if (statusHidden) 0f else 1f, backdropMotion, label = "panel-status")
         ImmersiveTimer(vm) { normalHome && !inGrid && !pastShelf && !pillFocused && !dragged }
         val foreground by animateFloatAsState(
             if (vm.immersive) 0f else 1f,
@@ -995,30 +1003,24 @@ fun HomeScreen(
                 wallpaperOpen -> .62f
                 else -> .46f
             },
-            animationSpec = tween(if (reduced) 0 else if (showcase) Motion.PanelEnterMs else Motion.PanelExitMs,
-                easing = Motion.Glide), label = "panel-wallpaper",
+            animationSpec = backdropMotion, label = "panel-wallpaper",
         )
         // Use the existing wallpaper frost. The fitting room must keep the real background visible.
         val backdropFrost by animateFloatAsState(
             when {
                 folderOpen -> 1f
                 showcase || editingClock -> 0f
-                cacheHome || wallpaperOpen -> .72f
+                ccOpen && !livePreview || wallpaperOpen -> .72f
                 else -> 0f
             },
-            tween(if (reduced) 0 else Motion.PanelEnterMs, easing = Motion.Glide), label = "backdrop-frost",
+            backdropMotion, label = "backdrop-frost",
         )
         val backdropVeil by animateFloatAsState(
             // One continuous veil for Control Center and Personalize. Keeping the target unchanged
             // during their hand-off avoids the old veil-out / new veil-in flash.
             when { livePreview || showcase || editingClock -> 0f; wallpaperOpen -> 1f; ccOpen -> .52f; else -> 0f },
-            tween(if (reduced) 0 else Motion.PanelEnterMs, easing = Motion.EaseOut), label = "backdrop-veil",
+            backdropMotion, label = "backdrop-veil",
         )
-        // Reuse the full-resolution Home render target from the first panel frame. HWUI
-        // updates it on damage (clock, wallpaper or layout), with no CPU readback or timer.
-        // Keep the direct draw path on older sets and release the target on dismissal.
-        val layerHome = cacheHome && vm.resumed && !vm.screenOff && !vm.screensaverVisible &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
 
         val dragState = rememberDraggableState { delta ->
             dragged = true
@@ -1109,7 +1111,6 @@ fun HomeScreen(
                 .pointerInput(Unit) { detectTapGestures { if (movingNow != null) vm.endMove() } }
                 .graphicsLayer {
                     alpha = if (backdropFrost > 0.999f) 0f else 1f
-                    compositingStrategy = if (layerHome) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                 },
         ) {
             // Keep the plate at full width for a short row (#284). Only the group of tiles
@@ -1226,7 +1227,8 @@ fun HomeScreen(
                             // No offscreen buffer while it fades: it would be the clock's capBox, and the
                             // Chinese, the icon and the shadows above and below it were cut off (#727).
                             .graphicsLayer {
-                                alpha = if (editingClock) 1f else if (showcase || ccPage == CcPage.Scenes || previewTop > 0.dp) 0f else 1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f)
+                                alpha = if (editingClock) 1f else (1f - clockFade) *
+                                    (1f - (scroll.value / collapsePx * 1.6f).coerceIn(0f, 1f))
                                 compositingStrategy = CompositingStrategy.ModulateAlpha
                             },
                         toSaver = { clockToSaver.value },
@@ -1353,8 +1355,8 @@ fun HomeScreen(
                 .height(48.dp)
                 .padding(start = metrics.margin, top = 18.dp, end = 32.dp)
                 .graphicsLayer {
-                    alpha = if (editingClock) 1f else if (overlay != Overlay.None && (ccPage != CcPage.Looks || previewTop > 0.dp)) 0f
-                        else foreground * (1f - (toSaver.value * 2f).coerceIn(0f, 1f))
+                    alpha = if (editingClock) 1f else statusFade * foreground *
+                        (1f - (toSaver.value * 2f).coerceIn(0f, 1f))
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1391,7 +1393,7 @@ fun HomeScreen(
                     now = now,
                     frost = panelFrost,
                     weatherActive = weatherActive,
-                    active = (gridEnabled || editingClock || ccPage == CcPage.Looks) && vm.resumed &&
+                    active = (gridEnabled || editingClock || ccOpen) && vm.resumed &&
                         !vm.screenOff && !vm.screensaverVisible && !vm.immersive,
                     previewing = ccPage == CcPage.Looks || ccPage == CcPage.Scenes,
                     network = vm.network,
@@ -1471,12 +1473,15 @@ fun HomeScreen(
         }
         CompositionLocalProvider(LocalPanelFrost provides frostBlend) {
             CompositionLocalProvider(LocalDensity provides panelDensity) {
-                if (!editingClock && showcase && (ccPage != CcPage.Looks || previewTop > 0.dp)) {
-                    EditionClock(design, now, weatherActive)
+                if (showEditionClock || clockVisible) {
+                    Box(Modifier.graphicsLayer { alpha = editionClock }) {
+                        EditionClock(design, now, weatherActive)
+                    }
                 }
                 ControlCenter(
                     visible = overlay is Overlay.ControlCenter,
-                    page = (overlay as? Overlay.ControlCenter)?.page ?: CcPage.Main,
+                    requestedPage = ccPage ?: CcPage.Main,
+                    progress = controlIn,
                     vm = vm,
                     now = now,
                     onOpen = { vm.overlay = Overlay.None; onOpen(it) },

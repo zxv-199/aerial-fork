@@ -14,6 +14,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.URI
 import java.net.URL
+import java.net.URLDecoder
 import javax.net.ssl.HttpsURLConnection
 
 /** The phone can suggest a link only while the TV shows the form. The TV confirms the download. */
@@ -28,13 +29,24 @@ internal object SaverInbox {
     }
 }
 
-internal fun saverLink(text: String): URL? = runCatching {
-    val value = text.trim()
+private fun httpsMediaUri(value: String): URI? {
     if (value.length !in 9..2048) return null
-    val url = URI(value)
-    if (!url.scheme.equals("https", true) || url.host.isNullOrBlank() || url.rawUserInfo != null ||
-        url.port !in -1..65535 || url.port == 0 || url.rawFragment != null) return null
-    url.toURL()
+    val uri = URI(value)
+    if (!uri.scheme.equals("https", true) || uri.host.isNullOrBlank() || uri.rawUserInfo != null ||
+        uri.port !in -1..65535 || uri.port == 0 || uri.rawFragment != null) return null
+    return uri
+}
+
+internal fun saverLink(text: String): URL? = runCatching {
+    val uri = httpsMediaUri(text.trim()) ?: return null
+    // A Baidu image detail link can carry the original media URL. Show its actual host
+    // before confirmation and apply the same restrictions as for a pasted direct link.
+    if (uri.host.equals("image.baidu.com", true) && uri.path.trimEnd('/') == "/search/detail") {
+        val raw = uri.rawQuery?.splitToSequence('&')
+            ?.firstOrNull { it.substringBefore('=').equals("objurl", ignoreCase = true) }
+            ?.substringAfter('=', "") ?: return null
+        httpsMediaUri(URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8"))?.toURL()
+    } else uri.toURL()
 }.getOrNull()
 
 internal enum class ImportError { Link, Format, Space, Transfer }
@@ -100,7 +112,7 @@ internal object GalleryImport {
             }
         }
 
-    suspend fun fromLink(context: Context, link: String, progress: (Long, Long) -> Unit): String =
+    suspend fun fromLink(context: Context, link: String, asWallpaper: Boolean, progress: (Long, Long) -> Unit): String =
         withContext(Dispatchers.IO) {
             var target = saverLink(link) ?: throw SaverImportFailure(ImportError.Link)
             repeat(5) {
@@ -122,7 +134,7 @@ internal object GalleryImport {
                             val type = connection.contentType.orEmpty().substringBefore(';').trim().lowercase()
                             val length = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
                             if (type.startsWith("text/")) throw SaverImportFailure(ImportError.Format)
-                            return@withContext connection.inputStream.use { save(context, it, name, type, length, asWallpaper = false, progress) }
+                            return@withContext connection.inputStream.use { save(context, it, name, type, length, asWallpaper, progress) }
                         }
                         else -> throw SaverImportFailure(ImportError.Transfer)
                     }

@@ -12,7 +12,7 @@
     <string name="sg_picked">Вибрано %1$d із %2$d</string>
     <string name="sg_selection">Фото %1$d  ·  Відео %2$d</string>
     <string name="sg_empty">Додайте фото чи відео для показу офлайн. Шпалери не зміняться.</string>
-    <string name="sg_link_hint">Зіскануйте код або введіть пряме HTTPS-посилання на фото чи відео. Перевірте джерело.</string>
+    <string name="sg_link_hint">Зіскануйте код або введіть пряме HTTPS-посилання. Посилання Baidu має містити адресу оригіналу. Перевірте джерело.</string>
     <string name="sg_link">Введіть HTTPS-посилання</string>
     <string name="sg_confirm">Імпорт</string>
     <string name="sg_loading">Імпорт</string>
@@ -48,6 +48,7 @@
     <string name="sg_library">Фото й відео окремо. Імпорт не змінює шпалери.</string>
     <string name="wg_view">Відображення</string>
     <string name="wg_apply">Застосувати</string>
+    <string name="wg_library">Фото й відео з’являться в галереї шпалер. Щоб змінити фон, застосуйте шпалери.</string>
     <string name="wg_title">Шпалери</string>
     <string name="wg_other">Ще</string>
     <string name="wg_close">До галереї</string>

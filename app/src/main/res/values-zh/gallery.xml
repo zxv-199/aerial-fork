@@ -12,13 +12,13 @@
     <string name="sg_picked">已选 %1$d 项  ·  共 %2$d 项</string>
     <string name="sg_selection">照片 %1$d 张  ·  视频 %2$d 段</string>
     <string name="sg_empty">添加照片或视频，离线也能播放。桌面壁纸保持不变。</string>
-    <string name="sg_link_hint">扫码用手机发送，或在下方输入图片或视频的 HTTPS 直链。核对来源后确认导入。</string>
+    <string name="sg_link_hint">扫码发送或输入图片、视频的 HTTPS 直链。百度图片详情链接需含原图地址。请核对来源后导入。</string>
     <string name="sg_link">输入 HTTPS 直链</string>
     <string name="sg_confirm">导入</string>
     <string name="sg_loading">正在导入</string>
     <string name="sg_saved">已加入画廊，选中后按应用生效</string>
     <string name="sg_result">已导入 %1$d 项，失败 %2$d 项</string>
-    <string name="sg_invalid">请使用有效的 HTTPS 直链</string>
+    <string name="sg_invalid">请复制原图或视频的 HTTPS 地址</string>
     <string name="sg_format">无法识别媒体，请选择图片或视频文件</string>
     <string name="sg_space">文件过大或电视空间不足</string>
     <string name="sg_transfer">读取失败，请检查文件或网络后重试</string>
@@ -48,6 +48,7 @@
     <string name="sg_library">照片和视频分开轮播，导入不会改变桌面壁纸。</string>
     <string name="wg_view">显示设置</string>
     <string name="wg_apply">应用壁纸</string>
+    <string name="wg_library">图片和视频会加入壁纸图库，按「应用壁纸」后才会更换桌面。</string>
     <string name="wg_title">壁纸图库</string>
     <string name="wg_other">更多</string>
     <string name="wg_close">返回图库</string>

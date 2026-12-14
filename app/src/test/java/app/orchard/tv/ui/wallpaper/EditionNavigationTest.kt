@@ -29,6 +29,7 @@ import app.orchard.tv.system.HomeStatus
 import app.orchard.tv.ui.home.WithAssignedLook
 import java.time.LocalDateTime
 import app.orchard.tv.wallpaper.Wallpapers
+import app.orchard.tv.wallpaper.SaverInbox
 import app.orchard.tv.wallpaper.SaverPlan
 import app.orchard.tv.wallpaper.ScreensaverMode
 import org.junit.Assert.assertEquals
@@ -162,7 +163,7 @@ class EditionNavigationTest {
                     WithAssignedLook(LocalDateTime.of(2026, 1, 1, 12, 0), false) {
                         val consume = { added.value = null }
                         if (asWallpaper) {
-                            WallpaperGallery(added.value, consume, active.value, null, {}, {}, {}, {})
+                            WallpaperGallery(added.value, consume, active.value, null, {}, {}, {}, {}, {})
                         } else {
                             SaverGallery(added.value, consume, active.value, {}, {}, {})
                         }
@@ -215,6 +216,37 @@ class EditionNavigationTest {
                 compose.mainClock.advanceTimeBy(550)
                 compose.onNodeWithText(context.getString(label(style))).assertIsFocused()
             }
+        } finally {
+            compose.runOnUiThread { host.close() }
+        }
+    }
+
+    @Test fun onlineWallpaperIsStagedOnTheTvAndBackRestoresTheAddButton() {
+        val host = openSheet(Edition.Classic)
+        val app = RuntimeEnvironment.getApplication()
+        val link = "https://example.org/blue.webp"
+        val before = Wallpapers.selectedId
+        val saver = SaverPlan.current()
+        fun button(id: Int) = compose.onNode(hasText(app.getString(id)) and hasClickAction())
+        try {
+            compose.mainClock.advanceTimeBy(550)
+            button(SheetSection.Wallpaper.title).performClick()
+            compose.mainClock.advanceTimeBy(400)
+            button(R.string.sg_add).performClick()
+            compose.mainClock.advanceTimeBy(300)
+            button(R.string.sg_local).assertIsFocused()
+            button(R.string.sg_online).performClick()
+            compose.mainClock.advanceTimeBy(350)
+            compose.runOnUiThread { assertEquals(true, SaverInbox.offer(link)) }
+            compose.mainClock.advanceTimeBy(220)
+            compose.onNodeWithText(link).assertIsDisplayed()
+            button(R.string.sg_confirm).assertIsFocused()
+            compose.runOnUiThread { host.get().onBackPressedDispatcher.onBackPressed() }
+            compose.mainClock.advanceTimeBy(300)
+            button(R.string.sg_add).assertIsFocused()
+            assertEquals(false, SaverInbox.offer(link))
+            assertEquals(before, Wallpapers.selectedId)
+            assertEquals(saver, SaverPlan.current())
         } finally {
             compose.runOnUiThread { host.close() }
         }

@@ -636,6 +636,7 @@ internal fun WallpaperSheet(
                 if (section == SheetSection.Wallpaper) {
                     WallpaperGallery(imported, { imported = null }, visible && !modal, wallpaperAnchor, { wallpaperAnchor = it },
                         onRemove = { removing = it },
+                        fromLink = { forSaver = false; importFiles = emptyList() },
                         browse = {
                             forSaver = false
                             importing = true
@@ -696,7 +697,7 @@ internal fun WallpaperSheet(
         // Above the sheet, its own full screen: Back comes back to the sheet.
         if (localOpen) LocalImportScreen(onDismiss = { localOpen = false }, saver = forSaver) { imported = it }
         if (visible) importFiles?.let { files ->
-            SaverImportPanel(files, phoneUrl, { imported = it }) { importFiles = null }
+            GalleryImportPanel(files, phoneUrl, asWallpaper = !forSaver, onAdded = { imported = it }) { importFiles = null }
         }
         removing?.let { wp ->
             RemoveWallpaperDialog(

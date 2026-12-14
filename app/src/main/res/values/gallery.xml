@@ -12,7 +12,7 @@
     <string name="sg_picked">Selected %1$d of %2$d</string>
     <string name="sg_selection">%1$d photos  ·  %2$d videos</string>
     <string name="sg_empty">Add photos or videos for offline playback. Your wallpaper stays the same.</string>
-    <string name="sg_link_hint">Scan to send a direct HTTPS image or video link, or type it below. Check the source before importing.</string>
+    <string name="sg_link_hint">Scan or paste a direct HTTPS media link. Baidu Images links must include the original image URL. Check the source before importing.</string>
     <string name="sg_link">Enter an HTTPS link</string>
     <string name="sg_confirm">Import</string>
     <string name="sg_loading">Importing</string>
@@ -48,6 +48,7 @@
     <string name="sg_library">Photos and videos play separately. Imports leave your wallpaper unchanged.</string>
     <string name="wg_view">Display</string>
     <string name="wg_apply">Apply wallpaper</string>
+    <string name="wg_library">Photos and videos go to the wallpaper gallery. Select Apply wallpaper to change the desktop.</string>
     <string name="wg_title">Wallpapers</string>
     <string name="wg_other">More</string>
     <string name="wg_close">Back to gallery</string>

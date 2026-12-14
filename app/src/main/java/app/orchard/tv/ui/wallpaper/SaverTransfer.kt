@@ -65,7 +65,9 @@ internal suspend fun importMedia(context: Context, asWallpaper: Boolean, load: s
 
 /** Null closes the form, an empty list asks for a link, documents import in order. */
 @Composable
-internal fun SaverImportPanel(files: List<Uri>, phone: String?, onAdded: (String) -> Unit, dismiss: () -> Unit) {
+internal fun GalleryImportPanel(
+    files: List<Uri>, phone: String?, asWallpaper: Boolean, onAdded: (String) -> Unit, dismiss: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val field = remember { FocusRequester() }
@@ -78,9 +80,10 @@ internal fun SaverImportPanel(files: List<Uri>, phone: String?, onAdded: (String
     var message by remember { mutableStateOf("") }
     var progress by remember { mutableFloatStateOf(0f) }
     var index by remember { mutableIntStateOf(0) }
-    val qr by produceState<ImageBitmap?>(null, phone) {
+    val qr by produceState<ImageBitmap?>(null, phone, asWallpaper) {
         if (files.isEmpty() && phone != null) value = withContext(Dispatchers.Default) {
-            PhoneServer.qr("$phone#screensaver").asImageBitmap()
+            val section = if (asWallpaper) "wallpaper" else "screensaver"
+            PhoneServer.qr("$phone#$section").asImageBitmap()
         }
     }
 
@@ -93,18 +96,19 @@ internal fun SaverImportPanel(files: List<Uri>, phone: String?, onAdded: (String
         repeat(total) { i ->
             index = i
             progress = 0f
-            val result = importMedia(context, asWallpaper = false) {
-                if (files.isEmpty()) GalleryImport.fromLink(context, text, update)
-                else GalleryImport.fromDocument(context, files[i], asWallpaper = false, update)
+            val result = importMedia(context, asWallpaper) {
+                if (files.isEmpty()) GalleryImport.fromLink(context, text, asWallpaper, update)
+                else GalleryImport.fromDocument(context, files[i], asWallpaper, update)
             }
             if (result.ok) {
                 saved++
+                if (total == 1) message = result.text
                 result.id?.let(onAdded)
             } else message = result.text
         }
         if (saved > 0 || files.isNotEmpty()) {
             val note = if (total > 1) context.getString(R.string.sg_result, saved, total - saved)
-                else if (saved == 1) context.getString(R.string.sg_saved) else message
+                else message
             Toast.makeText(context, note, Toast.LENGTH_LONG).show()
             dismiss()
         } else busy = false
@@ -137,7 +141,8 @@ internal fun SaverImportPanel(files: List<Uri>, phone: String?, onAdded: (String
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        BasicText(stringResource(R.string.sg_online), style = Type.LargeTitle)
+                        BasicText(stringResource(if (asWallpaper) R.string.wg_title else R.string.sg_gallery) +
+                            " · " + stringResource(R.string.sg_online), style = Type.Title)
                         BasicText(stringResource(R.string.sg_link_hint), style = Type.Body.copy(color = Palette.SecondaryLabel))
                     }
                     qr?.let { Image(it, null, Modifier.size(130.dp).background(Color.White, RoundedCornerShape(10.dp)).padding(TvUi.gap),
@@ -159,7 +164,9 @@ internal fun SaverImportPanel(files: List<Uri>, phone: String?, onAdded: (String
                     },
                 )
                 if (message.isNotBlank()) BasicText(message, style = Type.Callout.copy(color = Palette.Red))
-                else saverLink(text)?.host?.let { BasicText(it, style = Type.Headline.copy(color = accent), maxLines = 1) }
+                else remember(text) { saverLink(text)?.host }?.let {
+                    BasicText(it, style = Type.Headline.copy(color = accent), maxLines = 1)
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(TvUi.gutter)) {
                 if (!busy) DashboardButton(stringResource(R.string.sg_confirm), Glyph.Download,

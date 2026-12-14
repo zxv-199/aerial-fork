@@ -2,6 +2,7 @@ package app.orchard.tv.ui.theme
 
 import android.os.Build
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -144,6 +145,15 @@ object Motion {
     const val PanelExitMs = 175
     const val WallpaperMs = 450
     const val PlateMs = 215
+
+    private val PanelIn = CubicBezierEasing(.22f, .54f, .28f, 1f)
+    private val PanelOut = CubicBezierEasing(.26f, .16f, .38f, 1f)
+
+    /** The panel and the wallpaper behind it must settle on the same frame. */
+    fun panel(opening: Boolean, reduced: Boolean) = tween<Float>(
+        if (reduced) 0 else if (opening) PanelEnterMs else PanelExitMs,
+        easing = if (opening) PanelIn else PanelOut,
+    )
 
     /** Strong ease-out: entrances, anything that answers the user. */
     val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)

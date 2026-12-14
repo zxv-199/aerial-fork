@@ -6,7 +6,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -39,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -137,7 +137,8 @@ enum class PanelWarm { None, Fade, Scale }
 @Composable
 fun ControlCenter(
     visible: Boolean,
-    page: CcPage,
+    requestedPage: CcPage,
+    progress: State<Float>,
     vm: HomeViewModel,
     now: LocalDateTime,
     iconMax: Int,
@@ -152,7 +153,12 @@ fun ControlCenter(
     focus: ControlCenterFocus = ControlCenterFocus.Default,
 ) {
     val reduced = LocalReducedMotion.current
-    var fullPreview by remember(page, visible) { mutableStateOf(false) }
+    val panelOnScreen by remember(progress) { derivedStateOf { progress.value > 0f } }
+    // Retain the outgoing layout until transparent so a secondary page never flashes Main.
+    var lastPage by remember { mutableStateOf(requestedPage) }
+    LaunchedEffect(requestedPage, visible) { if (visible) lastPage = requestedPage }
+    val page = if (!visible && panelOnScreen) lastPage else requestedPage
+    var fullPreview by remember(page) { mutableStateOf(false) }
     var comparing by remember(fullPreview) { mutableStateOf(false) }
     fun back() {
         if (page == CcPage.Looks) LookStudioState.dismiss()
@@ -183,24 +189,7 @@ fun ControlCenter(
     // Android 9, whose log showed onCreate but no onStart for that instance (issue #892).
     LaunchedEffect(visible) { if (visible) vm.refreshPanel() }
 
-    val panelIn by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(if (reduced) 0 else if (visible) 150 else Motion.PanelExitMs, easing = Motion.EaseOut),
-        label = "cc-fade",
-    )
-    // A transparent touch target needs no screen-sized alpha animation. Keep it
-    // intercepting taps until the visible panel has finished fading out.
-    val panelOnScreen by remember { derivedStateOf { panelIn > 0f } }
     if (visible || panelOnScreen) Box(Modifier.fillMaxSize().dismissOnTap(onClose))
-    val reveal by animateFloatAsState(
-        targetValue = if (visible || reduced) 1f else 0f,
-        animationSpec = if (reduced) snap() else spring(
-            dampingRatio = if (visible) .82f else 1f,
-            stiffness = if (visible) 420f else 510f,
-            visibilityThreshold = .001f,
-        ),
-        label = "cc-reveal",
-    )
 
     val design = Editions.current
     var tools by remember(page) { mutableStateOf(false) }
@@ -256,23 +245,24 @@ fun ControlCenter(
         // The fade is normally drawn into an unscaled layer. When it reaches full
         // opacity the spring is still scaling the contents directly. Prime both
         // transforms inside a faint parent, never fading every child individually.
-        val priming = warm != PanelWarm.None && !visible
+        val priming = warm != PanelWarm.None && !visible && !panelOnScreen
         val sample = if (priming && warm == PanelWarm.Scale)
             Modifier.graphicsLayer(scaleX = .97f, scaleY = .97f) else Modifier
         Box(
             Modifier.graphicsLayer {
-                alpha = if (fullPreview) 0f else if (priming) .01f else panelIn
-                val depth = if (reduced || priming) 0f else 1f - reveal
-                scaleX = 1f - .046f * depth
+                val amount = progress.value
+                alpha = if (fullPreview) 0f else if (priming) .004f else amount
+                val depth = if (reduced || priming) 0f else 1f - amount
+                scaleX = 1f - .032f * depth
                 scaleY = scaleX
-                translationY = TvUi.inset.toPx() * depth
+                translationY = 10.dp.toPx() * depth
                 transformOrigin = TransformOrigin(when (alignment) {
                     Alignment.TopCenter -> .5f
                     Alignment.TopStart -> .05f
                     else -> .95f
                 }, .58f)
                 translationX = when {
-                    !visible && !priming && panelIn <= 0f -> size.width * 3f
+                    !visible && !priming && amount <= 0f -> size.width * 3f
                     alignment == Alignment.TopStart -> -TvUi.gap.toPx() * depth
                     alignment == Alignment.TopEnd -> TvUi.gap.toPx() * depth
                     else -> 0f
@@ -313,8 +303,8 @@ fun ControlCenter(
                             CcPage.Looks -> {
                                 val density = LocalDensity.current
                                 var contentHeight by remember { mutableStateOf(0.dp) }
-                                LaunchedEffect(fullPreview, contentHeight, panelTop) {
-                                    onPreviewTop(if (fullPreview) 0.dp else panelTop + inset * 2 + contentHeight + 8.dp)
+                                LaunchedEffect(fullPreview, contentHeight, panelTop, visible) {
+                                    if (visible) onPreviewTop(if (fullPreview) 0.dp else panelTop + inset * 2 + contentHeight + 8.dp)
                                 }
                                 Box(Modifier.onSizeChanged { contentHeight = with(density) { it.height.toDp() } }) {
                                     LookStudio(fullPreview, { fullPreview = it }, comparing, { comparing = it }, { tools = it }) { back() }

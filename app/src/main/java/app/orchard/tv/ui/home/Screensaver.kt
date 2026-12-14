@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -715,7 +717,11 @@ private fun PhotoSaver(
     }
 
     // Each photo fades in over the last, which stays whole beneath it (no dip to black mid-way).
-    Dissolve(targetState = image, durationMs = 2000, easing = LinearEasing, label = "photo") { current ->
+    if (image == null && carried == null) {
+        Wallpapers.backdrop?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    }
+    Dissolve(targetState = image, durationMs = 2000, easing = LinearEasing, label = "photo",
+        fadeFromNothing = carried != null) { current ->
         if (current != null) {
             // Ken Burns: a slow push in, alternating direction slide to slide.
             val push = remember { Animatable(0f) }

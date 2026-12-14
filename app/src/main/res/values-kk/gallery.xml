@@ -12,7 +12,7 @@
     <string name="sg_picked">Таңдалғаны %1$d / %2$d</string>
     <string name="sg_selection">%1$d фото  ·  %2$d видео</string>
     <string name="sg_empty">Офлайн көру үшін фото не видео қосыңыз. Тұсқағаз өзгермейді.</string>
-    <string name="sg_link_hint">Кодты сканерлеңіз не фото немесе видеоға HTTPS сілтемесін енгізіңіз. Дереккөзді тексеріңіз.</string>
+    <string name="sg_link_hint">Кодты сканерлеңіз не HTTPS сілтемесін енгізіңіз. Baidu сілтемесінде түпнұсқа суреттің мекенжайы болуы тиіс. Дереккөзді тексеріңіз.</string>
     <string name="sg_link">HTTPS сілтемесін енгізіңіз</string>
     <string name="sg_confirm">Импорттау</string>
     <string name="sg_loading">Жүктелуде</string>
@@ -48,6 +48,7 @@
     <string name="sg_library">Фото мен видео бөлек ойнатылады. Тұсқағаз өзгермейді.</string>
     <string name="wg_view">Көрініс</string>
     <string name="wg_apply">Қолдану</string>
+    <string name="wg_library">Фото мен видео тұсқағаз галереясына қосылады. Фонды өзгерту үшін тұсқағазды қолданыңыз.</string>
     <string name="wg_title">Тұсқағаз</string>
     <string name="wg_other">Тағы</string>
     <string name="wg_close">Галереяға оралу</string>

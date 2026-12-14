@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "1.0.17",
+      "zh": [
+        "修复壁纸和屏保照片进入全屏预览时短暂黑屏的问题。高清图加载期间保留预览画面，返回图库时也能接续显示。",
+        "调整控制中心的开关动效，让面板缩放、淡入淡出和背景虚化同步，减少亮度跳变和关闭时的闪动。",
+        "壁纸图库新增在线导入。壁纸和屏保都从「添加素材」进入，可选「本机与 U 盘」或「在线导入」。导入后直接预览新素材，按应用才会更换壁纸。",
+        "支持扫码从手机发送图片或视频的 HTTPS 直链，也能识别带有 HTTPS 原图地址的百度图片详情链接。请在电视上核对来源后确认导入。"
+      ],
+      "en": [
+        "Fix a brief black screen when opening full-screen photo previews in the wallpaper and screensaver galleries. The preview stays visible while the full-resolution image loads and when you return to the gallery.",
+        "Synchronize the Control Center fade, scale and background blur to reduce brightness jumps and flicker when opening and closing the panel.",
+        "Import wallpapers online. Both galleries now offer local, USB and online imports under Add media. Preview the new item immediately and select Apply to change the wallpaper.",
+        "Scan the QR code to send direct HTTPS image or video links from your phone. Baidu Images detail links that include the original HTTPS image URL are also supported. Check the source on your TV before confirming."
+      ]
+    },
+    {
       "v": "1.0.16",
       "zh": [
         "壁纸图库和屏保画廊改用大图预览。移动焦点浏览，按确定选中，按应用保存。未应用就返回，会保留原来的选择。",

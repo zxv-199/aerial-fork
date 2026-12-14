@@ -36,34 +36,55 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 
-private data class Poster(val id: String, val image: ImageBitmap)
+private data class Poster(val id: String, val version: Int, val width: Int, val image: ImageBitmap)
+
+/** Keep one preview across inline/full-screen layout changes. Upgrade only once per selection. */
+@Composable
+internal fun rememberGalleryImage(item: Wallpaper?, full: Boolean, saver: Boolean, active: Boolean): ImageBitmap? {
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val running = active && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    val id = item?.id
+    val version = Wallpapers.pictureVersion
+    val screenWidth = Wallpapers.screenW
+    val width = if (full) screenWidth else minOf(1440, screenWidth)
+    val height = if (full) Wallpapers.screenH else width * 9 / 16
+    var poster by remember { mutableStateOf<Poster?>(null) }
+    val seed = remember(id, version) { id?.let(Wallpapers::cachedThumbnail)?.asImageBitmap() }
+    LaunchedEffect(id, version, width, height, running) {
+        if (item == null) {
+            poster = null
+            return@LaunchedEffect
+        }
+        val previous = poster
+        if (!running || previous != null && previous.id == item.id &&
+            previous.version == version && previous.width >= width) return@LaunchedEffect
+        if (!full) delay(90)
+        val image = withContext(Dispatchers.IO) {
+            val media = Wallpapers.resolve(item.id)
+            val bitmap = when {
+                media == null || item.kind == WallpaperKind.Auto || item.kind == WallpaperKind.Video ->
+                    Wallpapers.thumbnail(item.id)
+                saver -> Wallpapers.saverPicture(media, width, height)
+                else -> Wallpapers.picture(media, width, height)
+            }
+            bitmap?.asImageBitmap()
+        }
+        poster = image?.let { Poster(item.id, version, width, it) }
+    }
+    val last = poster
+    return if (full && last?.id != id && seed != null) seed else last?.image ?: seed
+}
 
 @Composable
 internal fun SaverStage(
     mode: ScreensaverMode, item: Wallpaper?, plan: SaverPlan, now: LocalDateTime,
-    active: Boolean, full: Boolean = false,
+    active: Boolean, poster: ImageBitmap?, full: Boolean = false,
 ) {
     val reduced = LocalReducedMotion.current
     val state by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val running = active && state.isAtLeast(Lifecycle.State.RESUMED)
     val film = mode == ScreensaverMode.Videos
     val id = item?.id
-    val poster by produceState<Poster?>(null, id, running) {
-        if (id == null) {
-            value = null
-            return@produceState
-        }
-        if (!running || value?.id == id) return@produceState
-        delay(if (full) 0 else 105)
-        value = withContext(Dispatchers.IO) {
-            val media = Wallpapers.resolve(id)
-            val width = if (full) Wallpapers.screenW else minOf(Wallpapers.screenW, 1440)
-            val height = if (full) Wallpapers.screenH else width * 9 / 16
-            val bitmap = if (media != null && !film) Wallpapers.saverPicture(media, width, height)
-                else Wallpapers.thumbnail(id)
-            bitmap?.let { Poster(id, it.asImageBitmap()) }
-        }
-    }
     Box(Modifier.fillMaxSize().saverNight(plan.options.night, now.hour)) {
         if (mode == ScreensaverMode.Clock) {
             if (full) SaverClock(now, plan.options) else {
@@ -82,13 +103,13 @@ internal fun SaverStage(
             }
         } else {
             Dissolve(targetState = poster, durationMs = if (reduced) 0 else 320,
-                easing = LinearEasing, label = "gallery-poster") { current ->
+                easing = LinearEasing, label = "gallery-poster", fadeFromNothing = false) { current ->
                 if (current != null) {
                     val zoom = remember { Animatable(1f) }
                     LaunchedEffect(running, reduced) {
                         if (running && !reduced && !film) zoom.animateTo(1.08f, tween(plan.seconds * 1000, easing = LinearEasing))
                     }
-                    Image(current.image, null, Modifier.fillMaxSize().graphicsLayer {
+                    Image(current, null, Modifier.fillMaxSize().graphicsLayer {
                         scaleX = zoom.value
                         scaleY = scaleX
                     }, contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium)

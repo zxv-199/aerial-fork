@@ -29,6 +29,20 @@ class SaverImportTest {
         assertFalse(SaverInbox.offer(valid))
     }
 
+    @Test fun baiduImageDetailsResolveOnlyToValidHttpsOriginals() {
+        val base = "https://image.baidu.com/search/detail?tn=baiduimagedetail&objURL="
+        val image = "https://img.example.org/p.jpg?a=1&b=2"
+        val source = base + "https%3A%2F%2Fimg.example.org%2Fp.jpg%3Fa%3D1%26b%3D2&word=mountains"
+        assertEquals(image, saverLink(source)?.toExternalForm())
+        assertEquals("https://img.example.org/blue+white.png",
+            saverLink(base + "https://img.example.org/blue+white.png")?.toExternalForm())
+        assertNull(saverLink("https://image.baidu.com/search/detail?word=sky"))
+        assertNull(saverLink(base + "http%3A%2F%2Fexample.org%2Fpic.jpg"))
+        assertNull(saverLink(base + "https%3A%2F%2Fname%40example.org%2Fpic.jpg"))
+        val cdn = "https://img1.baidu.com/it/u=123,456&fm=253"
+        assertEquals(cdn, saverLink(cdn)?.toExternalForm())
+    }
+
     @Test fun readWithOrWithoutLengthAndReportProgress() = runBlocking {
         val bytes = ByteArray(1100000) { it.toByte() }
         for (length in listOf(-1L, bytes.size.toLong())) {

@@ -32,9 +32,6 @@ import app.orchard.tv.ui.components.*
 import app.orchard.tv.ui.control.*
 import app.orchard.tv.ui.theme.*
 import app.orchard.tv.wallpaper.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 
 private enum class Album(val label: Int) {
     Featured(R.string.sg_featured), Daily(R.string.wp_daily_latest), Photos(R.string.ss_photos),
@@ -113,9 +110,10 @@ internal fun WallpaperSummary(first: FocusRequester, open: () -> Unit) {
 @Composable
 internal fun WallpaperGallery(
     imported: String?, consumed: () -> Unit, active: Boolean, anchor: String?, rememberAnchor: (String) -> Unit,
-    onRemove: (Wallpaper) -> Unit, browse: () -> Unit, close: () -> Unit,
+    onRemove: (Wallpaper) -> Unit, browse: () -> Unit, fromLink: () -> Unit, close: () -> Unit,
 ) {
     val add = remember { FocusRequester() }
+    var adding by remember { mutableStateOf(false) }
     var importedCard by remember { mutableStateOf<String?>(null) }
     var navigating by remember { mutableStateOf(false) }
     val catalog = desktopCatalog()
@@ -138,7 +136,8 @@ internal fun WallpaperGallery(
     var controls by remember { mutableStateOf(false) }
     var display by remember { mutableStateOf(DisplayDraft()) }
     var restore by remember { mutableStateOf<FocusRequester?>(null) }
-    val browsing = active && !expanded && !controls
+    val browsing = active && !expanded && !controls && !adding
+    val poster = rememberGalleryImage(item, expanded, saver = false, active = active && !controls)
     LaunchedEffect(catalog) {
         if (selected?.id != chosen) chosen = current
     }
@@ -166,6 +165,7 @@ internal fun WallpaperGallery(
     }
     BackHandler(enabled = active) {
         when {
+            adding -> adding = false
             controls -> controls = false
             expanded -> expanded = false
             else -> close()
@@ -189,7 +189,7 @@ internal fun WallpaperGallery(
                     GalleryAction(R.string.wp_cancel, Modifier.width(88.dp), click = close)
                 }
                 Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Palette.Card)) {
-                    if (item != null && !expanded) WallpaperStage(item, browsing, false)
+                    if (item != null && !expanded) WallpaperStage(item, poster, browsing, false)
                     else BasicText(stringResource(R.string.wg_empty), Modifier.align(Alignment.Center), style = Type.Body)
                 }
                 Row(Modifier.fillMaxWidth().height(78.dp), verticalAlignment = Alignment.CenterVertically,
@@ -218,9 +218,9 @@ internal fun WallpaperGallery(
                             }
                         }
                     } else Spacer(Modifier.weight(1f))
-                    GalleryAction(R.string.wp_local_in, Modifier.width(137.dp), add, glyph = Glyph.Download) {
+                    GalleryAction(R.string.sg_add, Modifier.width(137.dp), add, glyph = Glyph.Download) {
                         restore = add
-                        browse()
+                        adding = true
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -250,8 +250,21 @@ internal fun WallpaperGallery(
             }
         }
         if (expanded && item != null) {
-            Pressable({ expanded = false }, Modifier.fillMaxSize().background(Color.Black),
-                focusRequester = fullScreenFocus(), focusedScale = 1f) { WallpaperStage(item, active, true) }
+            Pressable({ expanded = false }, Modifier.fillMaxSize().background(Palette.Card),
+                focusRequester = fullScreenFocus(), focusedScale = 1f) { WallpaperStage(item, poster, active, true) }
+        }
+        if (adding) {
+            val first = remember { FocusRequester() }
+            LaunchedEffect(active) { if (active) { withFrameNanos { }; first.requestFocus() } }
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(.54f)).consumeTaps(), contentAlignment = Alignment.Center) {
+                Column(Modifier.width(696.dp).floatingSurface().padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    GallerySources(first, R.string.wg_library,
+                        local = { adding = false; browse() },
+                        online = { adding = false; fromLink() },
+                    )
+                }
+            }
         }
         if (controls) DisplayControls(selected, display, { display = it }) { controls = false }
     }
@@ -288,23 +301,12 @@ private fun DisplayControls(pick: Wallpaper?, draft: DisplayDraft, change: (Disp
 }
 
 @Composable
-private fun WallpaperStage(item: Wallpaper, active: Boolean, full: Boolean) {
+private fun WallpaperStage(item: Wallpaper, image: ImageBitmap?, active: Boolean, full: Boolean) {
     val state by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val video = item.kind == WallpaperKind.Video && item.id != Wallpapers.VIDEOS
-    val image by produceState<ImageBitmap?>(null, item.id, Wallpapers.pictureVersion) {
-        if (!full) delay(105)
-        value = withContext(Dispatchers.IO) {
-            val resolved = Wallpapers.resolve(item.id)
-            if (resolved == null || item.kind == WallpaperKind.Auto || video) Wallpapers.thumbnail(item.id)?.asImageBitmap()
-            else {
-                val width = if (full) Wallpapers.screenW else minOf(1440, Wallpapers.screenW)
-                Wallpapers.picture(resolved, width, if (full) Wallpapers.screenH else width * 9 / 16)?.asImageBitmap()
-            }
-        }
-    }
     Box(Modifier.fillMaxSize()) {
         Dissolve(targetState = image, durationMs = if (LocalReducedMotion.current) 0 else 300,
-            easing = Motion.EaseInOut, label = "wallpaper-preview") { current ->
+            easing = Motion.Glide, label = "wallpaper-preview", fadeFromNothing = false) { current ->
             current?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium) }
         }
         if (video && active && state.isAtLeast(Lifecycle.State.RESUMED)) key(item.id) { PreviewFilm(item.id, full) }

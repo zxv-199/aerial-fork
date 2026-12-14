@@ -120,6 +120,16 @@ internal fun GalleryAction(
 }
 
 @Composable
+internal fun GallerySources(first: FocusRequester, hint: Int, local: () -> Unit, online: () -> Unit) {
+    BasicText(stringResource(R.string.sg_add), style = Type.Title)
+    BasicText(stringResource(hint), style = Type.Body)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        GalleryAction(R.string.sg_local, Modifier.weight(1f), first, glyph = Glyph.Usb, click = local)
+        GalleryAction(R.string.sg_online, Modifier.weight(1f), glyph = Glyph.Globe, click = online)
+    }
+}
+
+@Composable
 internal fun GalleryImage(id: String, modifier: Modifier) = key(id) {
     val image by produceState<ImageBitmap?>(null) {
         value = withContext(Dispatchers.IO) { Wallpapers.thumbnail(id)?.asImageBitmap() }
@@ -169,6 +179,8 @@ internal fun SaverGallery(
     val canPreview = item != null || shelf == Shelf.Clock
     val checked = draft.mode == mode
     val browsing = dialog == null && active
+    val poster = rememberGalleryImage(item, dialog == Dialog.Full, saver = true,
+        active = active && (dialog == null || dialog == Dialog.Full))
     val design = Editions.current
     val surface = if (design.custom) Modifier.editionPanel(design, solid = true) else Modifier.controlSurface()
     val selectedMode = draft.mode
@@ -247,7 +259,7 @@ internal fun SaverGallery(
                 }
                 Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(21.dp)).horizon(now)) {
                     if (canPreview && dialog != Dialog.Full) {
-                        SaverStage(mode, item, draft.copy(options = draft.options.copy(face = dial)), now, browsing)
+                        SaverStage(mode, item, draft.copy(options = draft.options.copy(face = dial)), now, browsing, poster)
                     } else if (!canPreview) {
                         BasicText(stringResource(if (shelf == Shelf.Favorites) R.string.sg_liked_empty else R.string.sg_empty),
                             Modifier.align(Alignment.Center).padding(28.dp),
@@ -328,8 +340,8 @@ internal fun SaverGallery(
         }
         val page = dialog
         if (page == Dialog.Full) {
-            Pressable(::back, Modifier.fillMaxSize().background(Color.Black), focusRequester = fullScreenFocus(), focusedScale = 1f) {
-                SaverStage(mode, item, draft.copy(options = draft.options.copy(face = dial)), now, active, full = true)
+            Pressable(::back, Modifier.fillMaxSize().horizon(now), focusRequester = fullScreenFocus(), focusedScale = 1f) {
+                SaverStage(mode, item, draft.copy(options = draft.options.copy(face = dial)), now, active, poster, full = true)
             }
         } else if (page != null) {
             val first = remember(page) { FocusRequester() }
@@ -338,20 +350,10 @@ internal fun SaverGallery(
                 Column(Modifier.width(696.dp).floatingSurface().padding(22.dp),
                     verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     when (page) {
-                        Dialog.Add -> {
-                            BasicText(stringResource(R.string.sg_add), style = Type.Title)
-                            BasicText(stringResource(R.string.sg_library), style = Type.Body)
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                GalleryAction(R.string.sg_local, Modifier.weight(1f), first, glyph = Glyph.Usb) {
-                                    dialog = null
-                                    browse()
-                                }
-                                GalleryAction(R.string.sg_online, Modifier.weight(1f), glyph = Glyph.Globe) {
-                                    dialog = null
-                                    fromLink()
-                                }
-                            }
-                        }
+                        Dialog.Add -> GallerySources(first, R.string.sg_library,
+                            local = { dialog = null; browse() },
+                            online = { dialog = null; fromLink() },
+                        )
                         Dialog.Delete -> {
                             BasicText(stringResource(R.string.sg_delete), style = Type.Title)
                             val target = deletion

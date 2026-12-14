@@ -548,9 +548,11 @@ object Wallpapers {
         }
     }
 
+    internal fun cachedThumbnail(id: String): Bitmap? = synchronized(thumbs) { thumbs[id] }
+
     /** A 16:9 thumbnail for pickers and the phone page. Call off the main thread. */
     fun thumbnail(id: String): Bitmap? {
-        synchronized(thumbs) { thumbs[id] }?.let { return it }
+        cachedThumbnail(id)?.let { return it }
         // A frame kept meanwhile (useLiveFrame) makes this one old: shown, not kept.
         val version = pictureVersion
         val wp = (if (id == LATEST_DAILY || id == ROTATE_PHOTOS) resolve(id) else items.firstOrNull { it.id == id }) ?: return null
