@@ -2,8 +2,8 @@ package app.orchard.tv.ui.wallpaper
 
 import android.os.Build
 import android.os.SystemClock
-import android.widget.Toast
 import android.view.KeyEvent as NativeKeyEvent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,19 +13,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.relocation.BringIntoViewResponder
-import androidx.compose.foundation.relocation.bringIntoViewResponder
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,16 +37,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewResponder
+import androidx.compose.foundation.relocation.bringIntoViewResponder
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -69,10 +65,13 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -82,73 +81,78 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.orchard.tv.BuildConfig
-import app.orchard.tv.WallpaperFocus
+import app.orchard.tv.CcPage
 import app.orchard.tv.R
-import app.orchard.tv.settings.Edition
-import app.orchard.tv.settings.Editions
-import app.orchard.tv.system.HomeStatus
-import app.orchard.tv.update.Updates
+import app.orchard.tv.WallpaperFocus
 import app.orchard.tv.guard.HomeGuardService
 import app.orchard.tv.settings.AerialSettings
-import app.orchard.tv.CcPage
-import app.orchard.tv.ui.control.DashboardButton
-import app.orchard.tv.ui.control.sizeControl
-import app.orchard.tv.ui.home.appliedLook
-import app.orchard.tv.ui.theme.PanelTone
-import app.orchard.tv.ui.control.LookPlatePreview
-import app.orchard.tv.ui.control.controlAccent
-import app.orchard.tv.ui.control.controlInk
-import app.orchard.tv.ui.control.controlSurface
-import app.orchard.tv.settings.SofaSettings
 import app.orchard.tv.settings.ClockHours
+import app.orchard.tv.settings.Edition
+import app.orchard.tv.settings.Editions
+import app.orchard.tv.settings.Effects
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
+import app.orchard.tv.settings.SofaSettings
 import app.orchard.tv.settings.UiSounds
-import app.orchard.tv.settings.Effects
+import app.orchard.tv.system.HomeStatus
 import app.orchard.tv.system.Sounds
+import app.orchard.tv.system.SystemScreensaver
 import app.orchard.tv.ui.components.LocalControlsFocusable
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
-import app.orchard.tv.ui.components.isSelect
 import app.orchard.tv.ui.components.dismissOnTap
-import app.orchard.tv.ui.components.glassPill
+import app.orchard.tv.ui.components.isSelect
 import app.orchard.tv.ui.components.smoothBackground
 import app.orchard.tv.ui.components.smoothBorder
 import app.orchard.tv.ui.components.smoothCut
+import app.orchard.tv.ui.control.DashboardButton
+import app.orchard.tv.ui.control.LookPlatePreview
+import app.orchard.tv.ui.control.actionFace
+import app.orchard.tv.ui.control.controlAccent
+import app.orchard.tv.ui.control.controlInk
+import app.orchard.tv.ui.control.controlSurface
+import app.orchard.tv.ui.control.floatingSurface
+import app.orchard.tv.ui.control.sizeControl
+import app.orchard.tv.ui.home.appliedLook
 import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.GlyphIcon
+import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
+import app.orchard.tv.ui.theme.PanelTone
+import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
-import app.orchard.tv.wallpaper.PhoneServer
+import app.orchard.tv.update.Updates
 import app.orchard.tv.wallpaper.AerialFormats
 import app.orchard.tv.wallpaper.AerialQuality
 import app.orchard.tv.wallpaper.AerialSet
 import app.orchard.tv.wallpaper.AerialStream
+import app.orchard.tv.wallpaper.PhoneServer
 import app.orchard.tv.wallpaper.ScreensaverMode
 import app.orchard.tv.wallpaper.ScreensaverVideos
-import app.orchard.tv.system.SystemScreensaver
 import app.orchard.tv.wallpaper.Wallpaper
 import app.orchard.tv.wallpaper.WallpaperKind
 import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.weather.Weather
 import app.orchard.tv.weather.WeatherKind
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 /**
  * Wallpaper and screensaver, chosen on the TV. A sheet rises from the bottom and leaves the top of
@@ -224,12 +228,13 @@ fun WallpaperSheet(
     // before the owner ever opens it.
     // The parent schedules a short draw after startup. Do not shadow its warm flag
     // or animate the hidden sheet out across the desktop when priming finishes.
+    val reduced = LocalReducedMotion.current
     val panelSlide by animateFloatAsState(
         targetValue = if (visible) 0f else 1f,
-        animationSpec = tween(200, easing = if (visible) Motion.Drawer else Motion.EaseOut),
+        animationSpec = tween(if (reduced) 0 else if (visible) Motion.PanelEnterMs else Motion.PanelExitMs, easing = if (visible) Motion.Drawer else Motion.EaseOut),
         label = "wallpaper-sheet-slide",
     )
-    val settled = visible && panelSlide < 0.001f
+    val settled by remember(visible) { derivedStateOf { visible && panelSlide < .001f } }
 
     // Hidden apps return to this sheet; wait until its entrance has settled before requesting focus.
     LaunchedEffect(visible, focusTarget, settled) {
@@ -758,7 +763,7 @@ fun WallpaperSheet(
                 }
                 if (page == SheetSection.System) {
                     if (!custom) Spacer(Modifier.height(22.dp))
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(TvUi.gutter)) {
                         SystemTab.entries.forEach { tab ->
                             Chip(
                                 stringResource(tab.title), systemTab == tab,
@@ -807,7 +812,7 @@ fun WallpaperSheet(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 20.dp)) {
                     Image(
                         painterResource(R.drawable.ic_brand_tile), contentDescription = null,
-                        modifier = Modifier.size(72.dp).clip(RoundedCornerShape(16.dp)),
+                        modifier = Modifier.size(72.dp).clip(RoundedCornerShape(TvUi.card)),
                     )
                     Spacer(Modifier.width(18.dp))
                     Column {
@@ -879,8 +884,12 @@ fun WallpaperSheet(
         Box(
             Modifier.fillMaxSize().graphicsLayer {
                 val priming = warm && !visible
-                alpha = if (priming) .01f else if (panelSlide >= 1f) 0f else 1f
-                translationY = if (priming) 0f else panelSlide * size.height
+                val depth = if (priming || reduced) 0f else panelSlide
+                alpha = if (priming) .01f else 1f - panelSlide
+                translationY = depth * TvUi.inset.toPx()
+                scaleX = 1f - .035f * depth
+                scaleY = scaleX
+                if (!priming && panelSlide >= 1f) translationY = size.height
             },
         ) {
             CompositionLocalProvider(LocalControlsFocusable provides (visible && !modal)) {
@@ -1265,7 +1274,7 @@ private fun SheetRail(
                         .onFocusChanged { if (it.isFocused) onPick(page) }
                         .enterSectionOnArrow(horizontalTabs = false) { enter(page) }
                         .focusProperties { left = FocusRequester.Cancel },
-                    focusRequester = item, focusedScale = 1.025f,
+                    focusRequester = item, focusedScale = TvUi.rowScale,
                 ) { state ->
                     val fg = when {
                         state.focused -> controlInk(accent)
@@ -1310,7 +1319,7 @@ private fun StudioEntry(first: FocusRequester, onStudio: () -> Unit) {
         val wash = Brush.horizontalGradient(listOf(tint.copy(if (focused) .21f else .09f), ink.copy(.035f)))
         Row(
             Modifier.fillMaxSize()
-                .background(wash, RoundedCornerShape(16.dp))
+                .background(wash, RoundedCornerShape(TvUi.card))
                 .smoothBorder(if (focused) 2.dp else 1.dp, if (focused) tint else Palette.Hairline, 16.dp)
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1534,7 +1543,7 @@ private fun <T> Choices(
         label, rowHint, note, first,
         height = if (lines.size > 1) 44.dp * lines.size + 8.dp * (lines.size - 1) + 18.dp else LocalSettingHeight.current,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(TvUi.gap)) {
             var seen = 0
             lines.forEach { line ->
                 Row(horizontalArrangement = Arrangement.spacedBy(if (Editions.current.side) 4.dp else 10.dp)) {
@@ -1612,7 +1621,7 @@ private fun Chip(
 ) {
     val rail = LocalRailFocus.current
     Pressable(
-        onClick = onClick, focusRequester = focusRequester, focusedScale = 1.06f,
+        onClick = onClick, focusRequester = focusRequester, focusedScale = TvUi.buttonScale,
         // Left is not cancelled on a row's first chip: the rail is where it should go.
         modifier = modifier.focusProperties {
             if (rowStart) left = rail?.invoke() ?: FocusRequester.Cancel
@@ -1620,19 +1629,10 @@ private fun Chip(
         },
     ) { state ->
         if (onFocused != null) LaunchedEffect(state.focused) { if (state.focused) onFocused() }
-        val accent = controlAccent()
-        val fg = when {
-            state.focused -> controlInk(accent)
-            on -> accent
-            else -> Palette.Label
-        }
-        val bg = when {
-            state.focused -> accent
-            on -> accent.copy(alpha = .15f)
-            else -> Color.Transparent
-        }
+        val face = actionFace(state.focused, on, quiet = true)
+        val fg = face.ink
         Row(
-            Modifier.background(bg, RoundedCornerShape(if (Editions.current.custom) 20.dp else 11.dp)).height(36.dp)
+            face.paint(Modifier).height(TvUi.chipHeight)
                 .padding(horizontal = when {
                     Editions.current.side && compact -> 5.dp
                     Editions.current.side -> 7.dp
@@ -1670,8 +1670,8 @@ private fun RemoveWallpaperDialog(wp: Wallpaper, onCancel: () -> Unit, onRemove:
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).consumeTaps(),
         contentAlignment = Alignment.Center,
     ) {
-        Column(Modifier.width(520.dp).smoothBackground(Palette.Glass, 18.dp).padding(28.dp)) {
-            BasicText(stringResource(R.string.wp_remove_title), style = Type.Headline)
+        Column(Modifier.width(520.dp).floatingSurface().padding(TvUi.dialogInset)) {
+            BasicText(stringResource(R.string.wp_remove_title), style = Type.Title)
             Spacer(Modifier.height(10.dp))
             BasicText(
                 wp.title,
@@ -1682,7 +1682,7 @@ private fun RemoveWallpaperDialog(wp: Wallpaper, onCancel: () -> Unit, onRemove:
             Spacer(Modifier.height(6.dp))
             BasicText(stringResource(R.string.wp_remove_hint), style = Type.Caption.copy(color = Palette.TertiaryLabel), maxLines = 2)
             Spacer(Modifier.height(22.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(TvUi.gutter)) {
                 DialogChip(
                     stringResource(R.string.wp_cancel), danger = false, rowStart = true,
                     focusRequester = cancelFocus, rightFocus = removeFocus, onClick = onCancel,
@@ -1711,7 +1711,7 @@ private fun DialogChip(
     Pressable(
         onClick = onClick,
         focusRequester = focusRequester,
-        focusedScale = 1.05f,
+        focusedScale = TvUi.buttonScale,
         modifier = Modifier.focusProperties {
             if (rowStart) left = FocusRequester.Cancel
             if (rowEnd) right = FocusRequester.Cancel
@@ -1723,14 +1723,10 @@ private fun DialogChip(
             down = FocusRequester.Cancel
         },
     ) { state ->
-        val focus by animateFloatAsState(if (state.focused) 1f else 0f, tween(140, easing = Motion.EaseOut), label = "dialog-focus")
-        val fg = when {
-            state.focused -> if (danger) Color.White else Palette.OnFocus
-            danger -> Palette.Red
-            else -> Palette.Label
-        }
+        val face = actionFace(state.focused, danger = danger)
+        val fg = face.ink
         Row(
-            Modifier.glassPill(focus = focus, tint = if (danger) Palette.Red else Color.White).height(40.dp).padding(horizontal = 22.dp),
+            face.paint(Modifier).height(TvUi.actionHeight).padding(horizontal = 22.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) { BasicText(label, style = Type.Body.copy(color = fg)) }
     }
@@ -1741,18 +1737,17 @@ private fun DialogChip(
 private fun ActionChip(label: String, glyph: Glyph, onClick: () -> Unit, focusRequester: FocusRequester? = null) {
     val rail = LocalRailFocus.current
     Pressable(
-        onClick = onClick, focusRequester = focusRequester, focusedScale = 1.06f,
+        onClick = onClick, focusRequester = focusRequester, focusedScale = TvUi.buttonScale,
         modifier = Modifier.focusProperties {
             // A row whose only control is this pill: Left reaches the rail from it.
             left = rail?.invoke() ?: FocusRequester.Cancel
             right = FocusRequester.Cancel
         },
     ) { state ->
-        val accent = controlAccent()
-        val fg = if (state.focused) controlInk(accent) else Palette.Label
+        val face = actionFace(state.focused)
+        val fg = face.ink
         Row(
-            Modifier.background(if (state.focused) accent else Palette.Label.copy(.08f), RoundedCornerShape(11.dp))
-                .height(36.dp)
+            face.paint(Modifier).height(TvUi.chipHeight)
                 .padding(start = 20.dp, end = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1811,7 +1806,7 @@ private fun PhonePage(url: String?, qr: ImageBitmap?) {
                 )
                 Spacer(Modifier.height(14.dp))
                 // The whole address, token and all, to type into a computer's browser.
-                BasicText(url.removePrefix("http://"), style = Type.Body.copy(fontSize = 15.sp), maxLines = 2)
+                BasicText(url.removePrefix("http://"), style = Type.Body.copy(fontSize = TvUi.heading), maxLines = 2)
             }
         }
     }

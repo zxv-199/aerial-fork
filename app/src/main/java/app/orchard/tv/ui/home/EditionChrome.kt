@@ -1,19 +1,18 @@
 package app.orchard.tv.ui.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Rect
-import app.orchard.tv.ui.control.LocalPanelFrost
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -22,6 +21,7 @@ import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.Edition
 import app.orchard.tv.settings.LookStudioState
+import app.orchard.tv.ui.control.LocalPanelFrost
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.weather.Weather
@@ -32,7 +32,7 @@ internal fun EditionClock(design: Edition, now: LocalDateTime, weatherActive: ()
     if (!AerialSettings.clockOn) return
     val left = design == Edition.Coast || design == Edition.Ocean
     val coast = design == Edition.Coast
-    val image = LocalPanelFrost.current
+    val image = LocalPanelFrost.current?.current
     val area = when {
         coast -> Rect(.07f, .04f, .31f, .23f)
         left -> Rect(.035f, .03f, .2f, .09f)

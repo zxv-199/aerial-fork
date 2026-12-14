@@ -49,6 +49,7 @@ import app.orchard.tv.ui.theme.GlyphIcon
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
+import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.ui.wallpaper.PersonalizationCache
 import kotlinx.coroutines.Dispatchers
@@ -97,7 +98,7 @@ internal fun MemoryCardContent(sample: MemoryReading?, state: CleanupState, acti
         }
     }
     val capacity = sample?.let { stringResource(R.string.st_mem_of, Memory.text(it.available), Memory.text(it.total)) }
-    Pressable(onClick = { if (active && !busy) clean() }, modifier = Modifier.fillMaxWidth(), focusedScale = 1.025f) { press ->
+    Pressable(onClick = { if (active && !busy) clean() }, modifier = Modifier.fillMaxWidth(), focusedScale = TvUi.rowScale) { press ->
         val ink = if (press.focused) controlInk(accent) else Palette.Label
         val track = if (press.focused) ink else accent
         val simple = Editions.current.custom && state == CleanupState.Idle && sample != null
@@ -110,13 +111,13 @@ internal fun MemoryCardContent(sample: MemoryReading?, state: CleanupState, acti
         ) {
             if (simple) {
                 if (Editions.current != Edition.Coast) MemoryDial(sample.percent, false, track, ink)
-                BasicText(headline, Modifier.weight(1f), style = Type.Headline.copy(color = ink, fontSize = 13.sp),
+                BasicText(headline, Modifier.weight(1f), style = Type.Headline.copy(color = ink, fontSize = TvUi.detail),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                BasicText(Memory.text(sample.available), style = Type.Headline.copy(color = ink, fontSize = 14.sp))
+                BasicText(Memory.text(sample.available), style = Type.Headline.copy(color = ink, fontSize = TvUi.body))
             } else {
                 MemoryDial(sample?.percent, busy && active, track, ink)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    BasicText(headline, style = Type.Headline.copy(color = ink, fontSize = 13.sp),
+                    BasicText(headline, style = Type.Headline.copy(color = ink, fontSize = TvUi.detail),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     BasicText(capacity ?: "—", style = Type.Caption.copy(color = ink.copy(.82f), fontSize = 12.sp),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -1,5 +1,6 @@
 package app.orchard.tv.ui.home
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
@@ -14,17 +15,17 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -51,6 +53,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -59,72 +63,71 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.util.lerp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.zIndex
 import app.orchard.tv.CcPage
 import app.orchard.tv.ControlCenterFocus
-import app.orchard.tv.settings.SofaSettings
-import app.orchard.tv.settings.Editions
-import app.orchard.tv.settings.QuickGestureDetector
-import app.orchard.tv.settings.QuickAction
-import app.orchard.tv.apps.SourceLooks
 import app.orchard.tv.HomeViewModel
 import app.orchard.tv.Overlay
-import app.orchard.tv.WallpaperFocus
 import app.orchard.tv.R
-import app.orchard.tv.settings.AerialSettings
-import app.orchard.tv.settings.PlateOutline
-import app.orchard.tv.settings.Restricted
-import app.orchard.tv.guard.KidsWatch
+import app.orchard.tv.WallpaperFocus
 import app.orchard.tv.apps.AppEntry
+import app.orchard.tv.apps.SourceLooks
+import app.orchard.tv.guard.KidsWatch
+import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.Editions
+import app.orchard.tv.settings.PlateOutline
+import app.orchard.tv.settings.QuickAction
+import app.orchard.tv.settings.QuickGestureDetector
+import app.orchard.tv.settings.Restricted
+import app.orchard.tv.settings.SofaSettings
+import app.orchard.tv.system.CanvasReturn
+import app.orchard.tv.system.DiagLog
+import app.orchard.tv.system.LaunchFallback
+import app.orchard.tv.system.SourceNow
+import app.orchard.tv.system.SystemProbe
+import app.orchard.tv.ui.components.UhdCanvas
+import app.orchard.tv.ui.components.diagLayer
+import app.orchard.tv.ui.components.rememberImageBlend
 import app.orchard.tv.ui.control.ControlCenter
-import app.orchard.tv.ui.control.PanelWarm
 import app.orchard.tv.ui.control.LocalPanelFrost
+import app.orchard.tv.ui.control.PanelWarm
+import app.orchard.tv.ui.control.floatingSurface
+import app.orchard.tv.ui.theme.LocalReducedMotion
+import app.orchard.tv.ui.theme.Motion
+import app.orchard.tv.ui.theme.Palette
+import app.orchard.tv.ui.theme.Type
+import app.orchard.tv.ui.theme.directedVelocity
 import app.orchard.tv.ui.wallpaper.WallpaperSheet
 import app.orchard.tv.wallpaper.AerialFormats
 import app.orchard.tv.wallpaper.ScreensaverMode
 import app.orchard.tv.wallpaper.Wallpapers
-import app.orchard.tv.ui.components.UhdCanvas
-import app.orchard.tv.ui.components.liquidGlass
-import app.orchard.tv.ui.theme.LocalReducedMotion
-import app.orchard.tv.ui.theme.Motion
-import app.orchard.tv.ui.theme.Type
-import app.orchard.tv.ui.theme.Palette
-import app.orchard.tv.ui.components.diagLayer
-import androidx.compose.runtime.snapshotFlow
-import android.annotation.SuppressLint
-import app.orchard.tv.system.CanvasReturn
-import app.orchard.tv.system.DiagLog
-import app.orchard.tv.system.SourceNow
-import app.orchard.tv.system.LaunchFallback
-import app.orchard.tv.system.SystemProbe
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The plate's distance from the bottom edge with no second row peeking: as from the sides. */
 private val PlateMarginBottom = 30.dp
@@ -403,14 +406,19 @@ private fun GridScrollEffects(
     val look = LocalAssignedLook.current
     val style = look.icon
     val weight = app.orchard.tv.settings.SceneProfiles.finish.weight
-    LaunchedEffect(target, dragged, reduced) {
+    val pitch = with(density) { metrics.pitchY.toPx() }
+    val destination by rememberUpdatedState(target)
+    LaunchedEffect(scroll, pitch, dragged, reduced) {
         if (dragged) return@LaunchedEffect
-        if (reduced) scroll.snapTo(target)
-        // Retarget from the current velocity. Held arrows catch up faster across several rows.
-        else {
-            val pitch = with(density) { metrics.pitchY.toPx() }
-            val response = app.orchard.tv.ui.theme.scrollStiffness(abs(target - scroll.value), pitch)
-            scroll.animateTo(target, spring(dampingRatio = 1f, stiffness = response))
+        // Start the replacement before the old animation is cancelled. Animatable inherits its
+        // velocity; cancelling the whole effect on every key used to zero it between rows.
+        snapshotFlow { destination }.collect { next ->
+            if (reduced) scroll.snapTo(next)
+            else launch(start = CoroutineStart.UNDISPATCHED) {
+                val response = app.orchard.tv.ui.theme.scrollStiffness(abs(next - scroll.value), pitch)
+                scroll.animateTo(next, spring(dampingRatio = 1f, stiffness = response),
+                    initialVelocity = directedVelocity(scroll.velocity, next - scroll.value))
+            }
         }
     }
     // One owner schedules both sizes using the actual layout and wallpaper-assigned style.
@@ -656,18 +664,19 @@ fun HomeScreen(
     val movingNow by rememberUpdatedState(moving)
 
     fun focusApp(index: Int) {
-        val app = apps.getOrNull(index.coerceIn(0, (apps.size - 1).coerceAtLeast(0))) ?: return
+        val attached = vm.apps
+        val app = attached.getOrNull(index.coerceIn(0, (attached.size - 1).coerceAtLeast(0))) ?: return
         runCatching { requester(app.key).requestFocus() }
     }
 
     // First focus once the apps are in; afterwards, put focus back wherever it was when an overlay closes.
-    LaunchedEffect(vm.loaded, overlay) {
-        if (!vm.loaded || overlay != Overlay.None) return@LaunchedEffect
+    LaunchedEffect(vm.loaded, overlay, vm.resumed, kidsLock == null) {
+        if (!vm.loaded || !vm.resumed || !gridEnabled || moving != null || vm.homeResetPending) return@LaunchedEffect
         withFrameNanos { }
         val wanted = focusAfterOverlay
         focusAfterOverlay = null
         if (wanted != null) { focusedKey = wanted; pillFocused = false }
-        val index = apps.indexOfFirst { it.key == focusedKey }
+        val index = vm.apps.indexOfFirst { it.key == focusedKey }
         // A tile that went while the overlay was up (hidden, put in a folder, a folder ungrouped)
         // leaves focus where it was.
         if (pillFocused && focusedKey != null) runCatching { pillRequester.requestFocus() }
@@ -970,6 +979,18 @@ fun HomeScreen(
         val wallpaperOpen = overlay is Overlay.Wallpaper
         var ccWarm by remember { mutableStateOf(PanelWarm.None) }
         var sheetWarm by remember { mutableStateOf(false) }
+        // Frost the wallpaper behind the dock for the four editions. Auditioning a look
+        // needs the unmodified scene. Moving films keep playing beneath a lighter blend.
+        val homeFrost by animateFloatAsState(
+            targetValue = when {
+                !showcase || livePreview || AerialSettings.lite -> 0f
+                Wallpapers.moves() -> .22f
+                wallpaperOpen -> .62f
+                else -> .46f
+            },
+            animationSpec = tween(if (reduced) 0 else if (showcase) Motion.PanelEnterMs else Motion.PanelExitMs,
+                easing = Motion.Glide), label = "panel-wallpaper",
+        )
         // Use the existing wallpaper frost. The fitting room must keep the real background visible.
         val backdropFrost by animateFloatAsState(
             when {
@@ -978,13 +999,13 @@ fun HomeScreen(
                 cacheHome || wallpaperOpen -> .72f
                 else -> 0f
             },
-            tween(if (reduced) 0 else 240, easing = Motion.EaseOut), label = "backdrop-frost",
+            tween(if (reduced) 0 else Motion.PanelEnterMs, easing = Motion.Glide), label = "backdrop-frost",
         )
         val backdropVeil by animateFloatAsState(
             // One continuous veil for Control Center and Personalize. Keeping the target unchanged
             // during their hand-off avoids the old veil-out / new veil-in flash.
             when { livePreview || showcase -> 0f; wallpaperOpen -> 1f; ccOpen -> .52f; else -> 0f },
-            tween(320, easing = Motion.EaseOut), label = "backdrop-veil",
+            tween(if (reduced) 0 else Motion.PanelEnterMs, easing = Motion.EaseOut), label = "backdrop-veil",
         )
         // Reuse the full-resolution Home render target from the first panel frame. HWUI
         // updates it on damage (clock, wallpaper or layout), with no CPU readback or timer.
@@ -1064,6 +1085,7 @@ fun HomeScreen(
         val trial = rememberStudioWallpaper()
         val panelFrost = trial?.frost ?: clipGlass ?: (if (Wallpapers.moves()) Wallpapers.filmFrost else null)
             ?: Wallpapers.frosted.takeIf { Wallpapers.backdrop != null }
+        val frostBlend = rememberImageBlend(panelFrost)
         Box(
             Modifier
                 .fillMaxSize()
@@ -1130,6 +1152,8 @@ fun HomeScreen(
                 // The chosen wallpaper; in "Follow App" mode, light from the focused app.
                 backdrop = trial?.home ?: Wallpapers.backdrop ?: (apps.getOrNull(focusedIndex) ?: apps.firstOrNull())?.art?.backdrop,
                 frosted = trial?.frost ?: Wallpapers.frosted.takeIf { Wallpapers.backdrop != null },
+                panelFrost = frostBlend,
+                panelDepth = { homeFrost },
                 plate = plate,
                 rimFocus = rimFocus,
                 referencePlate = referencePlate,
@@ -1306,7 +1330,7 @@ fun HomeScreen(
         // Over a moving film, the veil alone: a picture of the film under it froze the wallpaper
         // for the whole opening beat, which read as the wallpaper stopping (owner, 2026-12-07).
         PanelBackdrop(
-            Wallpapers.frosted.takeIf { Wallpapers.backdrop != null && (!Wallpapers.moves() || folderOpen) },
+            rememberImageBlend(Wallpapers.frosted.takeIf { Wallpapers.backdrop != null && (!Wallpapers.moves() || folderOpen) }),
             { backdropFrost },
             { backdropVeil },
             warm = ccWarm == PanelWarm.Fade && !design.custom && overlay == Overlay.None,
@@ -1433,201 +1457,203 @@ fun HomeScreen(
                 visitedPages = false
             }
         }
-        CompositionLocalProvider(LocalDensity provides panelDensity, LocalPanelFrost provides panelFrost) {
-            if (showcase && (ccPage != CcPage.Looks || previewTop > 0.dp)) {
-                EditionClock(design, now, weatherActive)
-            }
-            ControlCenter(
-                visible = overlay is Overlay.ControlCenter,
-                page = (overlay as? Overlay.ControlCenter)?.page ?: CcPage.Main,
-                vm = vm,
-                now = now,
-                onOpen = { vm.overlay = Overlay.None; onOpen(it) },
-                onLaunch = { vm.overlay = Overlay.None; onLaunch(it, null) },
-                onClose = { vm.overlay = Overlay.None },
-                warm = ccWarm,
-                onPreviewTop = { previewTop = it * panelScale },
-                iconMax = metrics.iconMax,
-                shelfMax = metrics.shelfMax,
-                focusInputSettings = (overlay as? Overlay.ControlCenter)?.focusInputSettings == true,
-                focus = (overlay as? Overlay.ControlCenter)?.focus ?: ControlCenterFocus.Default,
-            )
-        }
-
-        FolderView(
-            origin = folderOrigin,
-            name = openFolder?.let { id -> apps.firstOrNull { it.folder?.id == id }?.label },
-            apps = openFolder?.let { vm.folderApps[it] }.orEmpty(),
-            visible = openFolder != null,
-            enabled = overlay is Overlay.Folder,
-            movingKey = moving?.takeIf { vm.movingInFolder != null },
-            iconPercent = iconSize,
-            tileW = metrics.tileW,
-            tileH = metrics.tileH,
-            gap = metrics.gap,
-            columns = columns,
-            onLaunch = onLaunch,
-            onLongPress = { app, bounds ->
-                if (!vm.noteHomeLocked()) vm.overlay = Overlay.AppMenu(app.key, bounds ?: Rect.Zero, inFolder = openFolder)
-            },
-            onDismiss = { vm.overlay = Overlay.None },
-        )
-
-        val menu = overlay as? Overlay.AppMenu
-        // A menu opened in a folder closes back to the folder.
-        fun closeMenu() { vm.overlay = menu?.inFolder?.let { Overlay.Folder(it) } ?: Overlay.None }
-        AppMenu(
-            app = menu?.let { vm.entry(it.key) },
-            anchor = menu?.anchor,
-            inFolder = menu?.inFolder != null,
-            folders = vm.folders(),
-            onMove = { vm.startMove(it, menu?.inFolder) },
-            onHide = { key ->
-                closeMenu()
-                vm.hide(key)
-            },
-            onInfo = { closeMenu(); onAppInfo(it) },
-            onUninstall = { closeMenu(); onUninstall(it) },
-            onUnpin = { key ->
-                closeMenu()
-                vm.entry(key)?.source?.let { vm.setSourcePinned(it, false) }
-            },
-            onResetIcon = { key ->
-                closeMenu()
-                vm.resetIcon(key)
-            },
-            onBootTarget = { key ->
-                closeMenu()
-                val entry = vm.entry(key)
-                val source = entry?.source
-                when {
-                    source != null -> vm.chooseBootTarget(sourceId = source.id.takeIf { it != AerialSettings.bootSource })
-                    entry != null -> vm.chooseBootTarget(pkg = key.takeIf { it != AerialSettings.bootApp })
+        CompositionLocalProvider(LocalPanelFrost provides frostBlend) {
+            CompositionLocalProvider(LocalDensity provides panelDensity) {
+                if (showcase && (ccPage != CcPage.Looks || previewTop > 0.dp)) {
+                    EditionClock(design, now, weatherActive)
                 }
-            },
-            onSourceDevice = { id, device ->
-                closeMenu()
-                SourceLooks.chooseDevice(id, device)
-            },
-            onToFolder = { key, id ->
-                val folderKey = vm.putInFolder(key, id)
-                // From Home, focus goes to the folder the app went into.
-                if (menu?.inFolder == null) focusAfterOverlay = folderKey
-                closeMenu()
-            },
-            onOutOfFolder = { key ->
-                vm.takeOutOfFolder(key)
-                closeMenu()
-            },
-            onRenameFolder = { id, name ->
-                vm.renameFolder(id, name)
-                closeMenu()
-            },
-            onUngroup = { id ->
-                vm.ungroup(id)
-                closeMenu()
-            },
-            onDismiss = { closeMenu() },
-        )
+                ControlCenter(
+                    visible = overlay is Overlay.ControlCenter,
+                    page = (overlay as? Overlay.ControlCenter)?.page ?: CcPage.Main,
+                    vm = vm,
+                    now = now,
+                    onOpen = { vm.overlay = Overlay.None; onOpen(it) },
+                    onLaunch = { vm.overlay = Overlay.None; onLaunch(it, null) },
+                    onClose = { vm.overlay = Overlay.None },
+                    warm = ccWarm,
+                    onPreviewTop = { previewTop = it * panelScale },
+                    iconMax = metrics.iconMax,
+                    shelfMax = metrics.shelfMax,
+                    focusInputSettings = (overlay as? Overlay.ControlCenter)?.focusInputSettings == true,
+                    focus = (overlay as? Overlay.ControlCenter)?.focus ?: ControlCenterFocus.Default,
+                )
+            }
 
-        // Over an open folder too, where an app can move as well (issue #1344).
-        AnimatedVisibility(
-            visible = moving != null,
-            enter = fadeIn(tween(200, easing = Motion.EaseOut)) + slideInVertically(tween(260, easing = Motion.EaseOut)) { it / 2 },
-            exit = fadeOut(tween(150, easing = Motion.EaseOut)) + slideOutVertically(tween(150, easing = Motion.EaseOut)) { it / 2 },
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp),
-        ) {
-            // Screens that can be touched also say how to move with a finger.
-            val touch = LocalConfiguration.current.touchscreen != Configuration.TOUCHSCREEN_NOTOUCH
-            BasicText(
-                stringResource(if (touch) R.string.move_hint_touch else R.string.move_hint),
-                style = Type.Body,
-                modifier = Modifier
-                    .liquidGlass(20.dp)
-                    .height(40.dp)
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
+            FolderView(
+                origin = folderOrigin,
+                name = openFolder?.let { id -> apps.firstOrNull { it.folder?.id == id }?.label },
+                apps = openFolder?.let { vm.folderApps[it] }.orEmpty(),
+                visible = openFolder != null,
+                enabled = overlay is Overlay.Folder,
+                movingKey = moving?.takeIf { vm.movingInFolder != null },
+                iconPercent = iconSize,
+                tileW = metrics.tileW,
+                tileH = metrics.tileH,
+                gap = metrics.gap,
+                columns = columns,
+                onLaunch = onLaunch,
+                onLongPress = { app, bounds ->
+                    if (!vm.noteHomeLocked()) vm.overlay = Overlay.AppMenu(app.key, bounds ?: Rect.Zero, inFolder = openFolder)
+                },
+                onDismiss = { vm.overlay = Overlay.None },
             )
-        }
 
-        KidsSetupSheet(
-            visible = overlay is Overlay.Kids,
-            candidates = vm.kidsCandidates,
-            onStart = {
-                if (!Restricted.enabled) Restricted.chooseEnabled(true)
-                Restricted.start()
-                vm.overlay = Overlay.None
-                vm.homeResetPending = true
-                KidsWatch.poke()
-            },
-            onDismiss = { vm.overlay = Overlay.Wallpaper() },
-        )
-
-        // Locked mid-panel (the day's time ran out with Control Center open): the lock is all there is.
-        LaunchedEffect(kidsLock != null) {
-            if (kidsLock != null && vm.overlay !is Overlay.Pin) vm.overlay = Overlay.None
-        }
-        KidsLockScreen(
-            lock = kidsLock,
-            pinOpen = overlay is Overlay.Pin,
-            onParent = { right -> vm.overlay = Overlay.Pin(PinMode.Verify) { vm.overlay = Overlay.None; right() } },
-            onLeave = { Restricted.suspend(); KidsWatch.poke() },
-        )
-
-        HiddenAppsSheet(
-            visible = overlay is Overlay.HiddenApps,
-            apps = vm.hiddenApps,
-            onUnhide = { key ->
-                vm.unhide(key)
-                if (vm.hiddenApps.isEmpty()) vm.overlay = Overlay.Wallpaper(WallpaperFocus.HiddenApps)
-            },
-            // Hidden apps are reached from Personalization, and Back returns there.
-            onDismiss = { vm.overlay = Overlay.Wallpaper(WallpaperFocus.HiddenApps) },
-        )
-
-        CompositionLocalProvider(LocalDensity provides panelDensity, LocalPanelFrost provides panelFrost) {
-            WallpaperSheet(
-                iconMax = metrics.iconMax,
-                shelfMax = metrics.shelfMax,
-                onSize = { vm.overlay = Overlay.ControlCenter(it, focus = ControlCenterFocus.Personalize) },
-                onStudio = { vm.overlay = Overlay.ControlCenter(CcPage.Looks, focus = ControlCenterFocus.Personalize) },
-                visible = overlay is Overlay.Wallpaper,
-                focusTarget = (overlay as? Overlay.Wallpaper)?.focus ?: WallpaperFocus.Default,
-                warm = sheetWarm,
-                onDismiss = {
-                    vm.overlay = Overlay.ControlCenter(focus = ControlCenterFocus.Personalize)
+            val menu = overlay as? Overlay.AppMenu
+            // A menu opened in a folder closes back to the folder.
+            fun closeMenu() { vm.overlay = menu?.inFolder?.let { Overlay.Folder(it) } ?: Overlay.None }
+            AppMenu(
+                app = menu?.let { vm.entry(it.key) },
+                anchor = menu?.anchor,
+                inFolder = menu?.inFolder != null,
+                folders = vm.folders(),
+                onMove = { vm.startMove(it, menu?.inFolder) },
+                onHide = { key ->
+                    closeMenu()
+                    vm.hide(key)
                 },
-                hiddenCount = vm.hiddenApps.size,
-                onHiddenApps = { vm.whenUnlocked { vm.overlay = Overlay.HiddenApps } },
-                // Locking needs nothing; unlocking, the PIN where one is set.
-                onHomeLock = { on ->
-                    if (on == AerialSettings.homeLocked) Unit
-                    else if (on) AerialSettings.chooseHomeLocked(true)
-                    else vm.whenUnlocked { AerialSettings.chooseHomeLocked(false); vm.overlay = Overlay.Wallpaper() }
+                onInfo = { closeMenu(); onAppInfo(it) },
+                onUninstall = { closeMenu(); onUninstall(it) },
+                onUnpin = { key ->
+                    closeMenu()
+                    vm.entry(key)?.source?.let { vm.setSourcePinned(it, false) }
                 },
-                onKids = vm::setUpKidsMode,
-                homeStatus = vm.homeStatus,
-                onUpdate = { vm.overlay = Overlay.ControlCenter(CcPage.Update) },
-                onStartScreensaver = {
+                onResetIcon = { key ->
+                    closeMenu()
+                    vm.resetIcon(key)
+                },
+                onBootTarget = { key ->
+                    closeMenu()
+                    val entry = vm.entry(key)
+                    val source = entry?.source
+                    when {
+                        source != null -> vm.chooseBootTarget(sourceId = source.id.takeIf { it != AerialSettings.bootSource })
+                        entry != null -> vm.chooseBootTarget(pkg = key.takeIf { it != AerialSettings.bootApp })
+                    }
+                },
+                onSourceDevice = { id, device ->
+                    closeMenu()
+                    SourceLooks.chooseDevice(id, device)
+                },
+                onToFolder = { key, id ->
+                    val folderKey = vm.putInFolder(key, id)
+                    // From Home, focus goes to the folder the app went into.
+                    if (menu?.inFolder == null) focusAfterOverlay = folderKey
+                    closeMenu()
+                },
+                onOutOfFolder = { key ->
+                    vm.takeOutOfFolder(key)
+                    closeMenu()
+                },
+                onRenameFolder = { id, name ->
+                    vm.renameFolder(id, name)
+                    closeMenu()
+                },
+                onUngroup = { id ->
+                    vm.ungroup(id)
+                    closeMenu()
+                },
+                onDismiss = { closeMenu() },
+            )
+
+            // Over an open folder too, where an app can move as well (issue #1344).
+            AnimatedVisibility(
+                visible = moving != null,
+                enter = fadeIn(tween(200, easing = Motion.EaseOut)) + slideInVertically(tween(260, easing = Motion.EaseOut)) { it / 2 },
+                exit = fadeOut(tween(150, easing = Motion.EaseOut)) + slideOutVertically(tween(150, easing = Motion.EaseOut)) { it / 2 },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp),
+            ) {
+                // Screens that can be touched also say how to move with a finger.
+                val touch = LocalConfiguration.current.touchscreen != Configuration.TOUCHSCREEN_NOTOUCH
+                BasicText(
+                    stringResource(if (touch) R.string.move_hint_touch else R.string.move_hint),
+                    style = Type.Body,
+                    modifier = Modifier
+                        .floatingSurface()
+                        .height(40.dp)
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                )
+            }
+
+            KidsSetupSheet(
+                visible = overlay is Overlay.Kids,
+                candidates = vm.kidsCandidates,
+                onStart = {
+                    if (!Restricted.enabled) Restricted.chooseEnabled(true)
+                    Restricted.start()
                     vm.overlay = Overlay.None
-                    onStartScreensaver()
+                    vm.homeResetPending = true
+                    KidsWatch.poke()
                 },
-                onPin = { on ->
-                    if (on) vm.overlay = Overlay.Pin(PinMode.Create) { vm.overlay = Overlay.Wallpaper() }
-                    // Kids mode cannot be left without a PIN: it goes with it.
-                    else vm.whenUnlocked { AerialSettings.choosePin(null); Restricted.chooseEnabled(false); vm.overlay = Overlay.Wallpaper() }
-                },
+                onDismiss = { vm.overlay = Overlay.Wallpaper() },
             )
+
+            // Locked mid-panel (the day's time ran out with Control Center open): the lock is all there is.
+            LaunchedEffect(kidsLock != null) {
+                if (kidsLock != null && vm.overlay !is Overlay.Pin) vm.overlay = Overlay.None
+            }
+            KidsLockScreen(
+                lock = kidsLock,
+                pinOpen = overlay is Overlay.Pin,
+                onParent = { right -> vm.overlay = Overlay.Pin(PinMode.Verify) { vm.overlay = Overlay.None; right() } },
+                onLeave = { Restricted.suspend(); KidsWatch.poke() },
+            )
+
+            HiddenAppsSheet(
+                visible = overlay is Overlay.HiddenApps,
+                apps = vm.hiddenApps,
+                onUnhide = { key ->
+                    vm.unhide(key)
+                    if (vm.hiddenApps.isEmpty()) vm.overlay = Overlay.Wallpaper(WallpaperFocus.HiddenApps)
+                },
+                // Hidden apps are reached from Personalization, and Back returns there.
+                onDismiss = { vm.overlay = Overlay.Wallpaper(WallpaperFocus.HiddenApps) },
+            )
+
+            CompositionLocalProvider(LocalDensity provides panelDensity) {
+                WallpaperSheet(
+                    iconMax = metrics.iconMax,
+                    shelfMax = metrics.shelfMax,
+                    onSize = { vm.overlay = Overlay.ControlCenter(it, focus = ControlCenterFocus.Personalize) },
+                    onStudio = { vm.overlay = Overlay.ControlCenter(CcPage.Looks, focus = ControlCenterFocus.Personalize) },
+                    visible = overlay is Overlay.Wallpaper,
+                    focusTarget = (overlay as? Overlay.Wallpaper)?.focus ?: WallpaperFocus.Default,
+                    warm = sheetWarm,
+                    onDismiss = {
+                        vm.overlay = Overlay.ControlCenter(focus = ControlCenterFocus.Personalize)
+                    },
+                    hiddenCount = vm.hiddenApps.size,
+                    onHiddenApps = { vm.whenUnlocked { vm.overlay = Overlay.HiddenApps } },
+                    // Locking needs nothing; unlocking, the PIN where one is set.
+                    onHomeLock = { on ->
+                        if (on == AerialSettings.homeLocked) Unit
+                        else if (on) AerialSettings.chooseHomeLocked(true)
+                        else vm.whenUnlocked { AerialSettings.chooseHomeLocked(false); vm.overlay = Overlay.Wallpaper() }
+                    },
+                    onKids = vm::setUpKidsMode,
+                    homeStatus = vm.homeStatus,
+                    onUpdate = { vm.overlay = Overlay.ControlCenter(CcPage.Update) },
+                    onStartScreensaver = {
+                        vm.overlay = Overlay.None
+                        onStartScreensaver()
+                    },
+                    onPin = { on ->
+                        if (on) vm.overlay = Overlay.Pin(PinMode.Create) { vm.overlay = Overlay.Wallpaper() }
+                        // Kids mode cannot be left without a PIN: it goes with it.
+                        else vm.whenUnlocked { AerialSettings.choosePin(null); Restricted.chooseEnabled(false); vm.overlay = Overlay.Wallpaper() }
+                    },
+                )
+            }
+
+            val pin = overlay as? Overlay.Pin
+            PinPad(
+                visible = pin != null,
+                mode = pin?.mode,
+                onDone = { pin?.onDone?.invoke() },
+                onCancel = { vm.overlay = Overlay.None },
+            )
+
+            NoticeBanner(vm.notice, Modifier.align(Alignment.TopCenter).padding(top = 24.dp), vm.noticeGlyph)
         }
-
-        val pin = overlay as? Overlay.Pin
-        PinPad(
-            visible = pin != null,
-            mode = pin?.mode,
-            onDone = { pin?.onDone?.invoke() },
-            onCancel = { vm.overlay = Overlay.None },
-        )
-
-        NoticeBanner(vm.notice, Modifier.align(Alignment.TopCenter).padding(top = 24.dp), vm.noticeGlyph)
 
         Screensaver(visible = vm.screensaverVisible, apps = apps, now = now, skips = vm.screensaverSkips, carry = when {
                 filmSaver -> if (Wallpapers.isVideo()) SaverCarry.Video(homeVideo) else SaverCarry.Film(liveFilm)

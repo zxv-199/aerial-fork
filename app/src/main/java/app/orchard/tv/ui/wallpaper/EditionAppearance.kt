@@ -14,10 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,6 +31,7 @@ import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.GlyphIcon
 import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.PanelTone
+import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
 
 /** The pages keep one set of settings controls. Each edition owns the surrounding navigation. */
@@ -73,7 +74,7 @@ internal fun EditionAppearance(
             val width = if (coast) Modifier else Modifier.fillMaxWidth()
             Box(width.height(if (pine) 33.dp else 35.dp).background(fill, shape)) {
                 Row(Modifier.align(if (coast) Alignment.Center else Alignment.CenterStart).padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvUi.gap)) {
                     if (!coast) GlyphIcon(entry.glyph, ink, 15.dp)
                     val name = if (entry == SheetSection.Appearance) R.string.edition_interface else entry.title
                     BasicText(stringResource(name), style = Type.Headline.copy(color = ink,
@@ -113,7 +114,7 @@ internal fun EditionAppearance(
         Edition.Coast -> {
             Box(Modifier.fillMaxSize().padding(top = if (overview) 160.dp else 126.dp),
                 contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.width(854.dp).consumeTaps().editionPanel(design).padding(16.dp),
+                Column(Modifier.width(854.dp).consumeTaps().editionPanel(design).padding(TvUi.inset),
                     verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         EditionHeading(title)
@@ -137,7 +138,7 @@ internal fun EditionAppearance(
                 Column(Modifier.width(742.dp).consumeTaps().editionPanel(design).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Heading()
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(TvUi.inset)) {
                         Menu(Modifier.width(174.dp).oceanInset().padding(10.dp))
                         if (overview) {
                             Column(Modifier.weight(1f).then(track), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -167,7 +168,7 @@ internal fun EditionAppearance(
                                         .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         val ink = if (state.focused) controlInk(Palette.Accent) else Color(0xff123829)
                                         BasicText(stringResource(R.string.edition_try), Modifier.weight(1f),
-                                            style = Type.Headline.copy(color = ink, fontSize = 14.sp), maxLines = 1)
+                                            style = Type.Headline.copy(color = ink, fontSize = TvUi.body), maxLines = 1)
                                         GlyphIcon(Glyph.ChevronRight, ink, 13.dp)
                                     }
                                 }
@@ -193,20 +194,20 @@ internal fun EditionAppearance(
         }
         Edition.Silk -> {
             Box(Modifier.fillMaxSize().padding(top = 46.dp), contentAlignment = Alignment.TopCenter) {
-                Row(Modifier.width(916.dp).consumeTaps().editionPanel(design).padding(12.dp),
+                Row(Modifier.width(916.dp).consumeTaps().editionPanel(design).padding(TvUi.gutter),
                     horizontalArrangement = Arrangement.spacedBy(15.dp)) {
                     Column(Modifier.width(229.dp).height(326.dp).clip(RoundedCornerShape(19.dp))
                         .editionArt(PanelArt.SilkRed).background(Brush.verticalGradient(listOf(Color.Black.copy(.15f), Color.Black.copy(.83f))))
                         .padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Box(Modifier.fillMaxWidth().then(if (Palette.lightPanels) Modifier.background(
-                            Color.White.copy(.88f), RoundedCornerShape(12.dp)) else Modifier)) {
+                            Color.White.copy(.88f), RoundedCornerShape(TvUi.control)) else Modifier)) {
                             EditionHeading(title, Modifier.padding(start = 6.dp))
                         }
-                        val layer = if (Palette.lightPanels) Modifier.background(Color.White.copy(.89f), RoundedCornerShape(12.dp)) else Modifier
+                        val layer = if (Palette.lightPanels) Modifier.background(Color.White.copy(.89f), RoundedCornerShape(TvUi.control)) else Modifier
                         Menu(Modifier.fillMaxWidth().then(layer))
                     }
                     Column(Modifier.weight(1f).height(326.dp).satinBlock().padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        verticalArrangement = Arrangement.spacedBy(TvUi.gap)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             val label = if (overview) design.label else page.title
                             BasicText(stringResource(label), Modifier.weight(1f),
@@ -230,7 +231,7 @@ internal fun EditionAppearance(
 @Composable
 private fun Banner(design: Edition, modifier: Modifier, open: () -> Unit) {
     Pressable(open, modifier, focusedScale = 1.02f) { state ->
-        val shape = RoundedCornerShape(16.dp)
+        val shape = RoundedCornerShape(TvUi.card)
         val art = Modifier.editionArt(when (design) {
             Edition.Ocean -> PanelArt.Aurora
             Edition.Silk -> PanelArt.SilkRed
@@ -244,7 +245,7 @@ private fun Banner(design: Edition, modifier: Modifier, open: () -> Unit) {
                 style = Type.Title.copy(color = Color.White, fontSize = 23.sp))
             Row(Modifier.background(Color.White.copy(.86f), CircleShape).padding(horizontal = 12.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                BasicText(stringResource(R.string.edition_try), style = Type.Headline.copy(color = Color.Black, fontSize = 13.sp))
+                BasicText(stringResource(R.string.edition_try), style = Type.Headline.copy(color = Color.Black, fontSize = TvUi.detail))
                 GlyphIcon(Glyph.ChevronRight, Color.Black, 11.dp)
             }
         }
@@ -258,7 +259,7 @@ private fun PanelPreferences(modifier: Modifier, first: FocusRequester) {
     fun Setting(label: Int, content: @Composable RowScope.() -> Unit) {
         Row(Modifier.fillMaxWidth().height(if (compact) 47.dp else 49.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicText(stringResource(label), Modifier.width(if (compact) 100.dp else 127.dp),
-                style = Type.Headline.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                style = Type.Headline.copy(fontSize = TvUi.body), maxLines = 1, overflow = TextOverflow.Ellipsis)
             content()
         }
     }
@@ -273,7 +274,7 @@ private fun PanelPreferences(modifier: Modifier, first: FocusRequester) {
                         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically) {
                         if (chosen) GlyphIcon(Glyph.Check, ink, 13.dp)
-                        BasicText(stringResource(label), style = Type.Headline.copy(fontSize = 14.sp, color = ink),
+                        BasicText(stringResource(label), style = Type.Headline.copy(fontSize = TvUi.body, color = ink),
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }

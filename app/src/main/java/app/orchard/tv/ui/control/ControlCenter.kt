@@ -1,21 +1,9 @@
 package app.orchard.tv.ui.control
 
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.platform.LocalDensity
-import kotlinx.coroutines.launch
 import android.view.KeyEvent as NativeKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -24,7 +12,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,99 +25,107 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.Image
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import app.orchard.tv.ui.components.smoothBackground
-import app.orchard.tv.ui.components.smoothBorder
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.withContext
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import app.orchard.tv.CcPage
-import app.orchard.tv.WallpaperFocus
-import app.orchard.tv.ControlCenterFocus
 import app.orchard.tv.BuildConfig
+import app.orchard.tv.CcPage
+import app.orchard.tv.ControlCenterFocus
 import app.orchard.tv.HomeViewModel
 import app.orchard.tv.Overlay
 import app.orchard.tv.R
+import app.orchard.tv.WallpaperFocus
+import app.orchard.tv.apps.AppEntry
+import app.orchard.tv.apps.SourceLooks
+import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.Edition
 import app.orchard.tv.settings.Editions
-import app.orchard.tv.apps.SourceLooks
-import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.settings.LookStudioState
-import app.orchard.tv.ui.theme.LocalReducedMotion
-import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
-import app.orchard.tv.ui.home.kidsTimeLine
+import app.orchard.tv.system.DeviceProfile
 import app.orchard.tv.system.HisenseLaserPanel
 import app.orchard.tv.system.HisenseLcdPanel
-import app.orchard.tv.system.DeviceProfile
-import app.orchard.tv.system.SourceKind
-import app.orchard.tv.system.Sounds
 import app.orchard.tv.system.OutputDevice
+import app.orchard.tv.system.Sounds
+import app.orchard.tv.system.SourceKind
 import app.orchard.tv.system.SystemProbe
 import app.orchard.tv.ui.components.LocalControlsFocusable
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
 import app.orchard.tv.ui.components.dismissOnTap
+import app.orchard.tv.ui.components.smoothBackground
+import app.orchard.tv.ui.components.smoothBorder
 import app.orchard.tv.ui.home.MenuRow
 import app.orchard.tv.ui.home.dateText
+import app.orchard.tv.ui.home.kidsTimeLine
 import app.orchard.tv.ui.home.timeText
 import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.GlyphIcon
+import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
+import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.update.ReleaseNotes
 import app.orchard.tv.update.Updates
 import app.orchard.tv.wallpaper.PhoneServer
 import java.time.LocalDateTime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class PanelWarm { None, Fade, Scale }
 
@@ -185,7 +184,7 @@ fun ControlCenter(
 
     val panelIn by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(if (reduced) 0 else if (visible) 150 else 175, easing = Motion.EaseOut),
+        animationSpec = tween(if (reduced) 0 else if (visible) 150 else Motion.PanelExitMs, easing = Motion.EaseOut),
         label = "cc-fade",
     )
     // A transparent touch target needs no screen-sized alpha animation. Keep it
@@ -195,8 +194,8 @@ fun ControlCenter(
     val reveal by animateFloatAsState(
         targetValue = if (visible || reduced) 1f else 0f,
         animationSpec = if (reduced) snap() else spring(
-            dampingRatio = if (visible) .74f else .9f,
-            stiffness = if (visible) 430f else 600f,
+            dampingRatio = if (visible) .82f else 1f,
+            stiffness = if (visible) 420f else 510f,
             visibilityThreshold = .001f,
         ),
         label = "cc-reveal",
@@ -259,18 +258,18 @@ fun ControlCenter(
             Modifier.graphicsLayer {
                 alpha = if (fullPreview) 0f else if (priming) .01f else panelIn
                 val depth = if (reduced || priming) 0f else 1f - reveal
-                scaleX = 1f - .07f * depth
+                scaleX = 1f - .046f * depth
                 scaleY = scaleX
-                translationY = -14.dp.toPx() * depth
+                translationY = TvUi.inset.toPx() * depth
                 transformOrigin = TransformOrigin(when (alignment) {
                     Alignment.TopCenter -> .5f
                     Alignment.TopStart -> .05f
                     else -> .95f
-                }, .04f)
+                }, .58f)
                 translationX = when {
                     !visible && !priming && panelIn <= 0f -> size.width * 3f
-                    alignment == Alignment.TopStart -> -10.dp.toPx() * depth
-                    alignment == Alignment.TopEnd -> 10.dp.toPx() * depth
+                    alignment == Alignment.TopStart -> -TvUi.gap.toPx() * depth
+                    alignment == Alignment.TopEnd -> TvUi.gap.toPx() * depth
                     else -> 0f
                 }
             }.then(sample),
@@ -295,7 +294,7 @@ fun ControlCenter(
                     label = "cc-page",
                 ) { p ->
                     // Keep room for focused rows inside the fade layer so their scaled edges are not clipped.
-                    val inset = if (p == CcPage.Looks) 11.dp else 14.dp
+                    val inset = if (p == CcPage.Looks) TvUi.gutter else 14.dp
                     Box(Modifier.padding(horizontal = if (p == CcPage.Looks) 20.dp else inset, vertical = inset)) pageContent@{
                         // Closing sets the page back to Main while the panel fades out; that page must
                         // not take focus from the tile Home has just put it back on.
@@ -453,7 +452,7 @@ private fun UpdatePage(takeFocus: Boolean, back: () -> Unit) {
         Column(Modifier.padding(horizontal = 14.dp)) {
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(104.dp).smoothBackground(Color.White, 12.dp).padding(8.dp)) {
+                Box(Modifier.size(104.dp).smoothBackground(Color.White, 12.dp).padding(TvUi.gap)) {
                     qr?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, filterQuality = FilterQuality.None, modifier = Modifier.fillMaxSize()) }
                 }
                 Spacer(Modifier.width(16.dp))
@@ -565,7 +564,7 @@ private fun SetupPage(vm: HomeViewModel, takeFocus: Boolean, onOpen: (android.co
         home?.let { MenuRow(Glyph.Check, stringResource(R.string.cc_setup_home), onClick = { vm.whenUnlocked { onOpen(it) } }, trailing = "›") }
         revival?.let { MenuRow(Glyph.Moon, stringResource(R.string.cc_setup_revival), onClick = { vm.whenUnlocked { onOpen(it) } }, trailing = stringResource(R.string.cc_setup_revival_where) + " ›") }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp)) {
-            Box(Modifier.size(104.dp).smoothBackground(Color.White, 12.dp).padding(8.dp)) {
+            Box(Modifier.size(104.dp).smoothBackground(Color.White, 12.dp).padding(TvUi.gap)) {
                 qr?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, filterQuality = FilterQuality.None, modifier = Modifier.fillMaxSize()) }
             }
             Spacer(Modifier.width(16.dp))
@@ -609,7 +608,7 @@ internal fun SliderRow(
     val stepCount by rememberUpdatedState(steps.coerceAtLeast(1))
     Pressable(
         onClick = onClick,
-        focusedScale = 1.03f,
+        focusedScale = TvUi.rowScale,
         modifier = modifier.fillMaxWidth(),
         label = label,
         focusRequester = focusRequester,
@@ -643,7 +642,7 @@ internal fun SliderRow(
                         while (travelled <= -pitch) { step(-1); travelled += pitch }
                     }
                 }
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(TvUi.control))
                 .background(Palette.Label.copy(alpha = if (state.focused) .12f else if (Editions.current.custom) 0f else .07f))
                 .then(
                     if (!state.focused && Editions.current.custom) Modifier
@@ -660,7 +659,7 @@ internal fun SliderRow(
             if (showLabel) GlyphIcon(glyph, fg, 18.dp, level = level)
             if (switchRow == null && showLabel) BasicText(
                 label, Modifier.widthIn(max = 96.dp),
-                style = Type.Callout.copy(color = fg, fontSize = 13.sp),
+                style = Type.Callout.copy(color = fg, fontSize = TvUi.detail),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Canvas(Modifier.weight(1f).height(6.dp)) {
@@ -717,7 +716,7 @@ private fun SizePanel(
             onClick = { control.set(AerialSettings.DEFAULT_SCALE_PERCENT) },
         )
         BasicText(stringResource(R.string.sofa_size_hint), style = Type.Callout.copy(
-            fontSize = 13.sp, color = Palette.Label.copy(alpha = .85f), textAlign = TextAlign.Center,
+            fontSize = TvUi.detail, color = Palette.Label.copy(alpha = .85f), textAlign = TextAlign.Center,
         ), modifier = Modifier.fillMaxWidth())
     }
 }
@@ -950,11 +949,11 @@ private fun InputSettingsPage(vm: HomeViewModel, takeFocus: Boolean, back: () ->
 /** A row in a list of choices: the chosen one carries a check, as in tvOS settings. */
 @Composable
 private fun ChoiceRow(text: String, selected: Boolean, focusRequester: FocusRequester?, onClick: () -> Unit) {
-    Pressable(onClick = onClick, focusRequester = focusRequester, focusedScale = 1.03f, modifier = Modifier.fillMaxWidth()) { state ->
-        val bg by animateColorAsState(if (state.focused) Palette.Focus else Color.Transparent, tween(140, easing = Motion.EaseOut), label = "choice-bg")
-        val fg = if (state.focused) Palette.OnFocus else Palette.Label
+    Pressable(onClick = onClick, focusRequester = focusRequester, focusedScale = TvUi.rowScale, modifier = Modifier.fillMaxWidth()) { state ->
+        val face = actionFace(state.focused, selected, quiet = true)
+        val fg = face.ink
         Row(
-            Modifier.fillMaxWidth().smoothBackground({ bg }, 12.dp).height(44.dp).padding(horizontal = 14.dp),
+            face.paint(Modifier.fillMaxWidth()).height(TvUi.rowHeight).padding(horizontal = TvUi.inset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicText(text, style = Type.Body.copy(color = fg), modifier = Modifier.weight(1f))

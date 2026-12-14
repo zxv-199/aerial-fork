@@ -12,6 +12,13 @@ class DesktopMotionTest {
         assertEquals(TransformOrigin(1f, 0f), folderPivot(Rect(950f, -60f, 1100f, 10f), 960f, 540f))
     }
 
+    @Test fun repeatedInputKeepsSpeedOnlyTowardTheLatestDestination() {
+        assertEquals(410f, directedVelocity(410f, 120f), 0f)
+        assertEquals(-95f, directedVelocity(-95f, -3f), 0f)
+        assertEquals(0f, directedVelocity(-95f, 3f), 0f)
+        assertEquals(0f, directedVelocity(410f, 0f), 0f)
+    }
+
     @Test fun heldScrollCatchesUpWithinBounds() {
         assertEquals(240f, scrollStiffness(100f, 100f), .01f)
         assertEquals(292f, scrollStiffness(200f, 100f), .01f)

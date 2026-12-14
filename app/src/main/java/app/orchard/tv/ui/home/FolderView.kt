@@ -2,12 +2,15 @@ package app.orchard.tv.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.background
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,27 +25,27 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.MutatePriority
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalDensity
-import kotlinx.coroutines.launch
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.ui.components.dismissOnTap
+import app.orchard.tv.ui.control.floatingSurface
+import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
+import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
+import kotlinx.coroutines.launch
 
 /**
  * An open folder, as on tvOS: its name over its apps, at Home's tile size, on Home blurred and
@@ -66,11 +69,14 @@ fun FolderView(
     onLaunch: (AppEntry, Rect?) -> Unit,
     onLongPress: (AppEntry, Rect?) -> Unit,
     onDismiss: () -> Unit,
-    origin: androidx.compose.ui.graphics.TransformOrigin = androidx.compose.ui.graphics.TransformOrigin.Center,
+    origin: TransformOrigin = TransformOrigin.Center,
 ) {
+    val reveal = remember { MutableTransitionState(false) }
+    reveal.targetState = visible && name != null && apps.isNotEmpty()
+    if (reveal.isIdle && !reveal.currentState && !reveal.targetState) return
     val shownName = rememberLatest(name) ?: return
     val shownApps = rememberLatest(apps.takeIf { it.isNotEmpty() }) ?: return
-    val requesters = remember { HashMap<String, FocusRequester>() }
+    val requesters = remember(shownName) { HashMap<String, FocusRequester>() }
     fun requester(key: String) = requesters.getOrPut(key) { FocusRequester() }
     var focusedKey by remember(shownName) { mutableStateOf<String?>(null) }
     // The app whose menu is open: a closing menu hands focus to whatever lies under it first.
@@ -109,7 +115,7 @@ fun FolderView(
     BackHandler(enabled = visible && enabled, onBack = onDismiss)
     // On opening, the first app; back from a menu, the app it was for, or its neighbour if it left.
     LaunchedEffect(visible, enabled, shownApps) {
-        if (!visible || !enabled) return@LaunchedEffect
+        if (!visible || !enabled || shownApps.isEmpty()) return@LaunchedEffect
         withFrameNanos { }
         val wanted = menuKey ?: focusedKey
         menuKey = null
@@ -123,21 +129,28 @@ fun FolderView(
         runCatching { requester(key).requestFocus() }
     }
 
-    val reduced = app.orchard.tv.ui.theme.LocalReducedMotion.current
+    val reduced = LocalReducedMotion.current
+    // Transform the full canvas around the launch tile. The inset belongs inside this
+    // layer so its local pivot stays correct for folders on either edge or a scrolled row.
     AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(200, easing = Motion.EaseOut)) + scaleIn(tween(300, easing = Motion.Drawer), initialScale = if (reduced) 1f else .81f, transformOrigin = origin),
-        exit = fadeOut(tween(150, easing = Motion.EaseOut)) + scaleOut(tween(150, easing = Motion.EaseOut), targetScale = if (reduced) 1f else .86f, transformOrigin = origin),
+        visibleState = reveal,
+        enter = fadeIn(tween(if (reduced) 0 else 160, easing = Motion.EaseOut)) +
+            scaleIn(tween(if (reduced) 0 else 310, easing = Motion.Drawer),
+                initialScale = .26f, transformOrigin = origin),
+        exit = fadeOut(tween(if (reduced) 0 else Motion.PanelExitMs, easing = Motion.Glide)) +
+            scaleOut(tween(if (reduced) 0 else 210, easing = Motion.Glide),
+                targetScale = .48f, transformOrigin = origin),
         modifier = Modifier.fillMaxSize(),
     ) {
-        Box(Modifier.fillMaxSize().dismissOnTap(onDismiss).background(Color.Black.copy(alpha = 0.45f))) {
+        Box(Modifier.fillMaxSize().dismissOnTap(onDismiss).padding(TvUi.inset)) {
             Column(
                 Modifier
                     .fillMaxSize()
+                    .floatingSurface()
                     .onPlaced { window = it }
                     .verticalScroll(scroll)
                     // Room around the grid for a focused tile's zoom and its name.
-                    .padding(start = 56.dp, end = 56.dp, top = 56.dp, bottom = 48.dp),
+                    .padding(start = 40.dp, end = 40.dp, top = 40.dp, bottom = 32.dp),
             ) {
                 BasicText(
                     shownName, style = Type.LargeTitle, maxLines = 1, overflow = TextOverflow.Ellipsis,

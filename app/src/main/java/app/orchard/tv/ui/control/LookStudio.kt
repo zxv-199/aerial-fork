@@ -11,12 +11,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,27 +39,26 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
-import app.orchard.tv.settings.Edition
-import app.orchard.tv.settings.Editions
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import app.orchard.tv.wallpaper.Wallpapers
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.orchard.tv.R
+import app.orchard.tv.settings.Edition
+import app.orchard.tv.settings.Editions
 import app.orchard.tv.settings.FocusStyle
 import app.orchard.tv.settings.IconStyle
 import app.orchard.tv.settings.LookAssignments
@@ -80,7 +79,9 @@ import app.orchard.tv.ui.home.LocalAssignedLook
 import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.GlyphIcon
 import app.orchard.tv.ui.theme.Palette
+import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
+import app.orchard.tv.wallpaper.Wallpapers
 import kotlinx.coroutines.delay
 
 private enum class LookTab(val label: Int, val kind: LookKind? = null) {
@@ -432,7 +433,7 @@ internal fun LookStudio(
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvUi.gap)) {
                 LookButton(stringResource(if (options.grid) R.string.atelier_row else R.string.atelier_grid),
                     Modifier.weight(1f)) {
                     update(options.copy(grid = !options.grid))
@@ -492,7 +493,7 @@ internal fun LookStudio(
         Spacer(Modifier.height(2.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Hairline))
         val format = stringResource(R.string.look_new_name)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvUi.gap),
             verticalAlignment = Alignment.CenterVertically) {
             if (kind != null) {
                 val id = if (kind == LookKind.MATERIAL) candidate.material.id else candidate.outline.id
@@ -564,7 +565,7 @@ private fun SilkCarousel(cards: List<LookCard>, index: Int, checked: Int, previe
             }
             if (event.type == KeyEventType.KeyDown) preview((index + cards.size + delta) % cards.size)
             true
-        }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvUi.gutter)) {
         for (offset in -1..1) {
             val i = (index + cards.size + offset) % cards.size
             val center = offset == 0
@@ -604,7 +605,7 @@ private fun StudioCards(
     Column(
         Modifier.fillMaxWidth().focusProperties {
             onEnter = { slots[index % capacity].requestFocus() }
-        }.focusGroup(), verticalArrangement = Arrangement.spacedBy(8.dp),
+        }.focusGroup(), verticalArrangement = Arrangement.spacedBy(TvUi.gap),
     ) {
         for (row in 0 until visible step columns) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -654,7 +655,7 @@ private fun BindingRows(
             LookSlot.Night -> R.string.atelier_pin_night
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            horizontalArrangement = Arrangement.spacedBy(TvUi.gap)) {
             LookButton(stringResource(action), Modifier.weight(1.25f), active = assignments.active == slot, focusRequester = target) {
                 bind(slot, draft)
             }
@@ -679,11 +680,11 @@ private fun StudioTools(
     close: () -> Unit, inspire: () -> Unit, reset: () -> Unit,
 ) {
     var confirming by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvUi.gap)) {
         LookButton(stringResource(R.string.atelier_edit), Modifier.weight(1f), focusRequester = first, onClick = close)
         LookButton(stringResource(R.string.atelier_inspire), Modifier.weight(1f), onClick = inspire)
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvUi.gap)) {
         LookButton(stringResource(R.string.atelier_lock_fill) + " · " +
             stringResource(if (options.keepMaterial) R.string.st_on else R.string.st_off),
             Modifier.weight(1f), active = options.keepMaterial) {
@@ -728,7 +729,7 @@ private fun RenameLook(
         cursorBrush = SolidColor(controlAccent()),
     )
     if (invalid) LookText(stringResource(R.string.atelier_name_error), Modifier.fillMaxWidth())
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvUi.gap)) {
         LookButton(stringResource(R.string.look_save), Modifier.weight(1f), focusRequester = first) {
             invalid = !save(text)
         }
@@ -774,8 +775,8 @@ private fun LookOption(
         val ocean = design == Edition.Ocean
         val shape = when {
             pine -> RoundedCornerShape(22.dp, 6.dp, 22.dp, 6.dp)
-            ocean -> RoundedCornerShape(16.dp)
-            else -> RoundedCornerShape(12.dp)
+            ocean -> RoundedCornerShape(TvUi.card)
+            else -> RoundedCornerShape(TvUi.control)
         }
         val rim = when {
             focused -> accent
@@ -826,28 +827,11 @@ private fun LookButton(
     glyph: Glyph? = null,
     onClick: () -> Unit,
 ) {
-    Pressable(onClick, modifier.height(31.dp), enabled, focusRequester, focusedScale = 1.035f) { state ->
-        val accent = controlAccent()
-        val shape = RoundedCornerShape(50)
-        val primary = active && !quiet && Editions.current.custom && enabled
-        Box(
-            Modifier.matchParentSize().background(
-                when {
-                    state.focused -> accent
-                    primary -> accent.copy(.9f)
-                    active -> accent.copy(alpha = .19f)
-                    quiet -> Color.Transparent
-                    else -> Palette.Label.copy(alpha = .075f)
-                },
-                shape,
-            ).then(if (state.focused && primary) Modifier.border(2.dp, controlInk(accent), shape) else Modifier),
-        )
-        val ink = when {
-            state.focused || primary -> controlInk(accent)
-            !enabled -> Palette.SecondaryLabel
-            active -> accent
-            else -> Palette.Label
-        }
+    Pressable(onClick, modifier.height(31.dp), enabled, focusRequester, focusedScale = TvUi.buttonScale) { state ->
+        val face = actionFace(state.focused, active, quiet = quiet, enabled = enabled,
+            primary = active && !quiet && Editions.current.custom)
+        Box(face.paint(Modifier.matchParentSize(), RoundedCornerShape(50)))
+        val ink = face.ink
         val side = Editions.current.side
         Row(Modifier.align(Alignment.Center).padding(horizontal = if (side) 3.dp else 7.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -862,7 +846,7 @@ private fun LookButton(
 private fun LookText(label: String, modifier: Modifier = Modifier, color: Color = Palette.Label) {
     BasicText(
         label, modifier,
-        style = Type.Caption.copy(color = color, fontSize = 13.sp, textAlign = TextAlign.Center),
+        style = Type.Caption.copy(color = color, fontSize = TvUi.detail, textAlign = TextAlign.Center),
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
 }

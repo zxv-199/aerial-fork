@@ -6,3 +6,5 @@ local.properties
 .kotlin/
 captures/
 *.hprof
+/local/
+/tools/__pycache__/

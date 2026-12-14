@@ -2,8 +2,6 @@ package app.orchard.tv.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -39,7 +37,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -56,18 +53,19 @@ import app.orchard.tv.settings.KidsTime
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
 import app.orchard.tv.ui.components.Pressable
-import app.orchard.tv.ui.components.glassPill
 import app.orchard.tv.ui.components.consumeTaps
-import app.orchard.tv.ui.components.liquidGlass
 import app.orchard.tv.ui.components.smoothBackground
+import app.orchard.tv.ui.control.actionFace
+import app.orchard.tv.ui.control.floatingSurface
 import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.GlyphIcon
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
+import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
-import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.delay
 
 /** Minutes a day the TV offers; 0 is no limit. The phone page sets any. */
 private val DAY_MINUTES = listOf(0, 30, 60, 90, 120)
@@ -114,7 +112,7 @@ fun KidsSetupSheet(visible: Boolean, candidates: List<AppEntry>, onStart: () -> 
                     .width(912.dp)
                     .height(500.dp)
                     .consumeTaps()
-                    .liquidGlass(28.dp)
+                    .floatingSurface()
                     .padding(start = 28.dp, end = 20.dp, top = 24.dp, bottom = 16.dp),
             ) {
                 SetupSettings(candidates.isNotEmpty(), onStart, Modifier.width(480.dp).fillMaxHeight())
@@ -139,7 +137,7 @@ private fun SetupSettings(hasApps: Boolean, onStart: () -> Unit, modifier: Modif
     Column(modifier.verticalScroll(rememberScrollState())) {
         BasicText(stringResource(R.string.kids_title), style = Type.LargeTitle)
         BasicText(stringResource(R.string.kids_hint), style = Type.Callout, modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
-        Column(Modifier.fillMaxWidth().smoothBackground(Color.White.copy(alpha = 0.05f), 16.dp)) {
+        Column(Modifier.fillMaxWidth().smoothBackground(Palette.Label.copy(alpha = .06f), TvUi.card)) {
             val kindHint = stringResource(if (kids) R.string.kids_kind_kids_hint else R.string.kids_kind_elders_hint)
             SetupRow(R.string.kids_kind, kindHint, { note = it }, first = true) {
                 // Each starts from what suits it: children have other apps kept away, older people
@@ -226,11 +224,11 @@ private fun SetupRow(label: Int, hint: String?, note: (String?) -> Unit, first: 
 
 @Composable
 private fun SmallChip(label: String, on: Boolean, focusRequester: FocusRequester? = null, onClick: () -> Unit) {
-    Pressable(onClick = onClick, focusRequester = focusRequester, focusedScale = 1.06f) { state ->
-        val focus by animateFloatAsState(if (state.focused) 1f else 0f, tween(140, easing = Motion.EaseOut), label = "kids-chip")
-        val fg = if (state.focused) Palette.OnFocus else Palette.Label
+    Pressable(onClick = onClick, focusRequester = focusRequester, focusedScale = TvUi.buttonScale) { state ->
+        val face = actionFace(state.focused, on)
+        val fg = face.ink
         Row(
-            Modifier.glassPill(focus = focus, on = on).height(36.dp).padding(horizontal = 12.dp),
+            face.paint(Modifier).height(TvUi.chipHeight).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
@@ -242,11 +240,11 @@ private fun SmallChip(label: String, on: Boolean, focusRequester: FocusRequester
 
 @Composable
 private fun WideButton(label: String, glyph: Glyph?, focusRequester: FocusRequester? = null, onClick: () -> Unit) {
-    Pressable(onClick = onClick, focusRequester = focusRequester, focusedScale = 1.05f) { state ->
-        val focus by animateFloatAsState(if (state.focused) 1f else 0f, tween(140, easing = Motion.EaseOut), label = "kids-button")
-        val fg = if (state.focused) Palette.OnFocus else Palette.Label
+    Pressable(onClick = onClick, focusRequester = focusRequester, focusedScale = TvUi.buttonScale) { state ->
+        val face = actionFace(state.focused)
+        val fg = face.ink
         Row(
-            Modifier.glassPill(focus = focus, corner = 14.dp).height(48.dp).padding(horizontal = 22.dp),
+            face.paint(Modifier).height(48.dp).padding(horizontal = 22.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -347,7 +345,7 @@ fun KidsLockScreen(lock: KidsLock?, pinOpen: Boolean, onParent: (onRight: () -> 
         }
         // Dark enough that the tiles under it do not read through the buttons.
         Box(Modifier.fillMaxSize().consumeTaps().background(Color.Black.copy(alpha = 0.86f)), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 620.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 620.dp).floatingSurface().padding(TvUi.dialogInset)) {
                 GlyphIcon(if (current is KidsLock.Break) Glyph.Sun else Glyph.Moon, Palette.Label, 44.dp)
                 Spacer(Modifier.height(18.dp))
                 val (title, sub) = when (current) {

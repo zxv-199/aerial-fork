@@ -29,11 +29,11 @@ import app.orchard.tv.settings.PlateOutline
 import app.orchard.tv.settings.SceneProfiles
 import app.orchard.tv.settings.harmony
 import app.orchard.tv.ui.theme.Motion
-import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 /** Trace the two reflective edges in the existing spill thumbnail before it is blurred.
  * Keep only heights. Neither the pixels nor the wallpaper are retained by the animation. */
@@ -83,7 +83,7 @@ internal class RimFocus(val target: State<Float>, val offset: () -> Float)
 
 /** A finite response to focus settling. Fast navigation cancels pending passes. */
 @Composable
-internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, shelf: Rect, focus: RimFocus) {
+internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, shelf: Rect, focus: RimFocus, opacity: () -> Float) {
     if (AerialSettings.lite || !LocalWindowInfo.current.isWindowFocused) return
     val origin = focus.target.value
     if (origin < 0f || bounds.isEmpty) return
@@ -115,7 +115,7 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
         onDrawBehind {
             val delta = travelOffset()
             val follow = positionOnRail(delta)
-            val energy = (.34f + abs(delta) * 4f).coerceAtMost(.88f) * intensity
+            val energy = (.34f + abs(delta) * 4f).coerceAtMost(.88f) * intensity * opacity()
             // A short, continuous reflection follows the app on the two actual gem traces.
             // Clip to the rails even when the user mixes different focus shapes and frames.
             repeat(2) { rail ->
@@ -136,6 +136,7 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
         onDrawBehind {
             val t = phase.value
             if (t <= 0f || t >= 1f) return@onDrawBehind
+            val brightness = intensity * opacity()
             repeat(2) { side ->
                 val end = if (side == 0) opening.left else opening.right
                 val duration = .25f + .37f * abs(start - end)
@@ -145,7 +146,7 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
                     if (p > 0f && p < 1f) {
                         val x = start + (end - start) * Motion.Glide.transform(p)
                         val y = track.y(x, bottom) * size.height
-                        val power = sin(PI * p).toFloat() * intensity
+                        val power = sin(PI * p).toFloat() * brightness
                         val limit = size.height * (if (bottom) opening.bottom else opening.top)
                         clipRect(top = if (bottom) limit else 0f, bottom = if (bottom) size.height else limit) {
                             light.ray(this, Offset(x * size.width, y), unit, power, bottom)
@@ -159,7 +160,7 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
                     val center = Offset(if (side == 0) inset else size.width - inset, size.height * opening.center.y)
                     clipRect(left = if (side == 0) 0f else size.width - cap,
                         right = if (side == 0) cap else size.width) {
-                        light.tip(this, center, unit, arrival, intensity, side)
+                        light.tip(this, center, unit, arrival, brightness, side)
                     }
                 }
             }

@@ -65,6 +65,7 @@ import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.PanelTone
+import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
 import java.time.LocalDateTime
 
@@ -104,7 +105,7 @@ internal fun Modifier.controlSurface(): Modifier {
     }
     val tone = PanelTone.fromId(AerialSettings.accentTheme)
     val fill = remember(tone, light) { panelGradient(tone, light, 1f) }
-    return panelGlass(22.dp, fill, opacity)
+    return panelGlass(fill, opacity)
 }
 
 internal class DockScale(
@@ -270,7 +271,7 @@ internal fun SofaDashboard(
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (design.side) 10.dp else 11.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            horizontalArrangement = Arrangement.spacedBy(TvUi.gap)) {
             val title = stringResource(R.string.cc_title)
             if (design.custom) EditionHeading(title, Modifier.weight(1f))
             else BasicText(title, Modifier.weight(1f), style = Type.Title.copy(fontSize = 18.sp),
@@ -366,7 +367,7 @@ private fun PanelAction(
 internal fun ShortcutOrder(back: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(TvUi.gap)) {
         PanelHeader(stringResource(R.string.sofa_options), back)
         SofaSettings.panelOrder.forEachIndexed { i, item ->
             fun cycle(direction: Int) {
@@ -399,7 +400,11 @@ internal fun ShortcutOrder(back: () -> Unit) {
 @Composable
 internal fun controlAccent(): Color = Palette.Accent
 
-internal fun controlInk(accent: Color) = if (accent.luminance() > .34f) Color(0xFF041429) else Color.White
+internal fun controlInk(accent: Color): Color {
+    val dark = Color(0xFF041429)
+    val light = accent.luminance() + .05f
+    return if (light / (dark.luminance() + .05f) > 1.05f / light) dark else Color.White
+}
 
 @Composable
 internal fun DashboardButton(
@@ -409,7 +414,7 @@ internal fun DashboardButton(
 ) {
     Pressable(
         onClick = click, modifier = modifier, focusRequester = requester, enabled = enabled,
-        focusedScale = 1.025f, label = if (iconOnly) title else null,
+        focusedScale = TvUi.rowScale, label = if (iconOnly) title else null,
         onKey = { event ->
             val code = event.nativeKeyEvent.keyCode
             if (step == null || code != NativeKey.KEYCODE_DPAD_LEFT && code != NativeKey.KEYCODE_DPAD_RIGHT) {
@@ -444,11 +449,11 @@ internal fun DashboardButton(
                     if (value == null) {
                         GlyphIcon(glyph, if (!state.focused && glyph == Glyph.Offline) Palette.Red else ink, 23.dp, level = level)
                     } else if (Editions.current.custom) {
-                        BasicText(value, style = Type.Headline.copy(fontSize = 14.sp, color = ink), maxLines = 1)
+                        BasicText(value, style = Type.Headline.copy(fontSize = TvUi.body, color = ink), maxLines = 1)
                     } else {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             GlyphIcon(glyph, ink, 17.dp)
-                            BasicText(value, style = Type.Headline.copy(fontSize = 11.sp, color = ink), maxLines = 1)
+                            BasicText(value, style = Type.Headline.copy(fontSize = TvUi.caption, color = ink), maxLines = 1)
                         }
                     }
                 }
@@ -459,10 +464,10 @@ internal fun DashboardButton(
             }
             return@Pressable
         }
-        val radius = 13.dp
+        val radius = TvUi.control
         val flat = Editions.current.custom && compact && !state.focused && step == null && value == null
         Box(
-            Modifier.fillMaxWidth().height(if (compact) 35.dp else 43.dp)
+            Modifier.fillMaxWidth().height(if (compact) TvUi.chipHeight else TvUi.rowHeight)
                 .then(if (flat) Modifier else Modifier.background(fill, RoundedCornerShape(radius))
                     .smoothBorder(1.dp, if (state.focused) Color.White.copy(.4f) else Palette.Hairline, radius)),
             contentAlignment = Alignment.Center,

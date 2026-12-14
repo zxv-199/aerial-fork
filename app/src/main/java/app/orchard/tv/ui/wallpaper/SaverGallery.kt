@@ -38,21 +38,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.orchard.tv.R
+import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.Edition
 import app.orchard.tv.settings.Editions
-import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
 import app.orchard.tv.ui.control.DashboardButton
 import app.orchard.tv.ui.control.controlAccent
 import app.orchard.tv.ui.control.controlInk
-import app.orchard.tv.ui.control.controlSurface
+import app.orchard.tv.ui.control.floatingSurface
 import app.orchard.tv.ui.home.horizon
 import app.orchard.tv.ui.home.rememberNow
 import app.orchard.tv.ui.home.timeText
 import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.GlyphIcon
 import app.orchard.tv.ui.theme.Palette
+import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.wallpaper.*
 import kotlinx.coroutines.CancellationException
@@ -97,7 +98,7 @@ internal fun SaverGallery(
     val compact = Editions.current.custom
     val shallow = Editions.current == Edition.Coast
     Spacer(Modifier.height(if (compact) 4.dp else 18.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvUi.gutter)) {
         Pressable(
             onClick = start, enabled = canPreview, focusedScale = 1.015f,
             focusRequester = if (canPreview) first else null,
@@ -175,7 +176,7 @@ internal fun SaverGallery(
                         },
                     focusedScale = 1.04f, label = item.title,
                 ) { state ->
-                    val shape = RoundedCornerShape(12.dp)
+                    val shape = RoundedCornerShape(TvUi.control)
                     Box(Modifier.fillMaxSize().clip(shape).background(Palette.Card)
                         .border(if (state.focused) 3.dp else 1.dp, if (state.focused) accent else Palette.Hairline, shape)) {
                         GalleryImage(item.id, Modifier.fillMaxSize())
@@ -277,7 +278,7 @@ internal fun SaverImportPanel(files: List<Uri>, phone: String?, dismiss: () -> U
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black.copy(.65f)).consumeTaps(), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(612.dp).controlSurface().padding(26.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.width(612.dp).floatingSurface().padding(TvUi.dialogInset), verticalArrangement = Arrangement.spacedBy(TvUi.inset)) {
             if (busy) {
                 val part = if (files.size > 1) "  ${index + 1} / ${files.size}" else ""
                 val percent = if (progress > 0f) "  ${(100 * progress).toInt()}%" else ""
@@ -291,7 +292,7 @@ internal fun SaverImportPanel(files: List<Uri>, phone: String?, dismiss: () -> U
                         BasicText(stringResource(R.string.sg_online), style = Type.LargeTitle)
                         BasicText(stringResource(R.string.sg_link_hint), style = Type.Body.copy(color = Palette.SecondaryLabel))
                     }
-                    qr?.let { Image(it, null, Modifier.size(130.dp).background(Color.White, RoundedCornerShape(10.dp)).padding(8.dp),
+                    qr?.let { Image(it, null, Modifier.size(130.dp).background(Color.White, RoundedCornerShape(10.dp)).padding(TvUi.gap),
                         filterQuality = FilterQuality.None) }
                 }
                 BasicTextField(
@@ -301,7 +302,7 @@ internal fun SaverImportPanel(files: List<Uri>, phone: String?, dismiss: () -> U
                             if (it.nativeKeyEvent.keyCode != KeyEvent.KEYCODE_DPAD_DOWN) false
                             else { if (it.type == KeyEventType.KeyDown) confirm.requestFocus(); true }
                         }
-                        .border(1.dp, if (editing) accent else Palette.Hairline, RoundedCornerShape(12.dp)).padding(13.dp),
+                        .border(1.dp, if (editing) accent else Palette.Hairline, RoundedCornerShape(TvUi.control)).padding(13.dp),
                     textStyle = Type.Body.copy(color = Palette.Label), cursorBrush = SolidColor(accent),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { confirm.requestFocus() }),
@@ -312,7 +313,7 @@ internal fun SaverImportPanel(files: List<Uri>, phone: String?, dismiss: () -> U
                 if (message.isNotBlank()) BasicText(message, style = Type.Callout.copy(color = Palette.Red))
                 else saverLink(text)?.host?.let { BasicText(it, style = Type.Headline.copy(color = accent), maxLines = 1) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(TvUi.gutter)) {
                 if (!busy) DashboardButton(stringResource(R.string.sg_confirm), Glyph.Download,
                     Modifier.weight(1f).focusProperties { up = field }, confirm) {
                     if (saverLink(text) == null) {

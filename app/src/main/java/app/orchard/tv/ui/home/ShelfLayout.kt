@@ -33,8 +33,11 @@ import androidx.compose.ui.unit.dp
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.ui.components.DiagLayers
 import app.orchard.tv.ui.theme.Type
-import kotlinx.coroutines.flow.collectLatest
+import app.orchard.tv.ui.theme.directedVelocity
 import kotlin.math.abs
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 internal val ShelfCaptionHeight = 20.dp
 
@@ -45,10 +48,13 @@ internal fun rememberShelfTravel(focus: State<Int>, columns: Int, reduced: Boole
     val position = remember(focus, columns) { Animatable(-1f, visibilityThreshold = .002f) }
     LaunchedEffect(position) {
         var previous = -1
-        snapshotFlow { focus.value.takeIf { it in 0 until columns } ?: -1 }.collectLatest { column ->
+        snapshotFlow { focus.value.takeIf { it in 0 until columns } ?: -1 }.collect { column ->
             val slide = column >= 0 && previous >= 0 && abs(previous - column) == 1
             previous = column
-            if (slide) position.animateTo(column.toFloat(), spring(dampingRatio = 1f, stiffness = 1950f))
+            if (slide) launch(start = CoroutineStart.UNDISPATCHED) {
+                position.animateTo(column.toFloat(), spring(dampingRatio = 1f, stiffness = 1950f),
+                    initialVelocity = directedVelocity(position.velocity, column - position.value))
+            }
             else position.snapTo(column.toFloat())
         }
     }

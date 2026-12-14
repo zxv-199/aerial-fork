@@ -1,5 +1,7 @@
 package app.orchard.tv.ui.control
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -15,21 +17,24 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.Editions
 import app.orchard.tv.ui.components.BackdropLight
+import app.orchard.tv.ui.components.ImageBlend
 import app.orchard.tv.ui.components.backdropLight
 import app.orchard.tv.ui.theme.Palette
+import app.orchard.tv.ui.theme.TvUi
 import kotlin.math.roundToInt
 
-internal val LocalPanelFrost = compositionLocalOf<ImageBitmap?> { null }
+internal val LocalPanelFrost = compositionLocalOf<ImageBlend<ImageBitmap>?> { null }
 
 // Keep the chosen ink and theme. Strengthen its backing where the wallpaper would wash it out.
 internal fun glassOpacity(base: Float, light: Boolean, sample: BackdropLight): Float {
@@ -40,9 +45,11 @@ internal fun glassOpacity(base: Float, light: Boolean, sample: BackdropLight): F
 
 /** Sample the same area as the panel from the wallpaper's existing small, blurred copy. */
 @Composable
-internal fun Modifier.panelGlass(radius: Dp, tint: Brush, opacity: Float): Modifier {
+internal fun Modifier.panelGlass(tint: Brush, opacity: Float): Modifier {
+    val radius = TvUi.panel
     val lite = AerialSettings.lite
-    val frost = if (lite || opacity >= 1f) null else LocalPanelFrost.current
+    val images = if (lite || opacity >= 1f) null else LocalPanelFrost.current
+    val frost = images?.current
     val light = Palette.lightPanels
     val accent = Palette.Accent
     val area = remember { mutableStateOf(Rect(.1f, .2f, .9f, .72f)) }
@@ -55,7 +62,7 @@ internal fun Modifier.panelGlass(radius: Dp, tint: Brush, opacity: Float): Modif
             area.value = Rect(bounds.left / w, bounds.top / h, bounds.right / w, bounds.bottom / h)
         }
     }
-    return positioned.shadow(if (lite) 0.dp else 9.dp, RoundedCornerShape(radius), clip = true)
+    return positioned.shadow(if (lite) 0.dp else TvUi.elevation, RoundedCornerShape(radius), clip = true)
         .drawWithCache {
             var strength = opacity
             var src = IntOffset.Zero
@@ -82,18 +89,72 @@ internal fun Modifier.panelGlass(radius: Dp, tint: Brush, opacity: Float): Modif
                 0f to Color.White.copy(.92f), .34f to Color.White.copy(.34f),
                 .68f to accent.copy(.23f), 1f to Color.White.copy(.65f),
             )
-            val line = 1.dp.toPx()
+            val line = TvUi.hairline.toPx()
             val inset = line * .5f
             val rim = CornerRadius((radius.toPx() - inset).coerceAtLeast(0f))
             val extent = Size(size.width - line, size.height - line)
             val stroke = Stroke(line)
             onDrawBehind {
                 if (dst.width > line && dst.height > line) {
-                    if (frost != null) drawImage(frost, src, crop, dstSize = dst)
+                    if (frost != null) {
+                        val old = images.previous
+                        val blend = images.progress
+                        if (old != null && blend < 1f) {
+                            // Film and still glass can be different sizes.
+                            val w = old.width.toFloat() / frost.width
+                            val h = old.height.toFloat() / frost.height
+                            drawImage(old, IntOffset((src.x * w).toInt(), (src.y * h).toInt()),
+                                IntSize((crop.width * w).toInt().coerceAtLeast(1), (crop.height * h).toInt().coerceAtLeast(1)),
+                                dstSize = dst)
+                        }
+                        drawImage(frost, src, crop, dstSize = dst, alpha = blend)
+                    }
                     drawRect(tint, alpha = strength)
                     if (!lite) drawRect(gloss)
                     drawRoundRect(edge, Offset(inset, inset), extent, rim, style = stroke)
                 }
             }
         }
+}
+
+/** Dialogs and menus need more opacity than the large, wallpaper-paired panels. */
+@Composable
+internal fun Modifier.floatingSurface(): Modifier {
+    val design = Editions.current
+    return if (design.custom) editionPanel(design, solid = true) else controlSurface()
+}
+
+/** Focus is a solid target. A saved choice stays tinted when the remote moves away. */
+internal class ActionFace(
+    val ink: Color, private val fill: Color, private val rim: Color,
+) {
+    fun paint(base: Modifier, shape: Shape = RoundedCornerShape(TvUi.control)): Modifier {
+        val surface = base.background(fill, shape)
+        return if (rim == Color.Transparent) surface else surface.border(2.dp, rim, shape)
+    }
+}
+
+internal fun actionFace(
+    focused: Boolean, selected: Boolean = false, danger: Boolean = false, quiet: Boolean = false,
+    primary: Boolean = false, enabled: Boolean = true,
+): ActionFace {
+    val accent = when {
+        !danger -> Palette.Accent
+        Palette.lightPanels -> Color(0xffb82038)
+        else -> Color(0xffff6c72)
+    }
+    val solid = enabled && (focused || primary)
+    val ink = when {
+        !enabled -> Palette.SecondaryLabel
+        solid -> controlInk(accent)
+        selected || danger -> accent
+        else -> Palette.Label
+    }
+    val fill = when {
+        solid -> accent
+        selected -> accent.copy(.16f)
+        quiet -> Color.Transparent
+        else -> Palette.Label.copy(.08f)
+    }
+    return ActionFace(ink, fill, if (focused && primary && enabled) ink else Color.Transparent)
 }

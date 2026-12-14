@@ -2,7 +2,7 @@ package app.orchard.tv.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,32 +14,30 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,10 +47,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -66,27 +63,27 @@ import androidx.compose.ui.unit.dp
 import app.orchard.tv.R
 import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.apps.CustomIcons
+import app.orchard.tv.apps.Folder
 import app.orchard.tv.apps.SourceDevice
 import app.orchard.tv.apps.SourceLooks
-import app.orchard.tv.apps.Folder
+import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
 import app.orchard.tv.ui.components.dismissOnTap
-import app.orchard.tv.ui.components.liquidGlass
-import app.orchard.tv.ui.control.controlSurface
-import app.orchard.tv.ui.components.whiteSheet
-import app.orchard.tv.settings.AerialSettings
-import app.orchard.tv.ui.components.smoothBackground
 import app.orchard.tv.ui.components.smoothBorder
 import app.orchard.tv.ui.components.smoothCut
+import app.orchard.tv.ui.control.actionFace
+import app.orchard.tv.ui.control.floatingSurface
 import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.GlyphIcon
+import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
+import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 /** Keeps the last non-null value, so an overlay still has its content while it animates out. */
 @Composable
@@ -97,22 +94,7 @@ fun <T : Any> rememberLatest(value: T?): T? {
     return holder[0] as T?
 }
 
-/**
- * True inside a menu drawn on the white sheet: its rows are ink on white, where the glass menus
- * have light on dark.
- */
-private val LocalMenuOnLight = staticCompositionLocalOf { false }
-
-/** The ink of a menu on the white sheet. */
-private object MenuInk {
-    val Label = Color(0xFF1D1D1F)
-    val Secondary = Color(0x991D1D1F)
-    val Hairline = Color(0x1F000000)
-    val Danger = Color(0xFFD70015)
-    val OnDanger = Color(0xFFFFFFFF)
-}
-
-/** A row in a glass menu: transparent at rest, the tvOS white plate when focused. */
+/** Menu actions share the same focus and warning colours as confirmations. */
 @Composable
 fun MenuRow(
     glyph: Glyph,
@@ -127,41 +109,13 @@ fun MenuRow(
     /** A short level bar before [trailing], 0 to 1 (memory in use): filled green, orange when full. */
     bar: Float? = null,
 ) {
-    val onLight = LocalMenuOnLight.current
-    Pressable(onClick = onClick, focusRequester = focusRequester, focusedScale = 1.03f, modifier = modifier.fillMaxWidth()) { state ->
-        // On the white sheet the focused row is the accent, written in ink or in white as the
-        // accent's own light asks (the light skin's accents are dark).
-        val accent = Palette.Accent
-        val onAccent = if (accent.luminance() > 0.45f) MenuInk.Label else Color.White
-        val bg by animateColorAsState(
-            when {
-                !state.focused -> Color.Transparent
-                onLight && destructive -> MenuInk.Danger
-                onLight -> accent
-                else -> Palette.CardFocused
-            },
-            tween(140, easing = Motion.EaseOut), label = "row-bg",
-        )
-        val fg = when {
-            onLight -> when {
-                state.focused && destructive -> MenuInk.OnDanger
-                state.focused -> onAccent
-                destructive -> MenuInk.Danger
-                else -> MenuInk.Label
-            }
-            state.focused -> if (destructive) Palette.Red else Palette.Accent
-            destructive -> Palette.Red
-            else -> Palette.Label
-        }
+    Pressable(onClick = onClick, focusRequester = focusRequester, focusedScale = TvUi.rowScale, modifier = modifier.fillMaxWidth()) { state ->
+        val face = actionFace(state.focused, danger = destructive, quiet = true)
+        val fg = face.ink
         Row(
-            Modifier
-                .fillMaxWidth()
-                .smoothBackground({ bg }, 12.dp)
-                .smoothBorder(if (state.focused && !onLight) 2.dp else 0.dp, Palette.Accent, 12.dp)
-                .height(44.dp)
-                .padding(horizontal = 14.dp),
+            face.paint(Modifier.fillMaxWidth()).height(TvUi.rowHeight).padding(horizontal = TvUi.inset),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(TvUi.gutter),
         ) {
             GlyphIcon(glyph, fg, 18.dp)
             BasicText(text, style = Type.Body.copy(color = fg), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -173,8 +127,7 @@ fun MenuRow(
                         .height(5.dp)
                         .clip(RoundedCornerShape(2.5.dp))
                         .background(
-                            if (state.focused) (if (onLight) onAccent else Palette.OnFocus).copy(alpha = 0.25f)
-                            else if (onLight) MenuInk.Hairline
+                            if (state.focused) fg.copy(alpha = 0.25f)
                             else Palette.Hairline,
                         ),
                 ) {
@@ -183,7 +136,7 @@ fun MenuRow(
                             .fillMaxWidth(level.coerceAtLeast(0.04f))
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(2.5.dp))
-                            .background(if (state.focused) (if (onLight) onAccent else Palette.OnFocus) else if (level > 0.85f) Palette.Orange else Palette.Green),
+                            .background(if (state.focused) fg else if (level > 0.85f) Palette.Orange else Palette.Green),
                     )
                 }
             }
@@ -191,7 +144,7 @@ fun MenuRow(
             if (trailing != null) {
                 BasicText(
                     trailing,
-                    style = Type.Callout.copy(color = if (state.focused) (if (onLight) onAccent else Palette.Accent) else if (onLight) MenuInk.Secondary else Palette.SecondaryLabel),
+                    style = Type.Callout.copy(color = if (state.focused) fg else Palette.SecondaryLabel),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp),
                 )
             }
@@ -233,6 +186,10 @@ fun AppMenu(
     onDismiss: () -> Unit,
 ) {
     val visible = app != null
+    val reduced = LocalReducedMotion.current
+    val transition = remember { MutableTransitionState(false) }
+    transition.targetState = visible
+    if (!visible && !transition.currentState && transition.isIdle) return
     val shownApp = rememberLatest(app) ?: return
     val shownAnchor = rememberLatest(anchor) ?: Rect.Zero
     val first = remember { FocusRequester() }
@@ -277,20 +234,19 @@ fun AppMenu(
             },
     ) {
         AnimatedVisibility(
-            visible = visible,
-            enter = fadeIn(tween(160, easing = Motion.EaseOut)) + scaleIn(tween(220, easing = Motion.EaseOut), initialScale = 0.92f, transformOrigin = origin),
-            exit = fadeOut(tween(120, easing = Motion.EaseOut)) + scaleOut(tween(120, easing = Motion.EaseOut), targetScale = 0.96f, transformOrigin = origin),
+            visibleState = transition,
+            enter = fadeIn(tween(if (reduced) 0 else 145, easing = Motion.EaseOut)) +
+                scaleIn(tween(if (reduced) 0 else Motion.PanelEnterMs, easing = Motion.Drawer), initialScale = .92f, transformOrigin = origin),
+            exit = fadeOut(tween(if (reduced) 0 else 130, easing = Motion.EaseOut)) +
+                scaleOut(tween(if (reduced) 0 else Motion.PanelExitMs, easing = Motion.EaseOut), targetScale = .96f, transformOrigin = origin),
         ) {
-            // A white sheet: the menu is read as ink on paper, which holds over any wallpaper,
-            // bright films included (the dark glass turned into a grey-green slab on the owner's).
-            CompositionLocalProvider(LocalMenuOnLight provides true) {
             Column(
                 Modifier
                     .width(MenuWidth)
                     .consumeTaps()
-                    .whiteSheet(20.dp)
+                    .floatingSurface()
                     .verticalScroll(scroll)
-                    .padding(8.dp),
+                    .padding(TvUi.gap),
             ) {
                 val title = when (page) {
                     MenuPage.Main -> shownApp.label
@@ -299,8 +255,8 @@ fun AppMenu(
                     MenuPage.Device -> stringResource(R.string.menu_source_device)
                 }
                 BasicText(
-                    title, style = Type.Headline.copy(color = MenuInk.Label), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 6.dp),
+                    title, style = Type.Headline, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = TvUi.inset, vertical = TvUi.gap),
                 )
                 when (page) {
                     MenuPage.Main -> when {
@@ -379,7 +335,6 @@ fun AppMenu(
                     }
                 }
             }
-            }
         }
     }
 }
@@ -402,7 +357,7 @@ fun MiniTile(app: AppEntry, focused: Boolean, modifier: Modifier = Modifier) {
         modifier
             .onSizeChanged { px = it }
             .clip(RoundedCornerShape(MiniCorner))
-            .smoothBorder(if (focused) 2.dp else 1.dp, if (focused) Palette.Focus else Palette.Hairline, MiniCorner),
+            .smoothBorder(if (focused) 2.dp else 1.dp, if (focused) Palette.Accent else Palette.Hairline, MiniCorner),
     ) {
         drawImage(face ?: app.art.back, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Medium)
         app.art.fore?.let {
@@ -446,7 +401,7 @@ fun HiddenAppsSheet(
                     .consumeTaps()
                     // The canvas is 540 dp tall: past three rows the grid scrolls inside the sheet.
                     .heightIn(max = 480.dp)
-                    .liquidGlass(28.dp)
+                    .floatingSurface()
                     .padding(28.dp),
             ) {
                 BasicText(stringResource(R.string.hidden_title), style = Type.LargeTitle)
@@ -495,17 +450,20 @@ fun HiddenAppsSheet(
  */
 @Composable
 fun NoticeBanner(text: String?, modifier: Modifier = Modifier, glyph: Glyph = Glyph.Power) {
+    val reduced = LocalReducedMotion.current
     val shown = rememberLatest(text) ?: return
     AnimatedVisibility(
         visible = text != null,
         modifier = modifier,
-        enter = fadeIn(tween(200, easing = Motion.EaseOut)) + slideInVertically(tween(320, easing = Motion.EaseOut)) { -it / 2 },
-        exit = fadeOut(tween(200, easing = Motion.EaseOut)) + slideOutVertically(tween(240, easing = Motion.EaseOut)) { -it / 3 },
+        enter = fadeIn(tween(if (reduced) 0 else 150, easing = Motion.EaseOut)) +
+            slideInVertically(tween(if (reduced) 0 else Motion.PanelEnterMs, easing = Motion.Drawer)) { -it / 3 },
+        exit = fadeOut(tween(if (reduced) 0 else Motion.PanelExitMs, easing = Motion.EaseOut)) +
+            slideOutVertically(tween(if (reduced) 0 else Motion.PanelExitMs, easing = Motion.EaseOut)) { -it / 4 },
     ) {
         Row(
             Modifier
                 .widthIn(max = 640.dp)
-                .controlSurface()
+                .floatingSurface()
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),

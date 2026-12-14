@@ -2,34 +2,32 @@ package app.orchard.tv.ui.control
 
 import android.content.Intent
 import android.os.SystemClock
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import app.orchard.tv.settings.BreakReminder
-import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.orchard.tv.CcPage
 import app.orchard.tv.HomeViewModel
 import app.orchard.tv.Overlay
 import app.orchard.tv.R
 import app.orchard.tv.apps.AppEntry
+import app.orchard.tv.settings.BreakReminder
 import app.orchard.tv.settings.QuickAction
 import app.orchard.tv.settings.QuickBindings
 import app.orchard.tv.settings.Restricted
@@ -38,9 +36,11 @@ import app.orchard.tv.system.HomeStatus
 import app.orchard.tv.system.LaunchFallback
 import app.orchard.tv.system.SystemProbe
 import app.orchard.tv.ui.theme.Glyph
-import app.orchard.tv.update.SelfCompile
 import app.orchard.tv.ui.theme.Palette
+import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
+import app.orchard.tv.update.SelfCompile
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun QuickActions(
@@ -96,7 +96,7 @@ internal fun QuickActions(
                     SelfCompile.run(context, auto = false)
                 }
             }
-            val caption = TextStyle(color = Palette.SecondaryLabel, fontSize = 13.sp)
+            val caption = TextStyle(color = Palette.SecondaryLabel, fontSize = TvUi.detail)
             if (frequent.isNotEmpty()) {
                 BasicText(stringResource(R.string.cc_frequent), style = caption,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))

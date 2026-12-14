@@ -2,8 +2,8 @@ package app.orchard.tv.ui.home
 
 import android.content.res.Resources
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.graphics.Canvas as BitmapCanvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
@@ -27,22 +27,25 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import app.orchard.tv.settings.PlateArtwork
 import app.orchard.tv.settings.Finish
-import app.orchard.tv.settings.SceneProfiles
+import app.orchard.tv.settings.PlateArtwork
 import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.settings.PlateOutline
+import app.orchard.tv.settings.SceneProfiles
+import app.orchard.tv.ui.components.rememberImageBlend
+import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.wallpaper.boxBlur
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 @Composable
 internal fun ArtworkPlate(
@@ -97,8 +100,9 @@ internal fun ArtworkPlate(
     val distance by remember(scroll, fadeDistance) {
         derivedStateOf { scroll().coerceAtMost(fadeDistance) }
     }
+    val blend = rememberImageBlend(frame, Motion.PlateMs)
     Canvas(Modifier.fillMaxSize().onSizeChanged { screen = it }) {
-        val raster = frame ?: return@Canvas
+        val raster = blend.current ?: return@Canvas
         if (distance >= fadeDistance) return@Canvas
         val p = (distance / fadeDistance).coerceAtLeast(0f)
         val fade = p * p * (3f - 2f * p)
@@ -106,33 +110,41 @@ internal fun ArtworkPlate(
         if (alpha < .01f) return@Canvas
         val rect = if (shelf == expanded) shelf else lerp(shelf, expanded, progress().coerceIn(0f, 1f))
         val body = rect.translate(0f, -distance)
-        val xScale = body.width / raster.width
-        val yScale = body.height / raster.height
-        // During expansion, squeezing the ends into the viewport would push them over the apps.
-        val outerSide = raster.side * xScale
-        val x = (body.left - outerSide).roundToInt()
-        val y = (body.top - raster.top * yScale).roundToInt()
-        val w = (body.width + 2f * outerSide).roundToInt()
-        val h = (body.height + (raster.top + raster.bottom) * yScale).roundToInt()
-        val padX = (w * SPILL_PAD.toFloat() / (raster.spill.width - 2 * SPILL_PAD)).roundToInt()
-        val padY = (h * SPILL_PAD.toFloat() / (raster.spill.height - 2 * SPILL_PAD)).roundToInt()
-        drawImage(
-            raster.spill, dstOffset = IntOffset(x - padX, y - padY),
-            dstSize = IntSize(w + 2 * padX, h + 2 * padY), alpha = alpha, filterQuality = FilterQuality.Low,
-        )
-        drawImage(
-            raster.image, dstOffset = IntOffset(x, y), dstSize = IntSize(w, h),
-            alpha = alpha, filterQuality = FilterQuality.Low,
-        )
+        val t = blend.progress
+        if (t < 1f) blend.previous?.let { drawPlate(it, body, alpha * (1f - t)) }
+        drawPlate(raster, body, alpha * t)
     }
-    val current = frame
-    if (current != null && current.outline == outline) {
+    val current = blend.current
+    if (current != null) {
         val dx = minOf(current.side * shelf.width / current.width, shelf.left, screen.width - shelf.right)
         val dy = shelf.height / current.height
         val bounds = Rect(shelf.left - dx, shelf.top - current.top * dy,
             shelf.right + dx, shelf.bottom + current.bottom * dy)
-        RimMotion(outline, current.track, bounds, shelf, rimFocus)
+        RimMotion(current.outline, current.track, bounds, shelf, rimFocus) { blend.progress }
     }
+}
+
+/** Keep both silhouettes aligned to the same tile opening during an interrupted change. */
+private fun DrawScope.drawPlate(raster: PlateRaster, body: Rect, alpha: Float) {
+    if (alpha < .005f) return
+    val xScale = body.width / raster.width
+    val yScale = body.height / raster.height
+    // During expansion, squeezing the ends into the viewport would push them over the apps.
+    val outerSide = raster.side * xScale
+    val x = (body.left - outerSide).roundToInt()
+    val y = (body.top - raster.top * yScale).roundToInt()
+    val w = (body.width + 2f * outerSide).roundToInt()
+    val h = (body.height + (raster.top + raster.bottom) * yScale).roundToInt()
+    val padX = (w * SPILL_PAD.toFloat() / (raster.spill.width - 2 * SPILL_PAD)).roundToInt()
+    val padY = (h * SPILL_PAD.toFloat() / (raster.spill.height - 2 * SPILL_PAD)).roundToInt()
+    drawImage(
+        raster.spill, dstOffset = IntOffset(x - padX, y - padY),
+        dstSize = IntSize(w + 2 * padX, h + 2 * padY), alpha = alpha, filterQuality = FilterQuality.Low,
+    )
+    drawImage(
+        raster.image, dstOffset = IntOffset(x, y), dstSize = IntSize(w, h),
+        alpha = alpha, filterQuality = FilterQuality.Low,
+    )
 }
 
 private data class PlateRaster(

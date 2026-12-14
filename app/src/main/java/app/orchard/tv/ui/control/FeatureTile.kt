@@ -25,11 +25,11 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.GlyphIcon
 import app.orchard.tv.ui.theme.Palette
+import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
 
 /** The two large shortcuts keep their artwork when the user swaps the actions. */
@@ -57,7 +57,7 @@ internal fun FeatureTile(
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         ) {
             GlyphIcon(glyph, ink, 21.dp, level = level)
-            BasicText(title, style = Type.Headline.copy(color = ink, fontSize = 15.sp),
+            BasicText(title, style = Type.Headline.copy(color = ink, fontSize = TvUi.heading),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

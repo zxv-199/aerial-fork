@@ -5,16 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.text.format.DateFormat
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -22,69 +14,72 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.drawscope.translate
-import app.orchard.tv.system.DiagLog
-import kotlin.math.abs
-import kotlin.math.ceil
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import app.orchard.tv.ui.components.smoothBorder
-import kotlinx.coroutines.flow.first
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.composed
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.findRootCoordinates
-import androidx.compose.ui.layout.AlignmentLine
-import androidx.compose.ui.layout.FirstBaseline
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -95,25 +90,25 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.ClockHours
-import app.orchard.tv.wallpaper.Images
-import app.orchard.tv.system.NetKind
 import app.orchard.tv.settings.SofaSettings
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.animation.animateContentSize
+import app.orchard.tv.system.DiagLog
+import app.orchard.tv.system.NetKind
 import app.orchard.tv.system.NetworkStatus
-import app.orchard.tv.ui.components.Dissolve
+import app.orchard.tv.ui.components.ImageBlend
 import app.orchard.tv.ui.components.Pressable
+import app.orchard.tv.ui.components.diagLayer
 import app.orchard.tv.ui.components.frozen
-import app.orchard.tv.ui.components.rememberFrostSwap
+import app.orchard.tv.ui.components.rememberImageBlend
+import app.orchard.tv.ui.components.smoothBorder
+import app.orchard.tv.ui.components.underAlpha
 import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.GlyphIcon
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
-import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.Type
-import app.orchard.tv.ui.components.diagLayer
+import app.orchard.tv.wallpaper.Images
+import app.orchard.tv.wallpaper.Wallpapers
 import app.orchard.tv.weather.Weather
 import app.orchard.tv.weather.WeatherKind
 import java.text.SimpleDateFormat
@@ -122,7 +117,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 
 /** Tick on the minute and refresh immediately after waking or a system clock correction. */
 @Composable
@@ -267,6 +265,8 @@ internal fun HomeBackground(
     glassAwaitsStop: Boolean = false,
     /** The grid's own glass, where it is not the picture's ([frosted]): the aerial film's (Wallpapers.clipGlass). */
     gridGlass: ImageBitmap? = null,
+    panelFrost: ImageBlend<ImageBitmap>,
+    panelDepth: () -> Float,
     plateClearance: PlateClearance,
     rimFocus: RimFocus,
     foreground: () -> Float,
@@ -287,6 +287,8 @@ internal fun HomeBackground(
             val a = saverReveal()
             if (a > 0.01f) drawDrawingIn(saverImage, saverPush(), a)
         }
+        // Only the background softens. Text, focused icons and the dock stay sharp.
+        PanelBackdrop(panelFrost, panelDepth, { 0f })
         if (plate != null) {
             Box(Modifier.fillMaxSize().diagLayer("plate").graphicsLayer { alpha = foreground() }) {
                 val look = LocalAssignedLook.current
@@ -348,71 +350,50 @@ private fun Pictures(
         if (wallpaper == held.second) snapshotFlow { gridGlass < 0.01f || moving() }.first { it }
         held = frosted to wallpaper
     }
-    Dissolve(
-        targetState = backdrop,
-        durationMs = 450,
-        easing = Motion.EaseOut,
-        modifier = Modifier.fillMaxSize(),
-        label = "ambient",
-        // The first picture is the one the window already shows: it goes up whole, not faded in
-        // over the slate, which read as the screen going black for a moment (the owner, 2026-12-04).
-        fadeFromNothing = false,
-    ) { bmp ->
-        // In "Follow App" mode there is no frosted copy: the app's light is small and soft
-        // already, so it makes the glass itself, changing with it.
-        val own = remember(bmp, frosted == null) { bmp?.takeIf { frosted == null }?.let(::plateTinted) }
-        Canvas(Modifier.fillMaxSize()) {
-            val film = cover()
-            // The film alone through the window: nothing of Compose's full-screen — on the top row,
-            // and in the grid too where the wallpaper keeps moving there ("Background: clear").
-            if (film > 0.99f) return@Canvas
-            // No picture to stand in for it: leave the window empty rather than fill it black. A
-            // black fill covered the film itself whenever the stand-in was missing and the film not
-            // yet counted in, and the owner's screen went black (2026-12-02). Empty, the film shows
-            // through as soon as it has frames.
-            // With no film under it either (Home still loading its tiles, the pictures not read
-            // yet), a soft slate stands in: the screen reads as air, not as a set that failed to
-            // come on (the owner, 2026-12-03: "why is it black again?").
-            if (bmp == null) {
-                // The window shows the wallpaper's own small copy under Home
-                // (Wallpapers.windowBackdrop): left empty, that shows through, soft at first and
-                // sharp once the picture is in — never slate, never black. A moving wallpaper keeps
-                // it off (a film's surface needs the hole), so the slate stands in there.
-                val windowShowsIt = !Wallpapers.moves() && Wallpapers.windowBackdrop != null
-                if (film < 0.01f && !windowShowsIt) drawRect(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFF2C3036), Color(0xFF20242A), Color(0xFF171A1F)),
-                    ),
-                )
-                return@Canvas
-            }
-            val full = IntSize(size.width.roundToInt(), size.height.roundToInt())
-            // The sharp picture and the grid's glass cross only through the middle of the
-            // scroll; each end is one full-screen draw.
-            val g = gridGlass
-            if (g < 0.99f && film < 0.99f) drawImage(bmp, dstSize = full, filterQuality = FilterQuality.Low, alpha = 1f - film)
-            if (own != null && g > 0.01f) drawImage(own, dstSize = full, filterQuality = FilterQuality.Low, alpha = g)
+    // Draw the incoming image over a solid base, without an AnimatedContent layer per keypress.
+    val pictures = rememberImageBlend(backdrop)
+    val bmp = pictures.current
+    val own = remember(bmp, frosted == null) { bmp?.takeIf { frosted == null }?.let(::plateTinted) }
+    Canvas(Modifier.fillMaxSize()) {
+        val film = cover()
+        if (film > .99f) return@Canvas
+        if (bmp == null) {
+            val windowShowsIt = !Wallpapers.moves() && Wallpapers.windowBackdrop != null
+            if (film < .01f && !windowShowsIt) drawRect(
+                Brush.verticalGradient(listOf(Color(0xFF2C3036), Color(0xFF20242A), Color(0xFF171A1F))),
+            )
+            return@Canvas
         }
+        val full = IntSize(size.width.roundToInt(), size.height.roundToInt())
+        val g = gridGlass
+        if (g < .99f) {
+            val t = pictures.progress
+            val opacity = 1f - film
+            val under = pictures.previous
+            if (under != null && t < 1f) {
+                drawImage(under, dstSize = full, filterQuality = FilterQuality.Low, alpha = underAlpha(opacity, t))
+            }
+            drawImage(bmp, dstSize = full, filterQuality = FilterQuality.Low, alpha = opacity * t)
+        }
+        if (own != null && g > .01f) drawImage(own, dstSize = full, filterQuality = FilterQuality.Low, alpha = g)
     }
     // The glass of the chosen wallpaper: a new wallpaper fades in, a new glass of the same one is
     // put in only where it does not show.
-    AnimatedContent(
-        targetState = held,
-        contentKey = { it.second },
-        transitionSpec = {
-            (fadeIn(tween(450, easing = Motion.EaseOut)) togetherWith ExitTransition.KeepUntilTransitionsFinished).using(null)
-        },
-        modifier = Modifier.fillMaxSize(),
-        label = "glass",
-    ) { (frost, _) ->
-        val glass = remember(frost) { frost?.let(::plateTinted) }
-        val moved = remember(filmGlass) { filmGlass?.let(::plateTinted) }
-        Canvas(Modifier.fillMaxSize()) {
-            val g = gridGlass
-            if (g < 0.01f) return@Canvas
-            val src = (if (moving()) moved else null) ?: glass ?: return@Canvas
-            drawImage(src, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Low, alpha = g)
+    val glass = remember(held.first) { held.first?.let(::plateTinted) }
+    val glassBlend = rememberImageBlend(glass)
+    val moved = remember(filmGlass) { filmGlass?.let(::plateTinted) }
+    Canvas(Modifier.fillMaxSize()) {
+        val g = gridGlass
+        if (g < .01f) return@Canvas
+        val currentFilm = moved?.takeIf { moving() }
+        val src = currentFilm ?: glassBlend.current ?: return@Canvas
+        val full = IntSize(size.width.roundToInt(), size.height.roundToInt())
+        val t = if (currentFilm == null) glassBlend.progress else 1f
+        val under = glassBlend.previous
+        if (under != null && t < 1f) {
+            drawImage(under, dstSize = full, filterQuality = FilterQuality.Low, alpha = underAlpha(g, t))
         }
+        drawImage(src, dstSize = full, filterQuality = FilterQuality.Low, alpha = g * t)
     }
 }
 
@@ -447,12 +428,12 @@ private fun plateTinted(src: ImageBitmap): ImageBitmap {
  * owners took for everything gone blurry).
  */
 @Composable
-fun PanelBackdrop(frosted: ImageBitmap?, frost: () -> Float, veil: () -> Float, warm: Boolean = false) {
-    val (shown, under, swap) = rememberFrostSwap(frosted)
+internal fun PanelBackdrop(blend: ImageBlend<ImageBitmap>, frost: () -> Float, veil: () -> Float, warm: Boolean = false) {
     // Fold the veil into the frost. The filter is keyed by an 8-bit alpha, matching
     // Android's black overlay. No extra bitmap per wallpaper or per cross-fade.
     val shades = remember { arrayOfNulls<ColorFilter>(256) }
     Canvas(Modifier.fillMaxSize()) {
+        val shown = blend.current
         val f = frost().takeIf { it >= .01f } ?: 0f
         val v = (veil().takeIf { it >= .01f } ?: 0f) * .45f
         if (f == 0f && v == 0f) {
@@ -475,9 +456,10 @@ fun PanelBackdrop(frosted: ImageBitmap?, frost: () -> Float, veil: () -> Float, 
             val filter = shades[shade] ?: frostFilter(shade).also { shades[shade] = it }
             drawImage(image, dstSize = full, filterQuality = FilterQuality.Low, alpha = alpha, colorFilter = filter)
         }
-        val t = swap()
+        val under = blend.previous
+        val t = blend.progress
         if (under != null && t < 1f) {
-            drawFrost(under, f, 0f)
+            drawFrost(under, underAlpha(f, t), 0f)
             drawFrost(shown, f * t, v)
         } else drawFrost(shown, f, v)
     }

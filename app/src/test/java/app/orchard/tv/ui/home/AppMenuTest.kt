@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,9 +19,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import app.orchard.tv.R
@@ -28,6 +31,10 @@ import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.apps.CustomIcons
 import app.orchard.tv.apps.Folder
 import app.orchard.tv.apps.TileArt
+import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.LookAssignments
+import app.orchard.tv.settings.LookLibrary
+import app.orchard.tv.ui.theme.folderPivot
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
@@ -98,6 +105,58 @@ class AppMenuTest {
             view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
         }
         settle()
+    }
+
+    @Test fun folderOpensFromTheTileAndReleasesFocusEvenWhenInterrupted() {
+        val context = RuntimeEnvironment.getApplication()
+        AerialSettings.init(context)
+        CustomIcons.init(context)
+        val look = AssignedLook(LookLibrary(context), LookAssignments("", true, emptyMap()))
+        var open by mutableStateOf(false)
+        var menu by mutableStateOf(false)
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread {
+            val bitmap = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888).asImageBitmap()
+            val apps = listOf("One", "Two").map {
+                AppEntry("test.$it", it, ComponentName("test.$it", "Main"), true, true,
+                    TileArt(bitmap, null, Rect.Zero, Color.Black, bitmap))
+            }
+            val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+            host = controller
+            controller.get().setContent {
+                view = LocalView.current
+                CompositionLocalProvider(LocalAssignedLook provides look) {
+                    Box(Modifier.size(960.dp, 540.dp)) {
+                        FolderView(
+                            name = "Media".takeIf { open }, apps = if (open) apps else emptyList(),
+                            visible = open, enabled = open && !menu, iconPercent = 100,
+                            tileW = 126.dp, tileH = 71.dp, gap = 16.dp, columns = 6,
+                            onLaunch = { _, _ -> }, onLongPress = { _, _ -> menu = true },
+                            onDismiss = { open = false }, origin = folderPivot(anchor, 960f, 540f),
+                        )
+                    }
+                }
+            }
+            controller.windowFocusChanged(true)
+        }
+        compose.runOnUiThread { open = true }
+        compose.mainClock.advanceTimeBy(80)
+        compose.runOnUiThread { open = false }
+        compose.mainClock.advanceTimeBy(60)
+        compose.runOnUiThread { open = true }
+        settle()
+        compose.onNodeWithText("Media").assertIsDisplayed()
+        compose.onNodeWithContentDescription("One").assertIsFocused()
+        tap(KeyEvent.KEYCODE_DPAD_RIGHT)
+        compose.onNodeWithContentDescription("Two").assertIsFocused()
+        compose.runOnUiThread { menu = true }
+        settle()
+        compose.runOnUiThread { menu = false }
+        settle()
+        compose.onNodeWithContentDescription("Two").assertIsFocused()
+        compose.runOnUiThread { open = false }
+        settle()
+        compose.onNodeWithText("Media").assertDoesNotExist()
     }
 
     @Test fun wholeMenuFitsAtDockBottomRowAndNearTheTop() {

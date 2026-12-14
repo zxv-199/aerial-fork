@@ -3,7 +3,6 @@ package app.orchard.tv.ui.home
 import android.view.KeyEvent as NativeKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,12 +50,13 @@ import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
 import app.orchard.tv.ui.components.dismissOnTap
-import app.orchard.tv.ui.components.liquidGlass
-import app.orchard.tv.ui.components.smoothBackground
+import app.orchard.tv.ui.control.actionFace
+import app.orchard.tv.ui.control.floatingSurface
 import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.GlyphIcon
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
+import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
 
 /** [Verify] checks the PIN without unlocking the rest for a while (Kids mode: leaving it, more time). */
@@ -173,7 +172,7 @@ private fun PinPanel(mode: PinMode, onDone: () -> Unit, onCancel: () -> Unit) {
                 // was needed (Hisense E7Q, Android 14, leaving Kids mode, issue #1766).
                 .focusProperties { onExit = { cancelFocusChange() } }
                 .focusGroup()
-                .liquidGlass(28.dp)
+                .floatingSurface()
                 .padding(horizontal = 36.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -186,7 +185,7 @@ private fun PinPanel(mode: PinMode, onDone: () -> Unit, onCancel: () -> Unit) {
             )
             if (arrows == null) {
                 Spacer(Modifier.height(22.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(TvUi.gutter)) {
                     PinKey(onClick = { arrows = false }, focusRequester = choice, width = 150.dp) { fg ->
                         BasicText(stringResource(R.string.pin_kind_digits), style = Type.Headline.copy(color = fg))
                     }
@@ -199,7 +198,7 @@ private fun PinPanel(mode: PinMode, onDone: () -> Unit, onCancel: () -> Unit) {
             Spacer(Modifier.height(18.dp))
             // Focus sits on the dots while arrows are typed, so the keys reach the panel.
             Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(TvUi.inset),
                 modifier = if (arrows == true) Modifier.focusRequester(pad).focusable() else Modifier,
             ) {
                 repeat(PIN_LENGTH) { i ->
@@ -213,9 +212,9 @@ private fun PinPanel(mode: PinMode, onDone: () -> Unit, onCancel: () -> Unit) {
             if (arrows == true) return@Column
             Spacer(Modifier.height(22.dp))
             val keys = listOf("123", "456", "789", " 0<")
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(TvUi.gutter)) {
                 keys.forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(TvUi.gutter)) {
                         row.forEach { key ->
                             when (key) {
                                 ' ' -> Spacer(Modifier.size(64.dp, 48.dp))
@@ -243,9 +242,9 @@ private val ARROWS = mapOf(
 @Composable
 private fun PinKey(onClick: () -> Unit, focusRequester: FocusRequester? = null, width: Dp = 64.dp, label: String? = null, content: @Composable (Color) -> Unit) {
     Pressable(onClick = onClick, focusRequester = focusRequester, focusedScale = 1.08f, label = label) { state ->
-        val bg by animateColorAsState(if (state.focused) Palette.Focus else Palette.Fill, tween(140, easing = Motion.EaseOut), label = "pin-key")
-        Box(Modifier.size(width, 48.dp).smoothBackground({ bg }, 12.dp), contentAlignment = Alignment.Center) {
-            content(if (state.focused) Palette.OnFocus else Palette.Label)
+        val face = actionFace(state.focused)
+        Box(face.paint(Modifier.size(width, 48.dp)), contentAlignment = Alignment.Center) {
+            content(face.ink)
         }
     }
 }

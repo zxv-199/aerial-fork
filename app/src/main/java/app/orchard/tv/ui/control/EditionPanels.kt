@@ -3,6 +3,8 @@ package app.orchard.tv.ui.control
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -36,12 +38,15 @@ import app.orchard.tv.settings.LookStudioState
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.GlyphIcon
+import app.orchard.tv.ui.theme.LocalReducedMotion
+import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
+import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.wallpaper.Wallpapers
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 internal fun switchEdition(style: Edition) {
     if (style == Editions.current) return
@@ -96,16 +101,16 @@ internal fun Modifier.editionPanel(design: Edition, solid: Boolean = false): Mod
     val paired = shown == design.covers.firstOrNull()?.id
     if (design.side) {
         val alpha = if (!forced && paired) .22f + strength * .32f else .58f + strength * .36f
-        return panelGlass(23.dp, SolidColor(surface), alpha)
+        return panelGlass(SolidColor(surface), alpha)
     }
     if (design == Edition.Silk) {
-        if (forced || !paired) return panelGlass(23.dp, SolidColor(surface), .68f + strength * .26f)
+        if (forced || !paired) return panelGlass(SolidColor(surface), .68f + strength * .26f)
         val satin = Brush.verticalGradient(listOf(surface, Color(0xff321225), Color.Black))
-        return panelGlass(23.dp, satin, .24f + strength * .32f)
+        return panelGlass(satin, .24f + strength * .32f)
     }
     val cool = if (light) Color(0xffd4effc) else Color(0xff0f304a)
     val warm = if (light) Color(0xffffe9d7) else Color(0xff372335)
-    return panelGlass(25.dp, Brush.linearGradient(listOf(warm, surface, cool)), .5f + strength * .42f)
+    return panelGlass(Brush.linearGradient(listOf(warm, surface, cool)), .5f + strength * .42f)
 }
 
 @Composable
@@ -136,7 +141,7 @@ internal fun panelArt(resources: Resources): Map<PanelArt, ImageBitmap> {
     }
 }
 
-private val LocalArt = staticCompositionLocalOf<Map<PanelArt, ImageBitmap>> { emptyMap() }
+private val LocalArt = compositionLocalOf<Map<PanelArt, ImageBitmap>> { emptyMap() }
 
 @Composable
 internal fun EditionArtHost(content: @Composable () -> Unit) {
@@ -151,8 +156,20 @@ internal fun EditionArtHost(content: @Composable () -> Unit) {
 /** Source cells have a two-pixel gutter for WebP interpolation. */
 @Composable
 internal fun Modifier.editionArt(cell: PanelArt): Modifier {
-    val art = LocalArt.current[cell] ?: return this
+    val art = LocalArt.current[cell]
+    // A cold switch from Classic decodes the atlas off the UI thread. Put the text on
+    // its final colour family immediately, even when the previous theme was light.
+    val reveal by animateFloatAsState(if (art == null) 0f else 1f,
+        tween(if (LocalReducedMotion.current) 0 else 150, easing = Motion.EaseOut), label = "edition-art")
     return drawWithCache {
+        val base = when (cell) {
+            PanelArt.CoastLight, PanelArt.SilkLight -> listOf(Color(0xffffecd7), Color(0xffe4b497))
+            PanelArt.SilkRed -> listOf(Color(0xff91352c), Color(0xff26080f))
+            PanelArt.Bamboo -> listOf(Color(0xffaab482), Color(0xff455e42))
+            else -> listOf(Color(0xff165890), Color(0xff071430))
+        }
+        val gradient = Brush.linearGradient(base)
+        if (art == null) return@drawWithCache onDrawBehind { drawRect(gradient) }
         val w = art.width
         val h = art.height
         val scale = maxOf(size.width / (w - 6), size.height / (h - 6))
@@ -161,7 +178,10 @@ internal fun Modifier.editionArt(cell: PanelArt): Modifier {
         val start = IntOffset((w - sw) / 2, (h - sh) / 2)
         val to = IntSize(size.width.roundToInt(), size.height.roundToInt())
         val from = IntSize(sw, sh)
-        onDrawBehind { drawImage(art, start, from, IntOffset.Zero, to) }
+        onDrawBehind {
+            if (reveal < 1f) drawRect(gradient)
+            drawImage(art, start, from, IntOffset.Zero, to, alpha = reveal)
+        }
     }
 }
 
@@ -170,7 +190,7 @@ internal fun EditionFeature(title: String, glyph: Glyph, modifier: Modifier, req
     val style = Editions.current
     val first = glyph != Glyph.Wand
     val shape = RoundedCornerShape(if (style == Edition.Pine) 34.dp else 15.dp)
-    Pressable(open, modifier, focusRequester = requester, focusedScale = 1.035f) { state ->
+    Pressable(open, modifier, focusRequester = requester, focusedScale = TvUi.buttonScale) { state ->
         val focused = state.focused
         val accent = Palette.Accent
         val line = if (focused) 2.dp else 1.dp
@@ -197,7 +217,7 @@ internal fun EditionFeature(title: String, glyph: Glyph, modifier: Modifier, req
             }
             Box(Modifier.fillMaxSize().clip(shape).background(if (dark) Palette.Panel else Color.White)
                 .editionArt(cell).background(if (focused) Color.Transparent else Color.Black.copy(.12f))
-                .border(if (focused) 2.5.dp else 1.dp, rim, shape).padding(12.dp)) {
+                .border(if (focused) 2.5.dp else 1.dp, rim, shape).padding(TvUi.gutter)) {
                 BasicText(title, Modifier.align(Alignment.BottomStart), style = Type.Title.copy(
                     color = if (dark) Color.White else Color(0xff161317), fontSize = if (silk) 22.sp else 17.sp),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -35,7 +35,7 @@ internal fun Modifier.oceanSurface(solid: Boolean): Modifier {
         base,
         lerp(base, if (light) Color.White else Color(0xff473976), .27f),
     ))
-    return panelGlass(26.dp, glass, opacity)
+    return panelGlass(glass, opacity)
 }
 
 @Composable

@@ -1,8 +1,5 @@
 package app.orchard.tv.ui.theme
 
-import app.orchard.tv.settings.Edition
-import app.orchard.tv.settings.Editions
-
 import android.os.Build
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.runtime.mutableIntStateOf
@@ -18,9 +15,12 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.orchard.tv.R
+import app.orchard.tv.settings.Edition
+import app.orchard.tv.settings.Editions
 
 /**
  * Pixels per dp of Aerial's 960×540 design canvas on this screen: 2 for a 1080p UI, 4 for a TV
@@ -114,15 +114,37 @@ object Palette {
         skinState.value = if (skin == 1) 1 else 0
         applyAccent(currentAccent)
     }
+}
 
-    /** tvOS draws a focused control as a near-white plate with dark content. */
-    private val focusState = mutableStateOf(Color(0xFFF5F5F7))
-    private val onFocusState = mutableStateOf(Color(0xFF1D1D1F))
-    val Focus: Color get() = focusState.value
-    val OnFocus: Color get() = onFocusState.value
+/** Shared measurements on the 960 x 540 TV canvas. Artwork and edition layouts keep their own geometry. */
+internal object TvUi {
+    val panel = 24.dp
+    val card = 16.dp
+    val control = 12.dp
+    val elevation = 9.dp
+    val dialogInset = 24.dp
+    val hairline = 1.dp
+    val inset = 16.dp
+    val gutter = 12.dp
+    val gap = 8.dp
+    val rowHeight = 44.dp
+    val chipHeight = 36.dp
+    val actionHeight = 40.dp
+    val title = 19.sp
+    val heading = 15.sp
+    val body = 14.sp
+    val detail = 13.sp
+    val caption = 11.sp
+    const val buttonScale = 1.035f
+    const val rowScale = 1.025f
 }
 
 object Motion {
+    const val PanelEnterMs = 240
+    const val PanelExitMs = 175
+    const val WallpaperMs = 450
+    const val PlateMs = 215
+
     /** Strong ease-out: entrances, anything that answers the user. */
     val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 
@@ -168,7 +190,7 @@ object Type {
     /** Over and under the large clock: the date, and the weather. */
     val ClockDate : TextStyle get() = TextStyle(
         fontFamily = InterDisplay, fontWeight = FontWeight.W600,
-        fontSize = 19.sp, letterSpacing = (-0.005).em, color = Palette.Label,
+        fontSize = TvUi.title, letterSpacing = (-0.005).em, color = Palette.Label,
     )
     val ClockDetail : TextStyle get() = TextStyle(
         fontFamily = InterText, fontWeight = FontWeight.W600,
@@ -189,22 +211,22 @@ object Type {
     )
     val Title : TextStyle get() = TextStyle(
         fontFamily = InterDisplay, fontWeight = FontWeight.W600,
-        fontSize = 19.sp, letterSpacing = (-0.01).em, color = Palette.Label,
+        fontSize = TvUi.title, letterSpacing = (-0.01).em, color = Palette.Label,
     )
     val Headline : TextStyle get() = TextStyle(
         fontFamily = InterText, fontWeight = FontWeight.W600,
-        fontSize = 15.sp, letterSpacing = (-0.005).em, color = Palette.Label,
+        fontSize = TvUi.heading, letterSpacing = (-0.005).em, color = Palette.Label,
     )
     val Body : TextStyle get() = TextStyle(
         fontFamily = InterText, fontWeight = FontWeight.W500,
-        fontSize = 14.sp, color = Palette.Label,
+        fontSize = TvUi.body, color = Palette.Label,
     )
     val Callout : TextStyle get() = TextStyle(
         fontFamily = InterText, fontWeight = FontWeight.W500,
-        fontSize = 13.sp, color = Palette.SecondaryLabel,
+        fontSize = TvUi.detail, color = Palette.SecondaryLabel,
     )
     val Caption : TextStyle get() = TextStyle(
         fontFamily = InterText, fontWeight = FontWeight.W500,
-        fontSize = 11.sp, letterSpacing = 0.01.em, color = Palette.SecondaryLabel,
+        fontSize = TvUi.caption, letterSpacing = 0.01.em, color = Palette.SecondaryLabel,
     )
 }

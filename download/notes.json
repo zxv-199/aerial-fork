@@ -1,6 +1,127 @@
 {
   "releases": [
     {
+      "v": "1.0.14",
+      "zh": [
+        "A、B、C、D 四款界面保留各自布局。控制中心、个性化、文件夹和应用菜单统一了圆角、间距、字号、阴影和选中反馈。",
+        "打开控制中心时，背景逐渐虚化，面板自然浮起。关闭时面板轻轻收拢、淡出。",
+        "切换底板时，材质与边缘光影同步过渡。切换壁纸时，新旧画面柔和交叠。",
+        "文件夹从图标所在位置展开，返回桌面时焦点回到原位。连续翻页时保留滚动惯性，反向操作也能及时响应。"
+      ],
+      "en": [
+        "All four layouts keep their distinct look. Control Center, Personalize, folders and app menus now share corner shapes, spacing, typography, shadows and selection feedback.",
+        "Control Center rises into view as the background softens, then gently shrinks and fades when closed.",
+        "Dock materials and rim lighting transition together. Wallpapers crossfade as you switch between them.",
+        "Folders open from their tiles and focus returns to the original app when you go back. Rapid paging carries momentum through repeated presses and responds to direction changes."
+      ]
+    },
+    {
+      "v": "1.0.13",
+      "zh": [
+        "控制中心只缓存界面用到的素材，四种风格仍可快速切换。",
+        "全屏试搭时，跳过后台不可见的缩略图加载。返回选择页后，直接显示当前预览所在的一页。",
+        "减少壁纸切换和屏保播放时的临时图片副本，及时释放未使用的视频帧。单张照片循环播放时保留原有的推拉与淡入淡出效果。",
+        "优化底板、图标和阴影的绘制缓存，保留原有分辨率和动画。"
+      ],
+      "en": [
+        "Control Center keeps only the artwork it uses in memory while keeping all four styles ready to switch.",
+        "Full-screen Try On skips loading hidden thumbnails. When you return, the picker opens on the current preview’s page.",
+        "Wallpaper changes and screen savers use fewer temporary image copies. Unused video frames are released sooner, and single-photo loops keep their pan, zoom and fade transitions.",
+        "Dock, icon and shadow rendering use smaller caches at the same resolution, with animations preserved."
+      ]
+    },
+    {
+      "v": "1.0.12",
+      "zh": [
+        "试搭新增 6 套桌面底板，分别是星轨引力、星云潮汐、朱梅映雪、碧海卷潮、夜海流萤和翠羽流金。每套都有配套材质与焦点配色，沿用当前壁纸和图标样式。",
+        "在「试搭 → 材质 → 更多 → 通用」中可以找到晨露水晶、月白青瓷、杏粉暮霞、墨玉镜面、虹彩薄膜和琥珀金箔。现在有 24 款轮廓和 42 款材质可自由混搭。",
+        "新轮廓采用细边设计，为应用图标、焦点光圈和名称留出空间。移动方向键可预览，按确定选中，按「应用」保存。"
+      ],
+      "en": [
+        "Six new dock sets pair slim frames with matching finishes and focus colors. Your wallpaper and icon style stay in place.",
+        "Find six new universal finishes under Try On → Material → More → Universal. Mix any of 42 finishes with any of 24 frames.",
+        "The new frames leave room for app icons, focus rings and labels. Browse with the remote, press OK to select, then choose Apply to save."
+      ]
+    },
+    {
+      "v": "1.0.11",
+      "zh": [
+        "试搭时，移动遥控器焦点即可实时预览。按确定才会打勾，切换分类会保留已确认的搭配。按「应用」后才会更改桌面。",
+        "全屏预览支持短按确定选中、长按确定对比原版。移到「应用」或「保存方案」时，底部会显示即将保存的搭配。",
+        "调整 13 款底板轮廓的上下留白，另外 5 款保留原有比例。材质随轮廓缩放，保留图标尺寸和焦点光圈空间。"
+      ],
+      "en": [
+        "Browse with the remote for a live preview. Press OK to check a choice, keep it while switching categories, then select Apply to update the desktop.",
+        "In full-screen preview, press OK to select or hold it to compare with the original. Moving to Apply or Save shows the confirmed look.",
+        "Refined vertical spacing for 13 dock frames. Materials follow the frame while app sizes and focus clearance stay intact."
+      ]
+    },
+    {
+      "v": "1.0.10",
+      "zh": [
+        "收紧「星钻之链」等 10 款底板轮廓的上下留白，另外 8 款保留原有比例。图标大小、左右间距和焦点光圈的空间保持不变。",
+        "底板材质随轮廓同步调整，试搭缩略图与桌面使用相同的比例计算。"
+      ],
+      "en": [
+        "Reduced the vertical padding of ten decorative dock frames. The other eight frames retain their original proportions. App size, side margins and focus clearance remain unchanged.",
+        "Dock materials follow the new frame proportions. Preview thumbnails now use the same spacing calculations as the home screen."
+      ]
+    },
+    {
+      "v": "1.0.9",
+      "zh": [
+        "遥控器移动时，光线沿底板轮廓跟随焦点。选中的应用轻微抬升，反光和投影同步变化。",
+        "控制中心和个性化面板增加磨砂玻璃与边缘高光。桌面文字和面板对比度随壁纸明暗调整，控制中心开合加入弹性过渡。",
+        "翻页时优先准备即将显示的图标，减少离屏重绘。控制中心与个性化分时预热，退出页面后回收闲置缓存。保留原有图标清晰度和动画。"
+      ],
+      "en": [
+        "Light follows remote focus along the dock. The selected app lifts slightly as its reflection and shadow shift.",
+        "Control Center and Personalization gain frosted glass and edge highlights. Desktop text and panel contrast adapt to the wallpaper, and Control Center opens and closes with a spring transition.",
+        "The launcher prepares upcoming icons first, avoids redundant offscreen drawing, warms panels in stages, and releases idle caches after navigation. Icon resolution and animations are preserved."
+      ]
+    },
+    {
+      "v": "1.0.8",
+      "zh": [
+        "修复了使用遥控器向后翻看壁纸、返回再进入时，焦点可能停在标题上，按确定无法选中壁纸的问题。",
+        "按 18 款地板轮廓的装饰位置调整应用间距和上下留白。应用较少时居中排列，小尺寸的居中图标更清晰。图标大小和底板大小仍可独立调节。",
+        "提前准备首次向下翻页用到的图标，减少快速换壁纸时的重复处理。限制本地视频壁纸的预读缓存，保留原有画质和动效。"
+      ],
+      "en": [
+        "Fixed a remote navigation issue that could leave focus on the wallpaper tab after browsing past the first row of visible cards and returning.",
+        "Refined app spacing and padding across all 18 dock frames. Short rows are centered and small, centered logos are easier to see. Icon and dock sizes remain independently adjustable.",
+        "Preload the icons needed on the first Down press, avoid redundant work during rapid wallpaper changes, and reduce buffering memory for local video wallpapers while preserving image quality and animations."
+      ]
+    },
+    {
+      "v": "1.0.7",
+      "zh": [
+        "新增「红晶之恋」「海蓝泪滴」「黑曜鎏金」「珍珠幻海」「紫晶藤萝」「琥珀银杏」六套外观。每套都有独立轮廓、配套材质和动态焦点。在「试搭 → 套装」第 13–18 位可以预览。",
+        "新增 12 种通用材质，可与全部 18 款轮廓自由搭配。进入「试搭 → 材质 → 更多 → 通用」即可查看。",
+        "手机设置页同步新增六种焦点。切换套装时保留当前壁纸。"
+      ],
+      "en": [
+        "Preview six new sets in slots 13–18 of Try. Each has its own frame, matching material and animated focus.",
+        "Mix 12 new universal materials with any of the 18 frames. Find them under Materials → More → Universal in Try.",
+        "The six new focus styles are also available in phone settings. Changing sets keeps your wallpaper."
+      ]
+    },
+    {
+      "v": "1.0.6",
+      "zh": [
+        "B 版「深海夜航」换用横向玻璃控制中心，试搭和个性化并排显示，常用调节集中在右侧。试搭默认排在第一位，保留自定义快捷顺序。",
+        "试搭页新增单行快选与多行浏览切换按钮。切换排数时保留当前选择，各风格分别记住浏览方式。",
+        "修复 A、B 版控制中心按上键可能跳到清理的问题。个性化中按方向键进入高亮分类，返回时保留原入口。",
+        "可滚动的设置页面新增滚动条，方便查看下方还有多少内容。"
+      ],
+      "en": [
+        "Edition B gets a wider glass Control Center with quick access to Try and Personalize. Try now comes first by default. Custom shortcut orders are preserved.",
+        "Switch between a single row and a grid directly in Try without losing your selection. Each edition remembers its layout.",
+        "Fixed D-pad navigation to the header in A and B, category selection in Personalize, and focus restoration when returning from subpages.",
+        "Scrollable settings now show a position indicator."
+      ]
+    },
+    {
       "v": "1.0.5",
       "zh": [
         "底板换成 12 款新轮廓和 12 种配套材质，包括雪晶霜华、雪夜暖灯、星钻之链和玫瑰双弦。旧款已下架，使用旧款的方案会改用新样式。",

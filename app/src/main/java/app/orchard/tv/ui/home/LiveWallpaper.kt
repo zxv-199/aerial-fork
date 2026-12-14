@@ -8,6 +8,7 @@ import android.view.PixelCopy
 import android.view.SurfaceView
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -23,7 +24,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -33,9 +33,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
-import app.orchard.tv.ui.components.FilmSlot
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.system.DiagLog
+import app.orchard.tv.ui.components.FilmSlot
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.wallpaper.Aerial
 import app.orchard.tv.wallpaper.AerialFormats
@@ -46,16 +46,16 @@ import app.orchard.tv.wallpaper.Aerials
 import app.orchard.tv.wallpaper.Images
 import app.orchard.tv.wallpaper.ScreensaverMode
 import app.orchard.tv.wallpaper.Wallpapers
+import kotlin.coroutines.resume
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
 
 /** How long Home sits still before the owner's videos start moving, unless set to keep moving. */
 internal const val START_AFTER_MS = 10_000L
@@ -530,7 +530,7 @@ fun LiveWallpaper(
                     // Stopped by a panel opening: decoded once the panel is in. Read from Apple and
                     // decrypted in this process (the media server's reads come through its binder
                     // threads), it took a third of the app's CPU in the menu's first 1.5 s (Xiaomi
-                    // MiTV-MFTR0). An open panel keeps the glass it opened with (liquidGlass), so
+                    // MiTV-MFTR0). An open panel keeps the glass it opened with, so
                     // nothing waits on it there; the grid's glass does, and the grid has no wait.
                     if (panelNow) delay(PANEL_IN_MS)
                     // Where the file is shut to the retriever, the key frame nearest, decoded in the

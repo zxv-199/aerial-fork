@@ -2,7 +2,9 @@ package app.orchard.tv.ui.wallpaper
 
 import android.media.MediaMetadataRetriever
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,19 +21,20 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -39,20 +42,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.Image
 import app.orchard.tv.R
 import app.orchard.tv.ui.components.Pressable
-import app.orchard.tv.ui.components.glassPill
 import app.orchard.tv.ui.components.consumeTaps
+import app.orchard.tv.ui.control.actionFace
+import app.orchard.tv.ui.control.floatingSurface
 import app.orchard.tv.ui.theme.Palette
+import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.wallpaper.LocalMedia
 import app.orchard.tv.wallpaper.ScreensaverVideos
 import app.orchard.tv.wallpaper.Wallpapers
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
  * The TV's own folders, browsed on the TV: pictures become wallpapers, films become the videos that
@@ -112,9 +116,11 @@ fun LocalImportScreen(onDismiss: () -> Unit, saver: Boolean = false) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.94f))
+            .background(Palette.Panel)
+            .padding(TvUi.inset)
+            .floatingSurface()
             .consumeTaps()
-            .padding(start = 56.dp, end = 56.dp, top = 40.dp, bottom = 28.dp),
+            .padding(start = 40.dp, end = 40.dp, top = 24.dp, bottom = TvUi.gutter),
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -150,20 +156,17 @@ fun LocalImportScreen(onDismiss: () -> Unit, saver: Boolean = false) {
                     },
                     focusRequester = first,
                 ) { state ->
-                    Row(
-                        Modifier
-                            .glassPill(focus = if (state.focused) 1f else 0f, corner = 10.dp)
-                            .padding(horizontal = 18.dp, vertical = 12.dp),
-                    ) {
-                        BasicText(stringResource(R.string.li_grant), style = Type.Body)
+                    val face = actionFace(state.focused)
+                    Row(face.paint(Modifier).padding(horizontal = TvUi.inset, vertical = TvUi.gutter)) {
+                        BasicText(stringResource(R.string.li_grant), style = Type.Body.copy(color = face.ink))
                     }
                 }
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(4),
                     state = rememberLazyGridState(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(TvUi.inset),
+                    verticalArrangement = Arrangement.spacedBy(TvUi.inset),
                     contentPadding = PaddingValues(bottom = 12.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
@@ -241,15 +244,19 @@ private fun LocalCell(
             }
         },
         focusRequester = focusRequester,
-        focusedScale = 1.06f,
+        focusedScale = TvUi.buttonScale,
         label = title,
     ) { state ->
+        val shape = RoundedCornerShape(TvUi.control)
         Column(Modifier.width(240.dp)) {
             Box(
                 Modifier
                     .fillMaxWidth()
                     .height(135.dp)
-                    .background(Palette.Fill, androidx.compose.foundation.shape.RoundedCornerShape(10.dp)),
+                    .clip(shape)
+                    .background(Palette.Fill)
+                    .border(if (state.focused) 3.dp else TvUi.hairline,
+                        if (state.focused) Palette.Accent else Palette.Hairline, shape),
                 contentAlignment = Alignment.Center,
             ) {
                 if (image != null) {
@@ -273,7 +280,7 @@ private fun LocalCell(
             Spacer(Modifier.height(6.dp))
             BasicText(
                 title,
-                style = (if (state.focused) Type.Body else Type.Caption).copy(color = Palette.Label),
+                style = Type.Callout.copy(color = if (state.focused) Palette.Accent else Palette.Label),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
