@@ -1,4 +1,5 @@
 import javax.imageio.ImageIO;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.RenderingHints;
 import java.awt.geom.Path2D;
@@ -11,7 +12,7 @@ import static java.lang.Math.*;
 
 /**
  * Compile each reference strip to two aligned Android texture bands: ornament and coverage.
- * All coordinates are on the original 1536px grid. The opening excludes the sample buttons,
+ * Coordinates are in source pixels. The opening excludes the sample buttons,
  * including the light around the selected folder. Only the live app row occupies that space.
  */
 public final class ShelfAtlas {
@@ -97,6 +98,81 @@ public final class ShelfAtlas {
             "M 215 695 C 516 718 969 716 1205 698 Q 1436 659 1458 810 " +
             "Q 1443 937 1252 928 C 1095 925 1002 903 759 904 " +
             "C 536 904 399 929 240 924 Q 71 928 69 817 Q 88 695 215 695 Z");
+
+        strip("orbit", 213, 509, 310, 2024, 283, 439,
+            "M 182 303 Q 234 272 381 272 L 1880 272 C 2020 272 2133 298 2133 345 " +
+            "C 2133 403 1972 451 1842 451 L 353 451 Q 185 449 157 393 Z");
+        strip("nebula", 208, 510, 110, 2107, 278, 444,
+            "M 137 266 L 2043 266 C 2178 266 2180 458 2042 458 L 137 458 C -7 458 -5 266 137 266 Z");
+        strip("plum", 152, 525, 118, 2067, 269, 457,
+            "M 145 251 L 2023 251 C 2174 251 2174 475 2023 475 L 145 475 C -5 475 -5 251 145 251 Z");
+        strip("surge", 180, 518, 255, 1996, 292, 449,
+            "M 137 277 L 2029 277 C 2177 277 2177 477 2029 477 L 136 477 C -4 477 -4 277 137 277 Z");
+        strip("manta", 195, 504, 174, 2000, 262, 441,
+            "M 165 251 L 2009 251 C 2162 251 2162 458 2010 458 L 165 458 C 9 458 9 251 165 251 Z");
+        strip("peacock", 201, 519, 256, 1953, 269, 451,
+            "M 208 249 L 1950 249 C 2191 249 2191 475 1950 475 L 208 475 C -18 475 -18 249 208 249 Z");
+    }
+
+    /** Single-design sheets have asymmetric ends. Isolate them at source resolution, then
+     * downsample the rim and its matching coverage together to the standard two-band atlas. */
+    private void strip(String name, int start, int end, int left, int right, int top, int bottom,
+                       String mask) throws IOException {
+        BufferedImage source = ImageIO.read(new File(input, name + ".png"));
+        int w = source.getWidth(), h = end - start;
+        if (w != 2172 || source.getHeight() != 724) throw new IOException("Unexpected strip: " + name);
+        BufferedImage layers = new BufferedImage(w, h * 2, BufferedImage.TYPE_INT_ARGB_PRE);
+        var g = layers.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        Path2D pane = path(mask);
+        g.setColor(Color.WHITE);
+        g.translate(0, -start);
+        g.setStroke(new BasicStroke(7f));
+        g.draw(pane);
+        g.translate(0, h);
+        g.fill(pane);
+        g.dispose();
+        for (int y = 0; y < h; y++) {
+            int v = start + y;
+            for (int x = 0; x < w; x++) {
+                // The orbit and the eclipse bend inside the rectangular sample bounds.
+                int edge = max(left - x, x - right);
+                if (name.equals("nebula") && x > 2040) edge = max(edge, x - 2128 + abs(v - 362) / 2);
+                int rim = max(top - v, v - bottom);
+                if (name.equals("orbit") && x > 1930) {
+                    rim = max(rim, v - 444 + (x - 1870) * (x - 1870) / 1000);
+                    rim = max(rim, 283 + (x - 1930) / 19 - v);
+                }
+                if (name.equals("plum")) {
+                    if (x > 185 && x < 310) rim = max(rim, 284 - v - (x - 247) * (x - 247) / 130);
+                    if (x > 1974 && x < 2070) rim = max(rim, 42 - (int) hypot(x - 2026, v - 448));
+                }
+                int clearance = max(edge, rim);
+                if (clearance <= 0) {
+                    layers.setRGB(x, y, 0);
+                    continue;
+                }
+                int c = source.getRGB(x, v), r = c >> 16 & 255, green = c >> 8 & 255, b = c & 255;
+                int peak = max(r, max(green, b)), chroma = peak - min(r, min(green, b));
+                // Keep the dark silver rail and fine coloured filaments, dropping the neutral
+                // backdrop and tapering the reflections into the replaceable material.
+                double rail = (layers.getRGB(x, y) >>> 24) / 255.0;
+                double alpha = max(smooth((peak - 65) / 83.0), smooth((chroma - 26) / 57.0));
+                if (name.equals("orbit") && x < 275) alpha = max(alpha, smooth((81 - hypot(x - 184, v - 354)) / 3));
+                if (name.equals("plum") && (x < 566 && v < 285 || x > 1974 && v > 405)) {
+                    alpha = max(alpha, smooth((r - green - 12) / 28.0));
+                }
+                alpha = max(alpha * max(smooth(edge / 42.0), smooth(rim / 7.0)), rail * .9);
+                layers.setRGB(x, y, rgba(r, green, b, (int) round(255 * alpha)));
+            }
+        }
+        int height = (int) round(h * (double) W / w);
+        BufferedImage atlas = new BufferedImage(W, height * 2, BufferedImage.TYPE_INT_ARGB);
+        var scaled = atlas.createGraphics();
+        scaled.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        scaled.drawImage(layers, 0, 0, W, height * 2, null);
+        scaled.dispose();
+        ImageIO.write(atlas, "png", new File(output, "jewel_" + name + ".png"));
     }
 
     private static final int COLORED = -1;

@@ -14,18 +14,21 @@ internal fun PlateOutline.harmony() = when (this) {
     PlateOutline.Lantern, PlateOutline.Onyx, PlateOutline.Ginkgo -> Harmony.Gold
     PlateOutline.Aurora, PlateOutline.Wings, PlateOutline.Veil, PlateOutline.Tide -> Harmony.Prism
     PlateOutline.Moon, PlateOutline.Sapphire, PlateOutline.Wisteria -> Harmony.Orbit
-    PlateOutline.Bamboo -> Harmony.Leaf
+    PlateOutline.Bamboo, PlateOutline.Peacock -> Harmony.Leaf
+    PlateOutline.Orbit, PlateOutline.Nebula -> Harmony.Orbit
+    PlateOutline.Surge, PlateOutline.Manta -> Harmony.Frost
+    PlateOutline.Plum -> Harmony.Bloom
     PlateOutline.Butterfly, PlateOutline.Rose, PlateOutline.Ruby -> Harmony.Bloom
 }
 
 internal fun PlateOutline.suggestedMaterials(): List<PlateMaterial> {
     val alternatives = when (harmony()) {
-        Harmony.Frost -> listOf(PlateMaterial.Glacier, PlateMaterial.Mist, PlateMaterial.Clear)
-        Harmony.Gold -> listOf(PlateMaterial.Peach, PlateMaterial.Graphite, PlateMaterial.Oyster)
-        Harmony.Leaf -> listOf(PlateMaterial.Seafoam, PlateMaterial.Clear, PlateMaterial.Mist)
-        Harmony.Bloom -> listOf(PlateMaterial.Blush, PlateMaterial.Lavender, PlateMaterial.Graphite)
-        Harmony.Orbit -> listOf(PlateMaterial.Twilight, PlateMaterial.Lavender, PlateMaterial.Aurora)
-        Harmony.Prism -> listOf(PlateMaterial.Spectrum, PlateMaterial.Clear, PlateMaterial.Aurora)
+        Harmony.Frost -> listOf(PlateMaterial.Glacier, PlateMaterial.Dew, PlateMaterial.Clear)
+        Harmony.Gold -> listOf(PlateMaterial.Whisky, PlateMaterial.Graphite, PlateMaterial.Oyster)
+        Harmony.Leaf -> listOf(PlateMaterial.Seafoam, PlateMaterial.Porcelain, PlateMaterial.Mist)
+        Harmony.Bloom -> listOf(PlateMaterial.Blush, PlateMaterial.Sundown, PlateMaterial.Graphite)
+        Harmony.Orbit -> listOf(PlateMaterial.Twilight, PlateMaterial.Ink, PlateMaterial.Aurora)
+        Harmony.Prism -> listOf(PlateMaterial.Iris, PlateMaterial.Clear, PlateMaterial.Aurora)
     }
     return listOf(matchingMaterial) + alternatives
 }

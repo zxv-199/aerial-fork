@@ -6,7 +6,10 @@ import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
 /** A set only changes the shelf. Wallpapers are selected independently. */
-internal enum class LookSet(val outline: PlateOutline, val focus: FocusStyle = FocusStyle.StarGlint) {
+internal enum class LookSet(
+    val outline: PlateOutline, val focus: FocusStyle = FocusStyle.StarGlint,
+    val accent: Int = AerialSettings.FOCUS_PASTEL,
+) {
     Frost(PlateOutline.Frost, FocusStyle.FrostBloom),
     Lantern(PlateOutline.Lantern, FocusStyle.Lantern),
     Aurora(PlateOutline.Aurora, FocusStyle.TwinComet),
@@ -24,9 +27,13 @@ internal enum class LookSet(val outline: PlateOutline, val focus: FocusStyle = F
     Onyx(PlateOutline.Onyx, FocusStyle.Onyx),
     Tide(PlateOutline.Tide, FocusStyle.Tide),
     Wisteria(PlateOutline.Wisteria, FocusStyle.Wisteria),
-    Ginkgo(PlateOutline.Ginkgo, FocusStyle.Ginkgo);
-
-    val accent get() = AerialSettings.FOCUS_PASTEL
+    Ginkgo(PlateOutline.Ginkgo, FocusStyle.Ginkgo),
+    Orbit(PlateOutline.Orbit, accent = AerialSettings.FOCUS_FROST),
+    Nebula(PlateOutline.Nebula, accent = AerialSettings.FOCUS_SAKURA),
+    Plum(PlateOutline.Plum, accent = AerialSettings.FOCUS_SUNSET),
+    Surge(PlateOutline.Surge, accent = AerialSettings.FOCUS_MINT),
+    Manta(PlateOutline.Manta, accent = AerialSettings.FOCUS_CYAN),
+    Peacock(PlateOutline.Peacock, accent = AerialSettings.FOCUS_MINT);
 
     fun wearing(base: LookSelection) = base.copy(
         outline = outline, material = outline.matchingMaterial, wallpaperId = null, dock = null,

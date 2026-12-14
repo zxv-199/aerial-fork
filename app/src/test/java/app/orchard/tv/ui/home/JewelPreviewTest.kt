@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import app.orchard.tv.settings.IconStyle
 import app.orchard.tv.settings.LookSet
@@ -117,6 +118,47 @@ class JewelPreviewTest {
         if (output != null) File(output, "Glass.png").outputStream().use {
             sheet.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
+        sheet.recycle()
+    }
+
+    @Test fun universalFinishesPickUpBothBrightAndDarkBackdrops() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        val output = System.getenv("FASTTV_PLATE_PREVIEWS")
+        val mixes = listOf(
+            LookSet.Surge to PlateMaterial.Dew, LookSet.Peacock to PlateMaterial.Porcelain,
+            LookSet.Plum to PlateMaterial.Sundown, LookSet.Orbit to PlateMaterial.Ink,
+            LookSet.Nebula to PlateMaterial.Iris, LookSet.Manta to PlateMaterial.Whisky,
+        )
+        val sheet = Bitmap.createBitmap(1920, 1200, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(sheet)
+        val wallpaper = Bitmap.createBitmap(24, 16, Bitmap.Config.ARGB_8888)
+        val shelf = Rect(0f, 0f, 640f, 84f)
+        val gap = PlateClearance(0f, 0f)
+        for ((i, mix) in mixes.withIndex()) {
+            val (set, material) = mix
+            val (side, top, bottom) = set.outline.outsets(shelf.width, gap)
+            val samples = mutableSetOf<Int>()
+            for ((column, color) in listOf(0xff132032, 0xffe6edf5).withIndex()) {
+                wallpaper.eraseColor(color.toInt())
+                val sample = PlateSample(wallpaper, IntSize(640, 84), shelf)
+                val frame = bakePlateArtwork(resources, set.outline.artwork, material, shelf,
+                    gap, side, top, bottom, sample).asAndroidBitmap()
+                val center = frame.getPixel(frame.width / 2, (top + shelf.height / 2).toInt())
+                assertTrue(material.name, (center ushr 24) in material.opacity..254)
+                assertTrue(material.name, samples.add(center))
+                canvas.save()
+                canvas.translate(column * 960f, i * 200f)
+                canvas.clipRect(0, 0, 960, 200)
+                canvas.drawColor(color.toInt())
+                canvas.drawBitmap(frame, (960 - frame.width) / 2f, (200 - frame.height) / 2f, null)
+                canvas.restore()
+                frame.recycle()
+            }
+        }
+        if (output != null) File(output, "Universal.png").outputStream().use {
+            sheet.compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        wallpaper.recycle()
         sheet.recycle()
     }
 

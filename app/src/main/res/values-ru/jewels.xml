@@ -68,4 +68,22 @@
     <string name="spark_tide_hint">Два блика на перламутровом крае</string>
     <string name="spark_wisteria_hint">Аметистовые капли и звёздный след</string>
     <string name="spark_ginkgo_hint">Золотой веер и бегущая искра</string>
+    <string name="jewel_orbit">Орбита</string>
+    <string name="jewel_nebula">Прилив туманности</string>
+    <string name="jewel_plum">Слива в снегу</string>
+    <string name="jewel_surge">Нефритовый вал</string>
+    <string name="jewel_manta">Ночные скаты</string>
+    <string name="jewel_peacock">Золотые перья</string>
+    <string name="glass_stardust">Звёздная пыль</string>
+    <string name="glass_cosmos">Космическая дымка</string>
+    <string name="glass_lacquer">Алый лак</string>
+    <string name="glass_ripple">Морская рябь</string>
+    <string name="glass_plankton">Сияние моря</string>
+    <string name="glass_beryl">Павлиний берилл</string>
+    <string name="glass_dew">Утренняя роса</string>
+    <string name="glass_porcelain">Селадон</string>
+    <string name="glass_sundown">Абрикосовый закат</string>
+    <string name="glass_ink">Чернильное зеркало</string>
+    <string name="glass_iris">Радужная вуаль</string>
+    <string name="glass_whisky">Янтарная позолота</string>
 </resources>

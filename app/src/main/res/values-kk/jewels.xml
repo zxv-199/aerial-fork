@@ -68,4 +68,22 @@
     <string name="spark_tide_hint">Інжу жиектегі екі сәуле</string>
     <string name="spark_wisteria_hint">Күлгін тамшылар мен жұлдыз ізі</string>
     <string name="spark_ginkgo_hint">Алтын желпуіш пен жылжымалы ұшқын</string>
+    <string name="jewel_orbit">Жұлдыз орбитасы</string>
+    <string name="jewel_nebula">Тұмандық толқыны</string>
+    <string name="jewel_plum">Қардағы алхоры</string>
+    <string name="jewel_surge">Жасыл толқын</string>
+    <string name="jewel_manta">Түнгі скаттар</string>
+    <string name="jewel_peacock">Алтын қауырсын</string>
+    <string name="glass_stardust">Жұлдыз тозаңы</string>
+    <string name="glass_cosmos">Ғарыш тұманы</string>
+    <string name="glass_lacquer">Қызыл лак</string>
+    <string name="glass_ripple">Су толқыны</string>
+    <string name="glass_plankton">Теңіз шұғыласы</string>
+    <string name="glass_beryl">Тауыс берилі</string>
+    <string name="glass_dew">Таңғы шық</string>
+    <string name="glass_porcelain">Көгілдір фарфор</string>
+    <string name="glass_sundown">Өрік түсті ымырт</string>
+    <string name="glass_ink">Қара айна</string>
+    <string name="glass_iris">Кемпірқосақ пердесі</string>
+    <string name="glass_whisky">Алтын жалатылған кәріптас</string>
 </resources>

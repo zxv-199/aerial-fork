@@ -106,6 +106,19 @@ private fun drawInclusions(canvas: Canvas, bounds: RectF, body: RectF, material:
             glow(u + .035f, v + .05f, .11f, .021f, light, slope)
         }
     }
+    // Static flecks are baked into the material once. Keep the centre quiet behind the logos.
+    fun flecks(count: Int, rgb: Int, spread: Float) {
+        val rng = kotlin.random.Random(material.id)
+        paint.shader = null
+        repeat(count) { i ->
+            val x = bounds.left + bounds.width() * rng.nextFloat()
+            val depth = rng.nextFloat()
+            val v = spread * depth * depth
+            val y = if (i % 5 == 0) body.top + h * v else body.bottom - h * v
+            paint.color = (rng.nextInt(35, 183) shl 24) or rgb
+            canvas.drawCircle(x, y, unit * (.27f + rng.nextFloat() * .83f), paint)
+        }
+    }
     when (material) {
         PlateMaterial.Snow -> {
             glow(.5f, 0f, .55f, .45f, 0x6855BDFF)
@@ -166,6 +179,74 @@ private fun drawInclusions(canvas: Canvas, bounds: RectF, body: RectF, material:
                 glow(u, .87f, .24f, .064f, 0x65BA73FF, slope)
                 glow(1f - u, .06f, .19f, .05f, 0x3F896CCC, -slope)
             }
+        }
+        PlateMaterial.Stardust -> {
+            glow(.22f, .92f, .28f, .21f, 0x762887D6, -.96f)
+            glow(.72f, .77f, .35f, .26f, 0x64125CB0, -.9f)
+            glow(.45f, .01f, .55f, .13f, 0x7057D6FF)
+            flecks(290, 0xBBE8FF, .74f)
+        }
+        PlateMaterial.Cosmos -> {
+            glow(.82f, .01f, .45f, .34f, 0x70FF843F, -.46f)
+            glow(.1f, .93f, .36f, .4f, 0x733966FF, .7f)
+            for (i in 0..15) {
+                val u = i / 15f
+                val v = .84f + .10f * sin(1.72f * i)
+                val slope = 1.55f * kotlin.math.cos(1.72f * i)
+                glow(u, v, .13f, .19f, 0x55B62BB3, slope)
+                glow(u, v, .09f, .042f, 0x67F75CA1, slope)
+            }
+            flecks(180, 0xFFD1E8, .37f)
+        }
+        PlateMaterial.Lacquer -> {
+            glow(.57f, .12f, .55f, .48f, 0x42EC846E, -.35f)
+            glow(.35f, .98f, .54f, .36f, 0x78CB1027, -.7f)
+            glow(.73f, 1.04f, .31f, .29f, 0x78E23527, -.96f)
+        }
+        PlateMaterial.Ripple -> {
+            glow(.5f, 1f, .72f, .36f, 0x8200C8B6.toInt())
+            for (i in 0..10) {
+                val u = i / 10f
+                val slope = if (i % 2 == 0) 1.1f else -1.4f
+                glow(u, .97f, .13f, .1f, 0x5500FFD2, slope)
+                glow(u, .98f, .13f, .02f, 0x77AAFFF3, slope)
+            }
+        }
+        PlateMaterial.Plankton -> {
+            glow(.14f, .94f, .29f, .21f, 0x980073EC.toInt())
+            glow(.69f, .95f, .24f, .14f, 0x8230B5FF.toInt())
+            glow(.91f, 1f, .23f, .25f, 0x9F20EFC7.toInt())
+            flecks(410, 0x62E6FF, .13f)
+        }
+        PlateMaterial.Beryl -> {
+            glow(.17f, .14f, .33f, .28f, 0x5700C2A8, .59f)
+            glow(.81f, .88f, .34f, .21f, 0x6200AD88, -.84f)
+            glow(.48f, 1f, .3f, .21f, 0x60A5D654)
+        }
+        PlateMaterial.Dew -> {
+            glow(.27f, .02f, .52f, .13f, 0x76FFFFFF)
+            glow(.78f, .98f, .39f, .1f, 0x6969EFFF)
+        }
+        PlateMaterial.Porcelain -> {
+            glow(.37f, .28f, .44f, .69f, 0x78FFFBEC, -.62f)
+            glow(.7f, .96f, .37f, .45f, 0x44339C9E)
+        }
+        PlateMaterial.Sundown -> {
+            glow(.49f, .87f, .42f, .38f, 0x9CFFDB84.toInt(), -.42f)
+            glow(.34f, .13f, .44f, .56f, 0x708651B4)
+        }
+        PlateMaterial.Ink -> {
+            glow(.36f, .1f, .58f, .28f, 0x4456ACBF, -.73f)
+            glow(.75f, .96f, .35f, .11f, 0x5B9BADCE, -.73f)
+        }
+        PlateMaterial.Iris -> {
+            silk(0x4844FFF9, 0x65FFEBFA, -1.28f)
+            glow(.7f, .34f, .39f, .54f, 0x62FFB0E5, -1.28f)
+        }
+        PlateMaterial.Whisky -> {
+            glow(.65f, .82f, .44f, .49f, 0x68F39630, -.55f)
+            glow(.12f, .03f, .31f, .16f, 0x88FFCD72.toInt())
+            flecks(270, 0xFFCF7C, .31f)
         }
         PlateMaterial.Clear, PlateMaterial.Mist, PlateMaterial.Graphite -> {
             glow(.36f, .01f, .7f, .13f, 0x42F8FDFF)

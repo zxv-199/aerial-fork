@@ -68,4 +68,22 @@
     <string name="spark_tide_hint">双色珠光沿柔亮的边缘流转</string>
     <string name="spark_wisteria_hint">紫晶垂坠，细小星光拖尾</string>
     <string name="spark_ginkgo_hint">金色光扇与绕边流动的光点</string>
+    <string name="jewel_orbit">星轨引力</string>
+    <string name="jewel_nebula">星云潮汐</string>
+    <string name="jewel_plum">朱梅映雪</string>
+    <string name="jewel_surge">碧海卷潮</string>
+    <string name="jewel_manta">夜海流萤</string>
+    <string name="jewel_peacock">翠羽流金</string>
+    <string name="glass_stardust">星尘蓝晶</string>
+    <string name="glass_cosmos">紫宙流霞</string>
+    <string name="glass_lacquer">朱砂漆光</string>
+    <string name="glass_ripple">碧波水纹</string>
+    <string name="glass_plankton">深海微光</string>
+    <string name="glass_beryl">孔雀碧玺</string>
+    <string name="glass_dew">晨露水晶</string>
+    <string name="glass_porcelain">月白青瓷</string>
+    <string name="glass_sundown">杏粉暮霞</string>
+    <string name="glass_ink">墨玉镜面</string>
+    <string name="glass_iris">虹彩薄膜</string>
+    <string name="glass_whisky">琥珀金箔</string>
 </resources>

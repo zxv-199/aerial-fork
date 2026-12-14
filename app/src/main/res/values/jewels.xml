@@ -68,4 +68,22 @@
     <string name="spark_tide_hint">Two glints on a pearlescent edge</string>
     <string name="spark_wisteria_hint">Violet drops with a trail of starlight</string>
     <string name="spark_ginkgo_hint">A golden fan and a traveling sparkle</string>
+    <string name="jewel_orbit">Gravity orbit</string>
+    <string name="jewel_nebula">Nebula tide</string>
+    <string name="jewel_plum">Plum in snow</string>
+    <string name="jewel_surge">Jade breakers</string>
+    <string name="jewel_manta">Night mantas</string>
+    <string name="jewel_peacock">Gilded plumes</string>
+    <string name="glass_stardust">Stardust glass</string>
+    <string name="glass_cosmos">Cosmic haze</string>
+    <string name="glass_lacquer">Crimson lacquer</string>
+    <string name="glass_ripple">Tidal ripples</string>
+    <string name="glass_plankton">Sea sparkle</string>
+    <string name="glass_beryl">Peacock beryl</string>
+    <string name="glass_dew">Morning dew</string>
+    <string name="glass_porcelain">Celadon glaze</string>
+    <string name="glass_sundown">Apricot sunset</string>
+    <string name="glass_ink">Ink mirror</string>
+    <string name="glass_iris">Iris veil</string>
+    <string name="glass_whisky">Amber gilt</string>
 </resources>
