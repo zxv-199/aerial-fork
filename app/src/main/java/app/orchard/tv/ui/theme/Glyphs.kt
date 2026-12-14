@@ -124,17 +124,17 @@ private fun DrawScope.drawGlyph(data: String?, color: Color) {
 
 /**
  * The KKTV U86V9 leaves hardware paths jagged. Rasterize UI glyphs once on the CPU at twice their
- * display size, then downsample. A white mask can be tinted without baking every focus color;
+ * display size, then downsample. An alpha mask can be tinted without baking every focus color;
  * bitmap generation for app tiles still draws paths directly.
  */
 private fun glyphImage(data: String?, w: Int, h: Int): ImageBitmap {
-    val large = ImageBitmap(w * 2, h * 2)
+    val large = Bitmap.createBitmap(w * 2, h * 2, Bitmap.Config.ALPHA_8).asImageBitmap()
     // Snap Switches' geometry at the final size, before scaling the canvas for antialiasing.
     CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(large), Size(w.toFloat(), h.toFloat())) {
         scale(2f, pivot = Offset.Zero) { drawGlyph(data, Color.White) }
     }
     val small = Bitmap.createScaledBitmap(large.asAndroidBitmap(), w, h, true)
-    val immutable = small.copy(Bitmap.Config.ARGB_8888, false)
+    val immutable = small.copy(Bitmap.Config.ALPHA_8, false)
     small.recycle()
     large.asAndroidBitmap().recycle()
     return immutable.asImageBitmap()
@@ -143,7 +143,7 @@ private fun glyphImage(data: String?, w: Int, h: Int): ImageBitmap {
 internal fun releaseGlyphs() = glyphImages.evictAll()
 
 private val glyphImages = object : LruCache<Triple<String?, Int, Int>, ImageBitmap>(2 * 1024 * 1024) {
-    override fun sizeOf(key: Triple<String?, Int, Int>, value: ImageBitmap) = value.width * value.height * 4
+    override fun sizeOf(key: Triple<String?, Int, Int>, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
 }
 
 // Tiles are drawn off the main thread while the UI draws glyphs on it.

@@ -49,10 +49,10 @@ internal fun Modifier.oceanInset(): Modifier {
 internal fun OceanFeature(title: String, glyph: Glyph, focused: Boolean) {
     val shape = RoundedCornerShape(18.dp)
     val cell = when (glyph) {
-        Glyph.Wand -> 5
-        Glyph.Palette -> 8
-        Glyph.Input -> 14
-        else -> 9
+        Glyph.Wand -> PanelArt.Aurora
+        Glyph.Palette -> PanelArt.Stars
+        Glyph.Input -> PanelArt.OceanInput
+        else -> PanelArt.OceanNetwork
     }
     val rim = if (focused) Palette.Accent else Color.White.copy(.28f)
     val shade = Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(.07f), Color(0xe802091b)))

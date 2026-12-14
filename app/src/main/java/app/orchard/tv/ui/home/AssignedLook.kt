@@ -95,7 +95,7 @@ internal fun rememberStudioWallpaper(): StudioWallpaper? {
         value = withContext(Dispatchers.Default) {
             renderer.withLock {
                 ensureActive()
-                val image = Wallpapers.picture(item, 960, 540) ?: return@withLock null
+                val image = Wallpapers.picture(item, 960, 540, forShading = true) ?: return@withLock null
                 ensureActive()
                 val frost = Images.frost(image)
                 val home = if (item.kind == WallpaperKind.Video || item.kind == WallpaperKind.Live || Cover.find(id) != null) image

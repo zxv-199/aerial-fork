@@ -18,6 +18,7 @@ import android.graphics.Shader
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntSize
+import app.orchard.tv.settings.Finish
 import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.ui.components.backdropLight
 import kotlin.math.roundToInt
@@ -38,22 +39,28 @@ internal fun decodePlateBitmap(resources: Resources, drawable: Int, width: Int):
         inSampleSize = if (width <= 400) 2 else 1
     })
 
-/** Replace the alpha mask already on [canvas] with the material, including its edge highlights. */
+/** Composite the combined coats onto the existing swatch or custom-opacity shelf mask. */
 internal fun paintPlateFill(
     canvas: Canvas,
     surface: RectF,
     body: RectF,
     material: PlateMaterial,
     sample: PlateSample?,
-    finish: app.orchard.tv.settings.Finish = app.orchard.tv.settings.Finish(),
+    finish: Finish = Finish(),
 ) {
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
     paint.alpha = (255 * finish.opacity + 50) / 100
     val layer = canvas.saveLayer(surface, paint)
-    paint.alpha = 255
-    paint.xfermode = null
+    paintPlateSurface(canvas, surface, body, material, sample, finish)
+    canvas.restoreToCount(layer)
+}
 
+/** Paint into an empty surface. Apply opacity once with the coverage mask after all coats. */
+internal fun paintPlateSurface(
+    canvas: Canvas, surface: RectF, body: RectF, material: PlateMaterial, sample: PlateSample?, finish: Finish,
+) {
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     val frost = (material.frost * finish.frost / 100f + (finish.frost - 100).coerceAtLeast(0) / 100f).coerceIn(0f, 1f)
     if (sample != null && !sample.moving && frost > 0f) {
         paint.shader = backdropShader(sample, body)
@@ -78,7 +85,6 @@ internal fun paintPlateFill(
         paint.alpha = 255 * finish.blend / 100
         canvas.drawRect(surface, paint)
     }
-    canvas.restoreToCount(layer)
 }
 
 /** Pigment and specks live in the material band, clipped by the actual inside edge of each rim. */

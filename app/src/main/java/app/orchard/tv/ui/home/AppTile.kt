@@ -1,6 +1,7 @@
 package app.orchard.tv.ui.home
 
 import app.orchard.tv.settings.SceneProfiles
+import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
 import android.util.LruCache
@@ -83,7 +84,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.createBitmap
 import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.IconStyle
@@ -647,7 +647,7 @@ internal object TileShadows {
         val (w, h, style, unit) = key
         val blur = ShadowBlur.value * unit
         val ext = ceil(blur * 1.5f)
-        val bitmap = createBitmap(w + 2 * ext.toInt(), h + 2 * ext.toInt())
+        val bitmap = Bitmap.createBitmap(w + 2 * ext.toInt(), h + 2 * ext.toInt(), Bitmap.Config.ALPHA_8)
         android.graphics.Canvas(bitmap).apply {
             translate(ext, ext)
             drawPath(

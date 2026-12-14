@@ -615,6 +615,7 @@ fun HomeScreen(
                 pushing?.cancel()
                 saverReveal.snapTo(0f)
                 saverPush.snapTo(0f)
+                saverImage = null
             }
         } else if (saverImage != null) {
             // Back to Home: the picture settles back as the shading returns.

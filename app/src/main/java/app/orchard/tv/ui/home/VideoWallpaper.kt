@@ -38,6 +38,7 @@ import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.system.DiagLog
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.wallpaper.AerialStream
+import app.orchard.tv.wallpaper.Images
 import app.orchard.tv.wallpaper.ScreensaverVideos
 import app.orchard.tv.wallpaper.Wallpapers
 import kotlinx.coroutines.Dispatchers
@@ -571,6 +572,7 @@ internal suspend fun keyFrameOfVideo(context: android.content.Context, id: Strin
     // Green as a lost colour plane reads (see LiveWallpaper's keyFrameDecodedInApp); a dark frame
     // of a night film is the film's own.
     if (unreadable(frame.bitmap) == "green") {
+        frame.bitmap.recycle()
         DiagLog.i("video wallpaper decoded frame is green; not used")
         return null
     }
@@ -588,9 +590,7 @@ private fun fileFrame(context: android.content.Context, id: String, atMs: Long, 
     return try {
         mmr.setDataSource(film.file.path)
         val frame = mmr.getFrameAtTime(atMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST) ?: return null
-        app.orchard.tv.wallpaper.Images.cover(frame, w, h).let {
-            if (it.isMutable && it.config == Bitmap.Config.ARGB_8888) it else it.copy(Bitmap.Config.ARGB_8888, true)
-        }
+        Images.drawableFrame(frame, w, h, crop = true)
     } catch (e: Exception) {
         DiagLog.i("video wallpaper frame not decoded: ${e.javaClass.simpleName}")
         null

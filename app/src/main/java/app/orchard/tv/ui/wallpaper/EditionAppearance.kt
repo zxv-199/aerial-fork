@@ -162,7 +162,7 @@ internal fun EditionAppearance(
                                 val partner = all.getOrNull(i + 1)
                                 if (partner != null) nav(partner, Modifier.weight(1f))
                                 else Pressable(studio, Modifier.weight(1f), focusRequester = studioFocus, focusedScale = 1.02f) { state ->
-                                    Row(Modifier.fillMaxWidth().height(33.dp).clip(CircleShape).editionArt(4)
+                                    Row(Modifier.fillMaxWidth().height(33.dp).clip(CircleShape).editionArt(PanelArt.Bamboo)
                                         .background(if (state.focused) Palette.Accent else Color.White.copy(.48f))
                                         .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         val ink = if (state.focused) controlInk(Palette.Accent) else Color(0xff123829)
@@ -196,7 +196,7 @@ internal fun EditionAppearance(
                 Row(Modifier.width(916.dp).consumeTaps().editionPanel(design).padding(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(15.dp)) {
                     Column(Modifier.width(229.dp).height(326.dp).clip(RoundedCornerShape(19.dp))
-                        .editionArt(13).background(Brush.verticalGradient(listOf(Color.Black.copy(.15f), Color.Black.copy(.83f))))
+                        .editionArt(PanelArt.SilkRed).background(Brush.verticalGradient(listOf(Color.Black.copy(.15f), Color.Black.copy(.83f))))
                         .padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Box(Modifier.fillMaxWidth().then(if (Palette.lightPanels) Modifier.background(
                             Color.White.copy(.88f), RoundedCornerShape(12.dp)) else Modifier)) {
@@ -232,9 +232,9 @@ private fun Banner(design: Edition, modifier: Modifier, open: () -> Unit) {
     Pressable(open, modifier, focusedScale = 1.02f) { state ->
         val shape = RoundedCornerShape(16.dp)
         val art = Modifier.editionArt(when (design) {
-            Edition.Ocean -> 5
-            Edition.Silk -> 13
-            else -> 2
+            Edition.Ocean -> PanelArt.Aurora
+            Edition.Silk -> PanelArt.SilkRed
+            else -> PanelArt.CoastBanner
         })
         Column(Modifier.fillMaxSize().clip(shape).then(art)
             .background(Brush.horizontalGradient(listOf(Color.Black.copy(.58f), Color.Transparent)))

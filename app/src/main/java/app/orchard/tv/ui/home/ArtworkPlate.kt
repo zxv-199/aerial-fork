@@ -238,9 +238,20 @@ internal fun bakePlateArtwork(
         }
     }
 
-    drawAtlasBand(band)
     val body = RectF(side * scale, top * scale, (side + shelf.width) * scale, (top + shelf.height) * scale)
-    paintPlateFill(canvas, RectF(0f, 0f, w.toFloat(), h.toFloat()), body, material, sample, finish)
+    val surface = RectF(0f, 0f, w.toFloat(), h.toFloat())
+    if (finish.opacity == 100) {
+        // The nine rectangles partition the output. Mask in place to avoid a second full-size
+        // layer for every picker preview and standard finish.
+        paintPlateSurface(canvas, surface, body, material, sample, finish)
+        paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+        drawAtlasBand(band)
+        paint.xfermode = null
+    } else {
+        // User opacity belongs to the combined coats. Scaling the mask instead rounds differently.
+        drawAtlasBand(band)
+        paintPlateFill(canvas, surface, body, material, sample, finish)
+    }
 
     // Treat the entire app row as protected space. Even an irregular leaf or stone shard
     // can only be drawn outside this area. The material remains visible underneath.

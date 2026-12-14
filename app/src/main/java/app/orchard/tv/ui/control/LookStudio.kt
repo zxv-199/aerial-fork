@@ -352,7 +352,10 @@ internal fun LookStudio(
         }
     }
     val capacity = studioPageSize(design, options.grid, cards.size)
-    val start = index / capacity * capacity
+    // The hidden picker still owns remote focus. Hold its page while the live shelf changes,
+    // then show the final page on return without decoding the intervening thumbnails.
+    val pickerIndex = if (full) remember(cards, capacity) { index } else index
+    val start = pickerIndex / capacity * capacity
     if (page == StudioPage.Browse && !full && tab != LookTab.Focus && tab != LookTab.Icons && cards.isNotEmpty()) {
         val resources = LocalContext.current.resources
         LaunchedEffect(cards, start, capacity) {
@@ -481,7 +484,7 @@ internal fun LookStudio(
             }
         } else {
             key(tab, filter, options.grid) {
-                StudioCards(cards, tab, filter, index, checked, start, capacity, options.grid, ::preview, ::select)
+                StudioCards(cards, tab, filter, pickerIndex, checked, start, capacity, options.grid, ::preview, ::select)
             }
         }
         val name = schemeName

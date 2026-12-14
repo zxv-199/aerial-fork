@@ -431,9 +431,9 @@ object Wallpapers {
         else picture(wp, w, h)
 
     /** Full picture at [w]×[h] without shading, for the photo screensaver. Call off the main thread. */
-    fun picture(wp: Wallpaper, w: Int, h: Int): Bitmap? = when (wp.kind) {
+    fun picture(wp: Wallpaper, w: Int, h: Int, forShading: Boolean = false): Bitmap? = when (wp.kind) {
         WallpaperKind.Builtin -> builtinPicture(app.resources, wp.id, w, h)
-        WallpaperKind.Daily, WallpaperKind.Photo -> fileFor(wp)?.takeIf { it.exists() }?.let { Images.decodeCover(it, w, h) }
+        WallpaperKind.Daily, WallpaperKind.Photo -> fileFor(wp)?.takeIf { it.exists() }?.let { Images.decodeCover(it, w, h, forShading) }
         WallpaperKind.Auto -> null
         // Until a film has stopped on a frame, the first built-in stands in.
         WallpaperKind.Live -> liveFrame.takeIf { it.exists() }?.let { Images.decodeCover(it, w, h) }
@@ -513,7 +513,7 @@ object Wallpapers {
             }
             DiagLog.i("video poster: ${film.id} read in the app (${frame.codec}, ${frame.readMs + frame.decodeMs + frame.convertMs} ms)")
             keepPoster(film, frame.bitmap)
-            Images.cover(frame.bitmap, w, h)
+            Images.cover(frame.bitmap, w, h).also { if (it !== frame.bitmap) frame.bitmap.recycle() }
         }.onFailure {
             keyFrameFailed += film.id
             DiagLog.i("video poster: ${film.id} not read in the app (${it.javaClass.simpleName} ${it.message.orEmpty().take(60)})")
@@ -567,7 +567,7 @@ object Wallpapers {
             // owner's eyes (2026-12-04).
             if (key != null && key == bakedKey && backdrop != null) return@launch
             val baked = withContext(backdropDecoder) {
-                val picture = wp?.let { picture(it, screenW, screenH) }
+                val picture = wp?.let { picture(it, screenW, screenH, forShading = true) }
                 // Frosted from the picture before the home shading: the glass sits low on the
                 // screen, where the shading is darkest, and would read as a grey slab.
                 val frost = picture?.let(Images::frost)

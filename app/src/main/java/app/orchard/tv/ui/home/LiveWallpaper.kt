@@ -43,6 +43,7 @@ import app.orchard.tv.wallpaper.AerialQuality
 import app.orchard.tv.wallpaper.AerialSet
 import app.orchard.tv.wallpaper.AerialStream
 import app.orchard.tv.wallpaper.Aerials
+import app.orchard.tv.wallpaper.Images
 import app.orchard.tv.wallpaper.ScreensaverMode
 import app.orchard.tv.wallpaper.Wallpapers
 import kotlinx.coroutines.Dispatchers
@@ -943,6 +944,7 @@ private suspend fun captureOnce(view: SurfaceView, w: Int = view.width, h: Int =
             FilmFrames.copyEnded()
         }
     } ?: run {
+        bitmap.recycle()
         pixelCopy = false
         return null
     }
@@ -967,8 +969,12 @@ private suspend fun captureOnce(view: SurfaceView, w: Int = view.width, h: Int =
         }
     }
     if (unread == "green") copyLostColour = true
-    if (result != PixelCopy.SUCCESS || unread != null) DiagLog.i("wallpaper frame copy: result $result, $unread, $took ms")
-    return bitmap.takeIf { result == PixelCopy.SUCCESS && unread == null }
+    if (result != PixelCopy.SUCCESS || unread != null) {
+        bitmap.recycle()
+        DiagLog.i("wallpaper frame copy: result $result, $unread, $took ms")
+        return null
+    }
+    return bitmap
 }
 
 /**
@@ -1094,14 +1100,12 @@ private class FrameReader(private val context: android.content.Context) {
             }
         }
         if (!quiet || frame == null) DiagLog.i("wallpaper ${if (exact) "frame" else if (nearest) "key frame" else "glass frame"} decoded: ${frame != null} in ${android.os.SystemClock.elapsedRealtime() - started} ms")
-        val sized = frame?.let {
-            val sized = if (it.width == w && it.height == h) it else Bitmap.createScaledBitmap(it, w, h, true)
-            if (sized.isMutable && sized.config == Bitmap.Config.ARGB_8888) sized else sized.copy(Bitmap.Config.ARGB_8888, true)
-        }
+        val sized = Images.drawableFrame(frame ?: return null, w, h, crop = false) ?: return null
         // The decoder can lose the colour too: on Xiaomi MiTV-MFTP0 (Android 9) the wallpaper and
         // the glass still turned green in 1.36, which reads the film's file wherever the copy of
         // the screen came back green (issue #284). Only green: a dark film's frame may well be.
-        if (sized != null && unreadable(sized) == "green") {
+        if (unreadable(sized) == "green") {
+            sized.recycle()
             DiagLog.i("wallpaper decoded frame is green; not used")
             return null
         }

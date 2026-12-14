@@ -1,5 +1,8 @@
 package app.orchard.tv.ui.control
 
+import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -17,8 +20,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -113,29 +116,49 @@ internal fun Modifier.satinBlock(): Modifier {
         Palette.Panel.copy(.72f + Editions.opacity / 380f)))).border(1.dp, Palette.Label.copy(.18f), shape)
 }
 
-private val LocalArt = staticCompositionLocalOf<ImageBitmap?> { null }
+internal enum class PanelArt(val cell: Int) {
+    CoastLight(0), CoastBlue(1), CoastBanner(2), Bamboo(4), Aurora(5), Stars(8),
+    OceanNetwork(9), SilkLight(12), SilkRed(13), OceanInput(14),
+}
+
+// Keep every panel ready for an instant edition change, without retaining or uploading the
+// wallpaper-only cells. Decode the WebP once so seams and colour match the source exactly.
+internal fun panelArt(resources: Resources): Map<PanelArt, ImageBitmap> {
+    val atlas = BitmapFactory.decodeResource(resources, R.drawable.edition_art)
+    val w = atlas.width / 4
+    val h = atlas.height / 4
+    return try {
+        PanelArt.entries.associateWith { tile ->
+            Bitmap.createBitmap(atlas, tile.cell % 4 * w, tile.cell / 4 * h, w, h).asImageBitmap()
+        }
+    } finally {
+        atlas.recycle()
+    }
+}
+
+private val LocalArt = staticCompositionLocalOf<Map<PanelArt, ImageBitmap>> { emptyMap() }
 
 @Composable
 internal fun EditionArtHost(content: @Composable () -> Unit) {
     val res = LocalContext.current.resources
     val enabled = Editions.current.custom
-    val atlas by produceState<ImageBitmap?>(null, res, enabled) {
-        value = if (!enabled) null else withContext(Dispatchers.Default) { ImageBitmap.imageResource(res, R.drawable.edition_art) }
+    val atlas by produceState<Map<PanelArt, ImageBitmap>>(emptyMap(), res, enabled) {
+        value = if (!enabled) emptyMap() else withContext(Dispatchers.Default) { panelArt(res) }
     }
     CompositionLocalProvider(LocalArt provides atlas, content = content)
 }
 
 /** Source cells have a two-pixel gutter for WebP interpolation. */
 @Composable
-internal fun Modifier.editionArt(cell: Int): Modifier {
-    val art = LocalArt.current ?: return this
+internal fun Modifier.editionArt(cell: PanelArt): Modifier {
+    val art = LocalArt.current[cell] ?: return this
     return drawWithCache {
-        val w = art.width / 4
-        val h = art.height / 4
+        val w = art.width
+        val h = art.height
         val scale = maxOf(size.width / (w - 6), size.height / (h - 6))
         val sw = (size.width / scale).roundToInt().coerceIn(1, w - 6)
         val sh = (size.height / scale).roundToInt().coerceIn(1, h - 6)
-        val start = IntOffset(cell % 4 * w + (w - sw) / 2, cell / 4 * h + (h - sh) / 2)
+        val start = IntOffset((w - sw) / 2, (h - sh) / 2)
         val to = IntSize(size.width.roundToInt(), size.height.roundToInt())
         val from = IntSize(sw, sh)
         onDrawBehind { drawImage(art, start, from, IntOffset.Zero, to) }
@@ -167,7 +190,11 @@ internal fun EditionFeature(title: String, glyph: Glyph, modifier: Modifier, req
         } else {
             val silk = style == Edition.Silk
             val dark = if (silk) !first else first
-            val cell = if (silk) { if (first) 12 else 13 } else { if (first) 0 else 1 }
+            val cell = if (silk) {
+                if (first) PanelArt.SilkLight else PanelArt.SilkRed
+            } else {
+                if (first) PanelArt.CoastLight else PanelArt.CoastBlue
+            }
             Box(Modifier.fillMaxSize().clip(shape).background(if (dark) Palette.Panel else Color.White)
                 .editionArt(cell).background(if (focused) Color.Transparent else Color.Black.copy(.12f))
                 .border(if (focused) 2.5.dp else 1.dp, rim, shape).padding(12.dp)) {

@@ -20,7 +20,7 @@ import kotlin.random.Random
 object Images {
 
     /** Decodes [file] no larger than needed for [w]×[h], upright, then centre-crops it to exactly that size. */
-    fun decodeCover(file: File, w: Int, h: Int): Bitmap? = decodeUpright(file, w, h)?.let { src ->
+    fun decodeCover(file: File, w: Int, h: Int, forShading: Boolean = false): Bitmap? = decodeUpright(file, w, h, forShading)?.let { src ->
         cover(src, w, h).also { if (it !== src) src.recycle() }
     }
 
@@ -41,12 +41,13 @@ object Images {
 
     /** [src] whole and centred on [w]×[h], over itself frosted and darkened to fill the sides. */
     fun fitWhole(src: Bitmap, w: Int, h: Int): Bitmap {
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        val filter = Paint(Paint.FILTER_BITMAP_FLAG)
         val back = cover(src, w, h)
         val frosted = frost(back)
         if (back !== src) back.recycle()
+        // Release the full-screen crop before allocating the full-screen result.
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val filter = Paint(Paint.FILTER_BITMAP_FLAG)
         canvas.drawBitmap(frosted, null, Rect(0, 0, w, h), filter)
         frosted.recycle()
         canvas.drawColor(0x66000000)
@@ -60,7 +61,7 @@ object Images {
     }
 
     /** [file] decoded no larger than needed for [w]×[h], and turned upright. */
-    private fun decodeUpright(file: File, w: Int, h: Int): Bitmap? {
+    private fun decodeUpright(file: File, w: Int, h: Int, forShading: Boolean = false): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -70,7 +71,11 @@ object Images {
         val bh = if (turned) bounds.outWidth else bounds.outHeight
         var sample = 1
         while (bw / (sample * 2) >= w && bh / (sample * 2) >= h) sample *= 2
-        val decoded = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        val decoded = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply {
+            inSampleSize = sample
+            // An exact-size wallpaper would otherwise need a second full-size copy just for shading.
+            inMutable = forShading
+        }) ?: return null
         return upright(decoded, orientation)
     }
 
@@ -116,6 +121,18 @@ object Images {
         val out = createBitmap(w, h)
         Canvas(out).drawBitmap(src, Rect(l, t, l + cw, t + ch), Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
         return out
+    }
+
+    /** Takes ownership of an unpublished decoder frame. Keep at most the final drawable copy. */
+    internal fun drawableFrame(frame: Bitmap, w: Int, h: Int, crop: Boolean): Bitmap? {
+        val scaled = when {
+            frame.width == w && frame.height == h -> frame
+            crop -> cover(frame, w, h)
+            else -> Bitmap.createScaledBitmap(frame, w, h, true)
+        }
+        if (scaled !== frame) frame.recycle()
+        if (scaled.isMutable && scaled.config == Bitmap.Config.ARGB_8888) return scaled
+        return scaled.copy(Bitmap.Config.ARGB_8888, true).also { scaled.recycle() }
     }
 
     /**

@@ -663,6 +663,13 @@ private const val STALL_MS = 8_000L
 
 private val DECODER_ERRORS = PlaybackException.ERROR_CODE_DECODER_INIT_FAILED..PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
 
+private data class PhotoSlide(
+    val number: Int,
+    val wallpaper: app.orchard.tv.wallpaper.Wallpaper,
+    val version: Int,
+    val bitmap: ImageBitmap,
+)
+
 @Composable
 private fun PhotoSaver(
     now: LocalDateTime,
@@ -682,15 +689,21 @@ private fun PhotoSaver(
         if (first == null) rest else listOf(first) + rest.filter { it.id != first.id }
     }
     var slide by remember { mutableIntStateOf(0) }
-    var image by remember { mutableStateOf<Pair<Int, ImageBitmap>?>(null) }
+    var image by remember { mutableStateOf<PhotoSlide?>(null) }
 
     val seconds = AerialSettings.slideDuration
     LaunchedEffect(pool, slide, seconds) {
         if (pool.isEmpty()) return@LaunchedEffect
         if (carried == null || slide != 0) {
             val wp = pool[slide.mod(pool.size)]
-            val bmp = withContext(Dispatchers.Default) { Wallpapers.saverPicture(wp, Wallpapers.screenW, Wallpapers.screenH)?.asImageBitmap() }
-            if (bmp != null) image = slide to bmp
+            val w = Wallpapers.screenW
+            val h = Wallpapers.screenH
+            val version = Wallpapers.pictureVersion
+            // A one-photo loop still starts a fresh pan, but can share the pixels across the fade.
+            val bmp = image?.takeIf {
+                it.wallpaper == wp && it.version == version && it.bitmap.width == w && it.bitmap.height == h
+            }?.bitmap ?: withContext(Dispatchers.Default) { Wallpapers.saverPicture(wp, w, h)?.asImageBitmap() }
+            if (bmp != null) image = PhotoSlide(slide, wp, version, bmp)
         }
         delay(seconds * 1000L)
         slide++
@@ -712,7 +725,7 @@ private fun PhotoSaver(
             // Ken Burns: a slow push in, alternating direction slide to slide.
             val push = remember { Animatable(0f) }
             LaunchedEffect(Unit) { if (!reduced) push.animateTo(1f, tween(seconds * 1000 + 2000, easing = LinearEasing)) }
-            val dir = if (current.first.mod(2) == 0) 1f else -1f
+            val dir = if (current.number.mod(2) == 0) 1f else -1f
             Canvas(
                 Modifier.fillMaxSize().graphicsLayer {
                     val s = 1.04f + 0.08f * push.value
@@ -720,11 +733,11 @@ private fun PhotoSaver(
                     translationX = dir * (push.value - 0.5f) * 40.dp.toPx()
                 },
             ) {
-                drawImage(current.second, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Medium)
+                drawImage(current.bitmap, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Medium)
             }
         }
     }
-    val wp = pool.getOrNull((image?.first ?: 0).mod(pool.size.coerceAtLeast(1)))
+    val wp = image?.wallpaper ?: pool.firstOrNull()
     Labels(wp?.let(::stillCaption), now, showTime = carried == null || image != null)
 }
 

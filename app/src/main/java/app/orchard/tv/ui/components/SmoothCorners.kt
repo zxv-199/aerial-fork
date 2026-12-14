@@ -51,19 +51,19 @@ const val AppleSmoothing = 0.6f
 fun smoothRectPath(rect: Rect, radius: Float, bottomRadius: Float = radius, smoothing: Float = AppleSmoothing): Path =
     Path().apply { addSmoothRect(rect, radius, bottomRadius, smoothing) }
 
-/** White inside a [w]×[h] rect with continuous corners, clear outside; made once per size. */
+/** Only coverage is cached. The drawing paint supplies the colour at the original resolution. */
 fun smoothMask(w: Int, h: Int, radius: Float, bottomRadius: Float = radius): Bitmap =
     baked(listOf("mask", w, h, radius, bottomRadius)) {
-        createBitmap(w, h).also {
+        Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8).also {
             val path = smoothRectPath(Rect(0f, 0f, w.toFloat(), h.toFloat()), radius, bottomRadius).asAndroidPath()
             Canvas(it).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
         }.frozen()
     }
 
-/** White in a band [width] wide just inside a [w]×[h] continuous outline, clear elsewhere; made once per size. */
+/** Alpha coverage of a band [width] wide inside a continuous outline. */
 fun smoothRing(w: Int, h: Int, radius: Float, width: Float): Bitmap =
     baked(listOf("ring-in", w, h, radius, width)) {
-        createBitmap(w, h).also {
+        Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8).also {
             val canvas = Canvas(it)
             canvas.drawPath(
                 smoothRectPath(Rect(0f, 0f, w.toFloat(), h.toFloat()), radius).asAndroidPath(),
@@ -142,9 +142,7 @@ fun Modifier.smoothBorder(width: Dp, colors: List<Color>, radius: Dp): Modifier 
                     0f, 0f, w.toFloat(), 0f, colors.map { it.toArgb() }.toIntArray(), null, Shader.TileMode.CLAMP,
                 )
             }
-            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
-            paint.shader = null
-            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+            // An ALPHA_8 bitmap takes its colour from the shader, including the antialiased edge.
             canvas.drawBitmap(smoothRing(w, h, radius.toPx(), width.toPx()), 0f, 0f, paint)
         }.frozen().asImageBitmap()
     } else null
@@ -159,7 +157,10 @@ fun Modifier.smoothBorder(width: Dp, colors: List<Color>, radius: Dp): Modifier 
  * is copied and uploaded again whenever the drawing that uses it is recorded, which for the plate
  * under the top row is every frame of a scroll (Xiaomi MFTR0: 4ms -> 13ms to issue a frame).
  */
-fun Bitmap.frozen(): Bitmap = copy(Bitmap.Config.ARGB_8888, false).also { recycle() }
+fun Bitmap.frozen(): Bitmap {
+    val format = if (config == Bitmap.Config.ALPHA_8) Bitmap.Config.ALPHA_8 else Bitmap.Config.ARGB_8888
+    return copy(format, false).also { recycle() }
+}
 
 // A 4K panel mask and a small chip are not equivalent. Budget both bytes and the
 // number of keys, and let live display lists keep any images still on screen.

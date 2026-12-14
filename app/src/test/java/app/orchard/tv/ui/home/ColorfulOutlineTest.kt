@@ -7,6 +7,7 @@ import android.graphics.RectF
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.unit.IntSize
+import app.orchard.tv.settings.Finish
 import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.settings.PlateOutline
 import org.junit.Assert.assertEquals
@@ -24,6 +25,32 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ColorfulOutlineTest {
     private val designs = PlateOutline.entries
+
+    @Test fun customOpacityIsAppliedOnceToTheCombinedCoats() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        val outline = PlateOutline.Sapphire
+        val material = PlateMaterial.Smoke
+        val shelf = Rect(0f, 0f, 650f, 108f)
+        val gap = PlateClearance(12f, 5f)
+        val (side, top, bottom) = outline.outsets(shelf.width, gap)
+        val light = Bitmap.createBitmap(8, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.CYAN) }
+        val sample = PlateSample(light, IntSize(960, 540), shelf)
+        for (opacity in listOf(20, 55, 100)) {
+            val finish = Finish(opacity = opacity, blend = 40, reflection = 0)
+            val frame = bakePlateArtwork(resources, outline.artwork, material, shelf, gap,
+                side, top, bottom, sample, finish).asAndroidBitmap()
+            val expected = Bitmap.createBitmap(frame.width, frame.height, Bitmap.Config.ARGB_8888)
+            expected.eraseColor(Color.WHITE)
+            paintPlateFill(Canvas(expected), RectF(0f, 0f, frame.width.toFloat(), frame.height.toFloat()),
+                RectF(side, top, side + shelf.width, top + shelf.height), material, sample, finish)
+            for (x in 40..610 step 23) {
+                val px = (side + x).toInt()
+                val py = (top + shelf.height / 2).toInt()
+                assertEquals("Opacity $opacity at $x", expected.getPixel(px, py), frame.getPixel(px, py))
+            }
+            assertEquals(0, frame.getPixel(0, 0))
+        }
+    }
 
     @Test fun reflectedLightRespondsToTheBackdropWithoutChangingCoverage() {
         val image = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888)
