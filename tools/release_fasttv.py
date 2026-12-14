@@ -146,6 +146,7 @@ def prepare(args):
         print(f"Follow https://github.com/{REPO}/actions for {tag}")
 
 def api(endpoint, method="GET", **fields):
+    from urllib.error import HTTPError
     from urllib.request import Request, urlopen
 
     if endpoint.startswith("upload/"):
@@ -158,8 +159,12 @@ def api(endpoint, method="GET", **fields):
         mime = "application/json"
     headers = {"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Content-Type": mime,
                "Accept": "application/vnd.github+json", "User-Agent": "FastTV-release"}
-    with urlopen(Request(url, payload, headers, method=method), timeout=120) as response:
-        return json.load(response)
+    try:
+        with urlopen(Request(url, payload, headers, method=method), timeout=120) as response:
+            return json.load(response)
+    except HTTPError as error:
+        info = json.loads(error.read()).get("message", error.reason)
+        raise SystemExit(f"GitHub {method} {endpoint} failed ({error.code}): {info}") from None
 
 
 def validate_asset(asset, digest):
@@ -192,7 +197,7 @@ def publish(version, digest, notes):
     require(len(matches) <= 1, "Duplicate releases")
     title = "FastTV " + version
     release = matches[0] if matches else api("releases", "POST", tag_name=tag, name=title,
-                                             target_commitish=tagged, body=notes, draft=True)
+                                             body=notes, draft=True)
     require(release["name"] == title and release["body"].replace("\r\n", "\n").strip() == notes
             and not release["prerelease"], "Existing release metadata differs")
     rid = str(release["id"])
