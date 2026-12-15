@@ -61,6 +61,7 @@ object Updates {
      * the fallback for networks that reach the CDN but not api.github.com.
      */
     private const val REPO = "zxv-199/aerial-fork"
+    const val PROJECT_URL = "https://github.com/$REPO"
     private const val VERSION_URL = "https://api.github.com/repos/$REPO/releases/latest"
     private val VERSION_FILE_URLS = listOf(
         "https://fastly.jsdelivr.net/gh/$REPO@main/download/version.txt",
@@ -655,8 +656,8 @@ object Updates {
         val sources = listOf(
             "https://fastly.jsdelivr.net/gh/$REPO@$tag/download/$legacyName",
             "https://cdn.jsdelivr.net/gh/$REPO@$tag/download/$legacyName",
-            "https://github.com/$REPO/releases/download/$tag/$releaseName",
-            "https://github.com/$REPO/releases/download/$tag/$legacyName",
+            "$PROJECT_URL/releases/download/$tag/$releaseName",
+            "$PROJECT_URL/releases/download/$tag/$legacyName",
         )
         for (url in sources) {
             val ok = runCatching { download(url, file) }

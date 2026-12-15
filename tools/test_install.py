@@ -22,23 +22,23 @@ case "$*" in
   get-state) echo device ;;
   'shell getprop ro.build.version.sdk') echo "${SDK:-30}" ;;
   'shell getprop persist.sys.boot.source_pkg') ;;
-  'shell setprop persist.sys.boot.source_pkg app.orchard.tv') ;;
-  'shell dumpsys package app.orchard.tv')
+  'shell setprop persist.sys.boot.source_pkg app.fasttv.launcher') ;;
+  'shell dumpsys package app.fasttv.launcher')
     if [ -f "$MOCK_STATE" ]; then echo versionCode=2; else echo versionCode=1; fi ;;
   install*) echo "$INSTALL_OUTPUT"; exit "$INSTALL_STATUS" ;;
   push*) touch "$MOCK_STATE" ;;
   'shell settings get secure enabled_notification_listeners') echo null ;;
-  'shell dumpsys notification') echo app.orchard.tv/app.orchard.tv.guard.RevivalListener ;;
-  'shell dumpsys accessibility') echo label=Aerial ;;
+  'shell dumpsys notification') echo app.fasttv.launcher/app.orchard.tv.guard.RevivalListener ;;
+  'shell dumpsys accessibility') echo label=fastTv ;;
   'shell settings get secure screensaver_enabled') echo 0 ;;
-  'shell settings get secure enabled_accessibility_services') echo app.orchard.tv/app.orchard.tv.guard.HomeGuardService ;;
+  'shell settings get secure enabled_accessibility_services') echo app.fasttv.launcher/app.orchard.tv.guard.HomeGuardService ;;
   'shell pm path com.jamdeo.tv.vod') [ -n "$JAMDEO" ] && echo package:/system/app/jamdeo.apk ;;
-  'shell setprop persist.vt.use_home_pkg app.orchard.tv') ;;
+  'shell setprop persist.vt.use_home_pkg app.fasttv.launcher') ;;
   'shell getprop persist.vt.use_home_pkg'|'shell pm path com.mitv.tvhome'|'shell pm path com.dangbeimarket'|'shell pm path com.tcl.ttvs') ;;
   'shell settings get system boot_app_componentname') echo null ;;
-  'shell cmd package resolve-activity'*) echo app.orchard.tv/.MainActivity ;;
+  'shell cmd package resolve-activity'*) echo app.fasttv.launcher/app.orchard.tv.MainActivity ;;
   'shell am start -W'*) echo 'Status: ok' ;;
-  'shell pm grant '*|'shell appops set '*|'shell cmd notification '*|'shell cmd package compile '*|'shell cmd role '*|'shell settings put '*|'shell content call '*|'shell rm -f /sdcard/Download/Aerial.apk') ;;
+  'shell pm grant '*|'shell appops set '*|'shell cmd notification '*|'shell cmd package compile '*|'shell cmd role '*|'shell settings put '*|'shell content call '*) ;;
   *) echo "unexpected adb: $*" >&2; exit 99 ;;
 esac
 ''')
@@ -86,28 +86,28 @@ esac
     def test_success_reaches_home_confirmation(self):
         result, calls = self.run_install('Success', 0)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('Aerial is the home screen', result.stdout)
+        self.assertIn('FastTV is the home screen', result.stdout)
         self.assertIn('shell pm grant', calls)
 
     def test_vidaa_with_empty_home_property_gets_aerial(self):
         # Issue #1679: VIDAA MT9603 left persist.vt.use_home_pkg empty and still opened 聚好看 on Home.
         result, calls = self.run_install('Success', 0, jamdeo='1')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('shell settings put global aerial_vt_home_pkg -', calls)
-        self.assertIn('shell setprop persist.vt.use_home_pkg app.orchard.tv', calls)
+        self.assertIn('shell settings put global fasttv_vt_home_pkg -', calls)
+        self.assertIn('shell setprop persist.vt.use_home_pkg app.fasttv.launcher', calls)
 
     def test_vidaa_on_android_14_also_opens_aerial_at_power_on(self):
         # Issues #1274 #1495 #1727: VIDAA MT9655 on Android 14 needs persist.sys.boot.source_pkg too.
         result, calls = self.run_install('Success', 0, jamdeo='1', sdk='34')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('shell settings put global aerial_boot_source_pkg -', calls)
-        self.assertIn('shell setprop persist.sys.boot.source_pkg app.orchard.tv', calls)
+        self.assertIn('shell settings put global fasttv_boot_source_pkg -', calls)
+        self.assertIn('shell setprop persist.sys.boot.source_pkg app.fasttv.launcher', calls)
 
     def test_vidaa_on_android_11_also_opens_aerial_at_power_on(self):
         # Issue #1788: Vidda X75 Ultra (MT9653, Android 11) took it as well.
         result, calls = self.run_install('Success', 0, jamdeo='1', sdk='30')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('shell setprop persist.sys.boot.source_pkg app.orchard.tv', calls)
+        self.assertIn('shell setprop persist.sys.boot.source_pkg app.fasttv.launcher', calls)
 
     def test_older_vidaa_keeps_its_boot_source(self):
         result, calls = self.run_install('Success', 0, jamdeo='1', sdk='28')

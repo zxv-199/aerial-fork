@@ -53,7 +53,7 @@ object ScreensaverVideos {
      * no copy in the cache, so a 2 GB film needs 2 GB free, not 4 (#1164). Returns null, having read
      * nothing, when it cannot fit. The lock is not held while the bytes arrive.
      */
-    fun receive(context: Context, input: InputStream, length: Long, name: String): ScreensaverVideo? {
+    fun receive(context: Context, input: InputStream, length: Long, name: String, findExisting: ((Context, File) -> ScreensaverVideo?)? = null): ScreensaverVideo? {
         if (length <= 0 || length > room(context) || titleOf(name) == null) return null
         val part = File(directory(context), "import-${UUID.randomUUID().toString().replace("-", "")}.part")
         return try {
@@ -67,7 +67,7 @@ object ScreensaverVideos {
                     left -= n
                 }
             }
-            add(context, part, name)
+            add(context, part, name, findExisting = findExisting)
         } catch (e: IOException) {
             Log.w("AerialVideos", "screensaver video upload broke off", e)
             null
@@ -76,7 +76,7 @@ object ScreensaverVideos {
 
     /** The upload is already on disk and is taken over. Validate it first, and publish a complete directory. */
     @Synchronized
-    fun add(context: Context, upload: File, name: String, saverOnly: Boolean = false): ScreensaverVideo? {
+    fun add(context: Context, upload: File, name: String, saverOnly: Boolean = false, findExisting: ((Context, File) -> ScreensaverVideo?)? = null): ScreensaverVideo? {
         val root = directory(context)
         // Only abandoned imports, never a film that has been published or one being copied now.
         root.listFiles()?.filter { it.name.startsWith("import-") && it.lastModified() < System.currentTimeMillis() - 3_600_000 }
@@ -84,6 +84,7 @@ object ScreensaverVideos {
         val size = upload.length()
         if (size <= 0 || size > room(context, pending = size)) return null
         val title = titleOf(name) ?: return null
+        findExisting?.invoke(context, upload)?.let { return it }
         val metadata = MediaMetadataRetriever()
         val valid = try {
             metadata.setDataSource(upload.absolutePath)

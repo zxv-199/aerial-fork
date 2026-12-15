@@ -1,0 +1,27 @@
+<resources>
+    <string name="ml_library">Медиатека</string>
+    <string name="ml_photos">Фотолар</string>
+    <string name="ml_videos">Бейнелер</string>
+    <string name="ml_likes">Таңдаулы</string>
+    <string name="ml_trash">Себет · 24 сағ</string>
+    <string name="ml_restore">Қалпына келтіру</string>
+    <string name="ml_like">Таңдау</string>
+    <string name="ml_unlike">Таңдауды алу</string>
+    <string name="ml_removewall">Тұсқағаздан алу</string>
+    <string name="ml_removesaver">Экран сақтағыштан алу</string>
+    <string name="ml_both">Екеуінде де</string>
+    <string name="ml_wall">Тек тұсқағаз</string>
+    <string name="ml_saver">Тек экран сақтағыш</string>
+    <string name="ml_delete">Жою</string>
+    <string name="ml_confirm">Таңдалғанды жою керек пе? 24 сағат ішінде қалпына келтіруге болады.</string>
+    <string name="ml_empty">Әзірге бос</string>
+    <string name="ml_space">Бос емес</string>
+    <string name="ml_available">Бос</string>
+    <string name="ml_undo">Жоюды қайтару</string>
+    <string name="ml_selected">Таңдалды</string>
+    <string name="ml_cancel">Бас тарту</string>
+    <string name="ml_all">Барлығын таңдау</string>
+    <string name="ml_clear">Таңдауды тазарту</string>
+    <string name="ml_prev">Артқа</string>
+    <string name="ml_next">Алға</string>
+</resources>

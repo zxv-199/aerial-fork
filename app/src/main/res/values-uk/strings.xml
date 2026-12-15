@@ -21,7 +21,7 @@
     <string name="cc_setup_revival">Повернення після очікування</string>
     <string name="cc_setup_revival_where">Доступ до сповіщень</string>
     <string name="cc_setup_scan">Або налаштуйте все з комп’ютера (рекомендовано)</string>
-    <string name="cc_setup_scan_hint">Відскануйте телефоном, щоб отримати команду для цього телевізора та підказку для ШІ-агента.</string>
+    <string name="cc_setup_scan_hint">У тій самій мережі, що й телевізор, відскануйте код для інструкцій і команд.</string>
     <string name="cc_back">Назад</string>
     <string name="cc_no_inputs">На цьому телевізорі немає джерел сигналу</string>
     <string name="net_ethernet">Ethernet</string>
@@ -185,8 +185,8 @@
     <string name="cc_update_notes">Що нового в %s</string>
     <string name="cc_update_current">На цьому телевізорі встановлено fastTv %s.</string>
     <string name="cc_update_keeps">Ваші застосунки, розкладка, шпалери та налаштування залишаться без змін.</string>
-    <string name="cc_update_scan">Відскануйте телефоном, щоб дізнатися, як оновитися (скопіювати команду встановлення або передати її ШІ-агенту).</string>
-    <string name="cc_update_scan_else">Не вдається встановити? Відскануйте телефоном, щоб побачити інші способи оновлення.</string>
+    <string name="cc_update_scan">Підключіть телефон до мережі телевізора й відскануйте код для оновлення.</string>
+    <string name="cc_update_scan_else">Не вдається встановити? У мережі телевізора відскануйте код для інших способів.</string>
     <string name="cc_update_install">Завантажити й встановити</string>
     <string name="cc_update_waiting">Очікування встановлення…</string>
     <string name="cc_update_downloading">Завантаження… %d%%</string>

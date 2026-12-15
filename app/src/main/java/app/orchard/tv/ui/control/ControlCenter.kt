@@ -79,7 +79,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.orchard.tv.BuildConfig
 import app.orchard.tv.CcPage
 import app.orchard.tv.ControlCenterFocus
 import app.orchard.tv.HomeViewModel
@@ -376,13 +375,25 @@ internal fun DashboardBrightness(vm: HomeViewModel, active: Boolean) {
     BrightnessRow(vm, laser)
 }
 
-/**
- * How to move to the new version: "Download and Install" fetches the APK and opens the system
- * installer (Updates.install). For TVs whose firmware lets no app install another (see
- * Updates.Failure), and for copies older than the button, a QR code opens the website's update
- * page on a phone, with the install command for this TV to copy: typing it off the screen was
- * too much. The TV's address rides in the fragment, which the browser does not send.
- */
+/** The QR carries only the read-only guide address. The manager URL stays private. */
+@Composable
+private fun installationQr(setup: Boolean): ImageBitmap? {
+    val context = LocalContext.current
+    var qr by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(setup) {
+        qr = withContext(Dispatchers.IO) {
+            val guide = PhoneServer.guideUrl(context)
+            val url = if (guide != null) {
+                "$guide#v=${Updates.current}&setup=${if (setup) 1 else 0}"
+            } else {
+                if (setup) Updates.PROJECT_URL else "${Updates.PROJECT_URL}/releases/latest"
+            }
+            PhoneServer.qr(url).asImageBitmap()
+        }
+    }
+    return qr
+}
+
 @Composable
 private fun UpdatePage(takeFocus: Boolean, back: () -> Unit) {
     val context = LocalContext.current
@@ -394,12 +405,7 @@ private fun UpdatePage(takeFocus: Boolean, back: () -> Unit) {
     }
     DisposableEffect(Unit) { onDispose { Updates.resetInstall() } }
     val canInstall = remember { Updates.canInstall(context) }
-    var qr by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(Unit) {
-        val ip = PhoneServer.lanAddress(context)
-        val url = "https://aerial.qust.me/update/#v=${Updates.current}&f=${BuildConfig.FLAVOR}" + (ip?.let { "&tv=$it" } ?: "")
-        qr = withContext(Dispatchers.Default) { PhoneServer.qr(url).asImageBitmap() }
-    }
+    val qr = installationQr(setup = false)
     Column {
         MenuRow(
             Glyph.ChevronLeft, stringResource(R.string.cc_update_title, Updates.available ?: Updates.current),
@@ -531,8 +537,7 @@ private fun UpdateNotes(notes: List<ReleaseNotes>) {
 /**
  * For a TV where Aerial was installed from the APK alone (a USB stick, an app store): it opens, but
  * Home, power-on and wake still go to the stock launcher (issue #213). The settings pages that can
- * fix that on the TV itself, where the TV has them, and a QR code to the website's page with this
- * TV's install command, which does all of it.
+ * fix that on the TV itself, where the TV has them, and a QR code to the setup guide.
  */
 @Composable
 private fun SetupPage(vm: HomeViewModel, takeFocus: Boolean, onOpen: (android.content.Intent) -> Unit, back: () -> Unit) {
@@ -546,12 +551,7 @@ private fun SetupPage(vm: HomeViewModel, takeFocus: Boolean, onOpen: (android.co
     val guard = remember { SystemProbe.guardSettingsIntent(context) }
     val home = remember { SystemProbe.homeSettingsIntent(context) }
     val revival = remember { SystemProbe.revivalSettingsIntent(context) }
-    var qr by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(Unit) {
-        val ip = PhoneServer.lanAddress(context)
-        val url = "https://aerial.qust.me/update/#setup=1&v=${Updates.current}&f=${BuildConfig.FLAVOR}" + (ip?.let { "&tv=$it" } ?: "")
-        qr = withContext(Dispatchers.Default) { PhoneServer.qr(url).asImageBitmap() }
-    }
+    val qr = installationQr(setup = true)
     Column {
         MenuRow(Glyph.ChevronLeft, stringResource(R.string.cc_setup_title), focusRequester = first, onClick = back)
         BasicText(stringResource(R.string.cc_setup_body), style = Type.Caption, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))

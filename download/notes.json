@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "v": "1.0.20",
+      "zh": [
+        "壁纸和屏保在个性化面板中显示完整的 16:9 预览。时钟和日期会随预览大小调整，避开背景里的日月。",
+        "浏览照片时按上键直达「添加素材」。按返回键先回当前分类，再按一次回到个性化导航。",
+        "照片、视频和收藏统一放进素材库，可批量导入、删除、识别重复素材，查看分辨率和空间占用。可单独从壁纸或屏保移除，误删后 24 小时内可恢复。",
+        "手机管理器支持预览电视桌面、实时试搭轮廓、材质和焦点、裁剪壁纸并调整位置，还能分享搭配。",
+        "可将桌面配置和素材打包迁移到另一台电视。修复了导出迁移包时首张照片可能损坏的问题。",
+        "统一网站、更新说明和手机管理器中的 FastTV 名称，修正下载和反馈链接。"
+      ],
+      "en": [
+        "See full 16:9 wallpaper and screensaver previews in Personalization. The clock and date scale with the preview and stay clear of the sun and moon.",
+        "Press Up on any photo to reach Add Media. Back returns to the current category, then to Personalization navigation.",
+        "Manage photos, videos and favorites in one library. Import or delete in batches, detect duplicates, check resolution and storage use, and remove items from either wallpapers or screensavers. Recover deleted items within 24 hours.",
+        "Preview the TV desktop on your phone, try outlines, materials and focus effects live, crop and position wallpaper, and share your design.",
+        "Transfer desktop settings and media to another TV in one archive. Fixed a migration export issue that could corrupt the first photo.",
+        "Updated FastTV branding across the website, update guide and phone manager, and corrected download and feedback links."
+      ]
+    },
+    {
       "v": "1.0.19",
       "zh": [
         "修复外观工坊「七彩斑斓」配色偏紫的问题。经典版和 A、B、C、D 四种风格的面板、焦点和按钮现在使用一致的七色渐变，深浅模式下的文字更易辨认。",

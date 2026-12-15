@@ -56,8 +56,10 @@ internal fun VideoSaver(steps: SharedFlow<Int>, leaving: Boolean = false, onUnav
     val shuffle = Wallpapers.saverOptions.shuffle
     val films by produceState<List<ScreensaverVideo>?>(null) {
         value = withContext(Dispatchers.IO) {
-            if (wallpaper) Wallpapers.videoFilms().ifEmpty { ScreensaverVideos.all(context).inPlayOrder(shuffle) }
-            else ScreensaverVideos.all(context).filter { selected.isEmpty() || it.id in selected }.inPlayOrder(shuffle)
+            val available = Wallpapers.items.filter { !it.wallpaperOnly }.map { it.id }.toSet()
+            val films = if (wallpaper) Wallpapers.videoFilms() else ScreensaverVideos.all(context)
+            films.filter { Wallpapers.VIDEO_PREFIX + it.id in available && (selected.isEmpty() || it.id in selected) }
+                .let { if (wallpaper) it else it.inPlayOrder(shuffle) }
         }
     }
     LocalFilms(films, start, follows = wallpaper, leaving, steps, onUnavailable)

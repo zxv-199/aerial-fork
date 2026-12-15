@@ -7,12 +7,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.OutputStream
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/** Only desktop choices travel. Never include PINs, service settings, access tokens or media. */
+/** Automatic checkpoints never include user media. Never include authentication or device permissions. */
 internal object DesktopSnapshot {
     private val settings = setOf(
+        "design", "mode", "tint", "opacity", "icon", "paired", "dock", "edition_shortcuts",
         "focus_style", "focus_accent", "peek_next_row", "home_columns", "home_icon_size", "home_shelf_size",
         "clock_side", "clock_date", "clock_opacity", "weather_mode", "status_mode", "large_clock", "clock_style", "clock_hours", "photo_minutes", "plate_border", "plate_style",
         "ring_style", "film_frame", "sharp_backdrop", "show_all_names", "show_app_names", "wallpaper_always_moves",
@@ -22,11 +24,15 @@ internal object DesktopSnapshot {
         "aerial_quality", "effects", "pill_style", "idle_wallpaper", "timed_skin", "show_rate", "show_accessories",
         "hidden_rows", "control_shortcuts", "source_looks", "app_names", "back_choice", "pinned_sources", "hidden_sources", "manual_scene", "finish",
     )
-    val groups = listOf("settings", "layout", "wallpaper", "look_library", "quick_actions", "icon_library")
-    fun allowed(group: String, key: String) = when (group) {
-        "settings" -> key in settings || Scene.entries.any { key == "scene_" + it.name }
+    private val libraries = "ABCD".map { "design_" + it + "_look_library" }
+    private val design = Regex("^design_[A-D]_")
+    fun field(key: String) = key.replaceFirst(design, "")
+    private val mediaKey = Regex("(scope|crop):(photo:(saver-)?[a-z0-9]{1,64}|video:[0-9a-f]{32})")
+    val groups = libraries + listOf("settings", "layout", "wallpaper", "look_library", "quick_actions", "icon_library")
+    fun allowed(group: String, key: String) = when (if (group in libraries) "look_library" else group) {
+        "settings" -> field(key) in settings || (field(key) == "wallpaper" && key != "wallpaper") || Scene.entries.any { field(key) == "scene_" + it.name }
         "layout" -> key in setOf("order", "folders", "hidden", "initialized")
-        "wallpaper" -> key in setOf("selected", "screensaver", "saver_picks", "saver_favorites",
+        "wallpaper" -> mediaKey.matches(key) || key in setOf("selected", "screensaver", "saver_picks", "saver_favorites",
             "saver_face", "saver_ground", "saver_night", "saver_shuffle")
         "look_library" -> key in setOf("schemes", "previous", "look_history", "grid", "keep_material", "keep_focus",
             "at_day", "at_night") || key.startsWith("wall:") || key.startsWith("favorites_") || key.startsWith("recent_")
@@ -47,7 +53,7 @@ internal object DesktopSnapshot {
         }
     }
 
-    fun write(context: Context, output: OutputStream) {
+    fun write(context: Context, output: OutputStream, media: List<File> = emptyList()) {
         val archive = ZipOutputStream(object : java.io.FilterOutputStream(output) {
             override fun close() = flush()
             override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
@@ -60,6 +66,30 @@ internal object DesktopSnapshot {
                 if (!icon.isFile || icon.extension != "png") continue
                 zip.putNextEntry(ZipEntry("icons/" + icon.name))
                 icon.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+            // Android's deflater can corrupt the first entry after a mid-stream level change.
+            // Keep JPEG/video bytes verbatim and compute the required CRC with bounded memory.
+            val buffer = ByteArray(65536)
+            for (file in media) {
+                val path = file.relativeTo(context.filesDir).invariantSeparatorsPath
+                require(PortableMedia.validPath(path))
+                val checksum = CRC32()
+                file.inputStream().use { input ->
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        checksum.update(buffer, 0, n)
+                    }
+                    zip.putNextEntry(ZipEntry(path).apply {
+                        method = ZipEntry.STORED
+                        size = file.length()
+                        compressedSize = size
+                        crc = checksum.value
+                    })
+                    input.channel.position(0)
+                    input.copyTo(zip, buffer.size)
+                }
                 zip.closeEntry()
             }
         }

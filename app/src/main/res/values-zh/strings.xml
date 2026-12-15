@@ -22,7 +22,7 @@
     <string name="cc_setup_revival">待机后自动回来</string>
     <string name="cc_setup_revival_where">通知使用权</string>
     <string name="cc_setup_scan">或者用电脑一次设好（推荐）</string>
-    <string name="cc_setup_scan_hint">手机扫码，拿到这台电视的命令和给 Agent 的提示词。</string>
+    <string name="cc_setup_scan_hint">手机连接电视所在的 Wi-Fi，扫码查看设置步骤和命令。</string>
     <string name="cc_back">返回</string>
     <string name="cc_no_inputs">这台电视没有可用的信号源</string>
 
@@ -349,8 +349,8 @@
     <string name="cc_update_notes">%s 更新内容</string>
     <string name="cc_update_current">这台电视上是 fastTv %s。</string>
     <string name="cc_update_keeps">App、排列顺序、壁纸和设置都会保留。</string>
-    <string name="cc_update_scan">用手机扫码，看怎么升级（可以复制安装命令，或者发给 AI 助手）。</string>
-    <string name="cc_update_scan_else">装不上？用手机扫码，看别的升级方法。</string>
+    <string name="cc_update_scan">手机和电视连接同一网络后，扫码查看升级方法。</string>
+    <string name="cc_update_scan_else">装不上？手机和电视连接同一网络后，扫码查看其他方法。</string>
     <string name="cc_update_install">下载并安装</string>
     <string name="cc_update_waiting">正在等待系统安装…</string>
     <string name="cc_update_downloading">正在下载… %d%%</string>

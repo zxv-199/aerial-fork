@@ -67,7 +67,7 @@ internal data class SaverPlan(
 
     fun retained(library: List<Wallpaper>): SaverPlan {
         val valid = library.asSequence().filter { it.isSaverMedia }.map { it.id }.toSet()
-        return copy(picks = picks.intersect(valid), options = options.copy(favorites = options.favorites.intersect(valid)))
+        return copy(picks = picks.intersect(valid), options = options.copy(favorites = options.favorites.intersect(library.filter { it.isCollectible }.map { it.id }.toSet())))
     }
 
     companion object {
@@ -78,7 +78,9 @@ internal data class SaverPlan(
     }
 }
 
-internal val Wallpaper.isSaverMedia: Boolean get() =
+internal val Wallpaper.isSaverMedia: Boolean get() = !wallpaperOnly && isCollectible
+
+internal val Wallpaper.isCollectible: Boolean get() =
     kind == WallpaperKind.Photo || kind == WallpaperKind.Video && id != Wallpapers.VIDEOS ||
         kind == WallpaperKind.Builtin && (id in Wallpapers.FEATURED_BUILTINS || id.startsWith("edition:"))
 

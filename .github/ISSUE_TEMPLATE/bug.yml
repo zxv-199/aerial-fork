@@ -1,22 +1,22 @@
 name: 问题反馈 / Bug report
-description: Aerial 某个功能不对、显示错了、闪退 / Something in Aerial is wrong, looks wrong or crashes
+description: FastTV 某个功能不对、显示错了、闪退 / Something in FastTV is wrong, looks wrong or crashes
 title: "[问题] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        装不上、按主页键回不到 Aerial、开机或待机后回到原桌面、信号源不对：请用「机型适配」模板，那些要看诊断信息。
-        Can't install, Home doesn't come back to Aerial, the old launcher returns after boot or standby, inputs are wrong: use the Device support form instead.
+        装不上、按主页键回不到 FastTV、开机或待机后回到原桌面、信号源不对：请用「机型适配」模板，那些要看诊断信息。
+        Can't install, Home doesn't come back to FastTV, the old launcher returns after boot or standby, inputs are wrong: use the Device support form instead.
 
-        提交前先在 [Issues](https://github.com/pengchujin/aerial-tv/issues?q=is%3Aissue) 搜一下，同样的问题在已有的帖子下面补充就好。
+        提交前先在 [Issues](https://github.com/zxv-199/aerial-fork/issues?q=is%3Aissue) 搜一下，同样的问题在已有的帖子下面补充就好。
         Search the existing issues first; if yours is there, add to it.
   - type: input
     id: version
     attributes:
-      label: Aerial 版本 / Aerial version
-      description: 「控制中心 → 个性化」最下面「关于 Aerial」里的版本 / Control Center → Personalize → About Aerial at the bottom
-      placeholder: Aerial 1.31
+      label: FastTV 版本 / FastTV version
+      description: 电视上显示的 FastTV 版本 / FastTV version shown on the TV
+      placeholder: FastTV 1.0.19
     validations:
       required: true
   - type: input
@@ -67,7 +67,7 @@ body:
     id: diagnostics
     attributes:
       label: 诊断信息（可选）/ Diagnostics (optional)
-      description: 手机配置页最下面「反馈问题 → 显示诊断信息 → 复制」，或电脑上运行 `curl -fsSL https://aerial.qust.me/tools/report.sh | TV=<电视IP> bash` / From the phone page's 反馈问题, or report.sh
+      description: 从手机管理器复制诊断信息，提交前请检查隐私内容 / Copy diagnostics from the phone manager and review them for private information before posting.
       render: markdown
   - type: checkboxes
     id: checks

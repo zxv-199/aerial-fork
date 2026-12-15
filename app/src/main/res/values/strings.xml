@@ -23,7 +23,7 @@
     <string name="cc_setup_revival">Return After Standby</string>
     <string name="cc_setup_revival_where">Notification access</string>
     <string name="cc_setup_scan">Or set it all up with a computer (recommended)</string>
-    <string name="cc_setup_scan_hint">Scan with your phone for this TV\'s command and a prompt for an AI agent.</string>
+    <string name="cc_setup_scan_hint">Scan on the same network as the TV for setup steps and commands.</string>
     <string name="cc_back">Back</string>
     <string name="cc_no_inputs">No inputs found on this TV</string>
 
@@ -137,7 +137,7 @@
     <string name="wp_auto_note">Light taken from the selected app\'s artwork.</string>
     <string name="wp_screensaver">Screensaver</string>
     <string name="ss_follow_hint">Not chosen yet, so it follows the wallpaper: aerial films with the aerial wallpaper, photos with a picture, starting from that picture. Choose one to keep it.</string>
-    <string name="ss_aerial">Aerial</string>
+    <string name="ss_aerial">Scenic flights</string>
     <string name="ss_photos">Photos</string>
     <string name="ss_clock">Clock</string>
     <string name="wp_phone_title">Set up from a phone or computer</string>
@@ -351,8 +351,8 @@
     <string name="cc_update_notes">New in %s</string>
     <string name="cc_update_current">This TV has fastTv %s.</string>
     <string name="cc_update_keeps">Your apps, layout, wallpaper and settings stay as they are.</string>
-    <string name="cc_update_scan">Scan with a phone to see how to update (copy the install command, or hand it to an AI agent).</string>
-    <string name="cc_update_scan_else">Cannot install? Scan with a phone for other ways to update.</string>
+    <string name="cc_update_scan">Connect your phone to the same network as the TV and scan for update instructions.</string>
+    <string name="cc_update_scan_else">Cannot install? Scan on the same network as the TV for other options.</string>
     <string name="cc_update_install">Download and Install</string>
     <string name="cc_update_waiting">Waiting for installation…</string>
     <string name="cc_update_downloading">Downloading… %d%%</string>

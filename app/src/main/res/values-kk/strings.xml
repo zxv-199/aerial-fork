@@ -21,7 +21,7 @@
     <string name="cc_setup_revival">Күтуден кейін оралу</string>
     <string name="cc_setup_revival_where">Хабарландыруларға қолжетімділік</string>
     <string name="cc_setup_scan">Немесе бәрін компьютерден баптаңыз (ұсынылады)</string>
-    <string name="cc_setup_scan_hint">Осы теледидарға арналған пәрмен мен жасанды интеллект агентіне арналған нұсқауды алу үшін телефонмен сканерлеңіз.</string>
+    <string name="cc_setup_scan_hint">Теледидармен бір желіге қосылып, баптау қадамдары мен пәрмендерді көру үшін кодты сканерлеңіз.</string>
     <string name="cc_back">Артқа</string>
     <string name="cc_no_inputs">Бұл теледидарда сигнал көздері табылмады</string>
     <string name="net_ethernet">Ethernet</string>
@@ -185,8 +185,8 @@
     <string name="cc_update_notes">%s нұсқасындағы жаңалықтар</string>
     <string name="cc_update_current">Бұл теледидарда fastTv %s орнатылған.</string>
     <string name="cc_update_keeps">Қолданбаларыңыз, орналасуыңыз, түсқағазыңыз және параметрлеріңіз сол күйінде қалады.</string>
-    <string name="cc_update_scan">Қалай жаңартуды көру үшін телефонмен сканерлеңіз (орнату пәрменін көшіру немесе оны жасанды интеллект агентіне беру).</string>
-    <string name="cc_update_scan_else">Орната алмай жатсыз ба? Жаңартудың басқа тәсілдерін көру үшін телефонмен сканерлеңіз.</string>
+    <string name="cc_update_scan">Телефонды теледидар желісіне қосып, жаңарту үшін кодты сканерлеңіз.</string>
+    <string name="cc_update_scan_else">Орнату мүмкін емес пе? Басқа тәсілдер үшін теледидар желісінде кодты сканерлеңіз.</string>
     <string name="cc_update_install">Жүктеп алу және орнату</string>
     <string name="cc_update_waiting">Орнатуды күту…</string>
     <string name="cc_update_downloading">Жүктелуде… %d%%</string>

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 SCRIPT = Path(os.environ.get('RESTORE_SCRIPT', Path(__file__).with_name('restore.sh'))).resolve()
-LISTENER = 'app.orchard.tv/app.orchard.tv.guard.RevivalListener'
+LISTENER = 'app.fasttv.launcher/app.orchard.tv.guard.RevivalListener'
 OTHER = 'org.example.first/org.example.first.Listener'
 ANOTHER = 'org.example.second/org.example.second.Listener'
 
@@ -24,15 +24,15 @@ case "$*" in
   'shell cmd notification disallow_listener '*) exit "$CMD_STATUS" ;;
   'shell settings get secure enabled_notification_listeners') printf '%s\\n' "$LISTENERS" ;;
   'shell settings get secure screensaver_components') echo org.example/.Screensaver ;;
-  'shell settings get secure enabled_accessibility_services') echo app.orchard.tv/app.orchard.tv.guard.HomeGuardService ;;
-  'shell settings get global aerial_vt_home_pkg') echo "${VT_SAVED:-null}" ;;
-  'shell settings get global aerial_boot_source_pkg') echo "${BOOT_SOURCE_SAVED:-null}" ;;
+  'shell settings get secure enabled_accessibility_services') echo app.fasttv.launcher/app.orchard.tv.guard.HomeGuardService ;;
+  'shell settings get global fasttv_vt_home_pkg') echo "${VT_SAVED:-null}" ;;
+  'shell settings get global fasttv_boot_source_pkg') echo "${BOOT_SOURCE_SAVED:-null}" ;;
   "shell setprop persist.sys.boot.source_pkg ''") ;;
   "shell setprop persist.vt.use_home_pkg ''") ;;
-  'shell settings get global aerial_boot_app_componentname') echo null ;;
+  'shell settings get global fasttv_boot_app_componentname') echo null ;;
   'shell settings get system boot_app_componentname') echo null ;;
   'shell getprop persist.vt.use_home_pkg') ;;
-  'shell pm path com.mitv.tvhome'|'shell pm path app.orchard.tv.lite') exit 1 ;;
+  'shell pm path com.mitv.tvhome') exit 1 ;;
   'shell cmd role remove-role-holder '*) exit "$CMD_STATUS" ;;
   'shell cmd package resolve-activity '*) echo org.example/.Home ;;
   'shell am broadcast '*|'shell pm revoke '*|'shell appops set '*|'shell am force-stop '*|\
@@ -53,8 +53,8 @@ esac
 
     def assert_restored(self, result, calls):
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('shell pm revoke app.orchard.tv android.permission.WRITE_SECURE_SETTINGS', calls)
-        self.assertIn('shell am force-stop app.orchard.tv', calls)
+        self.assertIn('shell pm revoke app.fasttv.launcher android.permission.WRITE_SECURE_SETTINGS', calls)
+        self.assertIn('shell am force-stop app.fasttv.launcher', calls)
         self.assertIn('shell input keyevent KEYCODE_HOME', calls)
         self.assertIn('Home now: org.example/.Home', result.stdout)
         self.assertNotIn('unexpected adb:', result.stderr)
@@ -81,14 +81,14 @@ esac
         result, calls = self.run_restore(LISTENER, vt_saved='-')
         self.assert_restored(result, calls)
         self.assertIn("shell setprop persist.vt.use_home_pkg ''", calls)
-        self.assertIn('shell settings delete global aerial_vt_home_pkg', calls)
+        self.assertIn('shell settings delete global fasttv_vt_home_pkg', calls)
 
     def test_vidaa_boot_source_set_by_install_is_emptied(self):
         # Issues #1274 #1495 #1727: install.sh set persist.sys.boot.source_pkg where it was empty.
         result, calls = self.run_restore(LISTENER, boot_source_saved='-')
         self.assert_restored(result, calls)
         self.assertIn("shell setprop persist.sys.boot.source_pkg ''", calls)
-        self.assertIn('shell settings delete global aerial_boot_source_pkg', calls)
+        self.assertIn('shell settings delete global fasttv_boot_source_pkg', calls)
 
     def test_absent_listener_does_not_change_the_setting(self):
         for listeners in (OTHER, 'null', ''):

@@ -3,12 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>升级 Aerial · Update Aerial</title>
+<title>升级 FastTV · Update FastTV</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#000000">
-<link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<!-- Opened from the QR code on the TV's update page (Control Center → New Version). The TV puts
-     its version, flavor and LAN address after the #, which the browser never sends here. -->
+<meta name="referrer" content="no-referrer">
 <style>
   :root { --bg: #000; --card: #1c1c1e; --line: rgba(255,255,255,.1); --text: #f5f5f7; --muted: #a1a1a6; --accent: #2997ff; }
   * { box-sizing: border-box; }
@@ -33,9 +31,6 @@
     background: var(--accent); color: #fff; font: inherit; font-weight: 600; transition: transform .16s ease-out;
   }
   button:active { transform: scale(.98); }
-  .agents { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0 0 12px; }
-  .agents li { display: flex; align-items: center; gap: 7px; padding: 5px 12px 5px 7px; border: 1px solid var(--line); border-radius: 980px; font-size: 14px; line-height: 1.3; }
-  .agents img { width: 18px; height: 18px; flex: none; }
   .note { color: var(--muted); font-size: 14px; }
   a { color: var(--accent); }
   .lang { margin-left: auto; color: var(--muted); font-size: 14px; background: none; border: 0; width: auto; padding: 0; margin-top: 0; }
@@ -45,7 +40,6 @@
 <body>
 <main>
   <header>
-    <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2fd0a5"/><stop offset="1" stop-color="#5b5bf0"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#g)"/><path d="M7 21c3-6 6-9 9-9s6 3 9 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>
     <h1 data-t="title"></h1>
     <button class="lang" id="lang"></button>
   </header>
@@ -54,7 +48,6 @@
   <h2 data-t="aiHead"></h2>
   <div class="card">
     <p data-t="aiBody"></p>
-    <ul class="agents" id="agents"></ul>
     <pre id="ai"></pre>
     <button data-copy="ai" data-t="copy"></button>
   </div>
@@ -65,93 +58,57 @@
   <h2 data-t="pcHead"></h2>
   <div class="card">
     <p data-t="pcBody"></p>
+    <p id="download"><a href="https://github.com/zxv-199/aerial-fork/releases/latest/download/fastTv-standard.apk">fastTv-standard.apk</a></p>
     <pre id="cmd"></pre>
     <button data-copy="cmd" data-t="copy"></button>
     <p class="note" data-t="pcNote" style="margin-top:10px"></p>
   </div>
 
   <p class="note" data-t="keeps" style="margin:22px 4px 0"></p>
-  <p class="note" style="margin:8px 4px 0"><a href="https://github.com/pengchujin/aerial-tv/releases/latest" data-t="notes"></a></p>
+  <p class="note" style="margin:8px 4px 0"><a href="https://github.com/zxv-199/aerial-fork/releases/latest" data-t="notes"></a></p>
 </main>
 <script>
 const T = {
   zh: {
-    title: '升级 Aerial', lang: 'English',
-    sub: v => v ? `电视上现在是 Aerial ${v}。` : '',
-    tvHead: '在电视上', tvBody: '1.32 起，控制中心里出现「有新版本」时，点「下载并安装」，再在系统的安装界面里确认就行。电视不让 App 安装应用时，用下面的方法。',
-    pcHead: '在电脑上', pcBody: '电脑和电视连同一个网络，在 macOS 或 Linux 的终端里运行（和第一次安装是同一条命令）：',
-    pcNote: 'TCL 电视上会弹出多屏互动的提示，选「同意」。Windows 请交给上面的 Agent。',
-    aiHead: '交给 Agent（最省事）', aiBody: '复制下面这段，发给能在电脑上运行命令的 Agent，比如：',
-    agents: [['workbuddy', 'WorkBuddy'], ['doubao', '豆包电脑版'], ['qwen', '千问电脑版'], ['trae', 'Trae'], ['claude-code', 'Claude Code'], ['codex', 'Codex']],
-    ai: tv =>
-`请帮我把电视上的开源桌面 Aerial 升级到最新版。
-电视 IP：${tv}
-
-安装说明在这里：https://aerial.qust.me/agent.md
-（打不开时用 https://raw.githubusercontent.com/pengchujin/aerial-tv/main/site/agent.md ）
-
-升级就是把安装再做一遍。请先完整读完安装说明再动手，然后在我的电脑上亲自运行命令，不要只把步骤告诉我。需要我在电视上操作时提醒我。
-最后按说明里的「验收」，把那几条命令的原始输出贴给我。`,
-    keeps: 'App、排列顺序、壁纸和设置都会保留。', notes: '这次更新了什么 ›',
+    title: '升级 FastTV', lang: 'English',
+    sub: v => v ? `这台电视正在使用 FastTV ${v}。` : '',
+    tvHead: '在电视上', tvBody: '在控制中心打开「有新版本」，选择「下载并安装」，然后在电视上确认。',
+    pcHead: '在电脑上', pcBody: '下载标准版 APK。电脑和电视连到同一网络，打开电视的 ADB 调试，在下载目录运行以下命令。',
+    pcNote: '请使用已安装 ADB 的电脑。首次连接时在电视上允许调试。连接失败请先核对电视的地址和调试端口。',
+    aiHead: '交给 AI 助手', aiBody: '复制给能在电脑上执行命令的助手。',
+    ai: tv => `请根据 https://github.com/zxv-199/aerial-fork/blob/main/site/agent.md 将 ${tv} 上的 FastTV 标准版覆盖升级并核对版本。保留应用数据和现有设置。`,
+    keeps: '如果签名不匹配，请停止安装并核对来源，避免丢失数据。', notes: '查看更新日志 ›',
     copy: '复制', copied: '已复制',
-    // From the TV's setup page (#setup=1): Aerial is on the TV but nothing has made it Home yet.
     setup: {
-      title: '让 Aerial 接管主屏幕',
-      sub: () => '只装了 APK 时，Aerial 能打开，但按主页键、开机和待机后还是原来的桌面。下面任选一种，把剩下的设置做完。',
-      tvHead: '在电视上', tvBody: '电视的设置里有「无障碍」时，打开其中的「Aerial 桌面守护」，主页键就会回到 Aerial。小米电视待机后会把它关掉，所以还是建议用电脑做一次。',
-      ai: tv =>
-`请帮我把电视上已经装好的开源桌面 Aerial 设为开机进入的桌面。
-电视 IP：${tv}
-保持 ADB 常开：要
-
-安装说明在这里：https://aerial.qust.me/agent.md
-（打不开时用 https://raw.githubusercontent.com/pengchujin/aerial-tv/main/site/agent.md ）
-
-请先完整读完安装说明再动手，然后在我的电脑上亲自运行命令，不要只把步骤告诉我。需要我在电视上操作时提醒我。
-最后按说明里的「验收」，把那几条命令的原始输出贴给我。`,
-      keeps: '已经装好的 Aerial 会被同一版本覆盖，App、排列顺序、壁纸和设置都会保留。', notes: '',
-    },
+      title: '设置 FastTV 主屏幕', sub: () => '适用于已安装 FastTV 的电视。',
+      tvBody: '按主页键，选择 FastTV 和「始终」。若直接返回原桌面，请在 FastTV 的「设为主屏幕」中按提示打开桌面守护。',
+      pcBody: '如果需要，用电脑连接已启用 ADB 调试的电视，打开默认桌面设置。请在电视上选择 FastTV。',
+      ai: tv => `请参考 https://github.com/zxv-199/aerial-fork/blob/main/site/agent.md 协助我把 ${tv} 上已安装的 FastTV 设为默认桌面。保留系统应用和已有数据。`,
+      keeps: '部分电视没有默认桌面选项，请使用电视上的桌面守护入口。'
+    }
   },
   en: {
-    title: 'Update Aerial', lang: '中文',
-    sub: v => v ? `This TV has Aerial ${v}.` : '',
-    tvHead: 'On the TV', tvBody: 'From 1.32, when Control Center shows New Version, choose Download and Install, then confirm in the system installer. If the TV does not let apps install apps, use one of the ways below.',
-    pcHead: 'On a computer', pcBody: 'On a computer on the same network as the TV, run this in a macOS or Linux terminal (the same command as the first install):',
-    pcNote: 'TCL TVs show a 多屏互动 prompt: choose 同意 (Agree). On Windows, hand it to an agent above.',
-    aiHead: 'Hand it to an agent (easiest)', aiBody: 'Copy this and give it to an agent that can run commands on your computer, such as:',
-    agents: [['claude-code', 'Claude Code'], ['codex', 'Codex'], ['cursor', 'Cursor'], ['workbuddy', 'WorkBuddy'], ['trae', 'Trae']],
-    ai: tv =>
-`Please update Aerial, the open-source home screen on my TV, to the latest version.
-TV IP: ${tv}
-
-The install guide is here: https://aerial.qust.me/en/agent.md
-(If it does not open: https://raw.githubusercontent.com/pengchujin/aerial-tv/main/site/en/agent.md )
-
-Updating is installing again. Read the whole guide before you start, then run the commands on my computer yourself rather than telling me the steps. Tell me when I need to do something on the TV.
-Finally, follow the guide's Check step and paste me the raw output of those commands.`,
-    keeps: 'Your apps, layout, wallpaper and settings stay as they are.', notes: 'What is new ›',
+    title: 'Update FastTV', lang: '中文',
+    sub: v => v ? `This TV is running FastTV ${v}.` : '',
+    tvHead: 'On the TV', tvBody: 'In Control Center, open New Version, choose Download and Install and confirm on the TV.',
+    pcHead: 'On a computer', pcBody: 'Download the standard APK. Connect both devices to the same network, enable ADB debugging on the TV and run these commands from the download folder.',
+    pcNote: 'Use a computer with ADB installed. Approve debugging on the TV. If the connection fails, check the TV address and debugging port.',
+    aiHead: 'With an AI assistant', aiBody: 'Copy this to an assistant that can run commands on your computer.',
+    ai: tv => `Follow https://github.com/zxv-199/aerial-fork/blob/main/site/en/agent.md to update FastTV Standard on ${tv} in place and verify its version. Keep my settings and data.`,
+    keeps: 'If signatures differ, stop and check the APK source to avoid data loss.', notes: 'Release notes ›',
     copy: 'Copy', copied: 'Copied',
     setup: {
-      title: 'Make Aerial your Home screen',
-      sub: () => 'Installed from the APK alone, Aerial opens, but Home, power-on and wake still land on the old launcher. Either way below finishes the setup.',
-      tvHead: 'On the TV', tvBody: 'If the TV\'s settings have Accessibility, turn on Aerial Home Guard there and Home comes back to Aerial. Xiaomi TVs turn it off in standby, so a computer is still the better way.',
-      ai: tv =>
-`Please make Aerial, the open-source home screen already installed on my TV, the screen the TV starts on.
-TV IP: ${tv}
-Keep ADB on: yes
-
-The install guide is here: https://aerial.qust.me/en/agent.md
-(If it does not open: https://raw.githubusercontent.com/pengchujin/aerial-tv/main/site/en/agent.md )
-
-Read the whole guide before you start, then run the commands on my computer yourself rather than telling me the steps. Tell me when I need to do something on the TV.
-Finally, follow the guide's Check step and paste me the raw output of those commands.`,
-      keeps: 'The Aerial already on the TV is installed over; your apps, layout, wallpaper and settings stay.', notes: '',
-    },
-  },
+      title: 'Set FastTV as Home', sub: () => 'For a TV with FastTV already installed.',
+      tvBody: 'Press Home and choose FastTV and Always. If the stock launcher opens, follow the Home Guard steps in FastTV.',
+      pcBody: 'If needed, enable ADB debugging and open the Home settings from a computer. Select FastTV on the TV.',
+      ai: tv => `Use https://github.com/zxv-199/aerial-fork/blob/main/site/en/agent.md to help me set FastTV as Home on ${tv}. Preserve system apps and existing data.`,
+      keeps: 'If your TV has no Home settings, follow the Home Guard steps on the TV.'
+    }
+  }
 };
 const hash = new URLSearchParams(location.hash.slice(1));
-const ip = /^[0-9.]{7,15}$/.test(hash.get('tv') || '') ? hash.get('tv') : '<TV-IP>';
-const guard = hash.get('f') === 'guard' ? ' -s guard' : '';
+const host = hash.get('tv') || location.hostname;
+const ip = /^(\d{1,3}\.){3}\d{1,3}$/.test(host) && host.split('.').every(n => +n <= 255) ? host : 'TV_IP';
 const version = /^[0-9.]+$/.test(hash.get('v') || '') ? hash.get('v') : '';
 const setup = hash.get('setup') === '1';
 let lang = /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
@@ -163,13 +120,10 @@ function render() {
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t[e.dataset.t]; });
   $('#lang').textContent = t.lang;
   $('#sub').textContent = t.sub(version);
-  $('#cmd').textContent = `curl -fsSL https://aerial.qust.me/install.sh | KEEP_ADB=1 TV=${ip} bash${guard}`;
+  $('#download').hidden = setup;
+  const action = setup ? 'shell am start -a android.settings.HOME_SETTINGS' : 'install -r fastTv-standard.apk';
+  $('#cmd').textContent = `adb connect ${ip}:5555\nadb -s ${ip}:5555 ${action}`;
   $('#ai').textContent = t.ai(ip);
-  $('#agents').replaceChildren(...t.agents.map(([icon, name]) => {
-    const li = document.createElement('li');
-    const img = document.createElement('img'); img.src = `../img/agents/${icon}.svg`; img.alt = ''; img.width = 18; img.height = 18;
-    li.append(img, name); return li;
-  }));
 }
 function $(s) { return document.querySelector(s); }
 $('#lang').onclick = () => { lang = lang === 'zh' ? 'en' : 'zh'; render(); };

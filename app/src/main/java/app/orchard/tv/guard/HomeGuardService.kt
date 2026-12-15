@@ -1450,7 +1450,7 @@ class HomeGuardService : AccessibilityService() {
      * the accessibility manager, is there whenever it runs.
      */
     override fun dump(fd: java.io.FileDescriptor?, writer: java.io.PrintWriter, args: Array<out String>?) {
-        writer.println("Aerial guard")
+        writer.println("FastTV guard")
         if (GuardSetup.isUserUnlocked(this)) runCatching { writer.println(diagnosticState()) }
         DiagLog.dump(writer)
     }

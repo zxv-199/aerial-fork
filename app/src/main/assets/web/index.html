@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<title>Aerial</title>
+<title>FastTV</title>
 <style>
   :root {
     --bg: #f2f2f7; --card: #ffffff; --label: #000; --secondary: rgba(60,60,67,.6); --tertiary: rgba(60,60,67,.3);
@@ -304,6 +305,37 @@
 #deskPad button,#deskSets button{background:rgba(128,145,172,.18);padding:12px 3px;border-radius:14px;color:inherit;text-align:center;font-size:14px;touch-action:manipulation}
 #deskPad button:active,#deskSets button:active{background:#3987ed;color:white}
 #deskBatch{max-width:100%}
+.workbench{margin:12px 0;padding:14px;background:var(--card);border-radius:20px}
+.workbench summary{cursor:pointer;font-size:17px;font-weight:650}
+.workbench[open] summary{margin-bottom:12px}
+.workbench .tools{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.workbench button,.mediaAdd{border:0;font-family:inherit;cursor:pointer;background:var(--fill);border-radius:13px;min-height:40px;padding:10px 12px;color:var(--label);font-size:14px;text-align:center}
+.workbench .primary,.workbench button[aria-pressed=true],.mediaAdd{background:var(--tint);color:white}
+.workbench .destructive{color:var(--danger)}
+.workbench .meta{font-size:13px;line-height:1.55;color:var(--secondary);margin-top:9px;overflow-wrap:anywhere}
+.workbench button:disabled{opacity:.45}
+#mediaGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(126px,100%),1fr));gap:10px;margin-top:12px}
+#mediaGrid button{border:1px solid var(--sep);position:relative;overflow:hidden;padding:0 0 9px;min-width:0}
+#mediaGrid img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--fill);margin-bottom:7px}
+#mediaGrid span{font-weight:550;margin-top:10px}#mediaGrid small{opacity:.82}
+#mediaGrid span,#mediaGrid small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 5px}
+#mediaGrid small{font-size:11px;margin-top:3px}
+#mediaTabs{display:grid;grid-template-columns:1fr 1fr 1fr 2.4fr;gap:2px;padding:3px;background:var(--fill);border-radius:14px}
+#mediaTabs button{font-size:12px;padding:6px 2px;background:none;min-width:0;overflow-wrap:anywhere;border-radius:11px}
+#mediaTabs [aria-pressed=true]{background:var(--card);color:var(--tint);font-weight:650;box-shadow:0 2px 5px #0001}
+#mediaGrid strong{position:absolute;right:6px;top:5px;line-height:22px;width:22px;border-radius:50%;background:#121b2c60;color:white;border:1px solid white}
+#mediaGrid [aria-pressed=true] strong{background:var(--tint)}
+#mediaGrid b{position:absolute;left:8px;top:6px;color:#ff4268;text-shadow:0 1px 3px #0008}
+#tvView,#cropStage{width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:13px;background:#101724;position:relative;display:block}
+#tvView{object-fit:contain}
+#cropStage{touch-action:none;cursor:grab}
+#cropStage img{position:absolute;max-width:none;pointer-events:none}
+#cropForm input{width:100%;accent-color:var(--tint)}
+#lookControls label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;font-size:14px}
+#lookControls select{border:0;border-radius:12px;padding:10px;color:var(--label);background:var(--fill);width:70%;font:inherit}
+#lookControls option{background:var(--card)}
+#mediaActions{position:sticky;bottom:var(--tabbar);z-index:3;background:var(--card);border-top:1px solid var(--sep);padding:8px 0 1px}
+@media(min-width:760px){#mediaActions{bottom:0}}
 </style>
 </head>
 <body>
@@ -361,6 +393,47 @@
 <!-- Wallpaper and screensaver -->
 <section data-tab="looks" hidden>
   <div class="hero" id="hero"><img id="heroImg" alt=""><div class="cap"><small data-i18n="current_wp"></small><b id="heroTitle"></b></div></div>
+  <div id="phoneWorkshop" hidden>
+    <details class="workbench" id="lookEditor">
+      <summary data-i18n="ml_editor"></summary>
+      <img id="tvView" alt="" hidden>
+      <div id="frameNote" class="meta" role="status"></div>
+      <div id="lookControls">
+        <label><span data-i18n="ml_outline"></span><select id="lookOutline"></select></label>
+        <label><span data-i18n="ml_material"></span><select id="lookMaterial"></select></label>
+        <label><span data-i18n="ml_focus"></span><select id="lookFocus"></select></label>
+      </div>
+      <div class="tools">
+        <button id="lookSave" class="primary" data-i18n="ml_save"></button>
+        <button id="lookCancel" data-i18n="ml_cancel"></button>
+        <button id="lookRefresh" data-i18n="ml_reload"></button>
+        <button id="lookShare" data-i18n="ml_share"></button>
+      </div>
+      <p class="meta" data-i18n="ml_hint"></p>
+    </details>
+    <details class="workbench" id="mediaLibrary">
+      <summary data-i18n="ml_library"></summary>
+      <div class="tools">
+        <label class="mediaAdd"><span data-i18n="ml_add"></span><input id="mediaUpload" hidden type="file" multiple accept="image/*,video/*"></label>
+        <button id="mediaAll" data-i18n="ml_all"></button><button id="mediaUndo" data-i18n="ml_undo" hidden></button>
+      </div>
+      <div id="mediaUsage" class="meta" role="status"></div>
+      <div id="mediaProgress" class="meta" role="status"></div>
+      <div id="mediaTabs" class="tools"></div>
+      <div id="mediaGrid"></div>
+      <div id="mediaActions" hidden></div>
+      <div id="cropForm" hidden>
+        <div id="cropStage"><img id="cropImage" alt=""></div>
+        <p class="meta" data-i18n="ml_cropHint"></p>
+        <label><span data-i18n="ml_zoom"></span><input id="cropZoom" type="range" min="1" max="4" step=".01"></label>
+        <div class="tools">
+          <button id="cropSave" class="primary" data-i18n="ml_save"></button>
+          <button id="cropReset" data-i18n="ml_reset"></button>
+          <button id="cropCancel" data-i18n="ml_cancel"></button>
+        </div>
+      </div>
+    </details>
+  </div>
   <div class="list" id="saverLinkBox">
     <form class="item field" id="saverLinkForm">
       <input id="saverLink" type="url" required maxlength="2048" data-i18n-placeholder="saver_url" data-i18n-aria-label="saver_url" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -375,11 +448,13 @@
     <div id="deskSets"></div>
     <h2 data-i18n="desk_backup"></h2>
     <div class="list">
+      <a class="item tint center" id="migrate" download="fasttv-migrate.zip" data-i18n="ml_full"></a>
       <button class="item tint center" data-archive="export" data-i18n="desk_export"></button>
       <button class="item tint center" data-archive="checkpoint" data-i18n="desk_before" hidden></button>
       <button class="item tint center" data-archive="previous" data-i18n="desk_rollback" hidden></button>
       <label class="item tint center"><span data-i18n="desk_import"></span><input id="deskRestore" type="file" accept=".zip,application/zip" hidden></label>
     </div>
+    <p class="foot" data-i18n="ml_fullHint"></p>
     <p class="foot" data-i18n="desk_hint"></p>
   </div>
   <h2 data-i18n="look_schemes"></h2>
@@ -458,7 +533,7 @@
   <pre class="diag" id="diag" hidden></pre>
   <div class="row" id="diagActions" hidden>
     <button class="btn" id="diagCopy" data-i18n="diag_copy"></button>
-    <a class="btn plain" id="diagGithub" href="https://github.com/pengchujin/aerial-tv/issues/new?template=device.yml" target="_blank" rel="noopener" data-i18n="diag_github"></a>
+    <a class="btn plain" id="diagGithub" href="https://github.com/zxv-199/aerial-fork/issues/new?template=device.yml" target="_blank" rel="noopener" data-i18n="diag_github"></a>
   </div>
   <p class="foot" data-i18n="feedback_hint"></p>
 </section>
@@ -502,7 +577,7 @@ const TEXTS = {
   "设置",
   "添加照片",
   "反馈问题",
-  "这台电视上 Aerial 有问题，或者想让 Aerial 适配它：复制诊断信息，贴进 GitHub 的「机型适配」反馈里。里面是机型、系统版本、桌面接管状态、信号源和 Aerial 的日志，不含账号、Wi-Fi 名称、IP 地址和照片。",
+  "这台电视上 FastTV 有问题，或者想让 FastTV 适配它：复制诊断信息，贴进 GitHub 的「机型适配」反馈里。里面是机型、系统版本、桌面接管状态、信号源和 FastTV 的日志，不含账号、Wi-Fi 名称、IP 地址和照片。",
   "显示诊断信息",
   "复制",
   "去 GitHub 反馈",
@@ -571,7 +646,7 @@ const TEXTS = {
   "视频：添加 {n} 段，失败 {failed} 段",
   "无法保存，请检查视频格式和电视剩余空间",
   "正在发送 {n} / {total}…",
-  "在电视的个性化里选了「系统内置」：用电视自带的屏保。在这里选一种就改回 Aerial 的屏保。",
+  "在电视的个性化里选了「系统内置」：用电视自带的屏保。在这里选一种就改回 FastTV 的屏保。",
   "主屏幕",
   "更多",
   "当前壁纸",
@@ -691,8 +766,8 @@ const TEXTS = {
   "已让电视待机",
   "关不了：桌面守护没在运行",
   "从图标库选…",
-  "图标库里所有的图，任何一张都能给这个 App 用。图片从 Aerial 官网加载，手机要能上网。",
-  "图标库没加载出来：电视或手机连不上 Aerial 官网。",
+  "图标库里所有的图，任何一张都能给这个 App 用。图片需联网加载。",
+  "图标库加载失败，请检查电视和手机的网络连接。",
   "搜索 App 名称或包名",
   "没有找到。换个叫法试试，或者输入包名。",
   "霜花凝光",
@@ -719,7 +794,7 @@ const TEXTS = {
  "en": [
   "Screensaver",
   "Screensaver",
-  "Aerial",
+  "Scenic flights",
   "Photos",
   "Clock",
   "Focus Style",
@@ -728,7 +803,7 @@ const TEXTS = {
   "Set",
   "Add Photos",
   "Report a Problem",
-  "Something is wrong with Aerial on this TV, or you want Aerial to support it: copy the diagnostics and paste them into a GitHub “Device” issue. They hold the model, the system version, the Home takeover status, the inputs and Aerial’s log, and no accounts, Wi-Fi names, IP addresses or photos.",
+  "Something is wrong with FastTV on this TV, or you want FastTV to support it: copy the diagnostics and paste them into a GitHub “Device” issue. They hold the model, the system version, the Home takeover status, the inputs and FastTV’s log, and no accounts, Wi-Fi names, IP addresses or photos.",
   "Show Diagnostics",
   "Copy",
   "Report on GitHub",
@@ -736,7 +811,7 @@ const TEXTS = {
   "Cycles through the daily photos and yours.",
   "A big clock over the current wallpaper.",
   "Moving",
-  "Aerial films and your own videos. The aerial films always play on Home; your videos start after 10 seconds still and stop on the frame showing at a key.",
+  "Scenic flights and your own videos. The aerial films always play on Home; your videos start after 10 seconds still and stop on the frame showing at a key.",
   "Daily Photos",
   "Landscape photography, updated every day",
   "My Photos",
@@ -797,7 +872,7 @@ const TEXTS = {
   "Videos: {n} added, {failed} failed",
   "Could not save; check the format and free space on the TV",
   "Sending {n} / {total}…",
-  "“System” is chosen on the TV: the TV's own screensaver. Choose one here to use Aerial's again.",
+  "“System” is chosen on the TV: the TV's own screensaver. Choose one here to use FastTV's again.",
   "Home Screen",
   "More",
   "Current Wallpaper",
@@ -842,7 +917,7 @@ const TEXTS = {
   "Keys do not stop it, and it is shaded a little; it stops when you go down to the apps.",
   "Weather on Home",
   "Time on the screensaver",
-  "Aerial and photo screensavers. The time and place name move a little now and then, so nothing burns in.",
+  "Scenic flight and photo screensavers. The time and place name move a little now and then, so nothing burns in.",
   "Place on the screensaver",
   "The place name bottom left on the aerial screensaver, and the picture’s title on the photo screensaver.",
   "An input's live picture behind Home, without sound. Going down to the apps, it gives way to a frosted background.",
@@ -917,8 +992,8 @@ const TEXTS = {
   "The TV is going to standby",
   "Cannot: Home Guard is not running",
   "Choose from the Icon Library…",
-  "Every picture in the icon library; any of them can be this app's. They load from Aerial's website, so the phone needs the internet.",
-  "The icon library did not load: the TV or the phone cannot reach Aerial's website.",
+  "Every picture in the icon library; any of them can be this app's. Loading them requires an internet connection.",
+  "The icon library did not load: check the network connection on the TV and phone.",
   "Search an app name or package",
   "Nothing found. Try another name for it, or its package name.",
   "Snowlight",
@@ -954,7 +1029,7 @@ const TEXTS = {
   "Задать",
   "Добавить фото",
   "Сообщить о проблеме",
-  "С Aerial на этом телевизоре что-то не так, или вы хотите, чтобы Aerial его поддерживал: скопируйте диагностику и вставьте её в обращение GitHub о моделях. В ней модель, версия системы, статус перехвата главного экрана, источники и журнал Aerial, без учётных записей, названий Wi-Fi, IP-адресов и фото.",
+  "С FastTV на этом телевизоре что-то не так, или вы хотите, чтобы FastTV его поддерживал: скопируйте диагностику и вставьте её в обращение GitHub о моделях. В ней модель, версия системы, статус перехвата главного экрана, источники и журнал FastTV, без учётных записей, названий Wi-Fi, IP-адресов и фото.",
   "Показать диагностику",
   "Копировать",
   "Сообщить на GitHub",
@@ -1023,7 +1098,7 @@ const TEXTS = {
   "Видео: добавлено {n}, не удалось {failed}",
   "Не удалось сохранить; проверьте формат и свободное место на ТВ",
   "Отправка {n} / {total}…",
-  "На телевизоре выбрана «Системная»: заставка самого телевизора. Выберите здесь, чтобы вернуть заставку Aerial.",
+  "На телевизоре выбрана «Системная»: заставка самого телевизора. Выберите здесь, чтобы вернуть заставку FastTV.",
   "Главный экран",
   "Ещё",
   "Текущие обои",
@@ -1143,8 +1218,8 @@ const TEXTS = {
   "Телевизор уходит в режим ожидания",
   "Не удалось: Home Guard не запущен",
   "Выбрать из библиотеки значков…",
-  "Все картинки библиотеки значков; любую можно назначить этому приложению. Они загружаются с сайта Aerial, телефону нужен интернет.",
-  "Библиотека значков не загрузилась: телевизор или телефон не может связаться с сайтом Aerial.",
+  "Все картинки библиотеки значков; любую можно назначить этому приложению. Они загружаются из сети, телефону нужен интернет.",
+  "Библиотека значков не загрузилась: телевизор или телефон не может связаться с сервером значков.",
   "Найти по названию или пакету",
   "Ничего не найдено. Попробуйте другое название или имя пакета.",
   "Снежинки",
@@ -1180,7 +1255,7 @@ const TEXTS = {
   "Задати",
   "Додати фото",
   "Повідомити про проблему",
-  "З Aerial на цьому телевізорі щось не так, або ви хочете, щоб Aerial його підтримував: скопіюйте діагностику й вставте її в звернення GitHub про моделі. У ній модель, версія системи, статус перехоплення головного екрана, джерела та журнал Aerial, без облікових записів, назв Wi-Fi, IP-адрес і фото.",
+  "З FastTV на цьому телевізорі щось не так, або ви хочете, щоб FastTV його підтримував: скопіюйте діагностику й вставте її в звернення GitHub про моделі. У ній модель, версія системи, статус перехоплення головного екрана, джерела та журнал FastTV, без облікових записів, назв Wi-Fi, IP-адрес і фото.",
   "Показати діагностику",
   "Копіювати",
   "Повідомити на GitHub",
@@ -1249,7 +1324,7 @@ const TEXTS = {
   "Відео: додано {n}, не вдалося {failed}",
   "Не вдалося зберегти; перевірте формат і вільне місце на ТБ",
   "Надсилання {n} / {total}…",
-  "На телевізорі вибрано «Системна»: заставка самого телевізора. Виберіть тут, щоб повернути заставку Aerial.",
+  "На телевізорі вибрано «Системна»: заставка самого телевізора. Виберіть тут, щоб повернути заставку FastTV.",
   "Головний екран",
   "Ще",
   "Поточні шпалери",
@@ -1369,8 +1444,8 @@ const TEXTS = {
   "Телевізор переходить у режим очікування",
   "Не вдалося: Home Guard не запущено",
   "Вибрати з бібліотеки значків…",
-  "Усі картинки бібліотеки значків; будь-яку можна призначити цьому застосунку. Вони завантажуються з сайту Aerial, телефону потрібен інтернет.",
-  "Бібліотека значків не завантажилася: телевізор або телефон не може з'єднатися із сайтом Aerial.",
+  "Усі картинки бібліотеки значків; будь-яку можна призначити цьому застосунку. Вони завантажуються з мережі, телефону потрібен інтернет.",
+  "Бібліотека значків не завантажилася: телевізор або телефон не може з'єднатися із сервером значків.",
   "Знайти за назвою або пакетом",
   "Нічого не знайдено. Спробуйте іншу назву або назву пакета.",
   "Сніжинки",
@@ -1406,7 +1481,7 @@ const TEXTS = {
   "Орнату",
   "Фото қосу",
   "Мәселе туралы хабарлау",
-  "Осы теледидардағы Aerial-де ақау бар немесе Aerial-дің оны қолдағанын қалайсыз: диагностиканы көшіріп, GitHub-тағы құрылғы туралы өтінішке қойыңыз. Онда модель, жүйе нұсқасы, басты экранды басып алу күйі, көздер және Aerial журналы бар, есептік жазбалар, Wi-Fi атаулары, IP мекенжайлар және фотолар жоқ.",
+  "Осы теледидардағы FastTV-де ақау бар немесе FastTV-дің оны қолдағанын қалайсыз: диагностиканы көшіріп, GitHub-тағы құрылғы туралы өтінішке қойыңыз. Онда модель, жүйе нұсқасы, басты экранды басып алу күйі, көздер және FastTV журналы бар, есептік жазбалар, Wi-Fi атаулары, IP мекенжайлар және фотолар жоқ.",
   "Диагностиканы көрсету",
   "Көшіру",
   "GitHub-та хабарлау",
@@ -1475,7 +1550,7 @@ const TEXTS = {
   "Бейне: {n} қосылды, {failed} сәтсіз",
   "Сақтау мүмкін емес; пішімді және теледидардағы бос орынды тексеріңіз",
   "Жіберілуде {n} / {total}…",
-  "Теледидарда «Жүйелік» таңдалған: теледидардың өз экран сақтағышы. Aerial-дікіне қайту үшін осы жерден таңдаңыз.",
+  "Теледидарда «Жүйелік» таңдалған: теледидардың өз экран сақтағышы. FastTV-дікіне қайту үшін осы жерден таңдаңыз.",
   "Басты экран",
   "Тағы",
   "Ағымдағы түсқағаз",
@@ -1595,8 +1670,8 @@ const TEXTS = {
   "Теледидар күту режиміне өтуде",
   "Болмады: Home Guard іске қосылмаған",
   "Белгішелер кітапханасынан таңдау…",
-  "Белгішелер кітапханасындағы барлық сурет; кез келгенін осы қолданбаға беруге болады. Олар Aerial сайтынан жүктеледі, телефонға интернет керек.",
-  "Белгішелер кітапханасы жүктелмеді: теледидар не телефон Aerial сайтына қосыла алмайды.",
+  "Белгішелер кітапханасындағы барлық сурет; кез келгенін осы қолданбаға беруге болады. Олар интернеттен жүктеледі, телефонға интернет керек.",
+  "Белгішелер кітапханасы жүктелмеді: теледидар не телефон кітапхана серверіне қосыла алмайды.",
   "Қолданба атауын не бумасын іздеу",
   "Ештеңе табылмады. Басқа атауын не бума атауын жазып көріңіз.",
   "Қар ұшқыны",
@@ -1629,7 +1704,7 @@ TEXTS.uk.push('Збережені оформлення', 'Експортуват
 TEXTS.kk.push('Сақталған көріністер', 'Экспорттау', 'Импорттау', 'Импорт сақталған көріністерді біріктіреді. Атауы бірдей әртүрлі көріністер қабылданбайды.', 'Көріністер импортталды', 'Импорттау мүмкін болмады', 'Экспорттау мүмкін болмады');
 KEYS.push(...["desk_preview","desk_remote","desk_bulk","desk_bulk_hint","desk_count","desk_done","desk_themes","desk_backup","desk_export","desk_import","desk_before","desk_rollback","desk_confirm","desk_hint","desk_failed","desk_back"]);
 TEXTS.en.push(...["Shelf preview","Remote · FastTV only","Batch icons","Name each image after the app package or its unique label. Only exact matches are used.","Matched","Saved","Matching sets","Desktop backup","Download backup","Restore from ZIP","Before update","Before restore","Replace the TV layout, settings and custom icons? A rollback copy will be saved.","Includes folders, hidden apps, styles and custom icons. Excludes PINs, apps, photos and videos. Keep the ZIP private.","Open unlocked FastTV on the TV and check the file.","Back"]);
-TEXTS.zh.push(...["桌面首排预览","遥控器 · 仅限 FastTV 前台","批量更换图标","图片用应用包名或唯一名称命名。只替换精确匹配的应用。","匹配数量","成功保存","套装速选","桌面备份","下载当前桌面备份","从 ZIP 恢复","升级前的备份","恢复前的备份","确定替换电视的布局、外观设置和自定义图标？恢复前会自动留一份备份。","含排序、文件夹、隐藏列表、外观、场景和自定义图标。不会保存 PIN、应用本体、照片或视频。请妥善保存备份。","请在电视上打开并解锁 FastTV，导入时请检查备份文件。","返回"]);
+TEXTS.zh.push(...["桌面首排预览","遥控器 · 仅限 FastTV 前台","批量更换图标","图片用应用包名或唯一名称命名。只替换精确匹配的应用。","匹配数量","成功保存","套装速选","桌面备份","下载当前桌面备份","从 ZIP 恢复","升级前的备份","恢复前的备份","确定替换电视的布局、外观设置和自定义图标？恢复前会自动留一份备份。","普通桌面备份只含布局、外观、场景和自定义图标等配置。如需照片和视频，请选择完整迁移包。","请在电视上打开并解锁 FastTV，导入时请检查备份文件。","返回"]);
 TEXTS.ru.push(...["Предпросмотр","Пульт FastTV","Смена значков","Укажите имя пакета или уникальное название в имени файла.","Совпадений","Сохранено","Комплекты","Копия рабочего стола","Скачать копию","Восстановить из ZIP","До обновления","До восстановления","Заменить раскладку, оформление и значки? Сохраним копию.","Папки, скрытые приложения, оформление и значки. Без PIN, приложений и медиа. Храните архив в тайне.","Откройте и разблокируйте FastTV, проверьте файл.","Назад"]);
 TEXTS.uk.push(...["Перегляд","Пульт FastTV","Зміна значків","Назвіть файл за пакетом чи унікальною назвою застосунку.","Збігів","Збережено","Комплекти","Копія робочого столу","Завантажити копію","Відновити з ZIP","До оновлення","До відновлення","Замінити розкладку, вигляд і значки? Збережемо копію.","Папки, приховані застосунки, вигляд і значки. Без PIN, застосунків і медіа. Бережіть архів.","Відкрийте й розблокуйте FastTV, перевірте файл.","Назад"]);
 TEXTS.kk.push(...["Алдын ала көру","FastTV пульті","Белгішелер","Файл атауы пакет не қолданбаның бірегей атауы болсын.","Сәйкестік","Сақталды","Жинақтар","Жұмыс үстелінің көшірмесі","Көшірмені жүктеу","ZIP файлынан қалпына келтіру","Жаңарту алдында","Қалпына келтірмес бұрын","Орналасу мен белгішелерді алмастыру керек пе? Көшірме сақталады.","Қалталар, жасырын тізім, безендіру, белгішелер. PIN, қолданба мен медиа кірмейді. Мұрағатты сақтаңыз.","FastTV құлпын ашып, файлды тексеріңіз.","Артқа"]);
@@ -1639,6 +1714,18 @@ TEXTS.en.push("Direct HTTPS image or video URL", "Send to TV", "Open Online impo
 TEXTS.ru.push("HTTPS-ссылка на фото или видео", "На ТВ", "Откройте импорт по ссылке в галерее обоев или заставок ТВ. Отправьте ссылку и подтвердите на ТВ.", "Ссылка отправлена. Подтвердите на ТВ.", "Проверьте ссылку и откройте импорт на ТВ.");
 TEXTS.uk.push("HTTPS-посилання на фото або відео", "На ТБ", "Відкрийте імпорт за посиланням у галереї шпалер або заставок ТБ. Надішліть посилання та підтвердьте на ТБ.", "Посилання надіслано. Підтвердьте на ТБ.", "Перевірте посилання й відкрийте імпорт на ТБ.");
 TEXTS.kk.push("Фото не видеоға тікелей HTTPS сілтемесі", "ТВ-ға жіберу", "Теледидардағы тұсқағаз немесе экран сақтағыш галереясынан онлайн импортты ашып, сілтемені жіберіңіз де, ТВ-да растаңыз.", "Сілтеме жіберілді. ТВ-да растаңыз.", "Сілтемені тексеріп, ТВ-да импортты ашыңыз.");
+KEYS.push(...["ml_library", "ml_photos", "ml_videos", "ml_likes", "ml_trash", "ml_restore", "ml_like", "ml_unlike", "ml_removeWall", "ml_removeSaver", "ml_both", "ml_wall", "ml_saver", "ml_delete", "ml_confirm", "ml_empty", "ml_space", "ml_available", "ml_undo", "ml_selected", "ml_cancel", "ml_all", "ml_clear", "ml_add", "ml_reused", "ml_crop", "ml_zoom", "ml_reset", "ml_save", "ml_cropHint", "ml_editor", "ml_outline", "ml_material", "ml_focus", "ml_share", "ml_reload", "ml_hint", "ml_full", "ml_fullHint"]);
+TEXTS.zh.push(...["素材库", "照片", "视频", "收藏", "最近删除 · 24 小时", "恢复", "加入收藏", "取消收藏", "从壁纸移除", "从屏保移除", "两处可用", "仅壁纸", "仅屏保", "删除", "删除所选素材？24 小时内可在最近删除中恢复。", "这里还没有素材", "已占用", "可用", "撤销删除", "已选", "取消", "全选", "清空选择", "批量导入", "已复用", "裁剪与位置", "缩放", "居中复位", "保存", "拖动图片调整构图，只改变壁纸，屏保保留原图。", "桌面编辑器", "轮廓", "材质", "焦点", "分享搭配", "刷新预览", "电视请停留在桌面。调整即试搭，60 秒未操作会还原。分享只包含搭配参数。", "下载完整迁移包", "包含各风格配置、布局、图标和个人素材，不含应用本体、回收站和密码。请妥善保管，在另一台电视用「从 ZIP 恢复」。"]);
+TEXTS.en.push(...["Media library", "Photos", "Videos", "Favorites", "Trash · 24 h", "Restore", "Favorite", "Unfavorite", "Hide in wallpapers", "Hide in screensaver", "Use in both", "Wallpaper only", "Screensaver only", "Delete", "Delete selection? Restore it from Trash within 24 hours.", "No media here", "Used", "Free", "Undo delete", "Selected", "Cancel", "Select all", "Deselect", "Import files", "Reused", "Crop & position", "Zoom", "Reset", "Save", "Drag to reframe the wallpaper. The screensaver keeps the original.", "Desktop editor", "Outline", "Material", "Focus", "Share style", "Refresh preview", "Keep the TV on Home. Changes preview for 60 seconds. Only style settings are shared.", "Download migration archive", "Includes styles, layout, icons and personal media. Excludes apps, trash and passwords. Keep private and import on the other TV."]);
+TEXTS.ru.push(...["Медиатека", "Фото", "Видео", "Избранное", "Корзина · 24 ч", "Вернуть", "В избранное", "Из избранного", "Убрать из обоев", "Из заставки", "Для обоих", "Только обои", "Только заставка", "Удалить", "Удалить выбранное? Восстановление доступно 24 часа.", "Пока пусто", "Занято", "Свободно", "Отменить удаление", "Выбрано", "Отмена", "Выбрать всё", "Снять выбор", "Добавить файлы", "Без дубликатов", "Кадрирование", "Масштаб", "Сброс", "Сохранить", "Сдвигайте фото. В заставке останется оригинал.", "Редактор экрана", "Контур", "Материал", "Фокус", "Поделиться", "Обновить", "Оставьте главный экран открытым. Примерка на 60 секунд. Отправляются только параметры стиля.", "Скачать всё для переноса", "Включает стили, раскладку, значки и медиа без приложений, корзины и паролей. Храните в тайне и импортируйте на другом ТВ."]);
+TEXTS.uk.push(...["Медіатека", "Фото", "Відео", "Обране", "Кошик · 24 год", "Відновити", "В обране", "З обраного", "Забрати зі шпалер", "Із заставки", "Для обох", "Лише шпалери", "Лише заставка", "Видалити", "Видалити вибране? Відновлення доступне 24 години.", "Тут порожньо", "Зайнято", "Вільно", "Скасувати видалення", "Вибрано", "Скасувати", "Вибрати все", "Зняти вибір", "Додати файли", "Без дублікатів", "Кадрування", "Масштаб", "Скинути", "Зберегти", "Пересуньте фото. У заставці лишиться оригінал.", "Редактор екрана", "Контур", "Матеріал", "Фокус", "Поділитися", "Оновити", "Залиште головний екран відкритим. Перегляд на 60 секунд. Надсилаються лише параметри стилю.", "Завантажити для перенесення", "Стилі, макет, значки й медіа без програм, кошика та паролів. Зберігайте приватно та імпортуйте на іншому ТВ."]);
+TEXTS.kk.push(...["Медиатека", "Фотолар", "Бейнелер", "Таңдаулы", "Себет · 24 сағ", "Қалпына келтіру", "Таңдау", "Таңдауды алу", "Тұсқағаздан алу", "Экран сақтағыштан алу", "Екеуінде де", "Тек тұсқағаз", "Тек экран сақтағыш", "Жою", "Таңдалғанды жою керек пе? 24 сағат ішінде қалпына келтіруге болады.", "Әзірге бос", "Бос емес", "Бос", "Жоюды қайтару", "Таңдалды", "Бас тарту", "Барлығын таңдау", "Таңдауды тазарту", "Файлдарды қосу", "Қайта қолданылды", "Қию және орны", "Масштаб", "Ысыру", "Сақтау", "Фотосуретті жылжытыңыз. Экран сақтағышта түпнұсқа қалады.", "Экран редакторы", "Жиек", "Материал", "Фокус", "Бөлісу", "Жаңарту", "Басты экранды ашық ұстаңыз. Алдын ала қарау 60 секунд. Тек стиль параметрлері жіберіледі.", "Көшіру файлын жүктеу", "Стильдер, орналасу, белгілер мен медиа бар. Қолданбалар, себет және құпиясөздер жоқ. Қауіпсіз сақтап, басқа теледидарға импорттаңыз."]);
+KEYS.push("ml_emptyTrash","ml_permanent");
+TEXTS.zh.push("彻底删除","永久删除所选素材？此操作无法撤销。");
+TEXTS.en.push("Delete permanently","Permanently delete the selected files? This cannot be undone.");
+TEXTS.ru.push("Удалить навсегда","Удалить выбранные файлы навсегда? Отменить нельзя.");
+TEXTS.uk.push("Видалити назавжди","Видалити вибрані файли назавжди? Скасувати не можна.");
+TEXTS.kk.push("Мүлде жою","Таңдалған файлдар біржола жойылсын ба? Қайтару мүмкін емес.");
 const LANGS = Object.keys(TEXTS);
 const LANG = (() => {
   const asked = new URLSearchParams(location.search).get('lang');
@@ -1739,6 +1826,7 @@ function show(next, keepScroll) {
     if (!keepScroll) window.scrollTo({ top: 0, behavior: scrollBehavior() });
     return;
   }
+  if (tab === 'looks') $('#mediaLibrary').open = $('#lookEditor').open = false;
   if (tab) scrolls[tab] = window.scrollY;
   tab = next;
   document.querySelectorAll('section[data-tab]').forEach(s => s.hidden = s.dataset.tab !== tab);
@@ -1820,11 +1908,14 @@ function titleOf(id) {
   const w = state.wallpapers.find(w => w.id === id);
   return w ? w.title : '';
 }
+function thumbUrl(id) {
+  return base+'thumb/'+encodeURIComponent(id)+'?v='+(state.cropRevision || 0);
+}
 function card(w) {
   const b = el('button', 'wp');
   b.setAttribute('aria-selected', w.id === state.selected ? 'true' : 'false');
   b.innerHTML = `<div class="pic"><img loading="lazy" alt=""><span class="check">${ICON.check}</span></div><div class="t"></div><div class="c"></div>`;
-  b.querySelector('img').src = `${base}thumb/${encodeURIComponent(w.id)}`;
+  b.querySelector('img').src = thumbUrl(w.id);
   b.querySelector('.t').textContent = w.title;
   b.querySelector('.c').textContent = w.caption || '';
   b.onclick = async () => {
@@ -1836,11 +1927,11 @@ function card(w) {
     d.onclick = e => {
       e.stopPropagation();
       openSheet(body => {
-        const pic = el('div', 'pic'); const img = el('img'); img.src = `${base}thumb/${encodeURIComponent(w.id)}`; pic.appendChild(img); body.appendChild(pic);
-        body.appendChild(el('h3', '', t('confirm_delete')));
+        const pic = el('div', 'pic'); const img = el('img'); img.src = thumbUrl(w.id); pic.appendChild(img); body.appendChild(pic);
+        body.appendChild(el('h3', '', t(state.desktop && state.desktop.allowed ? 'ml_confirm':'confirm_delete')));
         body.appendChild(el('p', 'meta', w.title));
         const l = el('div', 'list'); body.appendChild(l);
-        action(l, t('aria_delete'), 'danger', async () => { closeSheet(); try { take(await api('api/delete', { id: w.id })); } catch (err) { toast(t('toast_set_fail')); } });
+        action(l, t('aria_delete'), 'danger', async () => { closeSheet(); try { take(await api('api/delete', { id: w.id })); lastDelete=[w.id]; if(mediaBox.open) await loadMedia(); } catch (err) { toast(t('toast_set_fail')); } });
         const c = el('div', 'list'); body.appendChild(c);
         action(c, t('cancel'), 'tint', closeSheet).style.fontWeight = '600';
       });
@@ -1850,7 +1941,7 @@ function card(w) {
   return b;
 }
 function renderWallpapers() {
-  $('#heroImg').src = `${base}thumb/${encodeURIComponent(state.selected)}`;
+  $('#heroImg').src = thumbUrl(state.selected);
   $('#heroTitle').textContent = titleOf(state.selected);
   const root = $('#sections'); root.replaceChildren();
   for (const [kind, title, sub] of groups) {
@@ -1937,9 +2028,9 @@ function renderScreensaver() {
     row.appendChild(el('span', 'txt', video.name));
     const del = el('button', 'link', t('aria_delete')); del.style.color = 'var(--danger)';
     del.onclick = async () => {
-      if (!confirm(t('confirm_video_delete', { name: video.name }))) return;
+      if (!confirm(state.desktop && state.desktop.allowed ? t('ml_confirm') : t('confirm_video_delete', { name: video.name }))) return;
       del.disabled = true;
-      try { take(await api('api/videos/delete', { id: video.id })); } catch (err) { del.disabled = false; toast(t('toast_video_bad')); }
+      try { take(await api('api/videos/delete', { id: video.id })); lastDelete=['video:'+video.id]; if(mediaBox.open) await loadMedia(); } catch (err) { del.disabled = false; toast(t('toast_video_bad')); }
     };
     row.appendChild(del); list.appendChild(row);
   }
@@ -2098,12 +2189,14 @@ $('#diagCopy').onclick = () => toast(t(copyDiag() ? 'toast_copied' : 'toast_copy
 $('#diagGithub').onclick = (e) => {
   const text = $('#diag').textContent, q = new URLSearchParams({ template: 'device.yml' });
   const model = (text.match(/^Device +(.+?) \(device /m) || [])[1]?.split(' / ').pop();
-  const version = (text.match(/^Aerial +(\S+) \(/m) || [])[1];
+  const version = (text.match(/^(?:FastTV|Aerial) +(\S+) \(/m) || [])[1];
   const profile = (text.match(/\*\*Device profile\*\* \(ThisTv\)\n```json\n(.+)\n```/) || [])[1];
   if (model) { q.set('title', '[机型] ' + model); q.set('model', model); }
-  if (version) q.set('version', 'Aerial ' + version);
+  if (version) q.set('version', 'FastTV ' + version);
   if (profile) q.set('profile', profile);
-  e.currentTarget.href = 'https://github.com/pengchujin/aerial-tv/issues/new?' + q;
+  const issue = new URL(e.currentTarget.href);
+  issue.search = q.toString();
+  e.currentTarget.href = issue.href;
   toast(t(copyDiag() ? 'toast_diag_paste' : 'toast_copy_manual'));
 };
 function copyDiag() {
@@ -2579,7 +2672,7 @@ function minClock(m) { return Math.floor(m / 60) + ':' + String(m % 60).padStart
 function renderKids() {
   const k = state.kids || {};
   const box = $('#kidsBox');
-  // A TV without the mode (older Aerial) says nothing of it. Turned off, it waits under More,
+  // A TV without the mode (older FastTV) says nothing of it. Turned off, it waits under More,
   // out of the way of everyone who does not use it; on, it is the first thing on Home.
   box.hidden = !k.candidates;
   if (box.hidden) return;
@@ -2748,17 +2841,307 @@ function render() {
 }
 
 const desktopPath = base + 'api/desktop/';
+$('#migrate').href = desktopPath + 'migrate';
+$('#migrate').onclick = () => confirm(t('ml_fullHint'));
+
+function workshopError() { toast(t('desk_failed'), true); }
+async function workshopRequest(action, fields, image) {
+  const opts = {cache:'no-store', headers:pinHeaders({'X-FastTV-Control':'local'})};
+  if (action === 'empty') opts.headers['X-FastTV-Trash'] = 'confirm';
+  if (fields) Object.assign(opts, {method:'POST', body:new URLSearchParams(fields)});
+  const response = await fetch(desktopPath + action, opts);
+  if (!response.ok) throw Error(action);
+  if (image) return response.blob();
+  const value = await response.json();
+  if (fields && !value.saved) throw Error(action);
+  return value;
+}
+
+function releaseImage(img) {
+  if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+  img.removeAttribute('src');
+}
+
+const editor = $('#lookEditor'), frameImage = $('#tvView');
+const lookInputs = {outline:$('#lookOutline'),material:$('#lookMaterial'),focusStyle:$('#lookFocus')};
+let originalLook, frameTick = 0, editTick = 0, editQueue = Promise.resolve(), previewTimer, editingLook = false;
+function chosenLook() {
+  return {outline:Number(lookInputs.outline.value), material:Number(lookInputs.material.value), focusStyle:lookInputs.focusStyle.value};
+}
+async function captureDesktop() {
+  const tick = ++frameTick;
+  try {
+    const frame = await workshopRequest('frame', null, true);
+    if (tick !== frameTick || !editor.open) return;
+    releaseImage(frameImage);
+    frameImage.onload = () => { frameImage.hidden = false; };
+    frameImage.src = URL.createObjectURL(frame);
+    $('#frameNote').textContent = '';
+  } catch (_) {
+    if (tick !== frameTick) return;
+    frameImage.hidden = true;
+    $('#frameNote').textContent = t('desk_failed');
+  }
+}
+function setLook(value) {
+  originalLook = value;
+  for (const [key,input] of Object.entries(lookInputs)) input.value = value[key];
+}
+function sendLook(action) {
+  const tick = ++editTick, fields = chosenLook();
+  clearTimeout(previewTimer);
+  editQueue = editQueue.then(async () => {
+    if (action === 'preview' && tick !== editTick) return;
+    await workshopRequest(action, fields);
+    editingLook = action === 'preview';
+    if (action === 'apply') {
+      setLook({...originalLook,...fields,dock:null});
+      toast(t('desk_done'));
+    }
+    if (tick !== editTick || !editor.open) return;
+    if (action === 'cancel') setLook(originalLook);
+    if (action === 'preview') previewTimer = setTimeout(() => { editingLook = false; setLook(originalLook); captureDesktop(); }, 61000);
+    setTimeout(() => { if (editor.open && tick === editTick) captureDesktop(); }, 230);
+  }).catch(() => { if (editor.open) workshopError(); });
+}
+editor.ontoggle = async () => {
+  if (!editor.open) {
+    ++frameTick;
+    if (originalLook) sendLook('cancel');
+    frameImage.hidden = true;
+    releaseImage(frameImage);
+    return;
+  }
+  try {
+    $('#lookControls').hidden = true;
+    $('#lookSave').disabled = $('#lookShare').disabled = true;
+    await editQueue;
+    const data = await workshopRequest('options');
+    if (!editor.open) return;
+    for (const [key,list] of Object.entries({outline:data.outlines,material:data.materials,focusStyle:data.focus})) {
+      lookInputs[key].replaceChildren(...list.map(v => new Option(v.label, v.key)));
+      lookInputs[key].onchange = () => sendLook('preview');
+    }
+    setLook(data.current);
+    $('#lookControls').hidden = false;
+    $('#lookSave').disabled = $('#lookShare').disabled = false;
+    captureDesktop();
+  } catch (_) { workshopError(); }
+};
+window.addEventListener('pagehide', () => {
+  if (editingLook) fetch(desktopPath+'cancel',{method:'POST',keepalive:true,
+    headers:pinHeaders({'X-FastTV-Control':'local'}),body:new URLSearchParams({value:'cancel'})}).catch(()=>{});
+});
+$('#lookSave').onclick = () => sendLook('apply');
+$('#lookCancel').onclick = () => sendLook('cancel');
+$('#lookRefresh').onclick = captureDesktop;
+$('#lookShare').onclick = async () => {
+  const selection = {...originalLook,...chosenLook(),dock:null};
+  const name = 'FastTV ' + Date.now().toString(36);
+  const file = new File([JSON.stringify({version:1,schemes:[{name,selection}]})],name+'.json',{type:'application/json'});
+  if (navigator.share && navigator.canShare && navigator.canShare({files:[file]})) {
+    try { await navigator.share({files:[file], title:name}); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const link = el('a');
+  link.href = URL.createObjectURL(file); link.download = file.name; link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),30000);
+};
+
+const mediaBox = $('#mediaLibrary'), mediaIds = new Set();
+let mediaFiles = [], mediaMode = 'photos', lastDelete = [], mediaTick = 0, changingMedia = false;
+function mediaSize(bytes) {
+  const unit = Math.min(3, Math.floor(Math.log2(Math.max(1,bytes))/10));
+  return Number((bytes / (1024 ** unit)).toFixed(1)) + ' ' + ['B','KiB','MiB','GiB'][unit];
+}
+function matchesMode(file,mode) {
+  if (mode === 'trash') return !!file.deleted;
+  if (file.deleted) return false;
+  if (mode === 'likes') return file.favorite;
+  return file.id.startsWith(mode === 'photos' ? 'photo:' : 'video:');
+}
+function mediaButton(key,fn,cls) {
+  const button = el('button',cls,t('ml_'+key));
+  button.onclick = fn;
+  return button;
+}
+function drawSelection() {
+  const files = mediaFiles.filter(v => mediaIds.has(v.id));
+  const count = files.length;
+  $('#mediaAll').textContent = t(count ? 'ml_clear':'ml_all');
+  const controls = $('#mediaActions');
+  controls.hidden = !count;
+  if (!count) { controls.replaceChildren(); return; }
+  const row = el('div','tools');
+  const add = (key,cls) => row.append(mediaButton(key,() => changeMedia(key,Array.from(mediaIds)),cls));
+  if (mediaMode === 'trash') { add('restore','primary'); add('emptyTrash','destructive'); }
+  else {
+    if (count === 1 && files[0].id.startsWith('photo:')) row.append(mediaButton('crop',() => openCrop(files[0]),'primary'));
+    add(files.every(v => v.favorite) ? 'unlike':'like');
+    if (files.some(v => v.usage !== 'both')) add('both');
+    if (files.some(v => ['wall','both'].includes(v.usage))) add('removeWall');
+    if (files.some(v => ['saver','both'].includes(v.usage))) add('removeSaver');
+    add('delete','destructive');
+  }
+  controls.replaceChildren(el('span','meta',t('ml_selected')+' '+count+' · '+mediaSize(files.reduce((s,v)=>s+v.bytes,0))),row);
+}
+function drawMedia() {
+  closeCrop();
+  $('#mediaUndo').hidden = !lastDelete.length;
+  $('#mediaTabs').replaceChildren(...['photos','videos','likes','trash'].map(key => {
+    const btn = mediaButton(key,() => { mediaMode = key; mediaIds.clear(); drawMedia(); });
+    btn.setAttribute('aria-pressed', String(mediaMode === key));
+    return btn;
+  }));
+  const files = mediaFiles.filter(v => matchesMode(v,mediaMode));
+  $('#mediaAll').disabled = !files.length;
+  $('#mediaGrid').replaceChildren(...files.map(file => {
+    const card = el('button'), tick = el('strong'), image = el('img');
+    const update = () => {
+      card.setAttribute('aria-pressed',String(mediaIds.has(file.id)));
+      tick.textContent = mediaIds.has(file.id) ? '✓':'';
+    };
+    image.alt = ''; image.loading = 'lazy';
+    image.src = base+'thumb/'+encodeURIComponent(file.id)+'?crop='+encodeURIComponent(file.crop);
+    card.append(image,tick,el('span','',file.title),el('small','',file.resolution+' · '+mediaSize(file.bytes)),el('small','',t('ml_'+file.usage)));
+    if (file.favorite) card.append(el('b','','♥'));
+    card.onclick = () => { mediaIds.has(file.id) ? mediaIds.delete(file.id):mediaIds.add(file.id); update(); drawSelection(); };
+    update();
+    return card;
+  }));
+  if (!files.length) $('#mediaGrid').append(el('div','meta',t('ml_empty')));
+  drawSelection();
+}
+async function loadMedia() {
+  const tick = ++mediaTick;
+  const data = await workshopRequest('media');
+  if (!mediaBox.open || tick !== mediaTick) return;
+  mediaFiles = data.files;
+  mediaIds.clear();
+  lastDelete = lastDelete.filter(id => mediaFiles.some(v => v.id === id && v.deleted));
+  $('#mediaUsage').textContent = t('ml_space')+' '+mediaSize(mediaFiles.reduce((sum,v) => sum+v.bytes,0))+' · '+t('ml_available')+' '+mediaSize(data.available);
+  drawMedia();
+}
+mediaBox.ontoggle = () => {
+  if (mediaBox.open) loadMedia().catch(workshopError);
+  else { ++mediaTick; closeCrop(); $('#mediaGrid').replaceChildren(); mediaIds.clear(); mediaFiles = []; }
+};
+$('#mediaAll').onclick = () => {
+  if (mediaIds.size) mediaIds.clear();
+  else mediaFiles.filter(v => matchesMode(v,mediaMode)).forEach(v => mediaIds.add(v.id));
+  drawMedia();
+};
+async function changeMedia(key,ids) {
+  if (changingMedia || (key === 'delete' && !confirm(t('ml_confirm')))) return;
+  changingMedia = true;
+  try {
+    if (key === 'emptyTrash') {
+      if (!confirm(t('ml_permanent'))) return;
+      const deleted = ids.map(id => mediaFiles.find(v => v.id === id).deleted);
+      await workshopRequest('empty',{ids:ids.join(','),deleted:deleted.join(',')});
+    } else await workshopRequest('media',{value:key,ids:ids.join(',')});
+    if (key === 'delete') lastDelete = ids;
+    if (key === 'restore') mediaMode = ids[0].startsWith('photo:') ? 'photos':'videos';
+    await loadMedia();
+    refresh();
+  } catch (_) { workshopError(); }
+  finally { changingMedia = false; }
+}
+$('#mediaUndo').onclick = () => changeMedia('restore',lastDelete);
+$('#mediaUpload').onchange = async event => {
+  const input = event.target, files = Array.from(input.files);
+  input.value = ''; input.disabled = true;
+  let count = 0, reused = 0;
+  const progress = $('#mediaProgress');
+  try {
+    for (const file of files) {
+      progress.textContent = (files.indexOf(file)+1)+' / '+files.length+' · '+file.name;
+      const video = file.type.startsWith('video/') || /\.(mp4|mkv|webm|mov)$/i.test(file.name);
+      const path = video ? 'videos/send?library=1&name='+encodeURIComponent(file.name):'upload?library=1';
+      const body = video ? file:new FormData();
+      if (!video) body.append('photo',file);
+      try {
+        const response = await fetch(base+'api/'+path,{method:'POST',body,headers:pinHeaders()});
+        const data = await response.json();
+        if (data.saved || data.added) {
+          count++; reused += data.reused || 0;
+          mediaMode = video ? 'videos':'photos';
+        }
+      } catch (_) {}
+    }
+    progress.textContent = t('ml_add')+' '+count+' / '+files.length+' · '+t('ml_reused')+' '+reused;
+    await loadMedia(); refresh();
+  } catch (_) { workshopError(); }
+  finally { input.disabled = false; }
+};
+
+const cropStage = $('#cropStage'), cropImage = $('#cropImage');
+let cropState, dragStart;
+function closeCrop() {
+  cropState = dragStart = null;
+  releaseImage(cropImage);
+  $('#cropForm').hidden = true;
+  $('#mediaGrid').hidden = $('#mediaActions').hidden = false;
+  $('#mediaActions').hidden = !mediaIds.size;
+}
+function positionCrop() {
+  if (!cropState || !cropImage.naturalWidth) return;
+  const c = cropState, w = cropStage.clientWidth, h = cropStage.clientHeight;
+  const scale = Math.max(w/cropImage.naturalWidth,h/cropImage.naturalHeight)*c.zoom;
+  const width = cropImage.naturalWidth*scale, height = cropImage.naturalHeight*scale;
+  c.dx = width-w; c.dy = height-h;
+  Object.assign(cropImage.style,{width:width+'px',height:height+'px',left:-c.x*c.dx+'px',top:-c.y*c.dy+'px'});
+}
+async function openCrop(file) {
+  const [x,y,zoom] = file.crop.split(',').map(Number);
+  const current = cropState = {id:file.id,x,y,zoom};
+  try {
+    const src = await workshopRequest('original?id='+encodeURIComponent(file.id),null,true);
+    if (cropState !== current) return;
+    $('#mediaActions').hidden = $('#mediaGrid').hidden = true;
+    $('#cropForm').hidden = false;
+    $('#cropZoom').value = zoom;
+    cropImage.onload = positionCrop;
+    cropImage.src = URL.createObjectURL(src);
+    cropStage.scrollIntoView({block:'center'});
+  } catch (_) { closeCrop(); workshopError(); }
+}
+window.addEventListener('resize',positionCrop);
+cropStage.onpointerdown = e => {
+  cropStage.setPointerCapture(e.pointerId);
+  dragStart = {x:e.clientX,y:e.clientY,cx:cropState.x,cy:cropState.y};
+};
+cropStage.onpointermove = e => {
+  if (!dragStart || !cropStage.hasPointerCapture(e.pointerId)) return;
+  const clamp = v => Math.min(1,Math.max(0,v));
+  if (cropState.dx > .1) cropState.x = clamp(dragStart.cx-(e.clientX-dragStart.x)/cropState.dx);
+  if (cropState.dy > .1) cropState.y = clamp(dragStart.cy-(e.clientY-dragStart.y)/cropState.dy);
+  positionCrop();
+};
+$('#cropZoom').oninput = e => { cropState.zoom = Number(e.target.value); positionCrop(); };
+$('#cropReset').onclick = () => { Object.assign(cropState,{x:.5,y:.5,zoom:1}); $('#cropZoom').value=1; positionCrop(); };
+$('#cropCancel').onclick = closeCrop;
+$('#cropSave').onclick = async () => {
+  const {id,x,y,zoom} = cropState;
+  try {
+    await workshopRequest('crop',{value:id,crop:[x,y,zoom].join(',')});
+    closeCrop(); toast(t('desk_done'));
+    await loadMedia(); refresh();
+  } catch (_) { workshopError(); }
+};
+
 function renderDesktop() {
   const d = state.desktop, l = state.layout;
-  $('#deskTools').hidden = $('#deskLooks').hidden = !d || !l || !d.allowed;
+  $('#phoneWorkshop').hidden = $('#deskTools').hidden = $('#deskLooks').hidden = !d || !l || !d.allowed;
   if (!d || !l || !d.allowed) {
+    $('#lookEditor').open = $('#mediaLibrary').open = false;
     $('#deskShelf').replaceChildren(); delete $('#deskShelf').dataset.signature;
     return;
   }
   const preview = $('#deskPreview');
-  if (preview.dataset.id !== state.selected) {
-    preview.dataset.id = state.selected;
-    preview.style.backgroundImage = 'url("' + base + 'thumb/' + encodeURIComponent(state.selected) + '")';
+  if (preview.dataset.id !== thumbUrl(state.selected)) {
+    preview.dataset.id = thumbUrl(state.selected);
+    preview.style.backgroundImage = 'url("' + thumbUrl(state.selected) + '")';
   }
   const row = l.home.slice(0, l.columns);
   const shelf = $('#deskShelf');
@@ -2812,7 +3195,7 @@ $('#deskRestore').onchange = async e => {
   if (!file || !confirm(t('desk_confirm'))) return;
   e.target.disabled = true;
   try {
-    if (!file.size || file.size > 128 * 1024 * 1024) throw Error();
+    if (!file.size || file.size > 32 * 1024 * 1024 * 1024) throw Error();
     const response = await fetch(desktopPath + 'restore', { method:'POST', body:file,
       headers: pinHeaders({'Content-Type':'application/zip','X-FastTV-Restore':'confirm'}) });
     if (!response.ok || !(await response.json()).saved) throw Error();

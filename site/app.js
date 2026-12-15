@@ -1,12 +1,8 @@
 // Shared by the Chinese (/) and English (/en/) pages. Each page sets window.T with its own words.
 (() => {
   const T = window.T;
-  // The site serves the install script, the agent guide and the APKs itself (tools/deploy-site.sh),
-  // since GitHub is slow or blocked in China. Previews elsewhere point at the live site.
-  const onSite = location.protocol.startsWith('http') && !/github|localhost|127\.0\.0\.1/.test(location.hostname);
-  const SITE = onSite ? location.origin : 'https://aerial.qust.me';
-  const SCRIPT = `${SITE}/install.sh`;
-  const GUIDE = SITE + T.guide;
+  const REPO = 'https://github.com/zxv-199/aerial-fork';
+  const GUIDE = REPO + '/blob/main/site' + T.guide;
 
   const $ = s => document.querySelector(s);
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -16,22 +12,25 @@
   document.querySelectorAll('a[data-lang]').forEach(a => a.addEventListener('click', () => store.set('aerial-lang', a.dataset.lang)));
 
   function render() {
-    const ip = $('#ip').value.trim() || T.ip;
-    const env = ($('#keep').checked ? 'KEEP_ADB=1 ' : '') + `TV=${ip}`;
-    const cmd = `curl -fsSL ${SCRIPT} | ${env} bash`;
-    $('#cmd').textContent = cmd;
-    $('#prompt').textContent = T.prompt(ip, $('#keep').checked, GUIDE);
+    // Only a literal IPv4 address and optional port may enter a copyable shell command.
+    const [host, port = '5555', extra] = $('#ip').value.trim().split(':');
+    const valid = extra === undefined && /^(\d{1,3}\.){3}\d{1,3}$/.test(host)
+      && host.split('.').every(n => +n <= 255) && /^\d{1,5}$/.test(port) && +port > 0 && +port <= 65535;
+    const ip = valid ? $('#ip').value.trim() : T.ip;
+    const target = valid ? `${host}:${port}` : 'TV_IP:5555';
+    const keep = $('#keep').checked;
+    const install = [
+      `adb connect ${target}`,
+      `adb -s ${target} install -r fastTv-standard.apk`,
+      `adb -s ${target} shell am start -n app.fasttv.launcher/app.orchard.tv.MainActivity`,
+    ];
+    if (!keep) install.push(`adb disconnect ${target}`);
+    const download = `curl -fL ${REPO}/releases/latest/download/fastTv-standard.apk -o fastTv-standard.apk`;
+    $('#cmd').textContent = [download, ...install].join(' && ');
+    $('#manualcmd').textContent = install.join('\n');
+    $('#prompt').textContent = T.prompt(ip, keep, GUIDE);
     $('#restoreprompt').textContent = T.restore(ip, GUIDE);
-    $('#manualcmd').textContent =
-`adb connect ${ip}:5555
-adb install -r aerial-standard.apk
-adb shell pm grant app.orchard.tv android.permission.WRITE_SECURE_SETTINGS
-adb shell cmd notification allow_listener app.orchard.tv/app.orchard.tv.guard.RevivalListener
-adb shell appops set app.orchard.tv SYSTEM_ALERT_WINDOW allow
-adb shell appops set app.orchard.tv APP_AUTO_START allow   # ${T.tclOnly}
-adb shell appops set app.orchard.tv AUTO_START allow   # ${T.tclOnly}
-adb shell am start -n app.orchard.tv/.MainActivity`;
-    $('#adaptprompt').textContent = T.adapt(ip, SITE + T.adaptGuide);
+    $('#adaptprompt').textContent = T.adapt(ip, REPO + '/blob/main/site' + T.adaptGuide);
   }
 
   $('#ip').value = store.get('aerial-ip') || '';
@@ -59,7 +58,7 @@ adb shell am start -n app.orchard.tv/.MainActivity`;
     b.textContent = T.copied; clearTimeout(b.timer); b.timer = setTimeout(() => b.textContent = T.copy, 1600);
   }));
 
-  // Before/after: the TV's own launcher on the right of the line, Aerial on the left. The line
+  // Before/after: the TV's own launcher on the right of the line, FastTV on the left. The line
   // follows the pointer while it is over the TV, eased so it glides rather than jumps.
   (() => {
     const box = $('#compare');
@@ -124,7 +123,7 @@ adb shell am start -n app.orchard.tv/.MainActivity`;
     });
 
     set(0);
-    // The opening wipe takes the TV's launcher away and rests on Aerial.
+    // The opening wipe takes the TV's launcher away and rests on FastTV.
     if (reduced) { set(1); return; }
     const start = () => setTimeout(() => { if (!touched) wipe(1, 2200); }, 600);
     const seen = new IntersectionObserver(es => { if (es[0].isIntersecting) { seen.disconnect(); start(); } }, { threshold: 0.5 });
@@ -142,14 +141,14 @@ adb shell am start -n app.orchard.tv/.MainActivity`;
       spans.forEach(s => { s.textContent = '★ ' + short; s.title = T.stars(n); s.setAttribute('aria-label', T.stars(n)); s.hidden = false; });
     };
     let cached = null;
-    try { cached = JSON.parse(store.get('aerial-stars')); } catch (e) {}
+    try { cached = JSON.parse(store.get('fasttv-stars')); } catch (e) {}
     if (cached) show(cached.n);
     if (cached && Date.now() - cached.t < 3600e3) return;
     const get = (url, pick) => fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined })
       .then(r => r.ok ? r.json() : Promise.reject(r.status)).then(pick)
       .then(n => n > 0 ? n : Promise.reject('no count'));
-    get('https://api.github.com/repos/pengchujin/aerial-tv', j => j.stargazers_count)
-      .then(n => { store.set('aerial-stars', JSON.stringify({ n, t: Date.now() })); return n; })
+    get('https://api.github.com/repos/zxv-199/aerial-fork', j => j.stargazers_count)
+      .then(n => { store.set('fasttv-stars', JSON.stringify({ n, t: Date.now() })); return n; })
       .catch(() => get('/download/stars.json', j => j.stars))
       .then(show, () => {});
   })();

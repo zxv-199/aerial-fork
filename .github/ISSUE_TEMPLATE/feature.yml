@@ -1,12 +1,12 @@
 name: 功能建议 / Feature request
-description: 想让 Aerial 多做点什么，或者换一种做法 / Something Aerial could do, or do differently
+description: 想让 FastTV 多做点什么，或者换一种做法 / Something FastTV could do, or do differently
 title: "[建议] "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        先在 [Issues](https://github.com/pengchujin/aerial-tv/issues?q=is%3Aissue+label%3Aenhancement) 搜一下，已经有人提过的话点个 👍、在下面补充你的用法，比开新帖更有用。
+        先在 [Issues](https://github.com/zxv-199/aerial-fork/issues?q=is%3Aissue+label%3Aenhancement) 搜一下，已经有人提过的话点个 👍、在下面补充你的用法，比开新帖更有用。
         Search first; a 👍 and your use case on an existing request helps more than a new one.
   - type: textarea
     id: idea

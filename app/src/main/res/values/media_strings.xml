@@ -1,0 +1,27 @@
+<resources>
+    <string name="ml_library">Media library</string>
+    <string name="ml_photos">Photos</string>
+    <string name="ml_videos">Videos</string>
+    <string name="ml_likes">Favorites</string>
+    <string name="ml_trash">Trash · 24 h</string>
+    <string name="ml_restore">Restore</string>
+    <string name="ml_like">Favorite</string>
+    <string name="ml_unlike">Unfavorite</string>
+    <string name="ml_removewall">Hide in wallpapers</string>
+    <string name="ml_removesaver">Hide in screensaver</string>
+    <string name="ml_both">Use in both</string>
+    <string name="ml_wall">Wallpaper only</string>
+    <string name="ml_saver">Screensaver only</string>
+    <string name="ml_delete">Delete</string>
+    <string name="ml_confirm">Delete selection? Restore it from Trash within 24 hours.</string>
+    <string name="ml_empty">No media here</string>
+    <string name="ml_space">Used</string>
+    <string name="ml_available">Free</string>
+    <string name="ml_undo">Undo delete</string>
+    <string name="ml_selected">Selected</string>
+    <string name="ml_cancel">Cancel</string>
+    <string name="ml_all">Select all</string>
+    <string name="ml_clear">Deselect</string>
+    <string name="ml_prev">Previous</string>
+    <string name="ml_next">Next</string>
+</resources>

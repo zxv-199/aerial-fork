@@ -19,10 +19,28 @@ import kotlin.random.Random
 /** Bitmap helpers shared by the wallpaper code. All of it runs off the main thread. */
 object Images {
 
-    /** Decodes [file] no larger than needed for [w]×[h], upright, then centre-crops it to exactly that size. */
-    fun decodeCover(file: File, w: Int, h: Int, forShading: Boolean = false): Bitmap? = decodeUpright(file, w, h, forShading)?.let { src ->
-        cover(src, w, h).also { if (it !== src) src.recycle() }
+    /** Read just the chosen region of an upright library JPEG when zoomed. */
+    fun decodeCover(file: File, w: Int, h: Int, forShading: Boolean = false, crop: Crop = Crop()): Bitmap? {
+        if (crop.zoom > 1f) region(file, w, h, crop)?.let { return it }
+        val src = decodeUpright(file, w, h, forShading) ?: return null
+        return cover(src, w, h, crop).also { if (it !== src) src.recycle() }
     }
+
+    @Suppress("DEPRECATION")
+    private fun region(file: File, w: Int, h: Int, crop: Crop): Bitmap? = runCatching {
+        val decoder = android.graphics.BitmapRegionDecoder.newInstance(file.path, false) ?: return null
+        try {
+            val rect = cropRect(decoder.width, decoder.height, w, h, crop)
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = 1
+                while (rect.width() / (2 * inSampleSize) >= w && rect.height() / (2 * inSampleSize) >= h)
+                    inSampleSize *= 2
+                inMutable = true
+            }
+            val src = decoder.decodeRegion(rect, options) ?: return null
+            Bitmap.createScaledBitmap(src, w, h, true).also { if (it !== src) src.recycle() }
+        } finally { decoder.recycle() }
+    }.getOrNull()
 
     /**
      * For the photo screensaver: a picture turned the way the frame is as [decodeCover]; one turned
@@ -111,15 +129,20 @@ object Images {
         return Bitmap.createBitmap(src, 0, 0, src.width, src.height, m, true).also { if (it !== src) src.recycle() }
     }
 
-    fun cover(src: Bitmap, w: Int, h: Int): Bitmap {
-        if (src.width == w && src.height == h) return src
-        val scale = max(w / src.width.toFloat(), h / src.height.toFloat())
-        val cw = (w / scale).roundToInt().coerceAtMost(src.width)
-        val ch = (h / scale).roundToInt().coerceAtMost(src.height)
-        val l = (src.width - cw) / 2
-        val t = (src.height - ch) / 2
+    internal fun cropRect(width: Int, height: Int, w: Int, h: Int, crop: Crop): Rect {
+        val scale = max(w / width.toFloat(), h / height.toFloat()) * crop.zoom
+        val cw = (w / scale).roundToInt().coerceIn(1, width)
+        val ch = (h / scale).roundToInt().coerceIn(1, height)
+        val l = ((width - cw) * crop.x).toInt()
+        val t = ((height - ch) * crop.y).toInt()
+        return Rect(l, t, l + cw, t + ch)
+    }
+
+    fun cover(src: Bitmap, w: Int, h: Int, crop: Crop = Crop()): Bitmap {
+        if (src.width == w && src.height == h && crop.zoom == 1f) return src
+        val rect = cropRect(src.width, src.height, w, h, crop)
         val out = createBitmap(w, h)
-        Canvas(out).drawBitmap(src, Rect(l, t, l + cw, t + ch), Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
+        Canvas(out).drawBitmap(src, rect, Rect(0, 0, w, h), Paint(Paint.FILTER_BITMAP_FLAG))
         return out
     }
 

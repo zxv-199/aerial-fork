@@ -38,8 +38,7 @@ internal data class StudioOptions(
 internal class LookLibrary(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(Editions.key("look_library"), Context.MODE_PRIVATE)
 
-    var revision by mutableIntStateOf(0)
-        private set
+    val revision get() = sharedRevision
 
     var options: StudioOptions
         get() = StudioOptions(prefs.getBoolean("grid", true), prefs.getBoolean("keep_material", false),
@@ -72,7 +71,7 @@ internal class LookLibrary(context: Context) {
         if (SceneProfiles.manualWallpaper != null) SceneProfiles.setManual(null)
         val key = slotKey(slot, wallpaper)
         prefs.edit { if (value == null) remove(key) else putString(key, value.copy(wallpaperId = null).toJson().toString()) }
-        revision++
+        sharedRevision++
     }
 
     fun rename(name: String, newName: String): Boolean = synchronized(writeLock) {
@@ -224,6 +223,8 @@ internal class LookLibrary(context: Context) {
         private const val MAX_RECENT = 12
         private const val FORMAT_VERSION = 1
         private val writeLock = Any()
+        // The phone editor and the on-screen studio open separate handles to the same library.
+        private var sharedRevision by mutableIntStateOf(0)
 
         private fun validName(value: String) = value.isNotBlank() && value.length <= 36 &&
             value == value.trim() && value.none { it.isISOControl() }

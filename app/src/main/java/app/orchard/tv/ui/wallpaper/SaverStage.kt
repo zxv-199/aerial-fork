@@ -96,9 +96,17 @@ internal fun SaverStage(
                         Wallpapers.backdrop?.let { Image(it, null, Modifier.fillMaxSize(), alpha = .7f, contentScale = ContentScale.Crop) }
                     }
                 }
-                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    BasicText(dateText(now), style = Type.Title.copy(color = Color.White))
-                    ClockDigits(timeText(now), plan.options.face, Type.Clock.copy(fontSize = 84.sp, color = Color.White))
+                // Match the full clock's left margin and leave the moving sun clear on compact panels.
+                BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                    val dateSize = (maxWidth.value * .042f).coerceIn(13f, 22f).sp
+                    val timeSize = (maxWidth.value * .15f).coerceAtMost(84f).sp
+                    val shadow = Shadow(Color.Black.copy(alpha = .45f), blurRadius = 6f)
+                    Column(Modifier.padding(start = maxWidth * .09f).width(maxWidth * .5f)) {
+                        BasicText(dateText(now), maxLines = 2,
+                            style = Type.ClockDate.copy(fontSize = dateSize, color = Color.White, shadow = shadow))
+                        ClockDigits(timeText(now), plan.options.face,
+                            Type.Clock.copy(fontSize = timeSize, color = Color.White, shadow = shadow))
+                    }
                 }
             }
         } else {
@@ -107,12 +115,12 @@ internal fun SaverStage(
                 if (current != null) {
                     val zoom = remember { Animatable(1f) }
                     LaunchedEffect(running, reduced) {
-                        if (running && !reduced && !film) zoom.animateTo(1.08f, tween(plan.seconds * 1000, easing = LinearEasing))
+                        if (full && running && !reduced && !film) zoom.animateTo(1.08f, tween(plan.seconds * 1000, easing = LinearEasing))
                     }
                     Image(current, null, Modifier.fillMaxSize().graphicsLayer {
                         scaleX = zoom.value
                         scaleY = scaleX
-                    }, contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium)
+                    }, contentScale = if (full) ContentScale.Crop else ContentScale.Fit, filterQuality = FilterQuality.Medium)
                 }
             }
             if (film && running && id != null) key(id) {

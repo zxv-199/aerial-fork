@@ -8,3 +8,4 @@ captures/
 *.hprof
 /local/
 /tools/__pycache__/
+/site/download/stars.json

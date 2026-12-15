@@ -21,6 +21,7 @@ import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.LookLibrary
 import app.orchard.tv.settings.DesktopSnapshot
 import app.orchard.tv.settings.DesktopRestore
+import app.orchard.tv.settings.PortableMedia
 import app.orchard.tv.settings.LookSet
 import app.orchard.tv.settings.KidsLock
 import app.orchard.tv.settings.Restricted
@@ -54,7 +55,7 @@ import java.security.SecureRandom
  * send photos, give an app's tile a picture of one's own, and name the weather's city. Choosing
  * pictures or typing a place with a remote is slow; with a phone it is not.
  *
- * It listens on the local network while Aerial runs (see [listen]), and every address carries a
+ * It listens on the local network while Aerial runs (see [listen]), and each management address carries a
  * random token shown only on the TV (the QR code and the address under it), so another device on
  * the network cannot use it by guessing. The token stays the same from one start to the next.
  */
@@ -63,6 +64,11 @@ class PhoneServer private constructor(private val context: Context, private val 
     override fun serve(session: IHTTPSession): Response {
         val prefix = "/$token"
         val uri = session.uri
+        // Only this static guide is public. Its QR must not grant access to the phone manager.
+        if (session.method == Method.GET && uri == GUIDE_PATH) {
+            return newChunkedResponse(Response.Status.OK, "text/html; charset=utf-8", context.assets.open("index.html"))
+                .apply { addHeader("Cache-Control", "no-store") }
+        }
         if (!uri.startsWith(prefix)) return text(Response.Status.NOT_FOUND, "Not found")
         val path = uri.removePrefix(prefix).ifEmpty { "/" }
         return runCatching {
@@ -155,8 +161,8 @@ class PhoneServer private constructor(private val context: Context, private val 
                 session.method == Method.POST && path == "/api/upload" -> upload(session)
                 session.method == Method.POST && path == "/api/videos/send" -> video(session)
                 session.method == Method.POST && path == "/api/videos/delete" -> {
-                    val removed = ScreensaverVideos.delete(context, form(session)["id"].orEmpty())
-                    if (removed) onMain { Wallpapers.videosChanged() }
+                    val id = Wallpapers.VIDEO_PREFIX + form(session)["id"].orEmpty()
+                    val removed = runBlocking(Dispatchers.Main) { Wallpapers.changeMedia(setOf(id), "delete") }
                     json(state().put("removed", removed))
                 }
                 path.startsWith("/tile/") -> tile(java.net.URLDecoder.decode(path.removePrefix("/tile/"), "UTF-8"), own = session.parameters["art"]?.firstOrNull() == "own")
@@ -282,6 +288,7 @@ class PhoneServer private constructor(private val context: Context, private val 
                         put(JSONObject().put("name", set.name).put("title", context.getString(set.outline.label)))
                     }
                 }))
+            .put("cropRevision", Wallpapers.cropRevision)
             .put("selected", selected)
             .put("latestDaily", Wallpapers.LATEST_DAILY)
             .put("rotatePhotos", Wallpapers.ROTATE_PHOTOS)
@@ -289,7 +296,7 @@ class PhoneServer private constructor(private val context: Context, private val 
             .put("canSleep", HomeGuardService.canSleep)
             .put("screensaverFollows", Wallpapers.screensaverFollows)
             .put("videos", JSONArray().apply {
-                ScreensaverVideos.all(context).filterNot { it.saverOnly }.forEach { put(JSONObject().put("id", it.id).put("name", it.name)) }
+                Wallpapers.videoFilms(Wallpapers.VIDEOS).forEach { put(JSONObject().put("id", it.id).put("name", it.name)) }
             })
             .put("videoRoom", ScreensaverVideos.room(context))
             .put("focusStyle", AerialSettings.focusStyle.key)
@@ -498,16 +505,20 @@ class PhoneServer private constructor(private val context: Context, private val 
         if (tooLarge(session)) return text(Response.Status.BAD_REQUEST, "too large")
         val files = HashMap<String, String>()
         session.parseBody(files)
+        val library = session.parameters["library"]?.firstOrNull() == "1"
         var added = 0
+        var reused = 0
         // NanoHTTPD stores each part in a temp file; several photos arrive as photo, photo1, photo2...
         files.values.forEach { path ->
             val f = File(path)
             if (f.exists() && f.length() > 0) {
-                val id = f.inputStream().use { input -> runBlocking(Dispatchers.Main) { Wallpapers.addPhoto(input) } }
+                val before = Wallpapers.library
+                val id = f.inputStream().use { input -> runBlocking(Dispatchers.Main) { Wallpapers.addPhoto(input, !library) } }
+                if (before.any { it.item.id == id }) reused++
                 if (id != null) added++
             }
         }
-        return json(state().put("added", added))
+        return json((if (library) JSONObject() else state()).put("added", added).put("reused", reused))
     }
 
     /**
@@ -518,16 +529,41 @@ class PhoneServer private constructor(private val context: Context, private val 
     private fun video(session: IHTTPSession): Response {
         val length = session.headers["content-length"]?.toLongOrNull() ?: 0L
         val name = session.parameters["name"]?.firstOrNull().orEmpty()
-        val saved = ScreensaverVideos.receive(context, session.inputStream, length, name) != null
-        if (saved) onMain { Wallpapers.videosChanged() }
-        // A refused or broken film leaves unread bytes behind; do not read them as the next request.
-        return json(state().put("saved", saved)).apply { if (!saved) closeConnection(true) }
+        val before = Wallpapers.library
+        val film = ScreensaverVideos.receive(context, session.inputStream, length, name, MediaFiles::duplicateVideo)
+        val id = film?.let { Wallpapers.VIDEO_PREFIX + it.id }
+        if (id != null) onMain { Wallpapers.videoImported(id, true) }
+        val result = if (session.parameters["library"]?.firstOrNull() == "1") JSONObject() else state()
+        return json(result.put("saved", id != null).put("reused", if (before.any { it.item.id == id }) 1 else 0))
+            .apply { if (id == null) closeConnection(true) }
     }
 
-    // NanoHTTPD writes the whole body to the cache before we see it; keep a stray or hostile
-    // upload from filling the TV's storage (#57).
     private fun tooLarge(session: IHTTPSession): Boolean =
         (session.headers["content-length"]?.toLongOrNull() ?: 0L) > MAX_UPLOAD
+
+    private fun preview(image: Bitmap?): Response {
+        image ?: return text(Response.Status.NOT_FOUND, "Unavailable")
+        val bytes = try {
+            ByteArrayOutputStream().use { out ->
+                image.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                out.toByteArray()
+            }
+        } finally { image.recycle() }
+        return newFixedLengthResponse(Response.Status.OK, "image/jpeg", ByteArrayInputStream(bytes), bytes.size.toLong())
+            .apply { addHeader("Cache-Control", "no-store") }
+    }
+
+    private fun sourcePhoto(id: String?): Bitmap? {
+        val file = Wallpapers.library.firstOrNull {
+            it.item.id == id && it.deleted == 0L && it.item.kind == WallpaperKind.Photo
+        }?.file ?: return null
+        val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(file.path, opts)
+        while (maxOf(opts.outWidth, opts.outHeight) / opts.inSampleSize.coerceAtLeast(1) > 1600)
+            opts.inSampleSize = opts.inSampleSize.coerceAtLeast(1) * 2
+        opts.inJustDecodeBounds = false
+        return android.graphics.BitmapFactory.decodeFile(file.path, opts)
+    }
 
     private val archiveLock = Any()
 
@@ -537,6 +573,37 @@ class PhoneServer private constructor(private val context: Context, private val 
         fun result(saved: Boolean) = json(JSONObject().put("saved", saved))
         if (!PhoneDesktop.permitted()) return rejected()
         if (session.method == Method.GET) {
+            when (action) {
+                "migrate" -> {
+                    if (!ready()) return rejected()
+                    val files = Wallpapers.library.filter { it.deleted == 0L }.flatMap {
+                        if (it.item.kind == WallpaperKind.Video) listOf(it.file, File(it.file.parentFile, "info.json"))
+                        else listOf(it.file)
+                    }
+                    if (files.sumOf { it.length() } > PortableMedia.LIMIT - DesktopRestore.MAX_BYTES) return rejected()
+                    val pipe = java.io.PipedInputStream(256 * 1024)
+                    val writer = java.io.PipedOutputStream(pipe)
+                    kotlin.concurrent.thread(isDaemon = true, name = "FastTV migration") {
+                        runCatching {
+                            writer.buffered(65536).use { out -> DesktopSnapshot.write(context, out, files) }
+                        }.onFailure { pipe.close() }
+                    }
+                    return newChunkedResponse(Response.Status.OK, "application/zip", pipe).apply {
+                        addHeader("Cache-Control", "no-store")
+                        addHeader("Content-Disposition", "attachment; filename=fasttv-migrate.zip")
+                    }
+                }
+                "options" -> return json(runBlocking(Dispatchers.Main) { PhoneDesktop.options(context) })
+                "media" -> {
+                    val rows = Wallpapers.library
+                    return json(JSONObject().put("files", JSONArray(rows.map { it.describe(context) }))
+                        .put("available", context.filesDir.usableSpace))
+                }
+                "frame", "original" -> {
+                    if (session.headers["x-fasttv-control"] != "local") return rejected()
+                    return preview(if (action == "frame") PhoneDesktop.frame() else sourcePhoto(session.parameters["id"]?.firstOrNull()))
+                }
+            }
             val file = when (action) {
                 "export" -> synchronized(archiveLock) {
                     val out = File.createTempFile("desktop-", ".zip", context.cacheDir)
@@ -561,7 +628,7 @@ class PhoneServer private constructor(private val context: Context, private val 
         if (session.method != Method.POST || !ready()) return rejected()
         if (action == "restore") {
             val size = session.headers["content-length"]?.toLongOrNull() ?: return rejected()
-            if (size !in 1..DesktopRestore.MAX_BYTES || session.headers["x-fasttv-restore"] != "confirm") return rejected()
+            if (size !in 1..minOf(PortableMedia.LIMIT, context.cacheDir.usableSpace - 128L * 1024 * 1024) || session.headers["x-fasttv-restore"] != "confirm") return rejected()
             return synchronized(archiveLock) {
                 val file = File.createTempFile("restore-", ".zip", context.cacheDir)
                 try {
@@ -582,10 +649,20 @@ class PhoneServer private constructor(private val context: Context, private val 
             }
         }
         if (session.headers["x-fasttv-control"] != "local" ||
-            (session.headers["content-length"]?.toIntOrNull() ?: -1) !in 1..512) return rejected()
-        val item = form(session)["value"].orEmpty()
+            (session.headers["content-length"]?.toIntOrNull() ?: -1) !in 1..65536) return rejected()
+        val fields = form(session)
+        val item = fields["value"].orEmpty()
         return result(runBlocking(Dispatchers.Main) {
             when (action) {
+                "empty" -> {
+                    val ids = fields["ids"].orEmpty().split(',')
+                    val times = fields["deleted"].orEmpty().split(',').mapNotNull(String::toLongOrNull)
+                    session.headers["x-fasttv-trash"] == "confirm" && times.size == ids.size &&
+                        Wallpapers.emptyTrash(ids.zip(times).toMap())
+                }
+                "media" -> Wallpapers.changeMedia(fields["ids"].orEmpty().split(',').toSet(), item)
+                "crop" -> Crop.parse(fields["crop"])?.let { Wallpapers.setCrop(item, it) } ?: false
+                "preview", "apply", "cancel" -> PhoneDesktop.edit(action, fields)
                 "key" -> PhoneDesktop.command(item)
                 "theme" -> PhoneDesktop.wear(item)
                 else -> false
@@ -687,6 +764,14 @@ class PhoneServer private constructor(private val context: Context, private val 
 
     companion object {
         const val PORT = 8790
+        private const val GUIDE_PATH = "/update/"
+
+        fun guideUrl(context: Context): String? {
+            val ip = lanAddress(context) ?: return null
+            listen(context) ?: return null
+            return "http://$ip:$PORT$GUIDE_PATH"
+        }
+
         private const val TAG = "AerialPhone"
         /** Enough for a batch of phone photos at full size. */
         private const val MAX_UPLOAD = 200L * 1024 * 1024

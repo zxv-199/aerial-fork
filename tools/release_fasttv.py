@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 GRADLE = Path("app/build.gradle.kts")
@@ -63,6 +64,20 @@ def build_tools():
     return max(choices, key=lambda p: number(p.name))
 
 
+def check_web_assets(path):
+    # The QR guide and phone manager use different asset roots. Check the signed artifact,
+    # allowing for line ending conversion between a Windows checkout and the release runner.
+    pages = {
+        "assets/index.html": ROOT / "site/update/index.html",
+        "assets/web/index.html": ROOT / "app/src/main/assets/web/index.html",
+    }
+    with ZipFile(path) as apk:
+        for asset, source in pages.items():
+            require(asset in apk.namelist(), f"Missing {asset} in {path}")
+            content = apk.read(asset).decode("utf-8").replace("\r\n", "\n")
+            require(content == source.read_text("utf-8"), f"Stale {asset} in {path}")
+
+
 def check_apk(path, version, code):
     bt = build_tools()
     suffix = ".bat" if os.name == "nt" else ""
@@ -74,6 +89,7 @@ def check_apk(path, version, code):
     blocks = re.findall(r"-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----", certs, re.S)
     signers = {hashlib.sha256(base64.b64decode(b)).hexdigest() for b in blocks}
     require(signers == {CERT}, f"Unexpected FastTV signing fingerprints ({bt.name}): {signers}")
+    check_web_assets(path)
     return sha(path)
 
 

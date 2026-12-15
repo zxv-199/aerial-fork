@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -44,6 +45,7 @@ internal fun EditionAppearance(
     studioFocus: FocusRequester,
     studio: () -> Unit,
     dismiss: () -> Unit,
+    onPick: (SheetSection) -> Unit,
     enter: (SheetSection) -> Unit,
     settings: @Composable () -> Unit,
 ) {
@@ -55,7 +57,9 @@ internal fun EditionAppearance(
         val pine = design == Edition.Pine
         val coast = design == Edition.Coast
         val vertical = !coast
-        val target = modifier.enterSectionOnArrow(horizontalTabs = coast) { enter(entry) }
+        val target = modifier
+            .onFocusChanged { if (it.isFocused) onPick(entry) }
+            .enterSectionOnArrow(horizontalTabs = coast) { enter(entry) }
         Pressable({ enter(entry) }, target, focusRequester = targets.getValue(entry), focusedScale = 1f) { state ->
             val accent = Palette.Accent
             val ink = when {

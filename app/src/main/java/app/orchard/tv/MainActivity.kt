@@ -1115,6 +1115,8 @@ class MainActivity : ComponentActivity() {
         Updates.checkIfStale()
     }
 
+    internal fun showingDesktop() = vm.overlay == Overlay.None && !vm.screensaverVisible
+
     internal fun reloadDesktop() {
         AerialSettings.reload(this)
         app.orchard.tv.apps.AppNames.reload(this)

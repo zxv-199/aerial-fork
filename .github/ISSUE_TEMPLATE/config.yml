@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: 帮 Aerial 适配你的电视（交给 AI Agent）/ Adapt Aerial to your TV with an AI agent
-    url: https://github.com/pengchujin/aerial-tv#adapt
-    about: "复制一段提示词给电脑版 Agent，它会自检、当场改好能改的，再整理成报告给你提交 / A prompt for a desktop agent: it tests, fixes what it can, and writes the report for you to post"
-  - name: 安装说明 / Install guide
-    url: https://aerial.qust.me/agent.md
-    about: 安装、升级、还原的步骤，各品牌打开 ADB 的方法 / Installing, updating and undoing; turning on ADB
-  - name: 常见问题 / FAQ
-    url: https://github.com/pengchujin/aerial-tv#常见问题
-    about: 装完找不到图标、TCL 多屏互动、创维装不上等 / No icon after installing, TCL's 多屏互动, Skyworth install errors
+  - name: FastTV 安装与升级 / Installation and updates
+    url: https://github.com/zxv-199/aerial-fork/blob/main/site/agent.md
+    about: 标准版安装、升级与还原 / Install, update or restore Home
+  - name: FastTV 机型适配 / Device support
+    url: https://github.com/zxv-199/aerial-fork/blob/main/site/adapt.md
+    about: 检查设备并整理诊断信息 / Check the TV and prepare a diagnostic report
+  - name: 下载标准版 / Download FastTV Standard
+    url: https://github.com/zxv-199/aerial-fork/releases/latest
+    about: 最新安装包与更新日志 / Latest APK and release notes

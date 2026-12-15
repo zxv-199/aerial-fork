@@ -53,6 +53,7 @@ data class Wallpaper(
     /** Where the picture was taken, or who took it; shown in the screensaver. */
     val caption: String? = null,
     val saverOnly: Boolean = false,
+    val wallpaperOnly: Boolean = false,
 )
 
 /** System: none of Aerial's; the TV's own screensaver starts as the firmware has it (SystemScreensaver). */
@@ -164,9 +165,10 @@ object Wallpapers {
 
     /** The films [id] plays behind Home: all the owner's videos, or the one chosen. Call off the main thread. */
     fun videoFilms(id: String = selectedId): List<ScreensaverVideo> {
-        val all = ScreensaverVideos.all(app)
+        val visible = items.filter { !it.saverOnly }.map { it.id }.toSet()
+        val all = ScreensaverVideos.all(app).filter { VIDEO_PREFIX + it.id in visible }
         return if (id.startsWith(VIDEO_PREFIX)) all.filter { it.id == id.removePrefix(VIDEO_PREFIX) }
-        else all.filterNot { it.saverOnly }
+        else all
     }
 
     /** Whether the frame the videos last stopped on is one of [id]'s films. */
@@ -264,6 +266,7 @@ object Wallpapers {
             else -> ScreensaverMode.of(key)
         }
         rebuildList()
+        schedulePurge()
         loadBaked()
         rebuildBackdrop()
         scope.launch { refreshDaily() }
@@ -311,8 +314,13 @@ object Wallpapers {
     internal fun reloadSelection() {
         saverOptions = SaverOptions.read(prefs)
         saverPicks = prefs.getStringSet("saver_picks", null).orEmpty().toSet()
+        rebuildList()
+        schedulePurge()
+        cropRevision++
+        synchronized(thumbs) { thumbs.clear() }
+        pictureVersion++
         val id = prefs.getString("selected", null) ?: LATEST_DAILY
-        val valid = id == LIVE || id == LATEST_DAILY || id == AUTO || isVideo(id) || resolve(id) != null
+        val valid = id == LIVE || id == LATEST_DAILY || id == AUTO || resolve(id)?.saverOnly == false
         personalId = if (valid) id else LATEST_DAILY
         chosenScreensaver = when (val mode = prefs.getString("screensaver", null)) {
             null, FOLLOW, "wallpaper" -> null
@@ -322,7 +330,7 @@ object Wallpapers {
     }
 
     fun select(id: String) {
-        if (id != selectedId && items.any { it.id == id && it.saverOnly }) return
+        if ((id.startsWith("photo:") || isVideo(id)) && items.none { it.id == id && !it.saverOnly }) return
         if (SceneProfiles.manualWallpaper != null) {
             SceneProfiles.setManual(null)
         }
@@ -352,7 +360,7 @@ object Wallpapers {
     fun screensaverPicture(): Wallpaper? {
         if (screensaver != ScreensaverMode.Photos || moves() || isSource() || selectedId == AUTO) return null
         val photos = pickedMedia(WallpaperKind.Photo)
-        return resolve()?.takeIf { photos.isEmpty() || it in photos }
+        return resolve()?.takeIf { !it.wallpaperOnly && (photos.isEmpty() || it in photos) }
     }
 
     /** The two playlists share the media library, never the active wallpaper selection. */
@@ -368,6 +376,7 @@ object Wallpapers {
         val changedMode = chosenScreensaver != next.mode
         saverPicks = next.picks
         saverOptions = next.options
+        library = library.map { it.copy(favorite = it.item.id in next.options.favorites) }
         chosenScreensaver = next.mode
         prefs.edit {
             putStringSet("saver_picks", next.picks)
@@ -451,7 +460,7 @@ object Wallpapers {
     /** Full picture at [w]×[h] without shading, for the photo screensaver. Call off the main thread. */
     fun picture(wp: Wallpaper, w: Int, h: Int, forShading: Boolean = false): Bitmap? = when (wp.kind) {
         WallpaperKind.Builtin -> builtinPicture(app.resources, wp.id, w, h)
-        WallpaperKind.Daily, WallpaperKind.Photo -> fileFor(wp)?.takeIf { it.exists() }?.let { Images.decodeCover(it, w, h, forShading) }
+        WallpaperKind.Daily, WallpaperKind.Photo -> fileFor(wp)?.takeIf { it.exists() }?.let { Images.decodeCover(it, w, h, forShading, crop(wp.id)) }
         WallpaperKind.Auto -> null
         // Until a film has stopped on a frame, the first built-in stands in.
         WallpaperKind.Live -> liveFrame.takeIf { it.exists() }?.let { Images.decodeCover(it, w, h) }
@@ -493,7 +502,10 @@ object Wallpapers {
      * the media server would jam on the file (TCL's extractor, TCL MT5879; issue #1188).
      */
     private fun firstVideoFrame(id: String, w: Int, h: Int): Bitmap? {
-        val film = videoFilms(id).firstOrNull() ?: return null
+        val film = if (id.startsWith(VIDEO_PREFIX) && w <= POSTER_W) {
+            ScreensaverVideos.all(app).firstOrNull { VIDEO_PREFIX + it.id == id }
+        } else videoFilms(id).firstOrNull()
+        film ?: return null
         val poster = posterOf(film)
         if (w <= POSTER_W && poster.exists()) Images.decodeCover(poster, w, h)?.let { return it }
         if (filmGlassless || fileFramesJam(app)) return keyFrameInApp(film, w, h)
@@ -567,7 +579,7 @@ object Wallpapers {
         val key = thumbnailKey(id) ?: return null
         val task = synchronized(thumbs) {
             thumbs.getOrPut(key) {
-                val wp = items.firstOrNull { it.id == key } ?: return null
+                val wp = items.firstOrNull { it.id == key } ?: library.firstOrNull { it.item.id == key }?.item ?: return null
                 FutureTask<Bitmap?> {
                     when (wp.kind) {
                         WallpaperKind.Auto -> Gradients.render(Gradients.autoThumb, 384, 216)
@@ -640,6 +652,10 @@ object Wallpapers {
      */
     private var bakedKey: String? = null
 
+    /** While a new wallpaper loads, Home can still be showing the previous selection. */
+    internal fun currentBackdrop(item: Wallpaper?): ImageBitmap? =
+        backdrop?.takeIf { item != null && bakedKey?.startsWith(item.id + "|") == true }
+
     /** Changes with the picture behind [wp], the screen size, and Aerial's version (the baking may change). */
     private fun bakedKey(wp: Wallpaper): String {
         val stamp = when (wp.kind) {
@@ -650,7 +666,7 @@ object Wallpapers {
         }
         // "clear": a film's picture baked unshaded, not one kept from when it was shaded.
         val film = if (wp.kind == WallpaperKind.Live || wp.kind == WallpaperKind.Video) "|clear" else ""
-        return "${wp.id}|$stamp|${screenW}x$screenH|${BuildConfig.VERSION_CODE}$film"
+        return "${wp.id}|$stamp|${screenW}x$screenH|${BuildConfig.VERSION_CODE}$film|${crop(wp.id).encode()}"
     }
 
     /**
@@ -899,12 +915,12 @@ object Wallpapers {
         rebuildList()
         // The film the frame was taken from gone: so is the frame.
         val spot = prefs.getString("video_film", null)
-        if (spot != null && items.none { it.id == VIDEO_PREFIX + spot }) {
+        if (spot != null && items.none { it.id == VIDEO_PREFIX + spot && !it.saverOnly }) {
             videoFrame.delete()
             prefs.edit { remove("video_film").remove("video_at") }
         }
         // The chosen one deleted: the others in turn, if any are left.
-        if (isVideo() && items.none { it.id == selectedId && (it.id != VIDEOS || !it.saverOnly) }) {
+        if (isVideo() && items.none { it.id == selectedId && !it.saverOnly }) {
             select(if (items.any { it.id == VIDEOS && !it.saverOnly }) VIDEOS else LATEST_DAILY)
         }
         else if (isVideo()) rebuildBackdrop()
@@ -1052,28 +1068,47 @@ object Wallpapers {
             .sortedByDescending { it.lastModified() }
             .map { Wallpaper("photo:${it.nameWithoutExtension}", WallpaperKind.Photo, if (zh) "我的照片" else "My Photo", saverOnly = it.name.startsWith("saver-")) }
         val auto = Wallpaper(AUTO, WallpaperKind.Auto, if (zh) "跟随 App" else "Follow App")
-        val live = Wallpaper(LIVE, WallpaperKind.Live, if (zh) "航拍" else "Aerial")
+        val live = Wallpaper(LIVE, WallpaperKind.Live, if (zh) "航拍" else "Scenic flights")
         // All of them in turn, then each on its own (#762); the pickers show the first only for two or more.
-        val films = ScreensaverVideos.all(app)
-        val videos = if (films.isEmpty()) emptyList() else
-            listOf(Wallpaper(VIDEOS, WallpaperKind.Video, if (zh) "我的视频 · 轮播" else "My Videos, In Turn", saverOnly = films.all { it.saverOnly })) +
-                films.map { Wallpaper(VIDEO_PREFIX + it.id, WallpaperKind.Video, it.name.substringBeforeLast('.').ifBlank { it.name }, saverOnly = it.saverOnly) }
+        val localVideos = ScreensaverVideos.all(app)
+        val films = localVideos.map {
+            Wallpaper(VIDEO_PREFIX + it.id, WallpaperKind.Video, it.name.substringBeforeLast('.').ifBlank { it.name }, saverOnly = it.saverOnly)
+        }
+        val catalog = (photos + films).map { item ->
+            when (prefs.getString("scope:" + item.id, null)) {
+                "both" -> item.copy(saverOnly = false)
+                "wall" -> item.copy(saverOnly = false, wallpaperOnly = true)
+                "saver" -> item.copy(saverOnly = true)
+                "library" -> item.copy(saverOnly = true, wallpaperOnly = true)
+                else -> item
+            }
+        }
+        val available = catalog.filter { !prefs.contains("trash:" + it.id) }
+        val videoItems = available.filter { it.kind == WallpaperKind.Video }
+        val videos = if (videoItems.isEmpty()) emptyList() else
+            listOf(Wallpaper(VIDEOS, WallpaperKind.Video, if (zh) "我的视频 · 轮播" else "My Videos, In Turn", saverOnly = videoItems.all { it.saverOnly })) +
+                videoItems
         val inputs = sources.map { (id, name) -> Wallpaper(SOURCE_PREFIX + id, WallpaperKind.Source, name) }
-        items = listOf(live) + videos + daily + builtins + photos + auto + inputs
+        items = listOf(live) + videos + daily + builtins + available.filter { it.kind == WallpaperKind.Photo } + auto + inputs
         if (saverPicks.isNotEmpty() || saverOptions.favorites.isNotEmpty()) {
             val valid = items.filter { it.isSaverMedia }.map { it.id }.toSet()
-            if (!valid.containsAll(saverPicks) || !valid.containsAll(saverOptions.favorites)) {
+            val collectible = items.filter { it.isCollectible }.map { it.id }.toSet()
+            if (!valid.containsAll(saverPicks) || !collectible.containsAll(saverOptions.favorites)) {
                 saverPicks = saverPicks.intersect(valid)
-                saverOptions = saverOptions.copy(favorites = saverOptions.favorites.intersect(valid))
+                saverOptions = saverOptions.copy(favorites = saverOptions.favorites.intersect(collectible))
                 prefs.edit {
                     putStringSet("saver_picks", saverPicks)
                     putStringSet("saver_favorites", saverOptions.favorites)
                 }
             }
         }
+        val files = localVideos.associate { VIDEO_PREFIX + it.id to it.file }
+        library = catalog.mapNotNull { item ->
+            if (item.id in purging) return@mapNotNull null
+            val file = files[item.id] ?: fileFor(item) ?: return@mapNotNull null
+            MediaEntry(item, file, item.id in saverOptions.favorites, crop(item.id), prefs.getLong("trash:" + item.id, 0L))
+        }
     }
-
-    // ---- daily photos ----
 
     private fun readDailyIndex(): List<Triple<String, String, String>> = runCatching {
         val arr = JSONArray(File(dailyDir, "index.json").readText())
@@ -1210,6 +1245,9 @@ object Wallpapers {
     /** Reuse the importer's staged file. Only complete, upright JPEGs enter the shared library. */
     internal suspend fun addPhotoFile(tmp: File, asWallpaper: Boolean, selectNow: Boolean = asWallpaper): String? = io.withLock {
         val id = withContext(Dispatchers.IO) {
+            val digest = MediaFiles.digest(tmp)
+            val candidates = library.filter { it.item.kind == WallpaperKind.Photo && it.file.exists() }
+            candidates.firstOrNull { MediaFiles.duplicate(app, it.file, digest) }?.let { return@withContext it.item.id }
             val output = File.createTempFile("photo-", ".part", photoDir)
             try {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -1231,33 +1269,172 @@ object Wallpapers {
                 } finally {
                     bmp.recycle()
                 }
+                val normalized = MediaFiles.digest(output)
+                candidates.firstOrNull { it.file.length() == output.length() && MediaFiles.duplicate(app, it.file, normalized) }
+                    ?.let { return@withContext it.item.id }
                 val dest = File(photoDir, "$name.jpg")
                 if (dest.exists() || !output.renameTo(dest)) return@withContext null
+                MediaFiles.remember(app, dest, digest, normalized)
                 "photo:$name"
             } finally {
                 output.delete()
             }
         }
         if (id != null) {
-            rebuildList()
+            if (!reuse(id, asWallpaper)) rebuildList()
             if (asWallpaper && selectNow) select(id)
         }
         id
     }
 
-    fun deletePhoto(id: String) {
-        // Only photos that are listed: the id comes from the phone page, and "photo:../daily/..."
-        // would otherwise reach other files (#57).
-        val photo = items.firstOrNull { it.id == id && it.kind == WallpaperKind.Photo } ?: return
-        fileFor(photo)?.delete()
+    internal var library by mutableStateOf<List<MediaEntry>>(emptyList())
+        private set
+
+    private fun crop(id: String) = Crop.parse(prefs.getString("crop:$id", null)) ?: Crop()
+
+    internal var cropRevision by mutableIntStateOf(0)
+        private set
+
+    internal fun setCrop(id: String, next: Crop): Boolean {
+        if (items.none { it.id == id && it.kind == WallpaperKind.Photo }) return false
+        prefs.edit { putString("crop:$id", next.encode()) }
         synchronized(thumbs) { thumbs.remove(id) }
-        rebuildList()
-        val affected = selectedId == id || selectedId == ROTATE_PHOTOS && !photo.saverOnly
-        Editions.forgetWallpaper(id)
-        if (personalId == id) {
-            personalId = LATEST_DAILY
-            prefs.edit { putString("selected", LATEST_DAILY) }
+        pictureVersion++
+        cropRevision++
+        library = library.map { if (it.item.id == id) it.copy(crop = next) else it }
+        if (resolve()?.id == id) rebuildBackdrop()
+        return true
+    }
+
+    internal fun videoImported(id: String, asWallpaper: Boolean) {
+        if (!reuse(id, asWallpaper)) {
+            if (asWallpaper) videosChanged() else saverVideosChanged()
         }
-        if (affected) rebuildBackdrop()
+    }
+
+    private fun reuse(id: String, asWallpaper: Boolean): Boolean {
+        val old = library.firstOrNull { it.item.id == id } ?: return false
+        if (old.deleted != 0L) changeMedia(setOf(id), "restore", restoreSelection = false)
+        if (if (asWallpaper) old.item.saverOnly else old.item.wallpaperOnly) {
+            changeMedia(setOf(id), if (old.usage != "library") "both" else if (asWallpaper) "wall" else "saver")
+        }
+        return true
+    }
+
+    fun deletePhoto(id: String) {
+        if (id.startsWith("photo:")) changeMedia(setOf(id), "delete")
+    }
+
+    /** One main-thread transaction per batch. Tombstones keep originals and crops recoverable. */
+    internal fun changeMedia(ids: Set<String>, action: String, restoreSelection: Boolean = true): Boolean {
+        val rows = library.filter {
+            it.item.id in ids && (it.deleted != 0L) == (action == "restore") && it.item.id !in purging
+        }
+        if (rows.isEmpty() || rows.size != ids.size) return false
+        val now = System.currentTimeMillis()
+        val edit = prefs.edit()
+        val favorites = saverOptions.favorites.toMutableSet()
+        val picks = saverPicks.toMutableSet()
+        val removed = mutableSetOf<String>()
+        var reactivate: String? = null
+        for (row in rows) {
+            val id = row.item.id
+            when (action) {
+                "like" -> favorites.add(id)
+                "unlike" -> favorites.remove(id)
+                "restore" -> {
+                    edit.remove("trash:$id").remove("undo:$id")
+                    val previous = prefs.getString("undo:$id", "").orEmpty()
+                    if ('p' in previous) picks.add(id)
+                    if ('f' in previous) favorites.add(id)
+                    if (restoreSelection && 'a' in previous && selectedId == LATEST_DAILY) reactivate = id
+                }
+                "delete" -> {
+                    edit.putLong("trash:$id", now).putString("undo:$id", buildString {
+                        if (picks.remove(id)) append('p')
+                        if (favorites.remove(id)) append('f')
+                        if (selectedId == id) append('a')
+                    })
+                    removed.add(id)
+                }
+                "removeWall", "removeSaver", "wall", "saver", "both" -> {
+                    val usage = when (action) {
+                        "removeWall" -> if (row.item.wallpaperOnly) "library" else "saver"
+                        "removeSaver" -> if (row.item.saverOnly) "library" else "wall"
+                        else -> action
+                    }
+                    if (usage == "saver" || usage == "library") removed.add(id)
+                    if (usage == "wall" || usage == "library") picks.remove(id)
+                    edit.putString("scope:$id", usage)
+                }
+                else -> return false
+            }
+        }
+        saverPicks = picks.toSet()
+        saverOptions = saverOptions.copy(favorites = favorites.toSet())
+        edit.putStringSet("saver_picks", saverPicks).putStringSet("saver_favorites", saverOptions.favorites).apply()
+        val active = selectedId
+        removed.forEach { Editions.forgetWallpaper(it) }
+        if (personalId in removed) {
+            personalId = LATEST_DAILY
+            prefs.edit { putString("selected", personalId) }
+        }
+        synchronized(thumbs) { removed.forEach { thumbs.remove(it) } }
+        if (action == "like" || action == "unlike") {
+            library = library.map { it.copy(favorite = it.item.id in favorites) }
+        } else {
+            pictureVersion++
+            if (rows.any { it.item.kind == WallpaperKind.Video }) videosChanged() else rebuildList()
+            if (reactivate != null) select(reactivate)
+            else if (active in removed || active == ROTATE_PHOTOS) rebuildBackdrop()
+            schedulePurge()
+        }
+        return true
+    }
+
+    private var purge: Job? = null
+    private var purging = emptySet<String>()
+
+    private fun schedulePurge() {
+        if (purging.isNotEmpty()) return
+        purge?.cancel()
+        val lifetime = 24 * 60 * 60 * 1000L
+        val oldest = library.filter { it.deleted > 0 }.minOfOrNull { it.deleted } ?: return
+        purge = scope.launch {
+            kotlinx.coroutines.delay((oldest + lifetime - System.currentTimeMillis()).coerceIn(60_000L, lifetime))
+            val cutoff = System.currentTimeMillis() - lifetime
+            val expired = library.filter { it.deleted in 1..cutoff }
+            purge = null
+            if (expired.isEmpty()) schedulePurge() else emptyTrash(expired.associate { it.item.id to it.deleted })
+        }
+    }
+
+    /** Reject stale confirmations, even if an item was restored and then deleted again. */
+    internal suspend fun emptyTrash(request: Map<String, Long>): Boolean {
+        if (request.isEmpty() || purging.isNotEmpty()) return false
+        val expired = library.filter { it.deleted > 0 && request[it.item.id] == it.deleted }
+        if (expired.size != request.size) return false
+        purge?.cancel()
+        purging = request.keys.toSet()
+        library = library - expired.toSet()
+        try {
+            withContext(Dispatchers.IO) {
+                for (entry in expired) runCatching {
+                    val id = entry.item.id
+                    MediaFiles.forget(app, entry.file)
+                    val done = if (entry.item.kind == WallpaperKind.Photo) entry.file.delete()
+                        else ScreensaverVideos.delete(app, id.removePrefix(VIDEO_PREFIX))
+                    if (done || !entry.file.exists()) prefs.edit {
+                        remove("trash:$id").remove("undo:$id").remove("scope:$id").remove("crop:$id")
+                    }
+                }.onFailure { Log.w(TAG, "Could not empty expired media", it) }
+            }
+        } finally {
+            synchronized(thumbs) { purging.forEach { thumbs.remove(it) } }
+            purging = emptySet()
+            rebuildList()
+            schedulePurge()
+        }
+        return library.none { it.item.id in request }
     }
 }

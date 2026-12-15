@@ -679,7 +679,7 @@ private fun PhotoSaver(
     val pool = remember(Wallpapers.items, Wallpapers.saverPicks, Wallpapers.saverOptions.shuffle, first) {
         // The owner's own photos when there are any, else the daily ones (issue #27).
         val pictures = Wallpapers.pickedMedia(WallpaperKind.Photo)
-            .ifEmpty { Wallpapers.items.filter { it.kind == WallpaperKind.Photo } }
+            .ifEmpty { Wallpapers.items.filter { it.kind == WallpaperKind.Photo && !it.wallpaperOnly } }
             .ifEmpty { Wallpapers.items.filter { it.kind == WallpaperKind.Daily } }
         val rest = pictures.ifEmpty { Wallpapers.items.filter { it.kind == WallpaperKind.Builtin } }
             .inPlayOrder(Wallpapers.saverOptions.shuffle)

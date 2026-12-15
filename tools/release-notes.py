@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn the latest GitHub releases into the notes the TV shows on its update page.
 
-    gh api 'repos/pengchujin/aerial-tv/releases?per_page=12' | tools/release-notes.py > site/download/notes.json
+    gh api 'repos/zxv-199/aerial-fork/releases?per_page=12' | tools/release-notes.py > site/download/notes.json
 
 Release notes are written two ways: a Chinese section and an English section, or each bullet in
 Chinese with its English line indented under it. A section's heading says its language; under a

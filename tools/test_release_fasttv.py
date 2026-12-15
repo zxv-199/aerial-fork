@@ -1,5 +1,7 @@
 """Offline checks for preparation and idempotent publication of FastTV releases."""
 import os
+from io import BytesIO
+from zipfile import ZipFile
 import unittest
 from unittest.mock import patch
 
@@ -23,6 +25,40 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(once, release.entry_for("1.0.10", release.body(once[0], "abc"), once))
         with self.assertRaises(SystemExit):
             release.entry_for("1.0.10", "## English\n- Fix switching", history)
+
+    def test_phone_and_qr_pages_are_packaged(self):
+        manager = (release.ROOT / "app/src/main/assets/web/index.html").read_bytes()
+        guide = (release.ROOT / "site/update/index.html").read_text("utf-8")
+        for page in (None, "outdated", guide.replace("\n", "\r\n")):
+            with self.subTest(guide=page is not None):
+                artifact = BytesIO()
+                with ZipFile(artifact, "w") as apk:
+                    apk.writestr("assets/web/index.html", manager)
+                    if page is not None:
+                        apk.writestr("assets/index.html", page)
+                if page in (None, "outdated"):
+                    with self.assertRaises(SystemExit):
+                        release.check_web_assets(artifact)
+                else:
+                    release.check_web_assets(artifact)
+
+    def test_fasttv_public_links(self):
+        site = release.ROOT / "site"
+        pages = [*site.rglob("*.html"), release.ROOT / "app/src/main/assets/web/index.html"]
+        for page in pages:
+            with self.subTest(page=page):
+                html = page.read_text("utf-8")
+                self.assertRegex(html, r"<title>[^<]*FastTV[^<]*</title>")
+                self.assertIn(f"https://github.com/{release.REPO}", html)
+        for file in [*pages, *site.rglob("*.md"), site / "app.js", site / "_redirects",
+                     *(release.ROOT / ".github/ISSUE_TEMPLATE").glob("*.yml")]:
+            with self.subTest(file=file):
+                text = file.read_text("utf-8")
+                self.assertNotIn("pengchujin/aerial-tv", text)
+                self.assertNotIn("aerial.qust.me", text)
+                self.assertNotIn("download/aerial-", text)
+                # The Java namespace is valid only after the package name in a component.
+                self.assertNotRegex(text, r"(?<!/)app\.orchard\.tv\b")
 
     def test_apk_identity(self):
         name = "package: name='app.fasttv.launcher' versionCode='297' versionName='1.0.14'"

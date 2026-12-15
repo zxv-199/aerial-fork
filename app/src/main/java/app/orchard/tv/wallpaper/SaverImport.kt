@@ -177,10 +177,10 @@ internal object GalleryImport {
                     "video/x-matroska" -> ".mkv"
                     else -> ".mp4"
                 }
-                ScreensaverVideos.add(context, tmp, title, saverOnly = !asWallpaper)?.let { Wallpapers.VIDEO_PREFIX + it.id }
+                ScreensaverVideos.add(context, tmp, title, saverOnly = !asWallpaper, findExisting = MediaFiles::duplicateVideo)?.let { Wallpapers.VIDEO_PREFIX + it.id }
             } ?: throw SaverImportFailure(ImportError.Format)
             if (!photo) withContext(Dispatchers.Main) {
-                if (asWallpaper) Wallpapers.videosChanged() else Wallpapers.saverVideosChanged()
+                Wallpapers.videoImported(id, asWallpaper)
             }
             return id
         } finally {

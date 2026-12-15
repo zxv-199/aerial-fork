@@ -1,7 +1,6 @@
 package app.orchard.tv.ui.wallpaper
 
 import android.view.KeyEvent as NativeKeyEvent
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -122,9 +121,7 @@ import app.orchard.tv.ui.theme.PanelTone
 import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.update.Updates
-import app.orchard.tv.wallpaper.GalleryImport
 import app.orchard.tv.wallpaper.PhoneServer
-import app.orchard.tv.wallpaper.ScreensaverVideos
 import app.orchard.tv.wallpaper.Wallpaper
 import app.orchard.tv.wallpaper.WallpaperKind
 import app.orchard.tv.wallpaper.Wallpapers
@@ -174,7 +171,7 @@ internal fun WallpaperSheet(
     var gallery by galleryOpen
     var importFiles by remember { mutableStateOf<List<android.net.Uri>?>(null) }
     var forSaver by remember { mutableStateOf(false) }
-    val pickSaver = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         importing = false
         if (uris.isNotEmpty()) importFiles = uris
     }
@@ -184,25 +181,6 @@ internal fun WallpaperSheet(
     val modal = importing || localOpen || importFiles != null || removing != null
     var phoneUrl by remember { mutableStateOf<String?>(null) }
     var qr by remember { mutableStateOf<ImageBitmap?>(null) }
-    // "From this TV": the set's own picker, the one that answers a request for a file (on this
-    // TV, AnExplorer's Documents screen), instead of a browser of Aerial's own. What comes back is
-    // a URI; the picture or film is read from it once and put where the phone page puts them.
-    val pickScope = rememberCoroutineScope()
-    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) importing = false
-        else pickScope.launch {
-            try {
-                val result = importMedia(context, asWallpaper = true) {
-                    GalleryImport.fromDocument(context, uri, asWallpaper = true)
-                }
-                imported = result.id
-                Toast.makeText(context, result.text, if (result.ok) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
-            } finally {
-                importing = false
-            }
-        }
-    }
-
     LaunchedEffect(Unit) {
         val url = withContext(Dispatchers.IO) { PhoneServer.start(context) }
         phoneUrl = url
@@ -372,18 +350,18 @@ internal fun WallpaperSheet(
                     },
                 ) {
                 val pageFirst = firstControls.getValue(page)
+                // The two preview pages need finite height. Do not decode retained, hidden pages.
+                if (page == SheetSection.Wallpaper || page == SheetSection.Saver) {
+                    if (active && visible) MediaSummary(page, pageFirst) { enter(page) }
+                    else Spacer(Modifier.fillMaxSize())
+                    return@CompositionLocalProvider
+                }
                 val pageScroll = remember { ScrollState(0) }
                 LaunchedEffect(active) { if (active) pageScroll.scrollTo(0) }
                 Column(
                     Modifier.fillMaxSize().settingsScrollIndicator(pageScroll)
                         .verticalScroll(pageScroll).latestBringIntoView(pageScroll),
                 ) {
-                if (page == SheetSection.Wallpaper) {
-                    WallpaperSummary(pageFirst) { enter(SheetSection.Wallpaper) }
-                }
-                if (page == SheetSection.Saver) {
-                    SaverSummary(pageFirst) { enter(SheetSection.Saver) }
-                }
                 if (page == SheetSection.Appearance) {
                     Spacer(Modifier.height(19.dp))
                     SectionTitle(R.string.atelier_title)
@@ -618,7 +596,7 @@ internal fun WallpaperSheet(
                 Spacer(Modifier.height(4.dp))
                 PhonePage(phoneUrl, qr)
                 }
-                if (page != SheetSection.Saver) Spacer(Modifier.height(if (custom) 8.dp else 24.dp))
+                Spacer(Modifier.height(if (custom) 8.dp else 24.dp))
                 }
                 }
             }
@@ -641,7 +619,7 @@ internal fun WallpaperSheet(
                         browse = {
                             forSaver = false
                             importing = true
-                            if (runCatching { pickFile.launch(arrayOf("image/*", "video/*")) }.isFailure) {
+                            if (runCatching { pickMedia.launch(arrayOf("image/*", "video/*")) }.isFailure) {
                                 importing = false
                                 localOpen = true
                             }
@@ -651,7 +629,7 @@ internal fun WallpaperSheet(
                         browse = {
                             forSaver = true
                             importing = true
-                            if (runCatching { pickSaver.launch(arrayOf("image/*", "video/*")) }.isFailure) {
+                            if (runCatching { pickMedia.launch(arrayOf("image/*", "video/*")) }.isFailure) {
                                 importing = false
                                 localOpen = true
                             }
@@ -664,7 +642,7 @@ internal fun WallpaperSheet(
                 ClockEditor(session, ::finishClock)
             } else if (custom) {
                 EditionAppearance(section, railFocuses, firstControls.getValue(section), trackPage,
-                    studioFocus, onStudio, onDismiss, ::enter, settings)
+                    studioFocus, onStudio, onDismiss, pickSection, ::enter, settings)
             } else {
                 Row(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 24.dp)
                     .consumeTaps().controlSurface()) {
@@ -706,14 +684,7 @@ internal fun WallpaperSheet(
                 onCancel = { removing = null },
                 onRemove = {
                     removing = null
-                    when (wp.kind) {
-                        WallpaperKind.Photo -> Wallpapers.deletePhoto(wp.id)
-                        WallpaperKind.Video -> {
-                            val id = wp.id.removePrefix(Wallpapers.VIDEO_PREFIX)
-                            if (ScreensaverVideos.delete(context, id)) Wallpapers.videosChanged()
-                        }
-                        else -> Unit
-                    }
+                    Wallpapers.changeMedia(setOf(wp.id), "delete")
                 },
             )
         }
@@ -1186,8 +1157,7 @@ private fun RemoveWallpaperDialog(wp: Wallpaper, onCancel: () -> Unit, onRemove:
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(6.dp))
-            BasicText(stringResource(if (wp.id in Wallpapers.saverPicks || wp.id in Wallpapers.saverOptions.favorites)
-                R.string.wg_shared else R.string.wp_remove_hint), style = Type.Caption.copy(color = Palette.TertiaryLabel), maxLines = 2)
+            BasicText(stringResource(R.string.ml_confirm), style = Type.Caption.copy(color = Palette.TertiaryLabel), maxLines = 2)
             Spacer(Modifier.height(22.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(TvUi.gutter)) {
                 DialogChip(
@@ -1195,7 +1165,7 @@ private fun RemoveWallpaperDialog(wp: Wallpaper, onCancel: () -> Unit, onRemove:
                     focusRequester = cancelFocus, rightFocus = removeFocus, onClick = onCancel,
                 )
                 DialogChip(
-                    stringResource(R.string.wp_remove), danger = true, rowEnd = true,
+                    stringResource(R.string.ml_delete), danger = true, rowEnd = true,
                     focusRequester = removeFocus, leftFocus = cancelFocus, onClick = onRemove,
                 )
             }

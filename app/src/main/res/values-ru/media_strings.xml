@@ -1,0 +1,27 @@
+<resources>
+    <string name="ml_library">Медиатека</string>
+    <string name="ml_photos">Фото</string>
+    <string name="ml_videos">Видео</string>
+    <string name="ml_likes">Избранное</string>
+    <string name="ml_trash">Корзина · 24 ч</string>
+    <string name="ml_restore">Вернуть</string>
+    <string name="ml_like">В избранное</string>
+    <string name="ml_unlike">Из избранного</string>
+    <string name="ml_removewall">Убрать из обоев</string>
+    <string name="ml_removesaver">Из заставки</string>
+    <string name="ml_both">Для обоих</string>
+    <string name="ml_wall">Только обои</string>
+    <string name="ml_saver">Только заставка</string>
+    <string name="ml_delete">Удалить</string>
+    <string name="ml_confirm">Удалить выбранное? Восстановление доступно 24 часа.</string>
+    <string name="ml_empty">Пока пусто</string>
+    <string name="ml_space">Занято</string>
+    <string name="ml_available">Свободно</string>
+    <string name="ml_undo">Отменить удаление</string>
+    <string name="ml_selected">Выбрано</string>
+    <string name="ml_cancel">Отмена</string>
+    <string name="ml_all">Выбрать всё</string>
+    <string name="ml_clear">Снять выбор</string>
+    <string name="ml_prev">Назад</string>
+    <string name="ml_next">Далее</string>
+</resources>

@@ -1,0 +1,27 @@
+<resources>
+    <string name="ml_library">Медіатека</string>
+    <string name="ml_photos">Фото</string>
+    <string name="ml_videos">Відео</string>
+    <string name="ml_likes">Обране</string>
+    <string name="ml_trash">Кошик · 24 год</string>
+    <string name="ml_restore">Відновити</string>
+    <string name="ml_like">В обране</string>
+    <string name="ml_unlike">З обраного</string>
+    <string name="ml_removewall">Забрати зі шпалер</string>
+    <string name="ml_removesaver">Із заставки</string>
+    <string name="ml_both">Для обох</string>
+    <string name="ml_wall">Лише шпалери</string>
+    <string name="ml_saver">Лише заставка</string>
+    <string name="ml_delete">Видалити</string>
+    <string name="ml_confirm">Видалити вибране? Відновлення доступне 24 години.</string>
+    <string name="ml_empty">Тут порожньо</string>
+    <string name="ml_space">Зайнято</string>
+    <string name="ml_available">Вільно</string>
+    <string name="ml_undo">Скасувати видалення</string>
+    <string name="ml_selected">Вибрано</string>
+    <string name="ml_cancel">Скасувати</string>
+    <string name="ml_all">Вибрати все</string>
+    <string name="ml_clear">Зняти вибір</string>
+    <string name="ml_prev">Назад</string>
+    <string name="ml_next">Далі</string>
+</resources>

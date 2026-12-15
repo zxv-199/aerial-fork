@@ -1,0 +1,27 @@
+<resources>
+    <string name="ml_library">素材库</string>
+    <string name="ml_photos">照片</string>
+    <string name="ml_videos">视频</string>
+    <string name="ml_likes">收藏</string>
+    <string name="ml_trash">最近删除 · 24 小时</string>
+    <string name="ml_restore">恢复</string>
+    <string name="ml_like">加入收藏</string>
+    <string name="ml_unlike">取消收藏</string>
+    <string name="ml_removewall">从壁纸移除</string>
+    <string name="ml_removesaver">从屏保移除</string>
+    <string name="ml_both">两处可用</string>
+    <string name="ml_wall">仅壁纸</string>
+    <string name="ml_saver">仅屏保</string>
+    <string name="ml_delete">删除</string>
+    <string name="ml_confirm">删除所选素材？24 小时内可在最近删除中恢复。</string>
+    <string name="ml_empty">这里还没有素材</string>
+    <string name="ml_space">已占用</string>
+    <string name="ml_available">可用</string>
+    <string name="ml_undo">撤销删除</string>
+    <string name="ml_selected">已选</string>
+    <string name="ml_cancel">取消</string>
+    <string name="ml_all">全选</string>
+    <string name="ml_clear">清空选择</string>
+    <string name="ml_prev">上一页</string>
+    <string name="ml_next">下一页</string>
+</resources>

@@ -25,7 +25,7 @@ class DownloadTest(unittest.TestCase):
             (root / 'crc').write_bytes(valid.replace(b'fixture dex payload', b'corrupt dex payload'))
             (root / 'html').write_bytes(b'<html>gateway error</html>')
             (root / 'empty').write_bytes(b'')
-            old = root / ('aerial-' + flavor + '.apk')
+            old = root / ('fastTv-' + flavor + '.apk')
             old.write_bytes(b'previous file: do not remove on failure')
             scripts = {
                 'curl': '''#!/usr/bin/env bash
@@ -39,8 +39,8 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 case "$url" in
-  https://aerial.qust.me/*) kind=$FIRST ;;
-  https://github.com/*) kind=$SECOND ;;
+  https://github.com/zxv-199/aerial-fork/releases/latest/download/fastTv-standard.apk) kind=$FIRST ;;
+  https://raw.githubusercontent.com/zxv-199/aerial-fork/main/download/aerial-standard.apk) kind=$SECOND ;;
   *) exit 99 ;;
 esac
 if [ "$kind" = network ]; then
@@ -55,7 +55,7 @@ case "$*" in
   connect*) echo connected ;;
   get-state) echo device ;;
   'shell getprop ro.build.version.sdk') echo "$SDK" ;;
-  'shell dumpsys package app.orchard.tv') echo versionCode=1 ;;
+  'shell dumpsys package app.fasttv.launcher') echo versionCode=1 ;;
   install*)
     cp "$3" "$INSTALLED"
     # Stop immediately after recording the bytes supplied to installation.
@@ -89,7 +89,7 @@ esac
                 'downloads': (root/'curl.log').read_text().splitlines() if (root/'curl.log').exists() else [],
                 'installed': (root/'installed').read_bytes() if (root/'installed').exists() else None,
                 'valid': valid, 'output': old.read_bytes(),
-                'leftovers': [p.name for p in root.glob('aerial-*') if p != old],
+                'leftovers': [p.name for p in root.glob('fastTv-*') if p != old],
             }
 
     def test_missing_unzip_fails_closed_before_download(self):
@@ -106,39 +106,43 @@ esac
         self.assertEqual(got['installed'], got['valid'])
         self.assertNotIn('unzip is required', got['result'].stderr)
 
-    def test_valid_website_download_all_flavors(self):
-        for flavor in ('standard', 'guard', 'lite'):
+    def test_valid_standard_release(self):
+        got = self.run_download()
+        self.assertEqual(len(got['downloads']), 1)
+        self.assertEqual(got['installed'], got['valid'])
+        self.assertEqual(got['leftovers'], [])
+
+    def test_unpublished_flavors_do_not_install_a_different_apk(self):
+        for flavor in ('guard', 'lite'):
             with self.subTest(flavor=flavor):
                 got = self.run_download(flavor=flavor)
-                self.assertEqual(len(got['downloads']), 1)
+                self.assertNotEqual(got['result'].returncode, 0)
+                self.assertIn('publishes only the standard', got['result'].stderr)
+                self.assertEqual(got['downloads'], [])
+                self.assertIsNone(got['installed'])
+
+    def test_bad_release_uses_valid_repository_backup(self):
+        for kind in ('truncated', 'crc', 'html', 'empty', 'network'):
+            with self.subTest(kind=kind):
+                got = self.run_download(kind)
+                self.assertEqual(len(got['downloads']), 2)
+                self.assertIn('https://raw.githubusercontent.com/zxv-199/aerial-fork/', got['downloads'][1])
                 self.assertEqual(got['installed'], got['valid'])
                 self.assertEqual(got['leftovers'], [])
 
-    def test_bad_website_uses_valid_github_all_flavors(self):
-        for flavor in ('standard', 'guard', 'lite'):
-            for kind in ('truncated', 'crc', 'html', 'empty', 'network'):
-                with self.subTest(flavor=flavor, kind=kind):
-                    got = self.run_download(kind, flavor=flavor)
-                    self.assertEqual(len(got['downloads']), 2)
-                    self.assertIn('https://github.com/', got['downloads'][1])
-                    self.assertEqual(got['installed'], got['valid'])
-                    self.assertEqual(got['leftovers'], [])
-
     def test_both_bad_never_install_or_push_and_preserve_old_file(self):
-        for flavor in ('standard', 'guard', 'lite'):
-            for kind in ('truncated', 'crc', 'html', 'empty', 'network'):
-                with self.subTest(flavor=flavor, kind=kind):
-                    got = self.run_download(kind, kind, flavor)
-                    self.assertNotEqual(got['result'].returncode, 0)
-                    self.assertIn('Could not download', got['result'].stderr)
-                    self.assertEqual(len(got['downloads']), 2)
-                    self.assertIsNone(got['installed'])
-                    self.assertNotIn('install ', got['calls'])
-                    self.assertNotIn('push ', got['calls'])
-                    self.assertEqual(got['output'], b'previous file: do not remove on failure')
-                    self.assertEqual(got['leftovers'], [])
+        for kind in ('truncated', 'crc', 'html', 'empty', 'network'):
+            with self.subTest(kind=kind):
+                got = self.run_download(kind, kind)
+                self.assertNotEqual(got['result'].returncode, 0)
+                self.assertIn('Could not download', got['result'].stderr)
+                self.assertEqual(len(got['downloads']), 2)
+                self.assertIsNone(got['installed'])
+                self.assertNotIn('install ', got['calls'])
+                self.assertNotIn('push ', got['calls'])
+                self.assertEqual(got['output'], b'previous file: do not remove on failure')
+                self.assertEqual(got['leftovers'], [])
 
 
 if __name__ == '__main__':
     unittest.main()
-

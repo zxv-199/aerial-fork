@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
@@ -98,21 +99,11 @@ private fun desktopCatalog(): List<Wallpaper> {
 }
 
 @Composable
-internal fun WallpaperSummary(first: FocusRequester, open: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.fillMaxWidth().height(106.dp).clip(RoundedCornerShape(18.dp)).background(Palette.Card)) {
-            GalleryImage(Wallpapers.selectedId, Modifier.fillMaxSize())
-        }
-        GalleryAction(R.string.clock_edit, Modifier.fillMaxWidth(), first, primary = true, click = open)
-    }
-}
-
-@Composable
 internal fun WallpaperGallery(
     imported: String?, consumed: () -> Unit, active: Boolean, anchor: String?, rememberAnchor: (String) -> Unit,
     onRemove: (Wallpaper) -> Unit, browse: () -> Unit, fromLink: () -> Unit, close: () -> Unit,
 ) {
-    val add = remember { FocusRequester() }
+    val focus = remember { GalleryFocus() }
     var adding by remember { mutableStateOf(false) }
     var importedCard by remember { mutableStateOf<String?>(null) }
     var navigating by remember { mutableStateOf(false) }
@@ -127,9 +118,7 @@ internal fun WallpaperGallery(
     val id = positions[album] ?: original?.id
     val item = cards.find { it.id == id } ?: cards.find { it.id == chosen } ?: cards.firstOrNull()
     val design = Editions.current
-    val full = remember { FocusRequester() }
     val settings = remember { FocusRequester() }
-    val firstCard = remember { FocusRequester() }
     val tabs = remember { Album.entries.associateWith { FocusRequester() } }
     val surface = if (design.custom) Modifier.editionPanel(design, solid = true) else Modifier.controlSurface()
     var expanded by remember { mutableStateOf(false) }
@@ -154,10 +143,10 @@ internal fun WallpaperGallery(
             positions[added.album] = added.id
             rememberAnchor(added.id)
             importedCard = added.id
-            restore = firstCard
+            restore = focus.card
         }
         repeat(2) { withFrameNanos { } }
-        val dest = restore ?: firstCard
+        val dest = restore ?: focus.card
         if (!runCatching { dest.requestFocus() }.getOrDefault(false)) tabs.getValue(album).requestFocus()
         restore = null
         navigating = true
@@ -168,29 +157,43 @@ internal fun WallpaperGallery(
             adding -> adding = false
             controls -> controls = false
             expanded -> expanded = false
-            else -> close()
+            else -> focus.back(tabs.getValue(album), close)
         }
     }
     Box(Modifier.fillMaxSize().consumeTaps(), contentAlignment = Alignment.Center) {
         CompositionLocalProvider(LocalControlsFocusable provides browsing) {
             Column(Modifier.width(900.dp).height(488.dp).then(surface).padding(horizontal = 22.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
+                Row(Modifier.fillMaxWidth().then(focus.header), horizontalArrangement = Arrangement.spacedBy(7.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     BasicText(stringResource(R.string.wg_title), Modifier.weight(1f),
                         style = Type.Title.copy(fontSize = 22.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Album.entries.forEach { tab ->
                         GalleryAction(tab.label, Modifier.width(if (tab == Album.Daily) 133.dp else 97.dp)
+                            .focusProperties { if (tab == album) down = if (item != null) focus.card else focus.add }
                             .onFocusChanged { if (navigating && it.isFocused) album = tab }, tabs.getValue(tab), selected = tab == album) {
                             album = tab
-                            if (cards.isEmpty()) add.requestFocus() else runCatching { firstCard.requestFocus() }
+                            if (cards.isEmpty()) focus.add.requestFocus() else runCatching { focus.card.requestFocus() }
                         }
                     }
                     GalleryAction(R.string.wp_cancel, Modifier.width(88.dp), click = close)
                 }
-                Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(Palette.Card)) {
+                val detail = when {
+                    item == null -> stringResource(R.string.wg_empty)
+                    item.kind == WallpaperKind.Live -> stringResource(R.string.wp_live)
+                    item.kind == WallpaperKind.Auto -> stringResource(R.string.wp_auto_note)
+                    item.kind == WallpaperKind.Source -> stringResource(R.string.wp_source_note)
+                    item.id == Wallpapers.LATEST_DAILY -> stringResource(R.string.wp_daily_note)
+                    else -> item.caption?.takeIf { it.isNotBlank() } ?: stringResource(album.label) +
+                        "   ·   " + (cards.indexOf(item) + 1) + " / " + cards.size
+                }
+                GalleryPreview(Modifier.weight(1f).fillMaxWidth(), item?.title ?: stringResource(album.label),
+                    detail, focus, tabs.getValue(album),
+                    onAdd = { restore = focus.add; adding = true },
+                    onFull = if (item == null) null else ({ restore = focus.full; expanded = true }),
+                ) {
                     if (item != null && !expanded) WallpaperStage(item, poster, browsing, false)
-                    else BasicText(stringResource(R.string.wg_empty), Modifier.align(Alignment.Center), style = Type.Body)
+                    else if (item == null) GalleryImage(Wallpapers.selectedId, Modifier.fillMaxSize())
                 }
                 Row(Modifier.fillMaxWidth().height(78.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -199,8 +202,8 @@ internal fun WallpaperGallery(
                         LazyRow(Modifier.weight(1f), state = scroll, horizontalArrangement = Arrangement.spacedBy(10.dp),
                             contentPadding = PaddingValues(4.dp)) {
                             items(cards, key = { it.id }) { card ->
-                                GalleryTile(Modifier.width(128.dp)
-                                    .then(if (card.id == item?.id) Modifier.focusRequester(firstCard) else Modifier)
+                                GalleryTile(Modifier.width(128.dp).then(focus.tile)
+                                    .then(if (card.id == item?.id) Modifier.focusRequester(focus.card) else Modifier)
                                     .onFocusChanged {
                                         if (navigating && it.isFocused) {
                                             positions[album] = card.id
@@ -218,10 +221,6 @@ internal fun WallpaperGallery(
                             }
                         }
                     } else Spacer(Modifier.weight(1f))
-                    GalleryAction(R.string.sg_add, Modifier.width(137.dp), add, glyph = Glyph.Download) {
-                        restore = add
-                        adding = true
-                    }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -237,10 +236,6 @@ internal fun WallpaperGallery(
                     GalleryAction(R.string.wg_view, Modifier.width(132.dp), settings, glyph = Glyph.Switches) {
                         restore = settings
                         controls = true
-                    }
-                    if (item != null) GalleryAction(R.string.sg_preview, Modifier.width(134.dp), full, glyph = Glyph.Play) {
-                        restore = full
-                        expanded = true
                     }
                     GalleryAction(R.string.wg_apply, Modifier.width(134.dp), primary = true) {
                         display.commit(selected?.id ?: current)
@@ -307,23 +302,8 @@ private fun WallpaperStage(item: Wallpaper, image: ImageBitmap?, active: Boolean
     Box(Modifier.fillMaxSize()) {
         Dissolve(targetState = image, durationMs = if (LocalReducedMotion.current) 0 else 300,
             easing = Motion.Glide, label = "wallpaper-preview", fadeFromNothing = false) { current ->
-            current?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium) }
+            current?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium) }
         }
         if (video && active && state.isAtLeast(Lifecycle.State.RESUMED)) key(item.id) { PreviewFilm(item.id, full) }
-        if (!full) {
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color(0x99020b20)))))
-            Column(Modifier.align(Alignment.BottomStart).padding(22.dp)) {
-                BasicText(item.title, style = Type.Title.copy(color = Color.White), maxLines = 1)
-                val hint = when {
-                    item.kind == WallpaperKind.Live -> stringResource(R.string.wp_live)
-                    item.kind == WallpaperKind.Auto -> stringResource(R.string.wp_auto_note)
-                    item.kind == WallpaperKind.Source -> stringResource(R.string.wp_source_note)
-                    item.id == Wallpapers.LATEST_DAILY -> stringResource(R.string.wp_daily_note)
-                    else -> item.caption
-                }
-                if (!hint.isNullOrEmpty()) BasicText(hint, style = Type.Callout.copy(color = Color.White.copy(.88f)),
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        }
     }
 }
