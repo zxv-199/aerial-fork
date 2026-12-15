@@ -50,7 +50,10 @@
     <string name="wg_apply">应用壁纸</string>
     <string name="wg_library">图片和视频会加入壁纸图库，按「应用壁纸」后才会更换桌面。</string>
     <string name="wg_title">壁纸图库</string>
-    <string name="wg_other">更多</string>
+    <string name="wg_builtin">内置</string>
+    <string name="wg_daily">每日壁纸</string>
+    <string name="wg_follow_app">跟随应用</string>
+    <string name="wg_source">动态来源</string>
     <string name="wg_close">返回图库</string>
     <string name="wg_empty">这里还没有素材</string>
     <string name="wg_hint">确定选中 · 应用后更换桌面</string>

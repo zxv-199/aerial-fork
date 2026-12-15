@@ -272,7 +272,7 @@ internal fun SaverGallery(
                     onAdd = { open(Dialog.Add, focus.add) },
                     onFull = if (canPreview) ({ open(Dialog.Full, focus.full) }) else null,
                 ) {
-                    Box(Modifier.fillMaxSize().horizon(now)) {
+                    Box(Modifier.fillMaxSize().then(if (mode == ScreensaverMode.Clock) Modifier else Modifier.horizon(now))) {
                         if (canPreview && dialog != Dialog.Full) {
                             SaverStage(mode, item, draft.copy(options = draft.options.copy(face = dial)), now, browsing, poster)
                         } else if (!canPreview) {
@@ -284,8 +284,8 @@ internal fun SaverGallery(
                 Row(Modifier.fillMaxWidth().height(78.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     when (shelf) {
-                        Shelf.Clock -> clockFaces.forEach { (face, label) ->
-                            GalleryTile(Modifier.weight(1f).then(focus.tile)
+                        Shelf.Clock -> ClockFaceStrip(dial) { face, label, card ->
+                            GalleryTile(card.then(focus.tile)
                                 .then(if (dial == face) Modifier.focusRequester(focus.card) else Modifier)
                                 .onFocusChanged { if (navigating && it.isFocused) dial = face },
                                 checked && draft.options.face == face, stringResource(label), click = {
@@ -351,7 +351,7 @@ internal fun SaverGallery(
         }
         val page = dialog
         if (page == Dialog.Full) {
-            Pressable(::back, Modifier.fillMaxSize().horizon(now), focusRequester = fullScreenFocus(), focusedScale = 1f) {
+            Pressable(::back, Modifier.fillMaxSize().then(if (mode == ScreensaverMode.Clock) Modifier else Modifier.horizon(now)), focusRequester = fullScreenFocus(), focusedScale = 1f) {
                 SaverStage(mode, item, draft.copy(options = draft.options.copy(face = dial)), now, active, poster, full = true)
             }
         } else if (page != null) {

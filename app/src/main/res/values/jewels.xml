@@ -86,4 +86,22 @@
     <string name="glass_ink">Ink mirror</string>
     <string name="glass_iris">Iris veil</string>
     <string name="glass_whisky">Amber gilt</string>
+    <string name="jewel_fan">Gilded fan</string>
+    <string name="jewel_magnolia">Magnolia grove</string>
+    <string name="jewel_speedway">Neon rush</string>
+    <string name="jewel_delft">Cobalt scroll</string>
+    <string name="jewel_koi">Koi stream</string>
+    <string name="jewel_vinyl">Vinyl nocturne</string>
+    <string name="glass_champagne">Champagne satin</string>
+    <string name="glass_nacre">Soft nacre</string>
+    <string name="glass_ultraviolet">Ultraviolet</string>
+    <string name="glass_cobalt">Cobalt glaze</string>
+    <string name="glass_lotus">Lotus pond</string>
+    <string name="glass_mahogany">Walnut grain</string>
+    <string name="glass_quartz">Clear quartz</string>
+    <string name="glass_petrol">Oil slick</string>
+    <string name="glass_linen">Sand linen</string>
+    <string name="glass_sorbet">Sunset sorbet</string>
+    <string name="glass_obsidian">Brushed obsidian</string>
+    <string name="glass_rain">Rain glass</string>
 </resources>

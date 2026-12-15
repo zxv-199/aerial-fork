@@ -220,6 +220,87 @@ private fun drawInclusions(canvas: Canvas, bounds: RectF, body: RectF, material:
             glow(.81f, .88f, .34f, .21f, 0x6200AD88, -.84f)
             glow(.48f, 1f, .3f, .21f, 0x60A5D654)
         }
+        PlateMaterial.Champagne -> {
+            silk(0x60F6A362, 0x99FFDD9B.toInt(), -1.35f)
+            flecks(180, 0xFFE499, .26f)
+        }
+        PlateMaterial.Nacre -> {
+            glow(.22f, .22f, .47f, .38f, 0x64FDEED9, 1.6f)
+            glow(.75f, .78f, .4f, .47f, 0x659DE9DB, 1.65f)
+            silk(0x2CE197AF, 0x53FFF4E6, 1.5f)
+        }
+        PlateMaterial.Ultraviolet -> {
+            glow(.12f, .9f, .38f, .18f, 0xBD00F5FF.toInt(), -.18f)
+            glow(.89f, .13f, .35f, .2f, 0xBDFF1282.toInt(), -.18f)
+            glow(.5f, .96f, .32f, .06f, 0x9D8139FF.toInt())
+        }
+        PlateMaterial.Cobalt -> {
+            glow(.5f, .03f, .6f, .51f, 0xA6FBFFFF.toInt())
+            glow(.4f, .91f, .52f, .16f, 0x861453A8.toInt(), .21f)
+            flecks(135, 0xFFFFFF, .15f)
+        }
+        PlateMaterial.Lotus -> {
+            glow(.3f, .17f, .4f, .29f, 0x735DFAB1, -.72f)
+            glow(.76f, .94f, .33f, .17f, 0x70FAAB44, .34f)
+            flecks(230, 0x87FDF6, .36f)
+        }
+        PlateMaterial.Mahogany, PlateMaterial.Linen, PlateMaterial.Obsidian -> {
+            val wood = material == PlateMaterial.Mahogany
+            val linen = material == PlateMaterial.Linen
+            glow(.38f, .36f, .27f, 1.2f, if (wood) 0x48FF9D50 else 0x33FFF4E2, -2f)
+            paint.shader = null
+            val rng = kotlin.random.Random(material.id)
+            val strokes = (bounds.height() / unit.coerceAtLeast(1f)).toInt()
+            val grain = android.graphics.Path()
+            repeat(strokes) { i ->
+                val y = bounds.height() * i / strokes
+                paint.color = if (i % 2 == 0) 0x19FFF5CE else 0x260A0811
+                paint.strokeWidth = unit * (.4f + rng.nextFloat() * .7f)
+                paint.style = Paint.Style.STROKE
+                if (wood) {
+                    val knot = sin(i * .08f) * h * .12f
+                    grain.rewind()
+                    grain.moveTo(0f, y)
+                    grain.cubicTo(.32f * w, y + knot, .61f * w, y - 2 * knot, bounds.right, y + knot)
+                    canvas.drawPath(grain, paint)
+                } else {
+                    val x = rng.nextFloat() * w
+                    canvas.drawLine(if (linen) 0f else x - .6f * w, y, if (linen) bounds.right else x + .6f * w, y, paint)
+                }
+            }
+            if (linen) {
+                paint.color = 0x30FFF1DD
+                for (x in 0..bounds.width().toInt() step maxOf(2, (2.5f * unit).toInt()))
+                    canvas.drawLine(x.toFloat(), 0f, x.toFloat(), bounds.bottom, paint)
+            }
+            paint.style = Paint.Style.FILL
+        }
+        PlateMaterial.Quartz -> {
+            glow(.35f, .05f, .58f, .15f, 0x89F7FFFF.toInt())
+            glow(.68f, .96f, .39f, .09f, 0x7AC4FCFF)
+        }
+        PlateMaterial.Petrol -> {
+            silk(0x4DD864EC, 0x73B9FFDA, 1.67f)
+            glow(.74f, .13f, .36f, .24f, 0x68FFF09D, -1.05f)
+        }
+        PlateMaterial.Sorbet -> {
+            glow(.32f, .82f, .42f, .62f, 0x7CFA4264)
+            glow(.59f, .27f, .39f, .46f, 0x74FFDE9E)
+        }
+        PlateMaterial.Rain -> {
+            glow(.32f, .92f, .48f, .49f, 0x4B84D3FF)
+            val rng = kotlin.random.Random(material.id)
+            paint.shader = null
+            repeat(105) {
+                val x = rng.nextFloat() * bounds.width()
+                val y = rng.nextFloat() * bounds.height()
+                val r = unit * (.8f + 3.3f * rng.nextFloat())
+                paint.color = 0x49092139
+                canvas.drawCircle(x, y, r, paint)
+                paint.color = 0x8DFCFFFF.toInt()
+                canvas.drawCircle(x - r * .23f, y - r * .31f, r * .31f, paint)
+            }
+        }
         PlateMaterial.Dew -> {
             glow(.27f, .02f, .52f, .13f, 0x76FFFFFF)
             glow(.78f, .98f, .39f, .1f, 0x6969EFFF)

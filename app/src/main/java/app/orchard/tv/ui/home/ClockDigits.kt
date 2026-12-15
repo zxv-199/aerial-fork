@@ -33,13 +33,18 @@ import app.orchard.tv.settings.AerialSettings as Settings
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 
-/** The same dial is used on Home, in the edition header and in the six sample cards. */
+/** The same dial is used on Home, in the edition header and in the sample cards. */
 @Composable
 internal fun ClockDigits(
     text: String, style: Int, base: TextStyle, modifier: Modifier = Modifier,
-    sample: Boolean = false, onLayout: (TextLayoutResult) -> Unit = {},
+    sample: Boolean = false, active: () -> Boolean = { true }, saver: Boolean = false,
+    onLayout: (TextLayoutResult) -> Unit = {},
 ) {
     val still = LocalReducedMotion.current || sample
+    if (style in Settings.CLOCK_STYLE_LIQUID..Settings.CLOCK_STYLE_ORBIT) {
+        DesignerClock(text, style, base, modifier, still, active, saver)
+        return
+    }
     val face = when (style) {
         Settings.CLOCK_STYLE_MINIMAL -> base.copy(fontWeight = FontWeight.Light)
         Settings.CLOCK_STYLE_INK -> base.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Normal)

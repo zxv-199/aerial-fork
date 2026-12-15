@@ -98,7 +98,7 @@ internal fun Modifier.editionPanel(design: Edition, solid: Boolean = false): Mod
     val surface = if (light) Color(0xfffcf8f0) else if (design == Edition.Silk) Color(0xff1a060b) else Color(0xff010811)
     val forced = solid || design.light != light
     val shown = LookStudioState.preview?.wallpaperId ?: Wallpapers.selectedId
-    val paired = shown == design.covers.firstOrNull()?.id
+    val paired = shown == design.defaultWallpaper
     if (design.side) {
         val jade = if (light) Color(0xffc4e3d6) else Color(0xff103e37)
         val paper = if (light) Color(0xfffffbef) else Color(0xff0b2024)

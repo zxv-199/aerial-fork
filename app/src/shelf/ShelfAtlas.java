@@ -36,6 +36,7 @@ public final class ShelfAtlas {
 
     private void render() throws IOException {
         if (!output.isDirectory() && !output.mkdirs()) throw new IOException(output.toString());
+        originals();
         load("winter");
         focus("frost", 133, true);
         focus("lantern", 442, false);
@@ -480,6 +481,342 @@ public final class ShelfAtlas {
     private static int rgba(int r, int g, int b, int a) {
         if (a <= 0) return 0;
         return (a << 24) | (max(0,min(255,r)) << 16) | (max(0,min(255,g)) << 8) | max(0,min(255,b));
+    }
+
+    /** Vector originals. The same silhouette cuts the glass and carries its bevel. */
+    private void frame(String name, String outline, int recess, int highlight, int shade,
+                       java.util.function.Consumer<Studio> decorate) throws IOException {
+        BufferedImage bands = new BufferedImage(W, 448, BufferedImage.TYPE_INT_ARGB);
+        var g = bands.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        Path2D body = path(outline);
+        g.translate(0, 224);
+        g.setColor(Color.WHITE);
+        g.fill(body);
+        g.translate(0, -224);
+        var art = new Studio(g);
+        art.line(body, 10, Studio.tint(recess, 85));
+        art.line(body, 6, Studio.ramp(0, 19, 0, 208, highlight, shade, highlight, recess, shade, highlight));
+        art.line(body, 1.4, Studio.tint(highlight, 240));
+        art.both(() -> decorate.accept(art));
+        g.dispose();
+        writeBands(bands, name);
+    }
+
+    private void originals() throws IOException {
+        frame("fan", "M 152 23 L 1384 23 Q 1432 23 1499 112 Q 1432 201 1384 201 L 152 201 " +
+            "Q 104 201 37 112 Q 104 23 152 23 Z", 0x381811, 0xffefbb, 0xa85921, Studio::fan);
+        frame("magnolia", "M 122 29 C 409 12 577 38 768 24 C 959 38 1127 12 1414 29 " +
+            "C 1546 42 1528 192 1405 194 Q 1093 214 768 194 Q 443 214 131 194 C 8 192 -10 42 122 29 Z",
+            0x493043, 0xfff8e9, 0xc19180, Studio::magnolia);
+        frame("speedway", "M 151 19 L 1385 19 1421 32 1459 32 1514 112 1459 192 1421 192 1385 205 " +
+            "151 205 115 192 77 192 22 112 77 32 115 32 Z", 0x060923, 0x9cffff, 0x7131ff, Studio::speedway);
+        frame("delft", "M 119 23 L 1417 23 C 1534 23 1534 201 1417 201 L 119 201 " +
+            "C 2 201 2 23 119 23 Z", 0x0c2866, 0xf7fcff, 0x4b8fd5, Studio::delft);
+        frame("koi", "M 134 27 Q 290 14 447 25 Q 608 36 768 25 Q 928 36 1089 25 Q 1246 14 1402 27 " +
+            "C 1536 39 1536 187 1393 195 Q 1089 215 768 196 Q 447 215 143 195 C 0 187 0 39 134 27 Z",
+            0x052533, 0xbefef3, 0x008b8f, Studio::koi);
+        frame("vinyl", "M 125 23 L 1411 23 C 1532 23 1532 201 1411 201 L 125 201 C 4 201 4 23 125 23 Z",
+            0x180d14, 0xffebbd, 0xb2744b, Studio::vinyl);
+    }
+
+    private static final class Studio {
+        private final java.awt.Graphics2D g;
+        private final java.util.Random seed = new java.util.Random(73);
+        private static final int IVORY = 0xfff3ce, GOLD = 0xdf9d4e;
+        private static final java.awt.Paint BRASS = ramp(20, 10, 177, 169,
+            0x7c3c1e, 0xffedb8, 0xb75c24, 0xffda91, 0xfff9c6, 0xa44e24, 0xfedb89);
+
+        Studio(java.awt.Graphics2D graphics) { g = graphics; }
+
+        static Color tint(int rgb, int alpha) { return new Color((rgb & 0xffffff) | alpha << 24, true); }
+
+        static java.awt.Paint ramp(float x, float y, float u, float v, int... rgb) {
+            Color[] colors = new Color[rgb.length];
+            float[] stops = new float[rgb.length];
+            for (int i = 0; i < rgb.length; i++) {
+                colors[i] = new Color(rgb[i]);
+                stops[i] = (float)i / (rgb.length - 1);
+            }
+            return new java.awt.LinearGradientPaint(x, y, u, v, stops, colors);
+        }
+
+        void both(Runnable paint) {
+            var origin = g.getTransform();
+            paint.run();
+            g.translate(W, 0);
+            g.scale(-1, 1);
+            paint.run();
+            g.setTransform(origin);
+        }
+
+        void at(double x, double y, double angle, double scale, Runnable paint) {
+            var origin = g.getTransform();
+            g.translate(x, y);
+            g.rotate(toRadians(angle));
+            g.scale(scale, scale);
+            paint.run();
+            g.setTransform(origin);
+        }
+
+        void fill(java.awt.Shape shape, java.awt.Paint pigment) {
+            g.setPaint(pigment);
+            g.fill(shape);
+        }
+
+        void line(java.awt.Shape shape, double width, java.awt.Paint pigment) {
+            g.setStroke(new BasicStroke((float) width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setPaint(pigment);
+            g.draw(shape);
+        }
+
+        void circle(double x, double y, double r, java.awt.Paint pigment) {
+            fill(new java.awt.geom.Ellipse2D.Double(x-r, y-r, 2*r, 2*r), pigment);
+        }
+
+        void flare(double x, double y, int color, float radius) {
+            var light = new java.awt.RadialGradientPaint((float)x, (float)y, radius,
+                new float[]{0, .12f, .45f, 1}, new Color[]{Color.WHITE, tint(color, 232), tint(color, 67), tint(color, 0)});
+            circle(x, y, radius, light);
+            line(new java.awt.geom.Line2D.Double(x-radius, y, x+radius, y), 1.7, light);
+        }
+
+        void fan() {
+            var rim = ramp(135, 0, 768, 0, 0x653315, 0xffdea0, 0xb06627, 0xfff7ce, 0x96592c, 0xffca73);
+            for (int y : new int[]{14, 210}) {
+                line(path("M 123 " + y + " L 768 " + y), 1.6, rim);
+                for (int x = 196; x < 754; x += 28) {
+                    at(x, y, 0, 1, () -> fill(path("M -5 0 L 0 -3 5 0 0 3 Z"), new Color(GOLD)));
+                }
+            }
+            at(167, 112, 0, 1, () -> {
+                g.scale(1, .73);
+                for (int n = -9; n < 9; n++) {
+                    final int k = n;
+                    at(0, 0, n * 7, 1, () -> {
+                        var paper = path("M 0 0 L -151 0 -157 -10 -150 -19 Z");
+                        fill(paper, ramp(-157, 0, 0, 0, 0xfdd589, 0xa33e20, 0x621425, 0xb45022, 0x481216));
+                        fill(path("M 0 0 L -151 0 -157 -10 Z"), tint(0x270917, 106));
+                        line(path("M -150 0 L -157 -10 -150 -19"), 1.8, new Color(IVORY));
+                        line(path("M -139 0 L -144 -9 -138 -17 M -130 0 L -135 -8 -129 -16"), 1.2, new Color(GOLD));
+                        line(path("M -147 0 L 0 0"), 1.4, new Color(0xdba354));
+                        line(path("M -79 0 L -80 -5 -78 -10"), 2, new Color(0xffda82));
+                        if (k % 2 == 0) fill(path("M -128 -8 L -111 -13 -87 -6 -111 -2 Z"), new Color(0xffca70));
+                    });
+                }
+                circle(0, 0, 13, new Color(0x391316));
+                circle(0, 0, 10, ramp(-8, -10, 8, 10, 0xf6bc54, 0xfff5c8, 0xa64716));
+                circle(0, 0, 5, new Color(0x821e1a));
+                flare(-2, -2, 0xffb326, 6);
+            });
+            for (int y : new int[]{23,201}) {
+                line(new java.awt.geom.Line2D.Double(153,y,768,y), 3.8, rim);
+                clasp(y, 0xe8a046);
+            }
+            flare(361, 22, 0xffb140, 19);
+            flare(686, 201, 0xffbd4f, 15);
+        }
+
+        void petal(double angle, double scale, boolean leaf) {
+            at(0, 0, angle, scale, () -> {
+                var petal = path("M 0 0 C -19 -10 -31 -39 -6 -68 Q -1 -73 4 -68 C 30 -40 14 -7 0 0 Z");
+                fill(petal, leaf ? ramp(-17, -31, 15, -35, 0x5a9879, 0xbbdba5, 0x093936, 0x407465)
+                    : ramp(-17, -45, 17, -23, 0xffedd4, 0xfffcf5, 0xffe4e2, 0xd8929e, 0x99516a));
+                line(petal, 1.25, new Color(0xffe3b8));
+                line(path("M 0 0 Q -6 -38 -4 -65"), 1, tint(leaf ? 0xffeead : 0x98304b, 105));
+                if (!leaf) line(path("M -2 0 Q -15 -28 -9 -47 M 1 -1 Q 8 -24 3 -40"), .8, tint(0xcc7880, 104));
+            });
+        }
+
+        void magnolia() {
+            var vine = path("M 142 185 C 47 218 36 142 93 79 Q 151 16 327 25 C 430 31 483 7 549 23 Q 608 39 768 16");
+            line(vine, 4.5, tint(0x3d2636, 190));
+            line(vine, 2.8, ramp(40, 180, 646, 0, 0x774230, 0xffe9aa, 0xedc59a, 0x956447, 0xffefd5, 0xb07646));
+            line(path("M 37 150 Q 59 14 250 39 M 85 170 Q 125 213 334 191 C 491 174 534 219 768 195"),
+                1.7, new Color(0xffdeb8));
+            at(119, 59, 12, 1, () -> { petal(63, 1.18, true); petal(39, .8, true); });
+            at(66, 146, 0, 1, () -> { petal(127, 1.17, true); petal(153, .99, true); });
+            at(93, 108, -13, 1, () -> {
+                for (int i = 0; i < 8; i++) petal(i * 45, 1.06 + .09 * sin(i * 2.5), false);
+                for (int i = 0; i < 5; i++) petal(i * 72 + 17, .66, false);
+                circle(0, 0, 15, new Color(0x974132));
+                for (int i = 0; i < 25; i++) {
+                    double d = sqrt(i) * 3.3;
+                    circle(d*cos(2.4*i), d*sin(2.4*i), 2.8, new Color(i%2 == 0 ? IVORY : GOLD));
+                }
+                flare(0, 0, 0xffbd45, 14);
+            });
+            for (int x : new int[]{180, 284, 438, 627}) {
+                double y = x < 230 ? 195 : x < 350 ? 196 : x < 500 ? 189 : 201;
+                at(x, y, 0, .34, () -> {
+                    petal(72, 1, true);
+                    petal(120, .8, true);
+                    circle(0, 0, 6, new Color(IVORY));
+                });
+                flare(x, 25, 0xffdea1, 10);
+            }
+        }
+
+        // The paired rails meet in one polished inlay, hiding the round ends of the strokes.
+        void clasp(int y, int color) {
+            if (g.getTransform().getScaleX() > 0) return;
+            at(W/2, y, 0, 1, () -> {
+                var diamond = path("M -27 0 L 0 -10 27 0 0 10 Z");
+                fill(diamond, ramp(-18, -7, 13, 7, color, 0xf6ffff, color));
+                line(diamond, 1.6, Color.WHITE);
+                fill(path("M -24 0 L 0 0 0 9 Z M 24 0 L 0 0 0 -9 Z"), tint(color, 199));
+                flare(0, 0, 0xafffff, 10);
+            });
+        }
+
+        void speedway() {
+            boolean left = g.getTransform().getScaleX() > 0;
+            int bright = left ? 0x21fafa : 0xff417f;
+            var tube = ramp(30, 0, 768, 0, bright, left ? 0x2060ff : 0xff00ac, 0xc458ff, 0xe5cfff);
+            var profile = path("M 768 19 L 151 19 115 32 77 32 22 112 77 192 115 192 151 205 768 205");
+            line(profile, 22, tint(0x050619, 237));
+            line(profile, 15, tint(bright, 49));
+            line(profile, 7, tube);
+            line(profile, 1.65, Color.WHITE);
+            for (int i = 0; i < 3; i++) {
+                at(i*31, 0, 0, 1, () -> {
+                    var arrow = path("M 114 47 L 71 112 114 177 98 170 54 112 98 54 Z");
+                    fill(arrow, ramp(0, 50, 0, 174, 0x6034ff, bright, 0xffffff, bright, 0x7131ff));
+                    line(arrow, 1, tint(bright, 202));
+                });
+            }
+            for (int y : new int[]{33, 191}) {
+                for (int i = 0; i < 11; i++) {
+                    at(164 + i*13, y, 0, 1, () -> fill(path("M 0 4 L 6 -4 14 -4 8 4 Z"), tint(bright, 200)));
+                }
+                line(path("M 321 " + y + " L 695 " + y), 1.8, tube);
+            }
+            clasp(19, 0x9022ff);
+            clasp(205, 0x9022ff);
+            flare(135, 112, bright, 26);
+            flare(530, 205, bright, 19);
+        }
+
+        void delft() {
+            var blue = ramp(20, 0, 156, 65, 0x367eba, 0x0a2969, 0x3a93cc, 0x091e55);
+            for (int y : new int[]{22, 202}) {
+                var band = new java.awt.geom.Line2D.Double(122, y, 768, y);
+                line(band, 20, new Color(0x12396d));
+                line(band, 16, new Color(0xebfafc));
+                for (int i = 0; i < 20; i++) {
+                    at(128+i*32, y, 0, 1, () ->
+                        line(path("M 0 0 L 0 5 21 5 21 -2 15 -2 15 1 M 32 0 L 32 -5 9 -5 9 2 6 2"), 2.2, blue));
+                }
+                line(band, 1, tint(0x78d3ee, 102));
+                clasp(y, 0x073572);
+            }
+            for (int i = 0; i < 11; i++) {
+                at(125, 112, -i*18, 1, () -> {
+                    var tile = path("M -15 -88 Q 0 -124 15 -88 L 8 -64 -9 -64 Z");
+                    fill(tile, new Color(0xf0fcff));
+                    line(tile, 2, blue);
+                    fill(path("M 0 -98 Q 16 -81 0 -72 Q -16 -81 0 -98"), blue);
+                    circle(0, -84, 2.5, Color.WHITE);
+                });
+            }
+            at(103, 112, 0, 1, () -> {
+                circle(0, 0, 73, new Color(0x183666));
+                circle(0, 0, 70, ramp(-50,-20,54,50,0xa4cae2,0xffffff,0xd3ebf9));
+                for (int i = 0; i < 12; i++) {
+                    at(0, 0, i*30, 1, () -> {
+                        var lobe = path("M 0 -6 Q -28 -47 0 -67 Q 28 -47 0 -6 Z");
+                        fill(lobe, ramp(0,-64,0,-20,0x153376,0x6baacc,0x163771));
+                        line(lobe, 1.7, Color.WHITE);
+                        line(path("M 0 -22 Q -13 -47 0 -61 Q 12 -45 0 -33"), 1.2, Color.WHITE);
+                        circle(0,-49,3,Color.WHITE);
+                    });
+                }
+                circle(0,0,19,Color.WHITE);
+                circle(0,0,15,blue);
+                for (int i = 0; i < 6; i++) circle(8*cos(i*PI/3),8*sin(i*PI/3),3.4,Color.WHITE);
+            });
+        }
+
+        void koi() {
+            var water = ramp(18, 32, 473, 17, 0x3e9da2, 0xf3ffff, 0x87e6eb, 0x478896, 0xffeda6);
+            for (int i = 0; i < 5; i++) at(0, i*4-9, 0, 1, () -> {
+                line(path("M 62 146 C 10 75 79 3 245 29 C 411 55 524 18 768 27"), 1.4, water);
+                line(path("M 52 164 Q 117 230 285 193 C 450 163 518 225 768 196"), 1.2, water);
+            });
+            var tail = path("M 98 65 Q 152 46 177 13 Q 183 46 139 56 Q 157 52 184 68 Q 124 59 110 85 Z");
+            var fish = path("M 112 56 C 82 69 79 81 114 114 C 170 169 121 213 86 174 Q 76 163 68 140 " +
+                "C 40 66 95 51 112 56 Z");
+            var red = ramp(35, 61, 149, 154, 0xffdb90, 0xff7621, 0xd3240a, 0xff5b15, 0x9e1109);
+            fill(tail, red);
+            line(tail, 2, new Color(IVORY));
+            fill(path("M 74 111 Q 17 95 19 148 Q 42 151 79 134 M 110 117 Q 136 76 169 102 Q 163 127 130 141"), red);
+            line(path("M 110 117 Q 136 76 169 102 Q 163 127 130 141"),1.4,new Color(IVORY));
+            for (int i=0; i<6; i++) {
+                line(new java.awt.geom.QuadCurve2D.Double(118,128,138,99+i*5,166,102+i),1,tint(IVORY,178));
+                line(new java.awt.geom.QuadCurve2D.Double(68,129,43,109+i*6,23,138+i),1,tint(IVORY,181));
+                line(new java.awt.geom.QuadCurve2D.Double(106,61,147,48+i*2,174,20+i*3),1,tint(IVORY,181));
+            }
+            fill(fish, ramp(64, 118, 132, 99, 0xdb8a55, 0xffffe1, 0xf6efe8, 0xd9d1ba));
+            var clip = g.getClip();
+            g.clip(fish);
+            fill(path("M 61 84 Q 106 97 94 71 L 114 50 56 26 Z M 75 110 Q 77 85 102 104 Q 138 120 112 132 " +
+                "C 68 137 108 169 43 123 Z M 91 150 Q 103 157 110 139 Q 151 133 125 170 Q 87 179 91 150 Z"), red);
+            for (int y=72; y<149; y+=8) for (int x=60; x<138; x+=10) {
+                int dx = x+y%16/2;
+                line(new java.awt.geom.QuadCurve2D.Double(dx,y,dx+4,y-8,dx+10,y),.8,tint(0xffeca2,170));
+            }
+            g.setClip(clip);
+            line(fish, 1.7, new Color(IVORY));
+            for (int x : new int[]{91,130}) {
+                circle(x, 165, 4.5, new Color(0x462120));
+                circle(x-1, 164, 1.5, Color.WHITE);
+            }
+            for (int i=0; i<27; i++) {
+                int x = 11+seed.nextInt(163), y = 30+seed.nextInt(164);
+                if (x<52 || x>145) line(new java.awt.geom.Ellipse2D.Double(x,y,6,6),1.5,water);
+            }
+            flare(279, 194, 0x35f5ea, 21);
+        }
+
+        void vinyl() {
+            for (int y : new int[]{20,204}) {
+                line(new java.awt.geom.Line2D.Double(124, y, 768, y), 14, new Color(0x160f0b));
+                line(new java.awt.geom.Line2D.Double(124, y, 768, y), 9,
+                    ramp(0, y-5, 0, y+5, 0x653520, 0xffdd96, 0x995329, 0xfad7a2));
+                for (int i=0; i<73; i++) {
+                    int x=183+i*8;
+                    double length = 3+abs(sin(i*.18)*cos(i*.33))*12;
+                    double v = y == 20 ? 28 : 196;
+                    line(new java.awt.geom.Line2D.Double(x,v,x,v+(y==20 ? 1 : -1)*length),
+                        3.5, new Color(i%11==0 ? 0xff5938 : 0xffcb83));
+                }
+            }
+            at(94,112,0,1,() -> {
+                circle(0,0,90,ramp(-74,-53,75,55,0x914029,0xfacb81,0x8d482b,0xffefd4,0xab5528));
+                circle(0,0,86,new Color(0x06070d));
+                for (int r=33; r<86; r+=3)
+                    line(new java.awt.geom.Ellipse2D.Double(-r,-r,2*r,2*r),1.2,new Color(0x35404d));
+                for (int angle : new int[]{58,238}) {
+                    for (int n=-26; n<27; n++) {
+                        var wedge = new java.awt.geom.Arc2D.Double(-84,-84,168,168,angle+n,1.7,java.awt.geom.Arc2D.PIE);
+                        fill(wedge, tint(0xc6d9ef,(int)(68*pow(cos(n*PI/54),2))));
+                    }
+                }
+                circle(0,0,32, new Color(IVORY));
+                circle(0,0,30, ramp(0,-30,0,30,0xff7137,0xc92019,0x8e101a));
+                circle(0,0,8, BRASS);
+                circle(0,0,4, new Color(0x291213));
+                line(path("M -18 -10 Q 0 -27 18 -10 M -10 17 L 10 17"), 2, new Color(IVORY));
+                var arm = path("M 68 -70 L 56 -50 51 2 31 24");
+                line(arm,12,new Color(0x111018));
+                line(arm,7,BRASS);
+                line(arm,1.3,Color.WHITE);
+                circle(68,-70,12,BRASS);
+                circle(68,-70,7,new Color(0x20151b));
+                fill(path("M 29 19 L 38 27 23 42 14 34 Z"),BRASS);
+            });
+        }
     }
 
     private static Path2D path(String data) {

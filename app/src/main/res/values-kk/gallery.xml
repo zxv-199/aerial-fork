@@ -50,7 +50,10 @@
     <string name="wg_apply">Қолдану</string>
     <string name="wg_library">Фото мен видео тұсқағаз галереясына қосылады. Фонды өзгерту үшін тұсқағазды қолданыңыз.</string>
     <string name="wg_title">Тұсқағаз</string>
-    <string name="wg_other">Тағы</string>
+    <string name="wg_builtin">Кіріктірілген</string>
+    <string name="wg_daily">Күн тұсқағазы</string>
+    <string name="wg_follow_app">Қолданба түсі</string>
+    <string name="wg_source">Көздер</string>
     <string name="wg_close">Галереяға оралу</string>
     <string name="wg_empty">Әзірге бос</string>
     <string name="wg_hint">OK — таңдау · Қолдану — өзгерту</string>

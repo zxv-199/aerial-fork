@@ -27,20 +27,23 @@ internal enum class Cover(val label: Int, val drawable: Int = R.drawable.edition
 
     val id = "edition:" + name.lowercase()
     companion object {
+        // Keep older artwork resolvable for saved looks and the screensaver.
+        val desktop = setOf(Coast.id, Ocean.id, Pine.id)
         fun find(id: String?) = entries.firstOrNull { it.id == id }
     }
 }
 
 internal enum class Edition(
-    val code: String, val light: Boolean, val tint: Int, val covers: List<Cover>,
+    val code: String, val light: Boolean, val tint: Int, private val theme: Cover?,
 ) {
-    Classic("", false, 1, emptyList()),
-    Coast("A", true, 9, listOf(Cover.Coast, Cover.Dawn, Cover.Bamboo, Cover.Aurora)),
-    Ocean("B", false, 1, listOf(Cover.Ocean, Cover.Sand, Cover.Forest, Cover.Stars)),
-    Pine("C", true, 0, listOf(Cover.Pine, Cover.Maple, Cover.Snow, Cover.Bamboo)),
-    Silk("D", false, 7, listOf(Cover.Silk, Cover.Gold, Cover.Blue));
+    Classic("", false, 1, null),
+    Coast("A", true, 9, Cover.Coast),
+    Ocean("B", false, 1, Cover.Ocean),
+    Pine("C", true, 0, Cover.Pine),
+    Silk("D", false, 7, Cover.Silk);
 
-    val label get() = covers.firstOrNull()?.label ?: R.string.edition_classic
+    val label get() = theme?.label ?: R.string.edition_classic
+    val defaultWallpaper get() = if (this == Silk) Cover.Ocean.id else theme?.id
     val side get() = this == Pine
     val custom get() = this != Classic
     fun next() = entries[(ordinal + 1) % entries.size]
@@ -87,7 +90,7 @@ internal object Editions {
         opacity = prefs.getInt(key("opacity"), if (style == Edition.Coast) 60 else 70).coerceIn(0, 100)
         icon = IconStyle.of(prefs.getInt(key("icon"), IconStyle.SoftGlass.id))
         selectedWallpaper = if (style.custom) prefs.getString(key("wallpaper"), null)
-            ?: style.covers.first().id.takeIf { prefs.getBoolean(key("paired"), true) } else null
+            ?: style.defaultWallpaper.takeIf { prefs.getBoolean(key("paired"), true) } else null
         dock = Edition.from(prefs.getString(key("dock"), style.code)).takeIf { it.custom }
     }
 
@@ -120,7 +123,7 @@ internal object Editions {
             val stored = "design_" + style.code + "_wallpaper"
             if (prefs.getString(stored, null) != id) continue
             prefs.edit { remove(stored) }
-            if (style == current) selectedWallpaper = style.covers.first().id
+            if (style == current) selectedWallpaper = style.defaultWallpaper
         }
     }
 

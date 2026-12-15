@@ -1,6 +1,14 @@
 <resources>
     <string name="clock_face_shadow">悬浮光影</string>
-    <string name="clock_face_glass">液态玻璃</string>
+    <string name="clock_face_glass">磨砂玻璃</string>
+    <string name="clock_face_liquid">液态玻璃</string>
+    <string name="clock_face_swiss">瑞士极简</string>
+    <string name="clock_face_split">光影翻页</string>
+    <string name="clock_face_hairline">空灵细线</string>
+    <string name="clock_face_gold">流金岁月</string>
+    <string name="clock_face_brush">水墨流年</string>
+    <string name="clock_face_prism">极光幻彩</string>
+    <string name="clock_face_orbit">悬浮光环</string>
     <string name="clock_face_thin">极简数字</string>
     <string name="clock_face_aurora">极光渐变</string>
     <string name="clock_face_ink">东方雅韵</string>

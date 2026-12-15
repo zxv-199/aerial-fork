@@ -3,6 +3,9 @@ package app.orchard.tv.ui.wallpaper
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
@@ -34,7 +37,25 @@ internal val clockFaces = listOf(
     AerialSettings.CLOCK_STYLE_FLIP to R.string.clock_face_flip,
     AerialSettings.CLOCK_STYLE_CLASSIC to R.string.clock_face_shadow,
     AerialSettings.CLOCK_STYLE_NEON to R.string.clock_face_aurora,
+    AerialSettings.CLOCK_STYLE_LIQUID to R.string.clock_face_liquid,
+    AerialSettings.CLOCK_STYLE_SWISS to R.string.clock_face_swiss,
+    AerialSettings.CLOCK_STYLE_SPLIT to R.string.clock_face_split,
+    AerialSettings.CLOCK_STYLE_HAIRLINE to R.string.clock_face_hairline,
+    AerialSettings.CLOCK_STYLE_GOLD to R.string.clock_face_gold,
+    AerialSettings.CLOCK_STYLE_BRUSH to R.string.clock_face_brush,
+    AerialSettings.CLOCK_STYLE_PRISM to R.string.clock_face_prism,
+    AerialSettings.CLOCK_STYLE_ORBIT to R.string.clock_face_orbit,
 )
+
+@Composable
+internal fun ClockFaceStrip(current: Int, tile: @Composable (Int, Int, Modifier) -> Unit) {
+    val state = rememberLazyListState((clockFaces.indexOfFirst { it.first == current } - 2).coerceAtLeast(0))
+    LazyRow(Modifier.fillMaxWidth(), state = state, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        items(clockFaces, key = { it.first }) { (style, label) -> tile(style, label, Modifier.width(126.dp)) }
+    }
+}
+
 private val modes = listOf(
     StatusMode.Minimal to R.string.clock_minimal, StatusMode.Standard to R.string.clock_standard,
     StatusMode.Detailed to R.string.clock_detail, StatusMode.Custom to R.string.clock_custom,
@@ -53,12 +74,12 @@ private fun Control(
     text: String, modifier: Modifier, checked: Boolean = false, requester: FocusRequester? = null,
     dial: Int? = null, primary: Boolean = false, onClick: () -> Unit,
 ) {
-    Pressable(onClick, modifier.height(if (dial == null) 35.dp else 72.dp)
+    Pressable(onClick, modifier.height(if (dial == null) 35.dp else 66.dp)
         .semantics { selected = checked }, focusRequester = requester, focusedScale = TvUi.buttonScale) { state ->
         val face = actionFace(state.focused, checked, primary = primary)
         Box(face.paint(Modifier.matchParentSize(), RoundedCornerShape(13.dp)))
         Column(Modifier.align(Alignment.Center).padding(horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (dial != null) ClockDigits("09:41", dial, Type.Title.copy(fontSize = 25.sp,
                 shadow = if (dial == AerialSettings.CLOCK_STYLE_CLASSIC) androidx.compose.ui.graphics.Shadow(
                     Color.Black.copy(.48f), androidx.compose.ui.geometry.Offset(0f, 3f), 6f) else null,
@@ -124,13 +145,11 @@ private fun ClockOptions(session: ClockSession) {
     if (!option.on) {
         BasicText(stringResource(R.string.clock_off_hint), style = Type.Body.copy(color = Palette.SecondaryLabel))
     } else {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            for ((style, label) in clockFaces) {
-                val next = option.copy(style = style)
-                Control(stringResource(label), Modifier.weight(1f).onFocusChanged {
-                    if (it.isFocused) session.browse(next)
-                }, style == option.style, dial = style) { session.select(next) }
-            }
+        ClockFaceStrip(option.style) { style, label, card ->
+            val next = option.copy(style = style)
+            Control(stringResource(label), card.onFocusChanged {
+                if (it.isFocused) session.browse(next)
+            }, style == option.style, dial = style) { session.select(next) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically) {

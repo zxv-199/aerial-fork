@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.ui.theme.Type
@@ -127,29 +128,35 @@ internal fun Modifier.saverNight(night: NightHours, hour: Int): Modifier =
     }
 
 @Composable
-internal fun SaverClock(now: LocalDateTime, options: SaverOptions) {
+internal fun SaverClock(now: LocalDateTime, options: SaverOptions, preview: Boolean = false) {
     val background = if (options.ground == ClockGround.Horizon) Modifier.horizon(now) else Modifier.background(Color.Black)
     Box(Modifier.fillMaxSize().then(background), contentAlignment = Alignment.CenterStart) {
         if (options.ground == ClockGround.Wallpaper) Wallpapers.backdrop?.let {
             Image(it, null, Modifier.fillMaxSize(), alpha = .72f, contentScale = ContentScale.Crop)
         }
-        HorizonReadout(now, options.face)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            HorizonReadout(now, options.face, maxWidth.value / 960f, preview)
+        }
     }
 }
 
 @Composable
-private fun HorizonReadout(now: LocalDateTime, face: Int) {
-    val drift = saverDrift(now)
+private fun HorizonReadout(now: LocalDateTime, face: Int, scale: Float, preview: Boolean) {
+    val drift = if (preview) androidx.compose.ui.unit.DpOffset.Zero else saverDrift(now)
     val instant = remember(now) { now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
     Column(
-        Modifier.padding(start = 88.dp).graphicsLayer {
+        Modifier.padding(start = 88.dp * scale).graphicsLayer {
             translationX = drift.x.toPx()
             translationY = drift.y.toPx()
         },
     ) {
-        BasicText(dateText(now), style = Type.ClockDate.copy(color = Color.White.copy(.88f)))
-        ClockDigits(timeText(now), face, Type.Clock.copy(color = Color.White, fontWeight = FontWeight.W500))
-        if (AerialSettings.showWeather) Weather.shown(instant)?.let { reading ->
+        val designer = face >= AerialSettings.CLOCK_STYLE_LIQUID
+        val size = (if (designer) 155.sp else Type.Clock.fontSize) * scale
+        val title = (Type.ClockDate.fontSize.value * scale).coerceAtLeast(11f).sp
+        BasicText(dateText(now), style = Type.ClockDate.copy(fontSize = title, color = Color.White.copy(.88f)))
+        ClockDigits(timeText(now), face, Type.Clock.copy(color = Color.White, fontSize = size, fontWeight = FontWeight.W500),
+            Modifier.padding(vertical = if (designer) 16.dp * scale else 0.dp), sample = preview, saver = true)
+        if (!preview && AerialSettings.showWeather) Weather.shown(instant)?.let { reading ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 WeatherIcon(reading, now.minute, 32.dp, { true })
                 BasicText(stringResource(R.string.weather_temperature, reading.celsius), style = Type.Title.copy(color = Color.White))

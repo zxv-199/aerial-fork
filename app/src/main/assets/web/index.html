@@ -563,7 +563,7 @@ let state = null, stateJson = '';
 
 // The language: ?lang=ru in the address, else the one picked under More (kept on the phone), else the
 // first of the phone's preferred languages that has a table, else English. Keys are in KEYS, one array of texts per language.
-const KEYS = ["screensaver", "screensaver_short", "ss_aerial", "ss_photos", "ss_clock", "focus", "weather", "city_ph", "set", "upload_label", "feedback_h", "feedback_hint", "diag_show", "diag_copy", "diag_github", "hint_aerial", "hint_photos", "hint_clock", "g_live", "g_live_sub", "g_daily", "g_daily_sub", "g_photo", "g_builtin", "g_auto", "toast_wallpaper", "aria_delete", "confirm_delete", "wx_clear", "wx_partlycloudy", "wx_cloudy", "wx_fog", "wx_rain", "wx_snow", "wx_thunder", "wx_chosen", "wx_auto_btn", "toast_auto", "wx_guessed", "wx_none", "tag_source", "aria_rename", "toast_renamed", "toast_name_reset", "toast_rename_fail", "aria_reset_icon", "toast_icon_reset", "daily_title", "daily_caption", "rotate_title", "rotate_caption", "empty_photos", "add_second", "toast_tv_updated", "sending_n", "toast_added", "toast_no_photos", "toast_send_fail", "toast_city_set", "toast_city_nf", "toast_set_fail", "toast_sending_icon", "toast_icon_set", "toast_icon_bad", "diag_collecting", "toast_diag_fail", "toast_copied", "toast_copy_manual", "language", "hint_follows", "ss_videos", "hint_videos", "videos_h", "videos_upload", "videos_hint", "videos_empty", "confirm_video_delete", "toast_videos_added", "toast_video_bad", "sending_video", "hint_system", "tab_home", "tab_more", "current_wp", "cancel", "save", "name_ph", "rename_hint", "change_icon", "this_tv", "folder_count", "folder_ph", "inputs_h", "inputs_hint", "rename_hint_app", "was_named", "arrange_hint", "arrange_unready", "hidden_h", "hidden_none", "hidden_locked", "show_app", "hide_app", "to_folder", "new_folder", "out_of_folder", "ungroup", "ungroup_confirm", "folder_hint", "toast_hidden", "toast_shown", "toast_in_folder", "toast_out_folder", "toast_ungrouped", "tab_looks", "looks_title", "show_on_home", "source_device", "source_plain", "source_device_hint", "tv_model", "sw_always", "sw_always_sub", "sw_weather", "sw_saver_time", "sw_saver_time_sub", "sw_saver_place", "sw_saver_place_sub", "g_source_sub", "icon_h", "icon_library", "icon_own", "icon_custom", "toast_icon_picked", "drop_hint", "drop_sub", "drop_none", "toast_diag_paste", "kids_h", "elders_h", "kids_used", "kids_left", "kids_nolimit", "kids_allowed", "kids_lock_day", "kids_lock_late", "kids_lock_break", "kids_pin_ph", "kids_unlock", "kids_wrong", "kids_need_pin", "kids_locked_foot", "kids_add", "kids_day", "kids_leave_k", "kids_leave_e", "kids_paused", "kids_resume", "kids_min", "kids_hm", "kids_erase", "kids_hr", "kids_both", "kids_off_line", "kids_settings", "kids_no_pin", "kids_pin_foot", "ks_meta", "ks_on", "ks_on_sub", "ks_block", "ks_block_sub", "ks_block_noguard", "ks_time_h", "ks_weekday", "ks_weekend", "ks_minutes", "ks_nolimit", "ks_window", "ks_from", "ks_to", "ks_break", "ks_break_every", "ks_break_len", "ks_time_foot", "ks_apps", "ks_apps_sub", "ks_input", "ks_save", "ks_saved", "ks_invalid", "ks_for", "wx_temp", "ss_sleep", "hint_sleep", "power_off", "power_off_confirm", "power_off_done", "power_off_fail", "icon_more", "icon_more_hint", "icon_more_fail", "icon_search_ph", "icon_search_none", "focus_frostbloom", "focus_hint_frostbloom", "focus_lantern", "focus_hint_lantern", "focus_twincomet", "focus_hint_twincomet", "focus_starglint", "focus_hint_starglint", "focus_ruby", "focus_hint_ruby", "focus_aqua", "focus_hint_aqua", "focus_onyx", "focus_hint_onyx", "focus_tide", "focus_hint_tide", "focus_wisteria", "focus_hint_wisteria", "focus_ginkgo", "focus_hint_ginkgo"];
+const KEYS = ["screensaver", "screensaver_short", "ss_aerial", "ss_photos", "ss_clock", "focus", "weather", "city_ph", "set", "upload_label", "feedback_h", "feedback_hint", "diag_show", "diag_copy", "diag_github", "hint_aerial", "hint_photos", "hint_clock", "g_video", "g_video_sub", "g_daily", "g_daily_sub", "g_photo", "g_builtin", "g_auto", "toast_wallpaper", "aria_delete", "confirm_delete", "wx_clear", "wx_partlycloudy", "wx_cloudy", "wx_fog", "wx_rain", "wx_snow", "wx_thunder", "wx_chosen", "wx_auto_btn", "toast_auto", "wx_guessed", "wx_none", "tag_source", "aria_rename", "toast_renamed", "toast_name_reset", "toast_rename_fail", "aria_reset_icon", "toast_icon_reset", "daily_title", "daily_caption", "rotate_title", "rotate_caption", "empty_photos", "add_second", "toast_tv_updated", "sending_n", "toast_added", "toast_no_photos", "toast_send_fail", "toast_city_set", "toast_city_nf", "toast_set_fail", "toast_sending_icon", "toast_icon_set", "toast_icon_bad", "diag_collecting", "toast_diag_fail", "toast_copied", "toast_copy_manual", "language", "hint_follows", "ss_videos", "hint_videos", "videos_h", "videos_upload", "videos_hint", "videos_empty", "confirm_video_delete", "toast_videos_added", "toast_video_bad", "sending_video", "hint_system", "tab_home", "tab_more", "current_wp", "cancel", "save", "name_ph", "rename_hint", "change_icon", "this_tv", "folder_count", "folder_ph", "inputs_h", "inputs_hint", "rename_hint_app", "was_named", "arrange_hint", "arrange_unready", "hidden_h", "hidden_none", "hidden_locked", "show_app", "hide_app", "to_folder", "new_folder", "out_of_folder", "ungroup", "ungroup_confirm", "folder_hint", "toast_hidden", "toast_shown", "toast_in_folder", "toast_out_folder", "toast_ungrouped", "tab_looks", "looks_title", "show_on_home", "source_device", "source_plain", "source_device_hint", "tv_model", "sw_always", "sw_always_sub", "sw_weather", "sw_saver_time", "sw_saver_time_sub", "sw_saver_place", "sw_saver_place_sub", "g_source_sub", "icon_h", "icon_library", "icon_own", "icon_custom", "toast_icon_picked", "drop_hint", "drop_sub", "drop_none", "toast_diag_paste", "kids_h", "elders_h", "kids_used", "kids_left", "kids_nolimit", "kids_allowed", "kids_lock_day", "kids_lock_late", "kids_lock_break", "kids_pin_ph", "kids_unlock", "kids_wrong", "kids_need_pin", "kids_locked_foot", "kids_add", "kids_day", "kids_leave_k", "kids_leave_e", "kids_paused", "kids_resume", "kids_min", "kids_hm", "kids_erase", "kids_hr", "kids_both", "kids_off_line", "kids_settings", "kids_no_pin", "kids_pin_foot", "ks_meta", "ks_on", "ks_on_sub", "ks_block", "ks_block_sub", "ks_block_noguard", "ks_time_h", "ks_weekday", "ks_weekend", "ks_minutes", "ks_nolimit", "ks_window", "ks_from", "ks_to", "ks_break", "ks_break_every", "ks_break_len", "ks_time_foot", "ks_apps", "ks_apps_sub", "ks_input", "ks_save", "ks_saved", "ks_invalid", "ks_for", "wx_temp", "ss_sleep", "hint_sleep", "power_off", "power_off_confirm", "power_off_done", "power_off_fail", "icon_more", "icon_more_hint", "icon_more_fail", "icon_search_ph", "icon_search_none", "focus_frostbloom", "focus_hint_frostbloom", "focus_lantern", "focus_hint_lantern", "focus_twincomet", "focus_hint_twincomet", "focus_starglint", "focus_hint_starglint", "focus_ruby", "focus_hint_ruby", "focus_aqua", "focus_hint_aqua", "focus_onyx", "focus_hint_onyx", "focus_tide", "focus_hint_tide", "focus_wisteria", "focus_hint_wisteria", "focus_ginkgo", "focus_hint_ginkgo"];
 const TEXTS = {
  "zh": [
   "屏幕保护程序",
@@ -584,13 +584,13 @@ const TEXTS = {
   "播放 Apple TV 航拍影片，画面会标出所在的地点。",
   "轮播每日精选和你的照片。",
   "大号时钟，配合当前壁纸。",
-  "动态",
-  "航拍和你的视频。航拍在主屏幕上一直播放；你的视频默认停 10 秒后播放，按键停在当前画面。",
-  "每日精选",
+  "我的视频",
+  "默认静置 10 秒后播放，按键暂停。",
+  "每日壁纸",
   "每天自动更新的风景摄影",
   "我的照片",
   "内置",
-  "更多",
+  "显示设置",
   "已设为电视壁纸",
   "删除",
   "删除这张照片？",
@@ -635,7 +635,7 @@ const TEXTS = {
   "已复制",
   "请长按文本框全选后复制",
   "语言",
-  "还没选过，跟随壁纸：航拍壁纸配航拍，其他壁纸配照片，并从这张壁纸开始。选一个就固定下来。",
+  "屏保跟随壁纸。单独选择屏保即可固定。",
   "视频",
   "离线轮播已添加的视频；没有可播放的视频时显示照片。",
   "我的视频",
@@ -810,13 +810,13 @@ const TEXTS = {
   "Plays Apple TV’s aerial films, with the place named on screen.",
   "Cycles through the daily photos and yours.",
   "A big clock over the current wallpaper.",
-  "Moving",
-  "Scenic flights and your own videos. The aerial films always play on Home; your videos start after 10 seconds still and stop on the frame showing at a key.",
-  "Daily Photos",
+  "My videos",
+  "By default playback starts after 10 seconds of inactivity. Press a key to pause.",
+  "Daily wallpaper",
   "Landscape photography, updated every day",
   "My Photos",
   "Built-in",
-  "More",
+  "Display",
   "Set as the TV wallpaper",
   "Delete",
   "Delete this photo?",
@@ -839,7 +839,7 @@ const TEXTS = {
   "Could not rename, try again",
   "Restore default icon",
   "Default icon restored",
-  "Always Today’s",
+  "Update daily",
   "Always uses today’s photo",
   "In Turn",
   "The next photo each day, or more often as chosen on the TV",
@@ -861,7 +861,7 @@ const TEXTS = {
   "Copied",
   "Long-press the text box, select all and copy",
   "Language",
-  "Not chosen yet, so it follows the wallpaper: aerial films with the aerial wallpaper, photos with a picture, starting from that picture. Choose one to keep it.",
+  "The screensaver follows the wallpaper until you select a separate mode.",
   "Videos",
   "Loops your videos offline; shows photos when none can play.",
   "My videos",
@@ -1036,13 +1036,13 @@ const TEXTS = {
   "Воспроизводит аэросъёмку Apple TV, на экране указано место.",
   "Сменяются фото дня и ваши фото.",
   "Большие часы поверх текущих обоев.",
-  "Движущиеся",
-  "Аэросъёмка и ваши видео. Аэросъёмка всегда играет на главном экране; ваши видео запускаются через 10 секунд покоя и останавливаются на текущем кадре по кнопке.",
-  "Фото дня",
+  "Мои видео",
+  "Видео запускается через 10 секунд бездействия. Нажатие кнопки ставит его на паузу.",
+  "Обои дня",
   "Пейзажная фотография, обновляется каждый день",
   "Мои фото",
   "Встроенные",
-  "Ещё",
+  "Отображение",
   "Установлено как обои телевизора",
   "Удалить",
   "Удалить это фото?",
@@ -1065,7 +1065,7 @@ const TEXTS = {
   "Не удалось переименовать, повторите",
   "Вернуть значок по умолчанию",
   "Значок по умолчанию возвращён",
-  "Всегда сегодняшнее",
+  "Обновлять ежедневно",
   "Всегда сегодняшнее фото",
   "По очереди",
   "Следующее фото каждый день или чаще — как выбрано на ТВ",
@@ -1087,7 +1087,7 @@ const TEXTS = {
   "Скопировано",
   "Удерживайте текстовое поле, выделите всё и скопируйте",
   "Язык",
-  "Пока не выбрано, поэтому следует за обоями: аэросъёмка с обоями аэросъёмки, фото с картинкой, начиная с неё. Выберите, чтобы закрепить.",
+  "Заставка следует за обоями, пока вы не выберете другой режим.",
   "Видео",
   "Видео повторяются без сети; если они недоступны, показываются фото.",
   "Мои видео",
@@ -1262,13 +1262,13 @@ const TEXTS = {
   "Відтворює аерозйомку Apple TV, на екрані вказано місце.",
   "Змінюються фото дня та ваші фото.",
   "Великий годинник поверх поточних шпалер.",
-  "Рухомі",
-  "Аерозйомка і ваші відео. Аерозйомка завжди грає на головному екрані; ваші відео запускаються через 10 секунд спокою і зупиняються на поточному кадрі за кнопкою.",
-  "Фото дня",
+  "Мої відео",
+  "Відео запускається через 10 секунд бездіяльності. Натисніть кнопку для паузи.",
+  "Шпалери дня",
   "Пейзажна фотографія, оновлюється щодня",
   "Мої фото",
   "Вбудовані",
-  "Ще",
+  "Відображення",
   "Встановлено як шпалери телевізора",
   "Видалити",
   "Видалити це фото?",
@@ -1291,7 +1291,7 @@ const TEXTS = {
   "Не вдалося перейменувати, повторіть",
   "Повернути значок за замовчуванням",
   "Значок за замовчуванням повернуто",
-  "Завжди сьогоднішнє",
+  "Оновлювати щодня",
   "Завжди сьогоднішнє фото",
   "По черзі",
   "Наступне фото щодня або частіше — як обрано на ТБ",
@@ -1313,7 +1313,7 @@ const TEXTS = {
   "Скопійовано",
   "Утримуйте текстове поле, виділіть усе й скопіюйте",
   "Мова",
-  "Ще не вибрано, тож відповідає шпалерам: аерозйомка зі шпалерами аерозйомки, фото з картинкою, починаючи з неї. Виберіть, щоб закріпити.",
+  "Заставка слідує за шпалерами, доки не вибрано інший режим.",
   "Відео",
   "Відео повторюються без мережі; якщо вони недоступні, показуються фото.",
   "Мої відео",
@@ -1488,13 +1488,13 @@ const TEXTS = {
   "Apple TV аэрожиынын ойнатады, экранда орын көрсетіледі.",
   "Күннің фотолары мен өз фотоларыңыз кезектеседі.",
   "Ағымдағы түсқағаз үстіндегі үлкен сағат.",
-  "Қозғалмалы",
-  "Аэрожиын және өз бейнелеріңіз. Аэрожиын басты экранда әрдайым ойнайды; бейнелеріңіз 10 секунд тыныштықтан кейін басталып, түймені басқанда ағымдағы кадрда тоқтайды.",
-  "Күннің фотолары",
+  "Менің бейнелерім",
+  "Бейне 10 секундтан кейін ойнатылады. Кідірту үшін түймені басыңыз.",
+  "Күн тұсқағазы",
   "Пейзаждық фотография, күн сайын жаңартылады",
   "Менің фотоларым",
   "Кіріктірілген",
-  "Тағы",
+  "Көрініс",
   "Теледидар түсқағазы етіп орнатылды",
   "Жою",
   "Бұл фотоны жою керек пе?",
@@ -1517,7 +1517,7 @@ const TEXTS = {
   "Атын өзгертуге болмады, қайталап көріңіз",
   "Әдепкі белгішені қайтару",
   "Әдепкі белгіше қайтарылды",
-  "Әрқашан бүгінгісі",
+  "Күнде жаңарту",
   "Әрқашан бүгінгі фото",
   "Кезекпен",
   "Келесі фото күн сайын немесе ТД-да таңдалғандай жиірек",
@@ -1539,7 +1539,7 @@ const TEXTS = {
   "Көшірілді",
   "Мәтін өрісін ұзақ басып, барлығын таңдап, көшіріңіз",
   "Тіл",
-  "Әлі таңдалмаған, сондықтан түсқағазға ілеседі: аэрожиын түсқағазымен аэрожиын, сурет түсқағазымен фотолар, сол суреттен бастап. Бекіту үшін біреуін таңдаңыз.",
+  "Бөлек режимді таңдағанша экран сақтағышы тұсқағазға сәйкес болады.",
   "Бейне",
   "Бейнелер интернетсіз қайталанады; ойнатылмаса, фотолар көрсетіледі.",
   "Менің бейнелерім",
@@ -1763,10 +1763,10 @@ function applyI18n() {
 
 const hints = { aerial: t('hint_aerial'), photos: t('hint_photos'), clock: t('hint_clock'), videos: t('hint_videos'), system: t('hint_system'), sleep: t('hint_sleep') };
 const groups = [
-  ['live', t('g_live'), t('g_live_sub')],
+  ['builtin', t('g_builtin'), ''],
   ['daily', t('g_daily'), t('g_daily_sub')],
   ['photo', t('g_photo'), ''],
-  ['builtin', t('g_builtin'), ''],
+  ['video', t('g_video'), t('g_video_sub')],
   ['auto', t('g_auto'), ''],
   ['source', t('inputs_h'), t('g_source_sub')]
 ];
@@ -1942,14 +1942,13 @@ function card(w) {
 }
 function renderWallpapers() {
   $('#heroImg').src = thumbUrl(state.selected);
-  $('#heroTitle').textContent = titleOf(state.selected);
+  $('#heroTitle').textContent = titleOf(state.selected) || state.selectedTitle || '';
   const root = $('#sections'); root.replaceChildren();
   for (const [kind, title, sub] of groups) {
-    // Moving: the aerial films and the owner's videos.
-    let list = state.wallpapers.filter(w => w.kind === kind || (kind === 'live' && w.kind === 'video'));
+    let list = state.wallpapers.filter(w => w.kind === kind);
     // Each video on its own; the card that plays them in turn only for two or more (#762), as on the TV.
-    if (kind === 'live' && list.filter(w => w.kind === 'video').length < 3 && state.selected !== 'videos:mine') list = list.filter(w => w.id !== 'videos:mine');
-    if (kind === 'daily' && list.length) list = [{ id: state.latestDaily, kind: 'daily', title: t('daily_title'), caption: t('daily_caption') }, ...list];
+    if (kind === 'video' && list.length < 3 && state.selected !== 'videos:mine') list = list.filter(w => w.id !== 'videos:mine');
+    if (kind === 'daily') list = [{ id: state.latestDaily, kind: 'daily', title: t('daily_title'), caption: t('daily_caption') }, ...list];
     // Two or more photos: one a day, as on the TV (#27, #194).
     if (kind === 'photo' && list.length > 1) list = [{ id: state.rotatePhotos, kind: 'photos', title: t('rotate_title'), caption: t('rotate_caption') }, ...list];
     if (!list.length && kind !== 'photo') continue;
@@ -1967,8 +1966,7 @@ function renderWallpapers() {
     list.forEach(w => g.appendChild(card(w)));
     root.appendChild(g);
     if (sub) root.appendChild(el('p', 'foot', sub));
-    // Whether keys stop the owner's videos, as on the TV; the aerial films always move.
-    if (kind === 'live' && /^videos?:/.test(state.selected)) {
+    if (kind === 'video' && /^videos?:/.test(state.selected)) {
       const l = el('div', 'list'); l.style.marginTop = '10px';
       const row = el('label', 'item');
       const txt = el('span', 'txt', t('sw_always')); txt.appendChild(el('span', 'sub', t('sw_always_sub')));

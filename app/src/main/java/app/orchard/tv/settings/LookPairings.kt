@@ -18,6 +18,12 @@ internal fun PlateOutline.harmony() = when (this) {
     PlateOutline.Orbit, PlateOutline.Nebula -> Harmony.Orbit
     PlateOutline.Surge, PlateOutline.Manta -> Harmony.Frost
     PlateOutline.Plum -> Harmony.Bloom
+    PlateOutline.Fan -> Harmony.Gold
+    PlateOutline.Magnolia -> Harmony.Bloom
+    PlateOutline.Speedway -> Harmony.Prism
+    PlateOutline.Delft -> Harmony.Frost
+    PlateOutline.Koi -> Harmony.Leaf
+    PlateOutline.Vinyl -> Harmony.Gold
     PlateOutline.Butterfly, PlateOutline.Rose, PlateOutline.Ruby -> Harmony.Bloom
 }
 

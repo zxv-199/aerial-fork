@@ -51,7 +51,8 @@ internal fun MediaSummary(page: SheetSection, first: FocusRequester, open: () ->
     }
     val visual: @Composable () -> Unit = {
         val now by rememberNow()
-        Box(Modifier.aspectRatio(TV_ASPECT).clip(RoundedCornerShape(16.dp)).horizon(now)) {
+        Box(Modifier.aspectRatio(TV_ASPECT).clip(RoundedCornerShape(16.dp))
+            .then(if (!wallpaper && mode == ScreensaverMode.Clock) Modifier else Modifier.horizon(now))) {
             if (wallpaper) {
                 val background = Wallpapers.currentBackdrop(current)
                     ?.takeIf { it.width * 9 == it.height * 16 }

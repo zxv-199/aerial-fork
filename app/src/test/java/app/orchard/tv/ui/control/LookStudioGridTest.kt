@@ -99,7 +99,7 @@ class LookStudioGridTest {
                 compose.runOnIdle {
                     assertEquals(PlateOutline.Wings, LookStudioState.preview?.outline)
                     assertNull(LookStudioState.preview?.wallpaperId)
-                    assertEquals(style.covers[0].id, Wallpapers.selectedId)
+                    assertEquals(style.defaultWallpaper, Wallpapers.selectedId)
                 }
                 text(PlateOutline.Wings.label).assertIsNotSelected().performClick().assertIsSelected()
                 layout(R.string.atelier_row)

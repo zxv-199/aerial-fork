@@ -108,7 +108,7 @@ object Wallpapers {
     /** The picture under a TV input's, for the glass and while the input has nothing to show. */
     private const val SOURCE_PICTURE = "hills_night"
     private const val FOLLOW = "follow"
-    private const val DEFAULT_FALLBACK = "grad:aurora"
+    private val defaultBackdrop get() = Cover.Ocean.id
 
     /** Let go this close to where the picture was taken: the film did not move on from it. */
     private const val SAME_SPOT_MS = 2_000L
@@ -137,28 +137,26 @@ object Wallpapers {
 
     var items by mutableStateOf<List<Wallpaper>>(emptyList()); private set
     private var personalId by mutableStateOf(LATEST_DAILY)
-    val selectedId: String get() = Editions.wallpaper ?: personalId
+    // Old backups and edition overrides can still contain the retired aerial wallpaper.
+    internal fun desktopId(id: String) = if (id == LIVE) defaultBackdrop else id
+    val selectedId: String get() = desktopId(Editions.wallpaper ?: personalId)
     /** The screensaver the owner chose; null while it follows the wallpaper ([screensaver]). */
     internal var saverOptions by mutableStateOf(SaverOptions())
         private set
     private var chosenScreensaver by mutableStateOf<ScreensaverMode?>(ScreensaverMode.Aerial)
 
-    /**
-     * The screensaver in effect. Until one is chosen it follows the wallpaper: aerial films with the
-     * aerial wallpaper (and in "Follow App", which has no picture), photos with a picture, starting
-     * from that picture.
-     */
+    /** Keep the owner's dedicated screensaver independent of the desktop wallpaper catalogue. */
     val screensaver: ScreensaverMode
         get() = chosenScreensaver ?: followingMode()
 
     internal fun followingMode() = when {
             isVideo(selectedId) -> ScreensaverMode.Videos
-            selectedId == LIVE || selectedId == AUTO || isSource(selectedId) -> ScreensaverMode.Aerial
+            selectedId == AUTO || isSource(selectedId) -> ScreensaverMode.Aerial
             else -> ScreensaverMode.Photos
         }
 
-    /** A wallpaper that moves behind Home (aerial films, the owner's videos), with a frame as its picture. */
-    fun moves(id: String = selectedId) = id == LIVE || isVideo(id)
+    /** A moving wallpaper has a still frame for browsing the grid. */
+    fun moves(id: String = selectedId) = isVideo(id)
 
     /** The owner's videos, all in turn or one of them. */
     fun isVideo(id: String = selectedId) = id == VIDEOS || id.startsWith(VIDEO_PREFIX)
@@ -182,7 +180,7 @@ object Wallpapers {
      * Plays as soon as Home shows it and keys do not stop it: the aerial wallpaper always; the
      * owner's videos when set to (issue #360).
      */
-    val keepsMoving: Boolean get() = selectedId == LIVE || AerialSettings.wallpaperAlwaysMoves
+    val keepsMoving: Boolean get() = AerialSettings.wallpaperAlwaysMoves
 
     fun isSource(id: String = selectedId) = id.startsWith(SOURCE_PREFIX)
 
@@ -330,6 +328,7 @@ object Wallpapers {
     }
 
     fun select(id: String) {
+        if (id == LIVE) return
         if ((id.startsWith("photo:") || isVideo(id)) && items.none { it.id == id && !it.saverOnly }) return
         if (SceneProfiles.manualWallpaper != null) {
             SceneProfiles.setManual(null)
@@ -393,7 +392,16 @@ object Wallpapers {
     internal fun canRemoveFromSaver(item: Wallpaper) =
         item.saverOnly && selectedId != item.id && personalId != item.id && !Editions.usesWallpaper(item.id)
 
-    internal fun desktopItems(): List<Wallpaper> = items.filter { !it.saverOnly || it.id == selectedId }
+    internal fun desktopItems(): List<Wallpaper> = items.filter {
+        when (it.kind) {
+            WallpaperKind.Builtin -> it.id in Cover.desktop
+            WallpaperKind.Live -> false
+            else -> !it.saverOnly || it.id == selectedId
+        }
+    }
+
+    internal fun canPick(id: String) = id == LATEST_DAILY || id == ROTATE_PHOTOS ||
+        desktopItems().any { it.id == id }
 
     fun chooseScreensaver(mode: ScreensaverMode?) {
         chosenScreensaver = mode
@@ -409,7 +417,7 @@ object Wallpapers {
 
     /** The concrete wallpaper the selection points at today. */
     fun resolve(id: String = selectedId): Wallpaper? = when (id) {
-        LATEST_DAILY -> items.firstOrNull { it.kind == WallpaperKind.Daily }
+        LATEST_DAILY -> items.firstOrNull { it.kind == WallpaperKind.Daily } ?: resolve(defaultBackdrop)
         ROTATE_PHOTOS -> rotatingPhotos(items).let { photos ->
             if (photos.isEmpty()) resolve(LATEST_DAILY) else photos[Math.floorMod(photoSlot(), photos.size)]
         }
@@ -616,7 +624,7 @@ object Wallpapers {
                 return@launch
             }
             rotatedOn = photoSlot()
-            val wp = resolve(id) ?: resolve(DEFAULT_FALLBACK)
+            val wp = resolve(id) ?: resolve(defaultBackdrop)
             val key = wp?.let(::bakedKey)
             // The picture read back at init() is the whole one, so there is nothing to upgrade:
             // swapping it again for a second decode only made the first frame change under the
@@ -628,7 +636,7 @@ object Wallpapers {
                 // screen, where the shading is darkest, and would read as a grey slab.
                 val frost = picture?.let(Images::frost)
                 // A film's picture is its frame as it was, as the film is not shaded (HomeBackground).
-                val home = if (wp?.kind == WallpaperKind.Live || wp?.kind == WallpaperKind.Video || Cover.find(id) != null) picture
+                val home = if (wp?.kind == WallpaperKind.Live || wp?.kind == WallpaperKind.Video || Cover.find(wp?.id) != null) picture
                 else picture?.let(Images::shadeForHome)
                 // The window's copy comes from the shaded picture: it stands in for it.
                 Triple(home, frost, home?.let(Images::windowCopy))
@@ -1067,7 +1075,7 @@ object Wallpapers {
         val photos = (photoDir.listFiles { f -> f.extension == "jpg" } ?: emptyArray())
             .sortedByDescending { it.lastModified() }
             .map { Wallpaper("photo:${it.nameWithoutExtension}", WallpaperKind.Photo, if (zh) "我的照片" else "My Photo", saverOnly = it.name.startsWith("saver-")) }
-        val auto = Wallpaper(AUTO, WallpaperKind.Auto, if (zh) "跟随 App" else "Follow App")
+        val auto = Wallpaper(AUTO, WallpaperKind.Auto, app.getString(R.string.wg_follow_app))
         val live = Wallpaper(LIVE, WallpaperKind.Live, if (zh) "航拍" else "Scenic flights")
         // All of them in turn, then each on its own (#762); the pickers show the first only for two or more.
         val localVideos = ScreensaverVideos.all(app)

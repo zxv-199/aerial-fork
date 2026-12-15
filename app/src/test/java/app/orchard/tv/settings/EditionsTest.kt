@@ -71,7 +71,7 @@ class EditionsTest {
             Editions.choose(Editions.current.next())
             assertEquals(style, Editions.current)
             assertEquals(style, Editions.nativeDock)
-            assertEquals(style.covers.first().id, Wallpapers.selectedId)
+            assertEquals(style.defaultWallpaper, Wallpapers.selectedId)
             assertEquals(style.tint, Editions.tint)
             assertEquals(if (style.light) 1 else 0, Editions.mode)
             val live = LookSelection.capture()
@@ -133,7 +133,7 @@ class EditionsTest {
         SofaSettings.chooseShortcut(0, PanelShortcut.Network)
         for (style in listOf(Edition.Ocean, Edition.Pine, Edition.Silk)) {
             Editions.choose(style)
-            assertEquals(style.covers.first().id, Wallpapers.selectedId)
+            assertEquals(style.defaultWallpaper, Wallpapers.selectedId)
             assertEquals(style, LookSelection.capture().dock)
             assertEquals(size, AerialSettings.iconSizePercent)
             assertEquals(PanelShortcut.Looks, SofaSettings.panelOrder.first())
@@ -152,8 +152,9 @@ class EditionsTest {
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun wallpaperCoversHaveStableDistinctKeysAndResolvableArt() {
-        val covers = Edition.entries.flatMap { it.covers }.distinct()
-        assertEquals(Cover.entries.size, covers.size)
+        val covers = Cover.entries
+        assertEquals(covers.size, covers.map { it.id }.toSet().size)
+        assertEquals(Cover.desktop, Edition.entries.mapNotNull { it.defaultWallpaper }.toSet())
         for (cover in covers) {
             assertEquals(cover, Cover.find(cover.id))
             assertTrue(cover.cell in -1..15)

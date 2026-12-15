@@ -1,6 +1,14 @@
 <resources>
     <string name="clock_face_shadow">Тінь</string>
-    <string name="clock_face_glass">Скло</string>
+    <string name="clock_face_glass">Матове скло</string>
+    <string name="clock_face_liquid">Рідке скло</string>
+    <string name="clock_face_swiss">Швейцарські</string>
+    <string name="clock_face_split">Перекидні</string>
+    <string name="clock_face_hairline">Контури</string>
+    <string name="clock_face_gold">Позолота</string>
+    <string name="clock_face_brush">Пензель</string>
+    <string name="clock_face_prism">Призма</string>
+    <string name="clock_face_orbit">Орбіта</string>
     <string name="clock_face_thin">Мінімалізм</string>
     <string name="clock_face_aurora">Сяйво</string>
     <string name="clock_face_ink">Туш</string>

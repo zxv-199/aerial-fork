@@ -14,6 +14,7 @@ class ShelfLayoutTest {
             PlateOutline.Frost, PlateOutline.Aurora, PlateOutline.Chain, PlateOutline.Moon,
             PlateOutline.Sapphire, PlateOutline.Rose, PlateOutline.Onyx,
             PlateOutline.Orbit, PlateOutline.Nebula, PlateOutline.Manta, PlateOutline.Peacock,
+            PlateOutline.Fan, PlateOutline.Magnolia, PlateOutline.Speedway, PlateOutline.Delft, PlateOutline.Koi, PlateOutline.Vinyl,
         )
         for (outline in PlateOutline.entries) {
             val grid = GridMetrics(960.dp, 540.dp, 6, false, false, false, 6, outline, selectedName = true)
@@ -196,7 +197,7 @@ class ShelfLayoutTest {
 
     @Test fun colorfulFramesFitTheFocusRingAndLabelsAtBothZoomLimits() {
         val frames = PlateOutline.entries
-        assertEquals(24, frames.size)
+        assertEquals(30, frames.size)
         for (outline in frames) for (columns in 3..7) {
             for (names in listOf(false, true)) for (peek in listOf(false, true)) {
                 val grid = GridMetrics(960.dp, 540.dp, columns, names, peek, true, columns, outline)

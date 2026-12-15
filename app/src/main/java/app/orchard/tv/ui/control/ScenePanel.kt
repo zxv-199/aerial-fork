@@ -103,7 +103,8 @@ private fun TuneSurface(back: () -> Unit) {
 private data class RevertScene(val profile: SceneProfile, val manual: String?)
 
 private fun available(id: String): Boolean = when (id) {
-    Wallpapers.LIVE, Wallpapers.AUTO, Wallpapers.LATEST_DAILY -> true
+    Wallpapers.LIVE -> false
+    Wallpapers.AUTO, Wallpapers.LATEST_DAILY -> true
     else -> Wallpapers.resolve(id) != null
 }
 

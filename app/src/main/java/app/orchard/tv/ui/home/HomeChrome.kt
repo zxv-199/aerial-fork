@@ -607,17 +607,18 @@ internal fun ShelfClock(
             // instead of measuring and drawing it again. The saver's progress is read inside the
             // lambda, so one held reference follows the animation.
             val saverProgress = remember { toSaver }
-            val timeModifier = remember(softDigits, drift, saverProgress, display.date) {
+            val customDial = style >= AerialSettings.CLOCK_STYLE_LIQUID
+            val timeModifier = remember(softDigits, drift, saverProgress, display.date, customDial) {
                 Modifier.padding(top = if (display.date) 16.dp else 0.dp)
                     .toSaverClock(saverProgress, Type.Clock.fontSize, 0.dp, drift)
-                    .capBox(Type.Clock.fontSize)
-                    .then(if (softDigits) Modifier.softwareText({ timeLayout.value }, saverProgress) else Modifier)
+                    .then(if (customDial) Modifier else Modifier.capBox(Type.Clock.fontSize))
+                    .then(if (!customDial && softDigits) Modifier.softwareText({ timeLayout.value }, saverProgress) else Modifier)
             }
             val onTimeLayout = remember {
                 { layout: TextLayoutResult -> timeLayout.value = layout }
             }
             ClockDigits(timeText(now, display.hours), style, timeStyle, timeModifier,
-                sample = saving || away, onLayout = onTimeLayout)
+                sample = saving || away, active = weatherActive, onLayout = onTimeLayout)
         }
         val atMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         Weather.shown(atMs)?.takeIf { display.showWeather }?.let { w ->
@@ -780,7 +781,7 @@ internal fun CornerClock(
         if (showTime) {
             ClockDigits(
                 timeText(now, display.hours), display.style, base = Type.SmallClock.copy(fontSize = Type.Title.fontSize, color = dim, shadow = shadow),
-                modifier = Modifier.toSaverClock(toSaver, Type.Title.fontSize, Type.Title.fontSize.value.dp * CAP_TOP, drift),
+                active = weatherActive, modifier = Modifier.toSaverClock(toSaver, Type.Title.fontSize, Type.Title.fontSize.value.dp * CAP_TOP, drift),
             )
             if (display.date) BasicText(dateText(now), style = Type.Callout.copy(color = dim.copy(.89f), shadow = shadow))
         }

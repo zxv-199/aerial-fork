@@ -1,6 +1,14 @@
 <resources>
     <string name="clock_face_shadow">Тень</string>
-    <string name="clock_face_glass">Стекло</string>
+    <string name="clock_face_glass">Матовое стекло</string>
+    <string name="clock_face_liquid">Жидкое стекло</string>
+    <string name="clock_face_swiss">Швейцарские</string>
+    <string name="clock_face_split">Перекидные</string>
+    <string name="clock_face_hairline">Контуры</string>
+    <string name="clock_face_gold">Позолота</string>
+    <string name="clock_face_brush">Кисть</string>
+    <string name="clock_face_prism">Призма</string>
+    <string name="clock_face_orbit">Орбита</string>
     <string name="clock_face_thin">Минимализм</string>
     <string name="clock_face_aurora">Сияние</string>
     <string name="clock_face_ink">Тушь</string>

@@ -33,7 +33,13 @@ internal enum class LookSet(
     Plum(PlateOutline.Plum, accent = AerialSettings.FOCUS_SUNSET),
     Surge(PlateOutline.Surge, accent = AerialSettings.FOCUS_MINT),
     Manta(PlateOutline.Manta, accent = AerialSettings.FOCUS_CYAN),
-    Peacock(PlateOutline.Peacock, accent = AerialSettings.FOCUS_MINT);
+    Peacock(PlateOutline.Peacock, accent = AerialSettings.FOCUS_MINT),
+    Fan(PlateOutline.Fan, FocusStyle.Onyx, AerialSettings.FOCUS_CHAMPAGNE),
+    Magnolia(PlateOutline.Magnolia, FocusStyle.Tide, AerialSettings.FOCUS_SAKURA),
+    Speedway(PlateOutline.Speedway, FocusStyle.TwinComet, AerialSettings.FOCUS_CYBER),
+    Delft(PlateOutline.Delft, FocusStyle.StarGlint, AerialSettings.FOCUS_BLUE),
+    Koi(PlateOutline.Koi, FocusStyle.Ginkgo, AerialSettings.FOCUS_SUNSET),
+    Vinyl(PlateOutline.Vinyl, FocusStyle.StarGlint, AerialSettings.FOCUS_CHAMPAGNE);
 
     fun wearing(base: LookSelection) = base.copy(
         outline = outline, material = outline.matchingMaterial, wallpaperId = null, dock = null,

@@ -27,6 +27,7 @@ class SaverLibraryTest {
         val original = "grad:hills_night"
         prefs.edit().putString("selected", original).putString("screensaver", "clock").commit()
         Wallpapers.init(app)
+        checkWallpaperCatalog()
         val staged = File(app.cacheDir, "upload-test.png")
         staged.writeText("empty")
         assertNull(Wallpapers.addPhotoFile(staged, false))
@@ -125,5 +126,17 @@ class SaverLibraryTest {
         assertTrue(Wallpapers.emptyTrash(batch))
         assertTrue(Wallpapers.library.isEmpty())
         assertTrue(File(app.filesDir, "photos").listFiles().orEmpty().isEmpty())
+    }
+
+    private fun checkWallpaperCatalog() {
+        val gallery = Wallpapers.desktopItems()
+        assertEquals(listOf("edition:coast", "edition:ocean", "edition:pine"),
+            gallery.filter { it.kind == WallpaperKind.Builtin }.map { it.id })
+        assertFalse(Wallpapers.canPick(Wallpapers.LIVE))
+        assertFalse(Wallpapers.canPick("grad:aurora"))
+        assertNotNull(Wallpapers.resolve("grad:aurora"))
+        assertEquals("edition:ocean", Wallpapers.desktopId(Wallpapers.LIVE))
+        assertEquals("grad:hills_night", Wallpapers.desktopId("grad:hills_night"))
+        assertEquals("edition:ocean", Wallpapers.resolve(Wallpapers.LATEST_DAILY)?.id)
     }
 }

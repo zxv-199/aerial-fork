@@ -50,7 +50,10 @@
     <string name="wg_apply">Применить</string>
     <string name="wg_library">Фото и видео попадут в галерею обоев. Чтобы изменить фон, примените обои.</string>
     <string name="wg_title">Обои</string>
-    <string name="wg_other">Ещё</string>
+    <string name="wg_builtin">Встроенные</string>
+    <string name="wg_daily">Обои дня</string>
+    <string name="wg_follow_app">Цвет приложения</string>
+    <string name="wg_source">Источники</string>
     <string name="wg_close">К галерее</string>
     <string name="wg_empty">Пока пусто</string>
     <string name="wg_hint">ОК — выбрать · Применить — сменить обои</string>

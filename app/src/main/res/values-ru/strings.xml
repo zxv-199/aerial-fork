@@ -80,7 +80,7 @@
     <string name="wx_rain">Дождь</string>
     <string name="wx_snow">Снег</string>
     <string name="wx_thunder">Гроза</string>
-    <string name="wp_daily_latest">Всегда сегодняшнее</string>
+    <string name="wp_daily_latest">Обновлять ежедневно</string>
     <string name="wp_live">Аэросъёмка · играет на верхнем ряду главного экрана</string>
     <string name="wp_photos_rotate">По очереди</string>
     <string name="wp_daily_note">Фото дня от Bing, каждый день новое.</string>

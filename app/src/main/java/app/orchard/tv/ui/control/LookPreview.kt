@@ -104,6 +104,12 @@ private fun Modifier.scenery(atlas: ImageBitmap?, outline: PlateOutline, picture
         PlateOutline.Plum -> 2
         PlateOutline.Nebula -> 3
         PlateOutline.Surge -> 4
+        PlateOutline.Fan -> 2
+        PlateOutline.Magnolia -> 3
+        PlateOutline.Speedway -> 4
+        PlateOutline.Delft -> 1
+        PlateOutline.Koi -> 0
+        PlateOutline.Vinyl -> 2
     }
     val shade = Brush.verticalGradient(listOf(Color(0x1608162B), Color(0x79061124)))
     val height = (atlas?.height ?: 0) / 6

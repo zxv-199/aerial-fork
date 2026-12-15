@@ -87,28 +87,7 @@ internal fun SaverStage(
     val id = item?.id
     Box(Modifier.fillMaxSize().saverNight(plan.options.night, now.hour)) {
         if (mode == ScreensaverMode.Clock) {
-            if (full) SaverClock(now, plan.options) else {
-                when (plan.options.ground) {
-                    ClockGround.Horizon -> Unit
-                    ClockGround.Black -> Box(Modifier.fillMaxSize().background(Color.Black))
-                    ClockGround.Wallpaper -> {
-                        Box(Modifier.fillMaxSize().background(Color.Black))
-                        Wallpapers.backdrop?.let { Image(it, null, Modifier.fillMaxSize(), alpha = .7f, contentScale = ContentScale.Crop) }
-                    }
-                }
-                // Match the full clock's left margin and leave the moving sun clear on compact panels.
-                BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-                    val dateSize = (maxWidth.value * .042f).coerceIn(13f, 22f).sp
-                    val timeSize = (maxWidth.value * .15f).coerceAtMost(84f).sp
-                    val shadow = Shadow(Color.Black.copy(alpha = .45f), blurRadius = 6f)
-                    Column(Modifier.padding(start = maxWidth * .09f).width(maxWidth * .5f)) {
-                        BasicText(dateText(now), maxLines = 2,
-                            style = Type.ClockDate.copy(fontSize = dateSize, color = Color.White, shadow = shadow))
-                        ClockDigits(timeText(now), plan.options.face,
-                            Type.Clock.copy(fontSize = timeSize, color = Color.White, shadow = shadow))
-                    }
-                }
-            }
+            SaverClock(now, plan.options, preview = !full)
         } else {
             Dissolve(targetState = poster, durationMs = if (reduced) 0 else 320,
                 easing = LinearEasing, label = "gallery-poster", fadeFromNothing = false) { current ->

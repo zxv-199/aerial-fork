@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "1.0.21",
+      "zh": [
+        "新增青花缠枝、锦鲤游波、黑胶夜曲、鎏金折扇、白玉兰庭和霓虹飞驰 6 套轮廓与配套材质。",
+        "新增透白石英、油彩偏光、暖砂亚麻、落日冰沙、曜石拉丝和雨夜玻璃 6 款通用材质，可与全部 30 款轮廓自由搭配。",
+        "桌面和屏保新增 8 款时钟，可分别选择液态玻璃、光影翻页、水墨流年等样式。",
+        "精简电视和手机管理器的壁纸图库，移除航拍入口，保留 3 张内置主题壁纸，将每日壁纸单独列出。"
+      ],
+      "en": [
+        "Added six outlines with matching finishes — Cobalt scroll, Koi stream, Vinyl nocturne, Gilded fan, Magnolia grove and Neon rush.",
+        "Added six finishes for all 30 outlines — Clear quartz, Oil slick, Sand linen, Sunset sorbet, Brushed obsidian and Rain glass.",
+        "Added eight clock faces that you can select independently for the home screen and screensaver.",
+        "Simplified the TV and phone wallpaper galleries, removed the aerial category, kept three built-in wallpapers and gave daily wallpapers their own tab."
+      ]
+    },
+    {
       "v": "1.0.20",
       "zh": [
         "壁纸和屏保在个性化面板中显示完整的 16:9 预览。时钟和日期会随预览大小调整，避开背景里的日月。",

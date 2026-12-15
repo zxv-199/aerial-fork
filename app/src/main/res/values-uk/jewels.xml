@@ -86,4 +86,22 @@
     <string name="glass_ink">Чорнильне дзеркало</string>
     <string name="glass_iris">Райдужна вуаль</string>
     <string name="glass_whisky">Бурштинова позолота</string>
+    <string name="jewel_fan">Золоте віяло</string>
+    <string name="jewel_magnolia">Магнолія</string>
+    <string name="jewel_speedway">Неонова траса</string>
+    <string name="jewel_delft">Синій розпис</string>
+    <string name="jewel_koi">Ставок кої</string>
+    <string name="jewel_vinyl">Нічний вініл</string>
+    <string name="glass_champagne">Шампань</string>
+    <string name="glass_nacre">Перламутр</string>
+    <string name="glass_ultraviolet">Ультрафіолет</string>
+    <string name="glass_cobalt">Синя полива</string>
+    <string name="glass_lotus">Лотос</string>
+    <string name="glass_mahogany">Горіх</string>
+    <string name="glass_quartz">Чистий кварц</string>
+    <string name="glass_petrol">Переливи</string>
+    <string name="glass_linen">Теплий льон</string>
+    <string name="glass_sorbet">Щербет</string>
+    <string name="glass_obsidian">Обсидіан</string>
+    <string name="glass_rain">Дощ</string>
 </resources>

@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import app.orchard.tv.wallpaper.WallpaperKind
 import app.orchard.tv.wallpaper.Wallpapers
 import org.json.JSONArray
 import org.json.JSONException
@@ -160,7 +161,7 @@ internal class LookLibrary(context: Context) {
     /** Apply from a committed UI action, so browsing never changes the undo point or recent items. */
     fun apply(selection: LookSelection, assignments: LookAssignments? = null) = synchronized(writeLock) {
         val target = selection.wallpaperId?.takeIf { id ->
-            id == Wallpapers.LATEST_DAILY || id == Wallpapers.ROTATE_PHOTOS || Wallpapers.desktopItems().any { it.id == id }
+            Wallpapers.canPick(id) || Wallpapers.resolve(id)?.kind == WallpaperKind.Builtin
         }
         val current = assignments?.selection ?: LookSelection.capture()
         val before = if (target == null) current else current.copy(wallpaperId = Wallpapers.selectedId)

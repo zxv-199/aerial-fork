@@ -1,6 +1,14 @@
 <resources>
     <string name="clock_face_shadow">Көлеңке</string>
-    <string name="clock_face_glass">Шыны</string>
+    <string name="clock_face_glass">Күңгірт шыны</string>
+    <string name="clock_face_liquid">Сұйық шыны</string>
+    <string name="clock_face_swiss">Швейцария</string>
+    <string name="clock_face_split">Парақтау</string>
+    <string name="clock_face_hairline">Нәзік сызық</string>
+    <string name="clock_face_gold">Алтын</string>
+    <string name="clock_face_brush">Қылқалам</string>
+    <string name="clock_face_prism">Призма</string>
+    <string name="clock_face_orbit">Орбита</string>
     <string name="clock_face_thin">Ықшам</string>
     <string name="clock_face_aurora">Шұғыла</string>
     <string name="clock_face_ink">Сия</string>

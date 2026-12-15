@@ -35,16 +35,16 @@ import app.orchard.tv.ui.theme.*
 import app.orchard.tv.wallpaper.*
 
 private enum class Album(val label: Int) {
-    Featured(R.string.sg_featured), Daily(R.string.wp_daily_latest), Photos(R.string.ss_photos),
-    Videos(R.string.ss_videos), More(R.string.wg_other)
+    Builtin(R.string.wg_builtin), Daily(R.string.wg_daily),
+    Photos(R.string.ss_photos), Videos(R.string.ss_videos)
 }
 
 private val Wallpaper.album get() = when (kind) {
-    WallpaperKind.Live, WallpaperKind.Video -> Album.Videos
+    WallpaperKind.Video -> Album.Videos
     WallpaperKind.Photo -> Album.Photos
     WallpaperKind.Daily -> Album.Daily
-    WallpaperKind.Builtin -> Album.Featured
-    else -> Album.More
+    WallpaperKind.Builtin -> Album.Builtin
+    else -> null
 }
 
 private val Wallpaper.removable get() = !saverOnly && when (kind) {
@@ -74,16 +74,12 @@ private fun desktopCatalog(): List<Wallpaper> {
     val daily = stringResource(R.string.wp_daily_latest)
     val rotate = stringResource(R.string.wp_photos_rotate)
     val films = stringResource(R.string.wp_videos_rotate)
-    val covers = Editions.current.covers
     val selected = Wallpapers.selectedId
-    return remember(Wallpapers.items, selected, covers, daily, rotate, films) {
+    return remember(Wallpapers.items, selected, daily, rotate, films) {
         val pool = Wallpapers.desktopItems()
         buildList {
-            val curated = covers.map { it.id }
-            addAll(pool.filter { it.kind == WallpaperKind.Builtin &&
-                (it.isSaverMedia || it.id == selected) }.sortedByDescending { it.id in curated })
-            if (pool.any { it.album == Album.Daily } || selected == Wallpapers.LATEST_DAILY)
-                add(Wallpaper(Wallpapers.LATEST_DAILY, WallpaperKind.Daily, daily))
+            addAll(pool.filter { it.album == Album.Builtin })
+            add(Wallpaper(Wallpapers.LATEST_DAILY, WallpaperKind.Daily, daily))
             addAll(pool.filter { it.album == Album.Daily })
             val photos = pool.filter { it.album == Album.Photos }
             if (photos.size > 1 || selected == Wallpapers.ROTATE_PHOTOS)
@@ -93,7 +89,6 @@ private fun desktopCatalog(): List<Wallpaper> {
             if (videos.size > 1 || selected == Wallpapers.VIDEOS)
                 add(Wallpaper(Wallpapers.VIDEOS, WallpaperKind.Video, films))
             addAll(videos)
-            addAll(pool.filter { it.kind == WallpaperKind.Live || it.album == Album.More })
         }
     }
 }
@@ -110,10 +105,10 @@ internal fun WallpaperGallery(
     val catalog = desktopCatalog()
     val current = Wallpapers.selectedId
     val original = remember { catalog.find { it.id == anchor } ?: catalog.find { it.id == current } }
-    var album by remember { mutableStateOf(original?.album ?: Album.Featured) }
+    var album by remember { mutableStateOf(original?.album ?: Album.Builtin) }
     var chosen by remember { mutableStateOf(current) }
     val positions = remember { mutableStateMapOf<Album, String>() }
-    val selected = catalog.find { it.id == chosen } ?: catalog.find { it.id == current }
+    val selected = catalog.find { it.id == chosen } ?: Wallpapers.resolve(chosen)
     val cards = remember(album, catalog) { catalog.filter { it.album == album } }
     val id = positions[album] ?: original?.id
     val item = cards.find { it.id == id } ?: cards.find { it.id == chosen } ?: cards.firstOrNull()
@@ -138,9 +133,10 @@ internal fun WallpaperGallery(
         if (navigating && imported == null) return@LaunchedEffect
         navigating = false
         val added = catalog.find { it.id == imported }
-        if (added != null) {
-            album = added.album
-            positions[added.album] = added.id
+        val destination = added?.album
+        if (added != null && destination != null) {
+            album = destination
+            positions[destination] = added.id
             rememberAnchor(added.id)
             importedCard = added.id
             restore = focus.card
@@ -180,9 +176,6 @@ internal fun WallpaperGallery(
                 }
                 val detail = when {
                     item == null -> stringResource(R.string.wg_empty)
-                    item.kind == WallpaperKind.Live -> stringResource(R.string.wp_live)
-                    item.kind == WallpaperKind.Auto -> stringResource(R.string.wp_auto_note)
-                    item.kind == WallpaperKind.Source -> stringResource(R.string.wp_source_note)
                     item.id == Wallpapers.LATEST_DAILY -> stringResource(R.string.wp_daily_note)
                     else -> item.caption?.takeIf { it.isNotBlank() } ?: stringResource(album.label) +
                         "   ·   " + (cards.indexOf(item) + 1) + " / " + cards.size
@@ -193,7 +186,8 @@ internal fun WallpaperGallery(
                     onFull = if (item == null) null else ({ restore = focus.full; expanded = true }),
                 ) {
                     if (item != null && !expanded) WallpaperStage(item, poster, browsing, false)
-                    else if (item == null) GalleryImage(Wallpapers.selectedId, Modifier.fillMaxSize())
+                    else if (item == null) GlyphIcon(if (album == Album.Videos) Glyph.Play else Glyph.Photo,
+                        Palette.SecondaryLabel, 38.dp, Modifier.align(Alignment.Center))
                 }
                 Row(Modifier.fillMaxWidth().height(78.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -214,8 +208,8 @@ internal fun WallpaperGallery(
                                         rememberAnchor(card.id)
                                         chosen = card.id
                                     }, imageId = card.id, remove = if (card.removable) ({ onRemove(card) }) else null) {
-                                    if (card.album == Album.Videos || card.kind == WallpaperKind.Source)
-                                        GlyphIcon(if (card.kind == WallpaperKind.Source) Glyph.Hdmi else Glyph.Play,
+                                    if (card.album == Album.Videos)
+                                        GlyphIcon(Glyph.Play,
                                             Color.White, 18.dp, Modifier.align(Alignment.Center))
                                 }
                             }
@@ -261,17 +255,30 @@ internal fun WallpaperGallery(
                 }
             }
         }
-        if (controls) DisplayControls(selected, display, { display = it }) { controls = false }
+        if (controls) DisplayControls(selected, display, { display = it }, { chosen = it }) { controls = false }
     }
 }
 
 @Composable
-private fun DisplayControls(pick: Wallpaper?, draft: DisplayDraft, change: (DisplayDraft) -> Unit, close: () -> Unit) {
+private fun DisplayControls(
+    pick: Wallpaper?, draft: DisplayDraft, change: (DisplayDraft) -> Unit, choose: (String) -> Unit, close: () -> Unit,
+) {
+    val sources = remember(Wallpapers.items) {
+        Wallpapers.items.filter { it.kind == WallpaperKind.Auto || it.kind == WallpaperKind.Source }
+    }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(.54f)).consumeTaps(), contentAlignment = Alignment.Center) {
         Column(Modifier.width(696.dp).floatingSurface().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 BasicText(stringResource(R.string.wg_view), Modifier.weight(1f), style = Type.Title)
                 GalleryAction(R.string.wg_close, Modifier.width(180.dp), fullScreenFocus(), glyph = Glyph.ChevronLeft, click = close)
+            }
+            if (sources.isNotEmpty()) {
+                GalleryOptions(R.string.wg_source, pick?.id, sources.map { it.id to it.title }) { id ->
+                    if (id != null) {
+                        choose(id)
+                        close()
+                    }
+                }
             }
             GalleryOptions(R.string.st_backdrop, draft.sharp, listOf(
                 false to stringResource(R.string.st_backdrop_frosted), true to stringResource(R.string.st_backdrop_clear),

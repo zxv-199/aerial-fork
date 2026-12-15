@@ -50,7 +50,10 @@
     <string name="wg_apply">Apply wallpaper</string>
     <string name="wg_library">Photos and videos go to the wallpaper gallery. Select Apply wallpaper to change the desktop.</string>
     <string name="wg_title">Wallpapers</string>
-    <string name="wg_other">More</string>
+    <string name="wg_builtin">Built-in</string>
+    <string name="wg_daily">Daily wallpaper</string>
+    <string name="wg_follow_app">Follow app</string>
+    <string name="wg_source">Live sources</string>
     <string name="wg_close">Back to gallery</string>
     <string name="wg_empty">Nothing here yet</string>
     <string name="wg_hint">Select with OK · Apply to change wallpaper</string>

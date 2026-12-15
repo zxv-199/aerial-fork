@@ -86,4 +86,22 @@
     <string name="glass_ink">墨玉镜面</string>
     <string name="glass_iris">虹彩薄膜</string>
     <string name="glass_whisky">琥珀金箔</string>
+    <string name="jewel_fan">鎏金折扇</string>
+    <string name="jewel_magnolia">白玉兰庭</string>
+    <string name="jewel_speedway">霓虹飞驰</string>
+    <string name="jewel_delft">青花缠枝</string>
+    <string name="jewel_koi">锦鲤游波</string>
+    <string name="jewel_vinyl">黑胶夜曲</string>
+    <string name="glass_champagne">香槟云缎</string>
+    <string name="glass_nacre">贝母柔光</string>
+    <string name="glass_ultraviolet">紫电流辉</string>
+    <string name="glass_cobalt">青花釉色</string>
+    <string name="glass_lotus">荷塘碧影</string>
+    <string name="glass_mahogany">胡桃木纹</string>
+    <string name="glass_quartz">透白石英</string>
+    <string name="glass_petrol">油彩偏光</string>
+    <string name="glass_linen">暖砂亚麻</string>
+    <string name="glass_sorbet">落日冰沙</string>
+    <string name="glass_obsidian">曜石拉丝</string>
+    <string name="glass_rain">雨夜玻璃</string>
 </resources>

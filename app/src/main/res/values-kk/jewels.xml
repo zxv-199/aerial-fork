@@ -86,4 +86,22 @@
     <string name="glass_ink">Қара айна</string>
     <string name="glass_iris">Кемпірқосақ пердесі</string>
     <string name="glass_whisky">Алтын жалатылған кәріптас</string>
+    <string name="jewel_fan">Алтын желпуіш</string>
+    <string name="jewel_magnolia">Магнолия</string>
+    <string name="jewel_speedway">Неон жолы</string>
+    <string name="jewel_delft">Көк өрнек</string>
+    <string name="jewel_koi">Кои тоғаны</string>
+    <string name="jewel_vinyl">Түнгі винил</string>
+    <string name="glass_champagne">Алтын атлас</string>
+    <string name="glass_nacre">Інжу</string>
+    <string name="glass_ultraviolet">Ультракүлгін</string>
+    <string name="glass_cobalt">Көк шыны</string>
+    <string name="glass_lotus">Лотос</string>
+    <string name="glass_mahogany">Жаңғақ ағашы</string>
+    <string name="glass_quartz">Мөлдір кварц</string>
+    <string name="glass_petrol">Құбылмалы реңк</string>
+    <string name="glass_linen">Жылы зығыр</string>
+    <string name="glass_sorbet">Шербет</string>
+    <string name="glass_obsidian">Обсидиан</string>
+    <string name="glass_rain">Жаңбыр</string>
 </resources>

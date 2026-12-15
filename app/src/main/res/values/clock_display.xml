@@ -1,6 +1,14 @@
 <resources>
     <string name="clock_face_shadow">Floating</string>
-    <string name="clock_face_glass">Liquid glass</string>
+    <string name="clock_face_glass">Frosted glass</string>
+    <string name="clock_face_liquid">Liquid glass</string>
+    <string name="clock_face_swiss">Swiss dial</string>
+    <string name="clock_face_split">Split flap</string>
+    <string name="clock_face_hairline">Hairline</string>
+    <string name="clock_face_gold">Gilded</string>
+    <string name="clock_face_brush">Brush ink</string>
+    <string name="clock_face_prism">Prismatic</string>
+    <string name="clock_face_orbit">Halo</string>
     <string name="clock_face_thin">Minimal</string>
     <string name="clock_face_aurora">Aurora</string>
     <string name="clock_face_ink">Ink</string>

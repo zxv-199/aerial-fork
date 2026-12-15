@@ -50,7 +50,10 @@
     <string name="wg_apply">Застосувати</string>
     <string name="wg_library">Фото й відео з’являться в галереї шпалер. Щоб змінити фон, застосуйте шпалери.</string>
     <string name="wg_title">Шпалери</string>
-    <string name="wg_other">Ще</string>
+    <string name="wg_builtin">Вбудовані</string>
+    <string name="wg_daily">Шпалери дня</string>
+    <string name="wg_follow_app">За застосунком</string>
+    <string name="wg_source">Джерела</string>
     <string name="wg_close">До галереї</string>
     <string name="wg_empty">Наразі порожньо</string>
     <string name="wg_hint">ОК — вибрати · Застосувати — змінити шпалери</string>

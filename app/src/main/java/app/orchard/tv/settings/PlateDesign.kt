@@ -54,7 +54,19 @@ enum class PlateOutline(
     Manta(335, R.string.jewel_manta, PlateMaterial.Plankton,
         PlateArtwork(R.drawable.jewel_manta, R.drawable.mask_manta, 219, 217, 47, 174, 68)),
     Peacock(336, R.string.jewel_peacock, PlateMaterial.Beryl,
-        PlateArtwork(R.drawable.jewel_peacock, R.drawable.mask_peacock, 225, 220, 48, 177, 30));
+        PlateArtwork(R.drawable.jewel_peacock, R.drawable.mask_peacock, 225, 220, 48, 177, 30)),
+    Fan(343, R.string.jewel_fan, PlateMaterial.Champagne,
+        PlateArtwork(R.drawable.jewel_fan, R.drawable.mask_fan, 224, 220, 48, 176, 30)),
+    Magnolia(344, R.string.jewel_magnolia, PlateMaterial.Nacre,
+        PlateArtwork(R.drawable.jewel_magnolia, R.drawable.mask_magnolia, 224, 220, 48, 176, 30)),
+    Speedway(345, R.string.jewel_speedway, PlateMaterial.Ultraviolet,
+        PlateArtwork(R.drawable.jewel_speedway, R.drawable.mask_speedway, 224, 220, 48, 176, 30)),
+    Delft(346, R.string.jewel_delft, PlateMaterial.Cobalt,
+        PlateArtwork(R.drawable.jewel_delft, R.drawable.mask_delft, 224, 220, 48, 176, 30)),
+    Koi(347, R.string.jewel_koi, PlateMaterial.Lotus,
+        PlateArtwork(R.drawable.jewel_koi, R.drawable.mask_koi, 224, 220, 48, 176, 30)),
+    Vinyl(348, R.string.jewel_vinyl, PlateMaterial.Mahogany,
+        PlateArtwork(R.drawable.jewel_vinyl, R.drawable.mask_vinyl, 224, 220, 48, 176, 30));
 
     companion object {
         fun fromId(id: Int) = entries.firstOrNull { it.id == id }
@@ -129,6 +141,18 @@ enum class PlateMaterial(
         listOf(Color(0xFF041329), Color(0xFF06121F), Color(0xFF031327), Color(0xFF042D47)), 218, 0.20f),
     Beryl(436, R.string.glass_beryl,
         listOf(Color(0xFF062F2B), Color(0xFF051C21), Color(0xFF082421), Color(0xFF052F2A), Color(0xFF061923)), 211, 0.27f, horizontalGradient = true),
+    Champagne(443, R.string.glass_champagne,
+        listOf(Color(0xFF57362B), Color(0xFF261721), Color(0xFF190E1C), Color(0xFF4E2F26)), 217, 0.32f),
+    Nacre(444, R.string.glass_nacre,
+        listOf(Color(0xFF976680), Color(0xFF4A495B), Color(0xFF304955), Color(0xFF5A5166), Color(0xFFAE7A81)), 152, 0.36f, horizontalGradient = true),
+    Ultraviolet(445, R.string.glass_ultraviolet,
+        listOf(Color(0xFF072F54), Color(0xFF091C41), Color(0xFF261449), Color(0xFF3F1251), Color(0xFF5F113C)), 209, 0.24f, horizontalGradient = true),
+    Cobalt(446, R.string.glass_cobalt,
+        listOf(Color(0xFFEBF5FF), Color(0xFFA8C7EA), Color(0xFF89B1D7), Color(0xFFD1EBFA)), 195, 0.40f),
+    Lotus(447, R.string.glass_lotus,
+        listOf(Color(0xFF065451), Color(0xFF003542), Color(0xFF07353F), Color(0xFF27766C)), 200, 0.32f),
+    Mahogany(448, R.string.glass_mahogany,
+        listOf(Color(0xFF472218), Color(0xFF78321D), Color(0xFF391C1D), Color(0xFF693122), Color(0xFF331C1A)), 225, 0.24f, horizontalGradient = true),
     Clear(419, R.string.glass_clear,
         listOf(Color(0xFFE0F7FF), Color(0xFFC9E9FF), Color(0xFFB8DBFF)), 22, 0.04f, universal = true),
     Mist(420, R.string.glass_mist,
@@ -164,7 +188,19 @@ enum class PlateMaterial(
     Iris(441, R.string.glass_iris,
         listOf(Color(0xFF9D89EE), Color(0xFF5599E0), Color(0xFF70E7F0), Color(0xFFB2ACFC), Color(0xFFFCA6D1)), 92, 0.21f, horizontalGradient = true, universal = true),
     Whisky(442, R.string.glass_whisky,
-        listOf(Color(0xFF4B3021), Color(0xFF805028), Color(0xFF35241E), Color(0xFF533428)), 173, 0.35f, universal = true);
+        listOf(Color(0xFF4B3021), Color(0xFF805028), Color(0xFF35241E), Color(0xFF533428)), 173, 0.35f, universal = true),
+    Quartz(449, R.string.glass_quartz,
+        listOf(Color(0xFFFAFFFF), Color(0xFFD1F3F9), Color(0xFF93AABD), Color(0xFFE8FDFF)), 46, 0.12f, universal = true),
+    Petrol(450, R.string.glass_petrol,
+        listOf(Color(0xFF563784), Color(0xFF115877), Color(0xFF005C64), Color(0xFF403D70), Color(0xFF8F4263)), 135, 0.24f, horizontalGradient = true, universal = true),
+    Linen(451, R.string.glass_linen,
+        listOf(Color(0xFFDBB893), Color(0xFFF7E2D2), Color(0xFFF2DDD5), Color(0xFFBB9376)), 175, 0.51f, universal = true),
+    Sorbet(452, R.string.glass_sorbet,
+        listOf(Color(0xFFFA7F76), Color(0xFFFFA861), Color(0xFFFED894), Color(0xFFE375A4), Color(0xFFBE66EA)), 170, 0.21f, horizontalGradient = true, universal = true),
+    Obsidian(453, R.string.glass_obsidian,
+        listOf(Color(0xFF374049), Color(0xFF14151C), Color(0xFF060811), Color(0xFF343740)), 212, 0.20f, universal = true),
+    Rain(454, R.string.glass_rain,
+        listOf(Color(0xFF192954), Color(0xFF265878), Color(0xFF40779A), Color(0xFF45487F)), 117, 0.45f, horizontalGradient = true, universal = true);
 
     companion object {
         fun fromId(id: Int) = entries.firstOrNull { it.id == id }

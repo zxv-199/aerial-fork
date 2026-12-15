@@ -113,7 +113,7 @@ class PhoneServer private constructor(private val context: Context, private val 
                 path.startsWith("/thumb/") -> thumb(path.removePrefix("/thumb/"))
                 session.method == Method.POST && path == "/api/wallpaper" -> {
                     val id = form(session)["id"].orEmpty()
-                    onMain { Wallpapers.select(id) }
+                    onMain { if (Wallpapers.canPick(id)) Wallpapers.select(id) }
                     json(state())
                 }
                 // Turn the TV off from the phone (issue #1615): standby through the guard, as the
@@ -290,6 +290,7 @@ class PhoneServer private constructor(private val context: Context, private val 
                 }))
             .put("cropRevision", Wallpapers.cropRevision)
             .put("selected", selected)
+            .put("selectedTitle", Wallpapers.resolve(selected)?.title.orEmpty())
             .put("latestDaily", Wallpapers.LATEST_DAILY)
             .put("rotatePhotos", Wallpapers.ROTATE_PHOTOS)
             .put("screensaver", Wallpapers.screensaver.key)
