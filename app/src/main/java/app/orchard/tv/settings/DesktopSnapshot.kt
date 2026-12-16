@@ -21,7 +21,7 @@ internal object DesktopSnapshot {
         "show_weather", "pill_on_focus_only", "panel_tint", "panel_style", "surface_style", "icon_style",
         "status_detailed_v2", "screensaver_clock", "screensaver_caption", "ui_sounds_kind", "screensaver_minutes",
         "horizon_clock", "saver_slide", "clock_scale", "clock_dx", "clock_dy", "wall_light", "wall_blur",
-        "aerial_quality", "effects", "pill_style", "idle_wallpaper", "timed_skin", "show_rate", "show_accessories",
+        "aerial_quality", "effects", "pill_style", "idle_wallpaper", "idle_display", "timed_skin", "show_rate", "show_accessories",
         "hidden_rows", "control_shortcuts", "source_looks", "app_names", "back_choice", "pinned_sources", "hidden_sources", "manual_scene", "finish",
     )
     private val libraries = "ABCD".map { "design_" + it + "_look_library" }

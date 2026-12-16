@@ -15,8 +15,13 @@
     <string name="sofa_slot">Slot %1$d</string>
     <string name="sofa_slot_hint">Use left and right to switch or swap controls</string>
     <string name="sofa_size_hint">← → Adjust    ↑ ↓ Switch    OK 100%</string>
-    <string name="sofa_idle">Wallpaper only</string>
-    <string name="sofa_idle_hint">Fade out the dock and clocks when idle. Press an arrow to return.</string>
+    <string name="sofa_idle">Immersive mode</string>
+    <string name="sofa_idle_hint">Fade out apps and dock when idle. Press an arrow or OK to return.</string>
+    <string name="sofa_idle_content">Show when idle</string>
+    <string name="sofa_idle_content_hint">Time shows the clock and date. Info adds the weather.</string>
+    <string name="sofa_idle_wallpaper">Wallpaper</string>
+    <string name="sofa_idle_time">Time</string>
+    <string name="sofa_idle_info">Info</string>
     <string name="sofa_seconds">%1$d s</string>
     <string name="sofa_day">Day and night</string>
     <string name="sofa_day_hint">Light from 07:00, dark from 19:00. Turn off to use the manual theme.</string>

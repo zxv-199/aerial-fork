@@ -51,8 +51,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
@@ -93,6 +95,7 @@ import app.orchard.tv.settings.PlateOutline
 import app.orchard.tv.settings.QuickAction
 import app.orchard.tv.settings.QuickGestureDetector
 import app.orchard.tv.settings.Restricted
+import app.orchard.tv.settings.SceneProfiles
 import app.orchard.tv.settings.SofaSettings
 import app.orchard.tv.system.CanvasReturn
 import app.orchard.tv.system.DiagLog
@@ -100,6 +103,7 @@ import app.orchard.tv.system.LaunchFallback
 import app.orchard.tv.system.SourceNow
 import app.orchard.tv.system.SystemProbe
 import app.orchard.tv.ui.components.UhdCanvas
+import app.orchard.tv.ui.components.backdropLight
 import app.orchard.tv.ui.components.diagLayer
 import app.orchard.tv.ui.components.rememberImageBlend
 import app.orchard.tv.ui.control.ControlCenter
@@ -408,7 +412,7 @@ private fun GridScrollEffects(
     val target = with(density) { metrics.scrollFor(row, rows).toPx() }
     val look = LocalAssignedLook.current
     val style = look.icon
-    val weight = app.orchard.tv.settings.SceneProfiles.finish.weight
+    val weight = SceneProfiles.finish.weight
     val pitch = with(density) { metrics.pitchY.toPx() }
     val destination by rememberUpdatedState(target)
     LaunchedEffect(scroll, pitch, dragged, reduced) {
@@ -1003,10 +1007,14 @@ fun HomeScreen(
         val statusHidden = !editingClock && overlay != Overlay.None && (ccPage != CcPage.Looks || previewTop > 0.dp)
         val statusFade by animateFloatAsState(if (statusHidden) 0f else 1f, backdropMotion, label = "panel-status")
         ImmersiveTimer(vm) { normalHome && !inGrid && !pastShelf && !pillFocused && !dragged }
+        // The timer resets when the saver takes over. Keep an already hidden dock
+        // hidden for the entire hand-off, even if the film falls back to photos.
+        val saverAfterIdle = remember(vm.screensaverVisible) { vm.screensaverVisible && vm.immersive }
+        val hideHome = vm.immersive || (saverAfterIdle && !carrying)
         val foreground by animateFloatAsState(
-            if (vm.immersive) 0f else 1f,
-            tween(if (reduced) 0 else if (vm.immersive) 550 else 140, easing = Motion.EaseOut),
-            label = "wallpaper-only",
+            if (hideHome) 0f else 1f,
+            tween(if (reduced) 0 else if (hideHome) 900 else 180, easing = Motion.EaseOut),
+            label = "dock-visibility",
         )
         var ccWarm by remember { mutableStateOf(PanelWarm.None) }
         var sheetWarm by remember { mutableStateOf(false) }
@@ -1112,6 +1120,40 @@ fun HomeScreen(
         val panelFrost = trial?.frost ?: clipGlass ?: (if (Wallpapers.moves()) Wallpapers.filmFrost else null)
             ?: Wallpapers.frosted.takeIf { Wallpapers.backdrop != null }
         val frostBlend = rememberImageBlend(panelFrost)
+        // Read the existing, downsampled wallpaper once per slot. Moving the selection
+        // never reads back a frame from the TV or allocates a texture.
+        val lightSource = if (AerialSettings.lite || SceneProfiles.finish.reflection == 0) null
+            else panelFrost ?: trial?.home ?: Wallpapers.backdrop
+        val reflections = remember(lightSource, metrics, shelfZoom) {
+            val bitmap = lightSource?.asAndroidBitmap() ?: return@remember emptyList<Color>()
+            List(columns) { slot ->
+                val tile = metrics.shelfSlot(slot)
+                bitmap.backdropLight(Rect(
+                    shelfZoom.x(tile.x) / maxWidth, shelfZoom.y(tile.y) / maxHeight,
+                    shelfZoom.x(tile.x + metrics.shelfTileW) / maxWidth,
+                    shelfZoom.y(tile.y + metrics.shelfTileH) / maxHeight,
+                )).reflection
+            }
+        }
+        // Android expands the app from its true launch bounds. Only the tapped tile
+        // compresses and settles back, without waiting before startActivity().
+        val launching = vm.launchingTile
+        val departure = remember(launching) { Animatable(0f) }
+        LaunchedEffect(launching, vm.resumed, reduced, vm.screenOff) {
+            if (launching == null) return@LaunchedEffect
+            if (!reduced && !vm.screenOff) {
+                if (!vm.resumed) {
+                    departure.snapTo(1f)
+                    return@LaunchedEffect
+                }
+                if (departure.value == 0f) {
+                    departure.animateTo(1f, tween(110, easing = Motion.EaseOut))
+                    delay(240) // Also handle targets that never pause the launcher.
+                }
+                departure.animateTo(0f, spring(dampingRatio = .84f, stiffness = 365f))
+            }
+            if (vm.launchingTile == launching) vm.launchingTile = null
+        }
         Box(
             Modifier
                 .fillMaxSize()
@@ -1161,6 +1203,10 @@ fun HomeScreen(
             }
             val travel = rememberShelfTravel(activeIndex, columns, reduced || moving != null)
             val animateFocus = vm.resumed && !vm.immersive && !vm.screenOff && !vm.screensaverVisible
+            val hasTile by remember(activeIndex) { derivedStateOf { activeIndex.value >= 0 } }
+            val phase = rememberFocusPhase(
+                animateFocus && hasTile && !reduced && SceneProfiles.finish.glow > 0, look.focus.periodMs,
+            )
             val rimTarget = remember(activeIndex, metrics, animateFocus, reduced, moving != null) {
                 derivedStateOf {
                     val i = activeIndex.value
@@ -1193,7 +1239,7 @@ fun HomeScreen(
                 // (Wallpapers.keepsMoving) it was still shaded here, a full-screen draw each frame
                 // (Xiaomi MiTV-MFTR0: GPU 9.8 -> 6.9 ms a frame moving focus over the film).
                 shadeMoving = trial == null && sourceInput != null,
-                foreground = { foreground },
+                foreground = { if (saverAfterIdle) 0f else foreground },
                 filmStopped = { filmStopped },
                 toSaver = { toSaver.value },
                 filmGlass = (Wallpapers.filmFrost ?: Wallpapers.frosted).takeIf { Wallpapers.moves() && Wallpapers.backdrop != null },
@@ -1222,7 +1268,8 @@ fun HomeScreen(
                     metrics, shelfZoom, activeIndex, travel,
                     label = { column -> apps.getOrNull(column)?.label?.takeIf { selectedName } },
                     accent = look.accent,
-                    opacity = { (1f - gridOpacity) * (1f - toSaver.value) },
+                    reflections = reflections,
+                    opacity = { if (saverAfterIdle) 0f else (1f - gridOpacity) * (1f - toSaver.value) },
                 )
                 if ((display.on || display.showWeather) && display.large) {
                     ShelfClock(
@@ -1273,7 +1320,10 @@ fun HomeScreen(
                                 gap = tileGap,
                                 shelfScale = tileScale,
                                 iconPercent = iconSize,
-                                shelfTravel = if (activeTile && row == 0) travel else null,
+                                shelfTravel = if (activeTile) travel else null,
+                                sharedPhase = if (activeTile) phase else null,
+                                reflection = reflections.getOrNull(index % columns) ?: Color.Unspecified,
+                                launchProgress = if (app.key == launching) departure.asState() else null,
                                 previewFocus = previewing && activeTile,
                                 animateFocus = animateFocus && activeTile,
                                 focusCache = focusCache,
@@ -1281,7 +1331,7 @@ fun HomeScreen(
                                 enabled = gridEnabled,
                                 moving = moving == app.key,
                                 drawTile = nearby.value || moving != null,
-                                opacity = { 1f - saverFade() },
+                                opacity = { if (saverAfterIdle) 0f else 1f - saverFade() },
                                 onFocused = {
                                     if (focusedKey != app.key) menuGesture.cancel()
                                     focusedKey = app.key
@@ -1345,6 +1395,40 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+
+        val idleMode = SofaSettings.idleDisplay
+        val readout = remember(display, idleMode, SofaSettings.idle) {
+            if (SofaSettings.idle > 0) idleMode.readout(display) else null
+        }
+        if (readout != null && !editingClock) {
+            // Change layouts only after the regular clock has receded. Never leave an
+            // invisible second weather observer or a running dial behind Home.
+            val reveal = animateFloatAsState(
+                targetValue = if (vm.immersive && !vm.screensaverVisible) 1f else 0f,
+                animationSpec = when {
+                    reduced -> tween(0)
+                    vm.screensaverVisible -> tween(180, easing = Motion.EaseOut)
+                    vm.immersive -> tween(560, delayMillis = 340, easing = Motion.EaseOut)
+                    else -> tween(110, easing = Motion.EaseOut)
+                },
+                label = "immersive-clock",
+            )
+            val visible by remember(reveal) { derivedStateOf { reveal.value > 0f } }
+            if (visible) ShelfClock(
+                display = readout,
+                now = now,
+                weatherActive = { vm.immersive && vm.resumed && !vm.screenOff && !vm.screensaverVisible },
+                alignEnd = readout.right,
+                darkInk = clockInk(panelFrost, readout),
+                modifier = Modifier.diagLayer("clock").desktopClock(
+                    readout, null, metrics.margin, metrics.clockY, metrics.clockBottom(shelfSize), 0.dp, pillWidth,
+                ).graphicsLayer {
+                    alpha = reveal.value
+                    translationY = (1f - reveal.value) * 6.dp.toPx()
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                },
+            )
         }
 
         // Over a moving film, the veil alone: a picture of the film under it froze the wallpaper

@@ -225,6 +225,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     /** When a key, a touch or coming back to the front last reset the idle timer (uptime ms). */
     var lastInputAt by mutableLongStateOf(0L)
     var immersive by mutableStateOf(false)
+    var launchingTile by mutableStateOf<String?>(null)
 
     /** Home is the resumed activity: the aerial wallpaper only moves while it is. */
     var resumed by mutableStateOf(false)

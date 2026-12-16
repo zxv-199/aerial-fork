@@ -7,7 +7,9 @@ import android.graphics.Paint
 import android.graphics.RectF
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidColorFilter
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.unit.IntSize
+import app.orchard.tv.settings.IconStyle
 import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.ui.components.BackdropLight
 import app.orchard.tv.ui.components.backdropLight
@@ -33,6 +35,35 @@ class GlassLightingTest {
 
     private fun sample(color: Int, moving: Boolean = false) =
         PlateSample(image(color), IntSize(160, 90), Rect(0f, 55f, 160f, 87f), moving)
+
+    @Test fun reflectionMasksAreSharedAndLeaveTheLogoAndCornersClear() {
+        for (style in IconStyle.entries) {
+            val edge = tileReflection(240, 135, style, 2f)
+            assertTrue(edge === tileReflection(240, 135, style, 2f))
+            val mask = edge.asAndroidBitmap()
+            assertEquals(0, Color.alpha(mask.getPixel(120, 67)))
+            assertEquals(0, Color.alpha(mask.getPixel(0, 0)))
+            assertTrue(Color.alpha(mask.getPixel(120, 1)) > 0)
+        }
+    }
+
+    @Test fun slideOnlyBetweenNeighboursOnTheSameRow() {
+        assertTrue(canSlideFocus(0, 1, 6))
+        assertTrue(canSlideFocus(8, 7, 6))
+        for ((from, to) in listOf(-1 to 0, 0 to -1, 0 to 5, 5 to 6, 6 to 5, 4 to 10, 0 to 3)) {
+            assertFalse(canSlideFocus(from, to, 6))
+        }
+    }
+
+    @Test fun edgeLightFollowsLocalHueWithoutBoostingShadows() {
+        val photo = image(Color.RED)
+        Canvas(photo).drawRect(80f, 0f, 160f, 90f, Paint().apply { color = Color.BLUE })
+        val warm = photo.backdropLight(Rect(0f, 0f, .5f, 1f)).reflection
+        val cold = photo.backdropLight(Rect(.5f, 0f, 1f, 1f)).reflection
+        assertTrue(warm.red > warm.blue && cold.blue > cold.red)
+        val dark = image(Color.rgb(1, 0, 0)).backdropLight(Rect(0f, 0f, 1f, 1f)).reflection
+        assertTrue(dark.red - dark.blue < .02f)
+    }
 
     @Test fun oppositeCornersUseLocalInkAndSetLightDirection() {
         val photo = image(Color.BLACK)

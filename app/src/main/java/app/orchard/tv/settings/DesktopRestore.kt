@@ -16,7 +16,7 @@ internal object DesktopRestore {
         "clock_scale", "clock_dx", "clock_dy", "wall_light", "wall_blur", "saver_scale", "saver_light", "saver_blur",
         "clock_side", "clock_opacity", "clock_style", "photo_minutes", "plate_border", "plate_style", "ring_style",
         "film_frame", "panel_tint", "panel_style", "surface_style", "icon_style", "screensaver_minutes",
-        "back_choice", "pill_style", "idle_wallpaper", "saver_slide", "saver_face")
+        "back_choice", "pill_style", "idle_wallpaper", "idle_display", "saver_slide", "saver_face")
     private val flags = setOf("paired", "clock_date", "peek_next_row", "large_clock", "sharp_backdrop", "show_all_names",
         "show_app_names", "wallpaper_always_moves", "show_weather", "pill_on_focus_only", "status_detailed_v2",
         "screensaver_clock", "screensaver_caption", "timed_skin", "show_rate", "show_accessories",

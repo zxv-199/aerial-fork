@@ -15,8 +15,13 @@
     <string name="sofa_slot">Кнопка %1$d</string>
     <string name="sofa_slot_hint">Влево и вправо меняют кнопки местами</string>
     <string name="sofa_size_hint">← → Размер    ↑ ↓ Сменить    OK 100%</string>
-    <string name="sofa_idle">Только обои</string>
-    <string name="sofa_idle_hint">Скрывать панель и часы при бездействии. Для возврата нажмите стрелку.</string>
+    <string name="sofa_idle">Режим погружения</string>
+    <string name="sofa_idle_hint">Скрывать приложения и панель при простое. Стрелка или OK для возврата.</string>
+    <string name="sofa_idle_content">При простое</string>
+    <string name="sofa_idle_content_hint">Время показывает часы и дату. Сводка добавляет погоду.</string>
+    <string name="sofa_idle_wallpaper">Только обои</string>
+    <string name="sofa_idle_time">Время</string>
+    <string name="sofa_idle_info">Сводка</string>
     <string name="sofa_seconds">%1$d с</string>
     <string name="sofa_day">День и ночь</string>
     <string name="sofa_day_hint">Светлая с 7:00, тёмная с 19:00. Выключите для ручного выбора.</string>

@@ -39,6 +39,26 @@ internal enum class PanelShortcut {
     }
 }
 
+internal enum class IdleDisplay {
+    Wallpaper, Time, Info;
+
+    fun readout(home: ClockDisplay): ClockDisplay? {
+        if (this == Wallpaper) return null
+        return home.copy(
+            side = if (home.on) home.side else AerialSettings.CLOCK_LEFT,
+            large = true,
+            date = true,
+            weather = when {
+                this == Time -> WeatherMode.Off
+                home.showWeather -> home.weather
+                else -> WeatherMode.Temperature
+            },
+            shiftX = if (home.large) home.shiftX else 0,
+            shiftY = if (home.large) home.shiftY else 0,
+        )
+    }
+}
+
 /** Home-only choices, kept separate from the wallpaper and screensaver lifetimes. */
 internal object SofaSettings {
     const val SIZES = 1
@@ -60,6 +80,7 @@ internal object SofaSettings {
     val idleSeconds = listOf(0, 15, 30, 60, 120)
     private lateinit var prefs: SharedPreferences
     var statusStyle by mutableIntStateOf(AUTO); private set
+    var idleDisplay by mutableStateOf(IdleDisplay.Time); private set
     var idle by mutableIntStateOf(0); private set
     var timedSkin by mutableStateOf(false); private set
     private var editionOrder by mutableStateOf<List<PanelShortcut>?>(null)
@@ -81,6 +102,8 @@ internal object SofaSettings {
         }
         statusStyle = prefs.getInt(Editions.readKey("pill_style"), defaultStyle).takeIf { it in ICE..AUTO } ?: AUTO
         idle = prefs.getInt(Editions.readKey("idle_wallpaper"), 0).takeIf { it in idleSeconds } ?: 0
+        idleDisplay = IdleDisplay.entries.getOrNull(prefs.getInt(Editions.readKey("idle_display"), -1))
+            ?: if (idle > 0) IdleDisplay.Wallpaper else IdleDisplay.Time
         timedSkin = prefs.getBoolean("timed_skin", false)
         editionOrder = prefs.getString(Editions.readKey("edition_shortcuts"), null)?.let(PanelShortcut::decode)
         shortcuts = PanelShortcut.decode(prefs.getString("control_shortcuts", null))
@@ -95,7 +118,15 @@ internal object SofaSettings {
     fun chooseIdle(value: Int) {
         if (value !in idleSeconds) return
         idle = value
-        prefs.edit { putInt(Editions.key("idle_wallpaper"), value) }
+        prefs.edit {
+            putInt(Editions.key("idle_wallpaper"), value)
+            putInt(Editions.key("idle_display"), idleDisplay.ordinal)
+        }
+    }
+
+    fun chooseIdleDisplay(value: IdleDisplay) {
+        idleDisplay = value
+        prefs.edit { putInt(Editions.key("idle_display"), value.ordinal) }
     }
 
     fun chooseTimedSkin(value: Boolean) {

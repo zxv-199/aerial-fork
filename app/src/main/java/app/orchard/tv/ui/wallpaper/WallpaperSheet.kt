@@ -92,6 +92,7 @@ import app.orchard.tv.settings.Editions
 import app.orchard.tv.settings.Effects
 import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
+import app.orchard.tv.settings.IdleDisplay
 import app.orchard.tv.settings.SofaSettings
 import app.orchard.tv.settings.UiSounds
 import app.orchard.tv.system.HomeStatus
@@ -444,6 +445,15 @@ internal fun WallpaperSheet(
                         SofaSettings.idleSeconds.map { it to if (it == 0) stringResource(R.string.st_off)
                             else stringResource(R.string.sofa_seconds, it) },
                         SofaSettings.idle, SofaSettings::chooseIdle, compact = true, perLine = 5,
+                    )
+                    Choices(
+                        R.string.sofa_idle_content, stringResource(R.string.sofa_idle_content_hint), note,
+                        listOf(
+                            IdleDisplay.Wallpaper to stringResource(R.string.sofa_idle_wallpaper),
+                            IdleDisplay.Time to stringResource(R.string.sofa_idle_time),
+                            IdleDisplay.Info to stringResource(R.string.sofa_idle_info),
+                        ),
+                        SofaSettings.idleDisplay, SofaSettings::chooseIdleDisplay, compact = true, perLine = 3,
                     )
                 }
                 }

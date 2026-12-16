@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.orchard.tv.settings.AerialSettings
@@ -41,18 +43,21 @@ import kotlinx.coroutines.launch
 
 internal val ShelfCaptionHeight = 20.dp
 
-/** A single spring follows the latest column. A wrap or a burst never queues a trip across the row. */
+internal fun canSlideFocus(from: Int, to: Int, columns: Int): Boolean =
+    from >= 0 && to >= 0 && from / columns == to / columns && abs(from - to) == 1
+
+/** One interruptible spring for the frame, both rails and the pool of light. */
 @Composable
 internal fun rememberShelfTravel(focus: State<Int>, columns: Int, reduced: Boolean): () -> Float {
     if (reduced) return { 0f }
-    val position = remember(focus, columns) { Animatable(-1f, visibilityThreshold = .002f) }
+    val position = remember(focus, columns) { Animatable(focus.value.toFloat(), visibilityThreshold = .001f) }
     LaunchedEffect(position) {
-        var previous = -1
-        snapshotFlow { focus.value.takeIf { it in 0 until columns } ?: -1 }.collect { column ->
-            val slide = column >= 0 && previous >= 0 && abs(previous - column) == 1
+        var previous = position.value.toInt()
+        snapshotFlow { focus.value }.collect { column ->
+            val slide = canSlideFocus(previous, column, columns)
             previous = column
             if (slide) launch(start = CoroutineStart.UNDISPATCHED) {
-                position.animateTo(column.toFloat(), spring(dampingRatio = 1f, stiffness = 1950f),
+                position.animateTo(column.toFloat(), spring(dampingRatio = .95f, stiffness = 1350f),
                     initialVelocity = directedVelocity(position.velocity, column - position.value))
             }
             else position.snapTo(column.toFloat())
@@ -61,8 +66,9 @@ internal fun rememberShelfTravel(focus: State<Int>, columns: Int, reduced: Boole
     return remember(position) {
         {
             val column = focus.value
-            if (position.targetValue < 0f || abs(position.targetValue - column) > 1f) 0f
-            else (position.value - column).coerceIn(-1f, 1f)
+            val target = position.targetValue.toInt()
+            if (target != column && !canSlideFocus(target, column, columns)) 0f
+            else (position.value - column).coerceIn(-1.35f, 1.35f)
         }
     }
 }
@@ -71,7 +77,7 @@ internal fun rememberShelfTravel(focus: State<Int>, columns: Int, reduced: Boole
 @Composable
 internal fun ShelfAccent(
     grid: GridMetrics, zoom: ShelfZoom, focus: State<Int>, travel: () -> Float,
-    label: (Int) -> String?, accent: Int, opacity: () -> Float,
+    label: (Int) -> String?, accent: Int, reflections: List<Color>, opacity: () -> Float,
 ) {
     val column = focus.value
     if (column !in 0 until grid.columns) return
@@ -84,7 +90,9 @@ internal fun ShelfAccent(
     val width = zoom.x(plate.right - grid.clearanceH) - left
     val height = zoom.y(plate.bottom - grid.clearanceV - grid.firstGap) - top
     if (!AerialSettings.lite && DiagLayers.shows("plate")) {
-        val color = FocusInk.color(accent)
+        val base = FocusInk.color(accent)
+        val reflection = reflections.getOrNull(column) ?: Color.Unspecified
+        val color = if (reflection.isSpecified) lerp(base, reflection, .32f) else base
         val feather = height * .16f
         val span = height + feather * 2
         Box(Modifier.offset(left - pitch * .35f, top - feather).size(width + pitch * .7f, span).clipToBounds()) {
@@ -95,8 +103,11 @@ internal fun ShelfAccent(
                         // render target below 1 MiB, including on large UHD shelves.
                         compositingStrategy = if (size.width * size.height <= 256 * 1024)
                             CompositingStrategy.Offscreen else CompositingStrategy.Auto
-                        translationX = (center - left).toPx() + pitch.toPx() * (travel() + .35f) - size.width / 2
-                        alpha = opacity()
+                        val offset = travel()
+                        translationX = (center - left).toPx() + pitch.toPx() * (offset + .35f) - size.width / 2
+                        // A short specular flash on travel, without redrawing the gradient.
+                        val motion = abs(offset).coerceAtMost(1f)
+                        alpha = opacity() * (.82f + .72f * motion * (1f - motion))
                     }
                     .drawWithCache {
                         val glow = Brush.radialGradient(
@@ -105,7 +116,7 @@ internal fun ShelfAccent(
                             radius = size.width / 2,
                         )
                         val bounce = Brush.radialGradient(
-                            0f to Color.White.copy(.36f), .24f to color.copy(.26f), 1f to color.copy(0f),
+                            0f to Color.White.copy(.55f), .24f to color.copy(.32f), 1f to color.copy(0f),
                             center = Offset.Zero, radius = 1f,
                         )
                         val inset = feather.toPx()

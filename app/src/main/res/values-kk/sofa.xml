@@ -15,8 +15,13 @@
     <string name="sofa_slot">Орын %1$d</string>
     <string name="sofa_slot_hint">Сол және оң түймелерді ауыстырады</string>
     <string name="sofa_size_hint">← → Өлшем    ↑ ↓ Ауыстыру    OK 100%</string>
-    <string name="sofa_idle">Тек тұсқағаз</string>
-    <string name="sofa_idle_hint">Бос тұрғанда тақта мен сағатты жасыру. Қайту үшін көрсеткіні басыңыз.</string>
+    <string name="sofa_idle">Толық көрініс</string>
+    <string name="sofa_idle_hint">Бос тұрғанда қолданбалар мен тақта жасырылады. Қайту үшін көрсеткіні немесе OK басыңыз.</string>
+    <string name="sofa_idle_content">Бос тұрғанда</string>
+    <string name="sofa_idle_content_hint">Уақыт режимінде сағат пен күн, ақпарат режимінде ауа райы да көрсетіледі.</string>
+    <string name="sofa_idle_wallpaper">Тұсқағаз</string>
+    <string name="sofa_idle_time">Уақыт</string>
+    <string name="sofa_idle_info">Ақпарат</string>
     <string name="sofa_seconds">%1$d с</string>
     <string name="sofa_day">Күн мен түн</string>
     <string name="sofa_day_hint">7:00-де ашық, 19:00-де қараңғы. Қолмен таңдау үшін өшіріңіз.</string>

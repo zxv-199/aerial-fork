@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "1.0.23",
+      "zh": [
+        "连续左右移动时，焦点光圈、底板高光和应用名称同步滑动。换行或首尾循环时，光圈直接落到目标图标。",
+        "应用图标边缘随壁纸色彩呈现细微反光。打开应用和返回桌面时，图标轻压后自然回弹。",
+        "在「个性化 → 桌面布局」选择沉浸显示。纯净壁纸只保留背景，时光显示时钟和日期，信息再加上天气。按方向键或确定键唤醒时，焦点留在原图标。",
+        "复用图标反光边缘和书法时钟的绘制结果，减少焦点移动时的重复绘制。修复从沉浸模式进入屏保时底板可能短暂闪回的问题。"
+      ],
+      "en": [
+        "The focus ring, dock highlights and selected app name glide together along a row. Moving between rows or wrapping to the other end places the ring directly on the destination.",
+        "App edges reflect nearby wallpaper colors. Tiles press in when you launch an app and spring back when you return home.",
+        "Choose what stays visible when idle under Personalization → Home Layout. Wallpaper shows just the background, Time adds the clock and date, and Info also shows the weather. Press an arrow or OK to wake the desktop without moving focus.",
+        "Reuse icon edge masks and brush clock artwork to reduce redraws during navigation. Keep the dock hidden as immersive mode hands over to the screensaver."
+      ]
+    },
+    {
       "v": "1.0.22",
       "zh": [
         "壁纸保留必应每日一图、我的照片、我的视频和收藏，隐藏内置栏目。屏保按照片、视频、时钟和收藏分类。",

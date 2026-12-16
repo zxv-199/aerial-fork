@@ -15,6 +15,46 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class EditionsTest {
+    @Test fun idleContentAndTimerStayTogetherAcrossSwitchesAndRestart() {
+        val app = RuntimeEnvironment.getApplication()
+        AerialSettings.init(app)
+        Editions.choose(Edition.Coast)
+        SofaSettings.chooseIdle(30)
+        SofaSettings.chooseIdleDisplay(IdleDisplay.Info)
+        Editions.choose(Edition.Pine)
+        assertEquals(IdleDisplay.Time, SofaSettings.idleDisplay)
+        SofaSettings.chooseIdleDisplay(IdleDisplay.Wallpaper)
+        Editions.choose(Edition.Coast)
+        AerialSettings.reload(app)
+        assertEquals(30, SofaSettings.idle)
+        assertEquals(IdleDisplay.Info, SofaSettings.idleDisplay)
+    }
+
+    @Test fun previousWallpaperOnlyTimersSurviveUpgradeAndReactivation() {
+        val app = RuntimeEnvironment.getApplication()
+        AerialSettings.init(app)
+        val prefs = app.getSharedPreferences("idle_legacy_test", Context.MODE_PRIVATE)
+        prefs.edit().putInt("idle_wallpaper", 60).apply()
+        SofaSettings.init(prefs)
+        assertEquals(IdleDisplay.Wallpaper, SofaSettings.idleDisplay)
+        SofaSettings.chooseIdle(0)
+        SofaSettings.init(prefs)
+        SofaSettings.chooseIdle(15)
+        assertEquals(IdleDisplay.Wallpaper, SofaSettings.idleDisplay)
+    }
+
+    @Test fun idleClockRespectsPlacementAndNeverMutatesHome() {
+        val home = ClockDisplay(side = AerialSettings.CLOCK_RIGHT, large = true, shiftY = 32,
+            date = false, weather = WeatherMode.Detail, scale = 134)
+        assertNull(IdleDisplay.Wallpaper.readout(home))
+        assertEquals(home.copy(date = true, weather = WeatherMode.Off), IdleDisplay.Time.readout(home))
+        assertEquals(home.copy(date = true), IdleDisplay.Info.readout(home))
+        val hidden = ClockDisplay(side = AerialSettings.CLOCK_OFF, weather = WeatherMode.Off)
+        val readout = requireNotNull(IdleDisplay.Info.readout(hidden))
+        assertTrue(readout.on && readout.large && readout.showWeather)
+        assertTrue(!hidden.on && !hidden.showWeather)
+    }
+
     @Test fun clockPreviewDoesNotWriteUntilApplyAndIsScopedToOneEdition() {
         val app = RuntimeEnvironment.getApplication()
         AerialSettings.init(app)

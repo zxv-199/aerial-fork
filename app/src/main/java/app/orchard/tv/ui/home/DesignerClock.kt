@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
@@ -88,7 +90,12 @@ internal fun DesignerClock(
     val dial = remember(digits, previous, style, dark, compact) {
         DialPainter(digits, previous, style, dark, compact)
     }
-    Box(modifier.size(width, height).semantics { contentDescription = text }.drawWithCache {
+    // The ink face clips 126 brush strokes to the digits. Rasterise them once on
+    // the GPU per minute, not for every focus frame. Bound the layer to 2 MiB.
+    val inkLayer = if (style == Settings.CLOCK_STYLE_BRUSH && !compact) Modifier.graphicsLayer {
+        if (size.width * size.height <= 512 * 1024) compositingStrategy = CompositingStrategy.Offscreen
+    } else Modifier
+    Box(modifier.size(width, height).semantics { contentDescription = text }.then(inkLayer).drawWithCache {
         val scale = minOf(size.width / dial.width, size.height / dial.height)
         onDrawBehind {
             val canvas = drawContext.canvas.nativeCanvas

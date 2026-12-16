@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +59,9 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
@@ -90,6 +93,7 @@ import app.orchard.tv.settings.IconStyle
 import app.orchard.tv.system.Sounds
 import app.orchard.tv.ui.components.isSelect
 import app.orchard.tv.ui.components.frozen
+import app.orchard.tv.ui.components.baked
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Type
@@ -100,6 +104,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 // D-pad remotes give no tilt to follow, so the lift itself has to read from across the room.
@@ -153,6 +158,19 @@ private class TileBounds {
 private val ShadowBlur = 14.dp
 private val ShadowDrop = 12.dp
 
+/** Home shares one phase across tiles, so a moving sparkle never restarts at the seam. */
+@Composable
+internal fun rememberFocusPhase(active: Boolean, periodMs: Int): State<Float>? {
+    if (!active || periodMs <= 0 || !LocalWindowInfo.current.isWindowFocused) return null
+    return rememberInfiniteTransition(label = "focus loop").animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            tween(periodMs * 100 / SceneProfiles.finish.speed, easing = LinearEasing),
+        ),
+        label = "perimeter position",
+    )
+}
+
 /**
  * One app on the home screen, drawn the tvOS way: it lifts toward you when focused, a soft light
  * lies across its top edge, its name appears beneath it, and it leans and springs back when you
@@ -190,6 +208,9 @@ internal fun AppTile(
     shelfScale: Float = 1f,
     iconPercent: Int,
     shelfTravel: (() -> Float)? = null,
+    sharedPhase: State<Float>? = null,
+    reflection: Color = Color.Unspecified,
+    launchProgress: State<Float>? = null,
     previewFocus: Boolean = false,
     animateFocus: Boolean = enabled,
     focusCache: TileFocusCache? = null,
@@ -276,17 +297,9 @@ internal fun AppTile(
             label = "jiggle-angle",
         )
     } else null
-    val focusPhase = if (drawTile && animateFocus && showFrame && !reduced && focusStyle.periodMs > 0 &&
-        LocalWindowInfo.current.isWindowFocused) {
-        // Only the active tile owns a loop.
-        rememberInfiniteTransition(label = "focus loop").animateFloat(
-            initialValue = 0f, targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                tween(focusStyle.periodMs * 100 / finish.speed, easing = LinearEasing),
-            ),
-            label = "perimeter position",
-        )
-    } else null
+    val focusPhase = sharedPhase ?: rememberFocusPhase(
+        drawTile && animateFocus && showFrame && !reduced, focusStyle.periodMs,
+    )
 
     // One small bump back, as tvOS does: at 0.45 damping it swung past rest and rocked once more.
     fun nudge(dx: Float, dy: Float) {
@@ -305,7 +318,13 @@ internal fun AppTile(
         }
     }
 
-    Box(modifier.size(width, height), contentAlignment = Alignment.Center) {
+    val launchLayer = if (launchProgress == null) Modifier else Modifier.graphicsLayer {
+        val amount = launchProgress.value
+        scaleX = 1f - .055f * amount
+        scaleY = scaleX
+        translationY = 2.dp.toPx() * amount
+    }
+    Box(modifier.size(width, height).then(launchLayer), contentAlignment = Alignment.Center) {
         if (drawTile && showShadow && !AerialSettings.lite && DiagLayers.shows("shadow")) {
             // A lifted tile casts a soft shadow below it, as cards do on tvOS. The system's
             // elevation shadow is too faint to read on a TV; this one is baked, so it costs one
@@ -485,6 +504,8 @@ internal fun AppTile(
                     val outline = tileContour(box, iconStyle, face.unit)
                     return { drawPath(outline, brush) }
                 }
+                val edge = if (reflection.isSpecified) tileReflection(w, h, iconStyle, density) else null
+                val tint = if (edge != null) ColorFilter.tint(reflection) else null
                 val at = art.foreAt.fitTileLogo()
                 val restLight = light(rest)
                 val largeLight = light(large)
@@ -514,6 +535,7 @@ internal fun AppTile(
                                 filterQuality = FilterQuality.Medium)
                         }
                     }
+                    if (edge != null) drawImage(edge, colorFilter = tint, alpha = finish.reflection / 150f)
                 }
             })
         }
@@ -524,17 +546,14 @@ internal fun AppTile(
                 Modifier
                     .size(visualWidth, height)
                     .graphicsLayer {
-                        zoom(scale, iconScale)
+                        val travel = if (reduced) 0f else shelfTravel?.invoke() ?: 0f
+                        val distance = abs(travel).coerceAtMost(1f)
+                        zoom(maxOf(scale, 1f + (focusZoom - 1f) * distance), iconScale)
                         rotationY = leanY.value
                         rotationX = leanX.value
                         rotationZ = wobble?.value ?: 0f
-                        val travel = when {
-                            reduced -> 0f
-                            frameMargin >= FocusFrameOutset -> (shelfTravel?.invoke() ?: 0f).coerceIn(-.035f, .035f)
-                            else -> 0f
-                        }
                         translationX = push.value.x + pitch.toPx() * shelfScale * travel
-                        translationY = push.value.y - rise.toPx() * lift
+                        translationY = push.value.y - rise.toPx() * maxOf(lift, distance)
                         cameraDistance = 14f * density
                         alpha = (.86f + .14f * ringIn) * opacity() * finish.glow / 100f
                         compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -549,7 +568,8 @@ internal fun AppTile(
                             start = Offset(size.width * .35f, 0f), end = Offset(size.width * .50f, size.height),
                         )
                         onDrawWithContent {
-                            drawPath(lens, glint, alpha = lift * .65f)
+                            val settled = 1f - abs(shelfTravel?.invoke() ?: 0f).coerceAtMost(1f)
+                            drawPath(lens, glint, alpha = lift * settled * .65f)
                             drawContent()
                         }
                     }.graphicsLayer())
@@ -560,7 +580,8 @@ internal fun AppTile(
                         val limitFrame = frameMargin < FocusFrameOutset
                         onDrawBehind {
                             val phase = focusPhase?.value ?: .4f
-                            val entrance = if (reduced || focusStyle.periodMs == 0) 1f else ringIn
+                            val entrance = if (reduced || focusStyle.periodMs == 0) 1f
+                                else maxOf(ringIn, abs(shelfTravel?.invoke() ?: 0f).coerceAtMost(1f))
                             if (limitFrame) {
                                 clipRect(-extra, -size.height, size.width + extra, size.height * 2f) {
                                     drawing.draw(this, phase, entrance)
@@ -628,6 +649,24 @@ private fun GraphicsLayerScope.zoom(scale: Float, iconScale: Float) {
 
 /** A tile's shadow, soft black under its continuous outline; [ext] px of it lie outside the tile on each side. */
 internal class TileShadow(val image: ImageBitmap, val ext: Float)
+
+/** One native-resolution alpha mask per shape, shared by all apps and wallpaper colours. */
+internal fun tileReflection(w: Int, h: Int, style: IconStyle, unit: Float): ImageBitmap =
+    baked(listOf("tile-reflection", w, h, style, unit)) {
+        val box = Rect(0f, 0f, w.toFloat(), h.toFloat())
+        val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.style = Paint.Style.STROKE
+            strokeWidth = .95f * unit
+            shader = android.graphics.LinearGradient(
+                0f, 0f, w * .48f, h.toFloat(),
+                intArrayOf(0xf5ffffff.toInt(), 0x6bffffff, 0x00ffffff, 0x99ffffff.toInt()),
+                floatArrayOf(0f, .31f, .56f, 1f), android.graphics.Shader.TileMode.CLAMP,
+            )
+        }
+        Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8).also {
+            android.graphics.Canvas(it).drawPath(tileContour(box, style, unit, -.55f * unit).asAndroidPath(), ink)
+        }.frozen().asImageBitmap()
+    }
 
 internal object TileShadows {
     private data class Key(val width: Int, val height: Int, val style: IconStyle, val density: Float)
