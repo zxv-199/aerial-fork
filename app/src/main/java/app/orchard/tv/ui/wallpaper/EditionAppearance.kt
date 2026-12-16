@@ -47,6 +47,7 @@ internal fun EditionAppearance(
     dismiss: () -> Unit,
     onPick: (SheetSection) -> Unit,
     enter: (SheetSection) -> Unit,
+    transition: Modifier,
     settings: @Composable () -> Unit,
 ) {
     val design = Editions.current
@@ -117,7 +118,7 @@ internal fun EditionAppearance(
         Edition.Coast -> {
             Box(Modifier.fillMaxSize().padding(top = if (overview) 160.dp else 126.dp),
                 contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.width(854.dp).consumeTaps().editionPanel(design).padding(TvUi.inset),
+                Column(Modifier.width(854.dp).then(transition).consumeTaps().editionPanel(design).padding(TvUi.inset),
                     verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         EditionHeading(title)
@@ -138,7 +139,7 @@ internal fun EditionAppearance(
         }
         Edition.Ocean -> {
             Box(Modifier.fillMaxSize().padding(top = 60.dp), contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.width(742.dp).consumeTaps().editionPanel(design).padding(14.dp),
+                Column(Modifier.width(742.dp).then(transition).consumeTaps().editionPanel(design).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Heading()
                     Row(horizontalArrangement = Arrangement.spacedBy(TvUi.inset)) {
@@ -155,7 +156,7 @@ internal fun EditionAppearance(
         }
         Edition.Pine -> {
             Box(Modifier.fillMaxSize().padding(start = 20.dp, top = 14.dp), contentAlignment = Alignment.TopStart) {
-                Column(Modifier.width(600.dp).consumeTaps().editionPanel(design).padding(16.dp),
+                Column(Modifier.width(600.dp).then(transition).consumeTaps().editionPanel(design).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Heading()
                     Row(Modifier.height(286.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -172,7 +173,7 @@ internal fun EditionAppearance(
         }
         Edition.Silk -> {
             Box(Modifier.fillMaxSize().padding(top = 46.dp), contentAlignment = Alignment.TopCenter) {
-                Row(Modifier.width(916.dp).consumeTaps().editionPanel(design).padding(TvUi.gutter),
+                Row(Modifier.width(916.dp).then(transition).consumeTaps().editionPanel(design).padding(TvUi.gutter),
                     horizontalArrangement = Arrangement.spacedBy(15.dp)) {
                     Column(Modifier.width(229.dp).height(326.dp).clip(RoundedCornerShape(19.dp))
                         .editionArt(PanelArt.SilkRed).background(Brush.verticalGradient(listOf(Color.Black.copy(.15f), Color.Black.copy(.83f))))

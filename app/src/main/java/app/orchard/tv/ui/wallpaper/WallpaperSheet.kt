@@ -4,11 +4,6 @@ import android.view.KeyEvent as NativeKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
@@ -47,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +67,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -79,6 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import app.orchard.tv.BuildConfig
 import app.orchard.tv.CcPage
@@ -87,6 +85,7 @@ import app.orchard.tv.WallpaperFocus
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.ClockSession
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import app.orchard.tv.settings.Edition
 import app.orchard.tv.settings.Editions
 import app.orchard.tv.settings.Effects
@@ -115,8 +114,6 @@ import app.orchard.tv.ui.control.sizeControl
 import app.orchard.tv.ui.home.appliedLook
 import app.orchard.tv.ui.theme.Glyph
 import app.orchard.tv.ui.theme.GlyphIcon
-import app.orchard.tv.ui.theme.LocalReducedMotion
-import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.PanelTone
 import app.orchard.tv.ui.theme.TvUi
@@ -131,6 +128,7 @@ import app.orchard.tv.weather.WeatherKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -147,6 +145,7 @@ internal fun WallpaperSheet(
     shelfMax: Int,
     onSize: (CcPage) -> Unit,
     visible: Boolean,
+    progress: State<Float>,
     focusTarget: WallpaperFocus = WallpaperFocus.Default,
     onDismiss: () -> Unit,
     hiddenCount: Int,
@@ -191,17 +190,12 @@ internal fun WallpaperSheet(
     // The sheet is composed once and kept composed, closed, off the bottom of the screen,
     // instead of being composed afresh on the opening frame. That first composition was the
     // opening hitch: about 220 ms of main-thread work, against 4 ms once the same tree had been
-    // built before. Drawn for a few frames at 1% first, so its glyphs and shaders reach the GPU
+    // built before. Drawn for a few frames nearly transparent, so its glyphs and shaders reach the GPU
     // before the owner ever opens it.
     // The parent schedules a short draw after startup. Do not shadow its warm flag
     // or animate the hidden sheet out across the desktop when priming finishes.
-    val reduced = LocalReducedMotion.current
-    val panelSlide by animateFloatAsState(
-        targetValue = if (visible) 0f else 1f,
-        animationSpec = tween(if (reduced) 0 else if (visible) Motion.PanelEnterMs else Motion.PanelExitMs, easing = if (visible) Motion.Drawer else Motion.EaseOut),
-        label = "wallpaper-sheet-slide",
-    )
-    val settled by remember(visible) { derivedStateOf { visible && panelSlide < .001f } }
+    val onScreen by remember(progress) { derivedStateOf { progress.value > 0f } }
+    val settled by remember(visible, progress) { derivedStateOf { visible && progress.value >= .999f } }
 
     // Hidden apps return to this sheet; wait until its entrance has settled before requesting focus.
     LaunchedEffect(visible, focusTarget, settled) {
@@ -210,14 +204,25 @@ internal fun WallpaperSheet(
         runCatching { hiddenAppsFocus.requestFocus() }
     }
 
-    AnimatedVisibility(visible = visible, enter = fadeIn(tween(220, easing = Motion.EaseOut)), exit = fadeOut(tween(180, easing = Motion.EaseOut)), modifier = Modifier.fillMaxSize()) {
-        // A tap above the sheet closes it, back to Control Center as Back does. Home keeps the
-        // same backdrop veil across Control Center and Personalize: no second black layer fades
-        // in while the old one fades out, so the wallpaper never flashes during the hand-off.
+    if (visible) {
         Box(Modifier.fillMaxSize().dismissOnTap { if (gallery) gallery = false else if (editor == null) onDismiss() else editor = null })
     }
 
-    // Keep the first page warm while the panel is offscreen.
+    val transition = Modifier.graphicsLayer {
+        val amount = progress.value
+        val priming = warm && !visible && amount == 0f
+        alpha = if (priming) .004f else amount
+        if (!priming && amount == 0f) translationX = size.width * 3f
+    }
+    // Fade the actual panel and its shadow, not a transparent TV-sized render target.
+    // The extra room is internal to the layer and never changes the measured layout.
+    val bleed = TvUi.elevation * 2
+    val panelTransition = Modifier.layout { measurable, constraints ->
+        val extra = bleed.roundToPx()
+        val layer = measurable.measure(constraints.offset(extra * 2, extra * 2))
+        layout(layer.width - extra * 2, layer.height - extra * 2) { layer.place(-extra, -extra) }
+    }.then(transition).padding(bleed)
+
     val sheet: @Composable () -> Unit = {
         val railFocuses = remember { SheetSection.entries.associateWith { FocusRequester() } }
         val firstControls = remember { SheetSection.entries.associateWith { FocusRequester() } }
@@ -257,6 +262,8 @@ internal fun WallpaperSheet(
             LaunchedEffect(visible, focusTarget, design) {
                 pendingPick[0]?.cancel()
                 if (!visible) {
+                    // Finish the fade on the last page. Reopening cancels this reset.
+                    snapshotFlow { progress.value }.first { it <= 0f }
                     gallery = false
                     wallpaperAnchor = null
                     if (!modal) section = SheetSection.Appearance
@@ -353,7 +360,7 @@ internal fun WallpaperSheet(
                 val pageFirst = firstControls.getValue(page)
                 // The two preview pages need finite height. Do not decode retained, hidden pages.
                 if (page == SheetSection.Wallpaper || page == SheetSection.Saver) {
-                    if (active && visible) MediaSummary(page, pageFirst) { enter(page) }
+                    if (active && (visible || onScreen)) MediaSummary(page, pageFirst) { enter(page) }
                     else Spacer(Modifier.fillMaxSize())
                     return@CompositionLocalProvider
                 }
@@ -436,9 +443,10 @@ internal fun WallpaperSheet(
                             AerialSettings.APP_NAMES_NONE to R.string.st_names_none,
                             AerialSettings.APP_NAMES_FOCUSED to R.string.st_names_focused,
                             AerialSettings.APP_NAMES_ALL to R.string.st_names_all,
+                            AerialSettings.APP_NAMES_GRID to R.string.st_names_grid,
                         ),
                         AerialSettings.appNameMode, AerialSettings::chooseAppNameMode,
-                        perLine = 3,
+                        perLine = 4, compact = true,
                     )
                     Choices(
                         R.string.sofa_idle, stringResource(R.string.sofa_idle_hint), note,
@@ -653,7 +661,7 @@ internal fun WallpaperSheet(
                 ClockEditor(session, ::finishClock)
             } else if (custom) {
                 EditionAppearance(section, railFocuses, firstControls.getValue(section), trackPage,
-                    studioFocus, onStudio, onDismiss, pickSection, ::enter, settings)
+                    studioFocus, onStudio, onDismiss, pickSection, ::enter, panelTransition, settings)
             } else {
                 Row(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 24.dp)
                     .consumeTaps().controlSurface()) {
@@ -668,18 +676,8 @@ internal fun WallpaperSheet(
     }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-        // Composed once, kept composed (see panelFade above). Home draws under it until settled.
-        Box(
-            Modifier.fillMaxSize().graphicsLayer {
-                val priming = warm && !visible
-                val depth = if (priming || reduced) 0f else panelSlide
-                alpha = if (priming) .01f else 1f - panelSlide
-                translationY = depth * TvUi.inset.toPx()
-                scaleX = 1f - .035f * depth
-                scaleY = scaleX
-                if (!priming && panelSlide >= 1f) translationY = size.height
-            },
-        ) {
+        val fullScreen = gallery || editor != null || !Editions.current.custom
+        Box(Modifier.fillMaxSize().then(if (fullScreen) transition else Modifier)) {
             CompositionLocalProvider(LocalControlsFocusable provides (visible && !modal)) {
                 sheet()
             }

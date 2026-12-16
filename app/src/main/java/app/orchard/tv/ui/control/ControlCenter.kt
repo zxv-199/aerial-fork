@@ -138,6 +138,7 @@ fun ControlCenter(
     visible: Boolean,
     requestedPage: CcPage,
     progress: State<Float>,
+    lift: State<Float>,
     vm: HomeViewModel,
     now: LocalDateTime,
     iconMax: Int,
@@ -251,7 +252,7 @@ fun ControlCenter(
             Modifier.graphicsLayer {
                 val amount = progress.value
                 alpha = if (fullPreview) 0f else if (priming) .004f else amount
-                val depth = if (reduced || priming) 0f else 1f - amount
+                val depth = if (reduced || priming) 0f else lift.value
                 scaleX = 1f - .032f * depth
                 scaleY = scaleX
                 translationY = 10.dp.toPx() * depth

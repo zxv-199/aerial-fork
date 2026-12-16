@@ -86,6 +86,17 @@ class SaverLibraryTest {
         Wallpapers.trimMemory()
         assertNull(Wallpapers.cachedThumbnail(desktop))
         assertFalse(card.isRecycled)
+        val item = checkNotNull(Wallpapers.resolve(desktop))
+        val shared = List(6) { i ->
+            async(Dispatchers.Default) { checkNotNull(Wallpapers.displayPicture(item, 160, 90, i % 2 == 0)) }
+        }.awaitAll()
+        shared.forEach { assertSame(shared.first(), it) }
+        assertNotSame(shared.first(), Wallpapers.displayPicture(item, 320, 180, true))
+        Wallpapers.trimMemory()
+        assertNotSame(shared.first(), Wallpapers.displayPicture(item, 160, 90, false))
+        assertTrue(Wallpapers.setCrop(desktop, Crop(zoom = 1.5f)))
+        assertNotSame(Wallpapers.displayPicture(item, 160, 90, false), Wallpapers.displayPicture(item, 160, 90, true))
+        assertTrue(Wallpapers.setCrop(desktop, Crop()))
         Wallpapers.select(desktop)
         assertEquals(saved, SaverPlan.current())
         assertNull(Wallpapers.screensaverPicture())

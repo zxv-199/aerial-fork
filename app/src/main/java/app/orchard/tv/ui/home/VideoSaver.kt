@@ -33,6 +33,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import app.orchard.tv.ui.components.FilmSlot
+import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.system.DiagLog
 import app.orchard.tv.wallpaper.ScreensaverVideo
 import app.orchard.tv.wallpaper.ScreensaverVideos
@@ -82,13 +83,11 @@ private fun LocalFilms(
 ) {
     val context = LocalContext.current
     val player = remember {
-        // As AerialSaver does: Home's wallpaper film starts again as Home resumes for a moment
-        // under the dream, and would hold the decoder this film needs (TCL MT5879).
-        LiveFilm.onHome?.letDecoderGo()
         ExoPlayer.Builder(context).setLoadControl(localVideoLoadControl()).build().apply {
             volume = 0f
             trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
             repeatMode = Player.REPEAT_MODE_ALL
+            if (follows) setPlaybackSpeed(wallpaperSpeed(AerialSettings.filmFrame))
             videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT
         }
     }
@@ -115,6 +114,10 @@ private fun LocalFilms(
         attempt++
     }
     DisposableEffect(player) {
+        // Release the wallpaper codec before prepare(), even when a dream starts in another window.
+        VideoSaverFrames.active = true
+        LiveFilm.onHome?.letDecoderGo()
+        HomeVideo.onHome?.player?.run { pause(); stop() }
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() {
                 playing = true
@@ -146,6 +149,7 @@ private fun LocalFilms(
             player.release()
             // The dream's window goes with no fade first: its last picture now, before Home is back.
             if (follows) VideoSaverFrames.apply()
+            VideoSaverFrames.active = false
         }
     }
     // Over the owner's video wallpaper: every SAVER_PICTURE_EVERY_MS the key frame of where this is
@@ -166,7 +170,7 @@ private fun LocalFilms(
             val beat = if (now - began < PICTURE_FAST_FOR_MS) PICTURE_EVERY_MS else PICTURE_SLOW_MS
             next = maxOf(next + beat, now + beat / 2)
             madeOf = film
-            val at = player.currentPosition + beat / 2 + PICTURE_DECODE_MS
+            val at = player.currentPosition + ((beat / 2 + PICTURE_DECODE_MS) * player.playbackParameters.speed).toLong()
             VideoSaverFrames.make(context, film, at)?.let { if (!leavingNow) VideoSaverFrames.latest = it }
         }
     }

@@ -6,6 +6,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DesktopMotionTest {
+    @Test fun panelHandoffKeepsOneSetOfLabelsEvenWhenReversed() {
+        for (step in -100..100) {
+            val progress = step / 100f
+            val control = Motion.controlAlpha(progress)
+            val sheet = Motion.sheetAlpha(progress)
+            assertEquals(0f, control * sheet, 0f)
+            assertEquals(progress, control - sheet, 0f)
+        }
+        assertEquals(265, Motion.panelTiming(1f, -1f))
+        assertEquals(265, Motion.panelTiming(-1f, 1f))
+        assertEquals(60, Motion.panelTiming(.75f, 1f))
+        assertEquals(0, Motion.panelTiming(-1f, -1f))
+    }
+
     @Test fun anchorTracksTileAndClampsToScreen() {
         assertEquals(TransformOrigin.Center, folderPivot(null, 960f, 540f))
         assertEquals(TransformOrigin(.25f, .75f), folderPivot(Rect(210f, 390f, 270f, 420f), 960f, 540f))

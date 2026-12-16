@@ -50,8 +50,6 @@ import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.wallpaper.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 internal val ScreensaverMode.title: Int get() = when (this) {
     ScreensaverMode.Clock -> R.string.ss_clock
@@ -117,8 +115,8 @@ internal fun GallerySources(first: FocusRequester, hint: Int, local: () -> Unit,
 internal fun GalleryImage(id: String, modifier: Modifier) = key(id, Wallpapers.cropRevision,
     if (id == Wallpapers.LATEST_DAILY) Wallpapers.pictureVersion else 0,
 ) {
-    val image by produceState<ImageBitmap?>(null) {
-        value = withContext(Dispatchers.IO) { Wallpapers.thumbnail(id)?.asImageBitmap() }
+    val image by produceState(Wallpapers.cachedThumbnail(id)?.asImageBitmap()) {
+        if (value == null) value = DisplayPictures.card(id)
     }
     image?.let { Image(it, null, modifier, contentScale = ContentScale.Crop) }
 }

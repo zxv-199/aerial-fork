@@ -135,7 +135,8 @@
     <string name="st_names">Қолданба атаулары</string>
     <string name="st_names_focused">Таңдалған қолданба</string>
     <string name="st_names_all">Барлық қолданбалар</string>
-    <string name="st_names_hint">Атаулар әр қолданбаның астында немесе тек таңдалғанның астында, Apple TV сияқты.</string>
+    <string name="st_names_grid">Тақтадан тыс таңдағанда</string>
+    <string name="st_names_hint">«Тақтадан тыс таңдағанда» режимінде ашылған тізімдегі тек таңдалған қолданбаның атауы көрінеді.</string>
     <string name="ss_kind">Түрі</string>
     <string name="wp_weather_city">Орналасқан жер</string>
     <string name="st_sounds">Дыбыстар</string>

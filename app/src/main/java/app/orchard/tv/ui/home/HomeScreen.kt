@@ -55,7 +55,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -624,9 +623,8 @@ fun HomeScreen(
     LaunchedEffect(stillSaver) {
         if (stillSaver != null) {
             saverPush.snapTo(0f)
-            saverImage = withContext(Dispatchers.Default) {
-                Wallpapers.picture(stillSaver, Wallpapers.screenW, Wallpapers.screenH)?.asImageBitmap()
-            } ?: return@LaunchedEffect
+            saverImage = Wallpapers.displayPicture(stillSaver, Wallpapers.screenW, Wallpapers.screenH, saver = false)
+                ?: return@LaunchedEffect
             coroutineScope {
                 val pushing = if (reduced) null else launch { drawIn(saverPush) }
                 launch { saverReveal.animateTo(1f, tween(1800, easing = Motion.EaseInOut)) }
@@ -879,13 +877,14 @@ fun HomeScreen(
         val rows = (apps.size + columns - 1) / columns
         val inGrid by remember(apps, columns) { derivedStateOf { focusedRow > 0 } }
         // With every name shown, the top row's go on its glass plate, which grows to hold them.
-        val plateNames = AerialSettings.showAppNames && AerialSettings.showAllNames
+        val nameMode = AerialSettings.appNameMode
+        val plateNames = nameMode == AerialSettings.APP_NAMES_ALL
         val peek = AerialSettings.peekNextRow
         val wallpaperOpen = overlay is Overlay.Wallpaper
         // The prewarmed sheet keeps focus callbacks across openings. Keep their state holder stable.
         val galleryOpen = remember { mutableStateOf(false) }
         val galleryDecoder = remember { mutableStateOf(false) }
-        val previewFilm = galleryDecoder.value && wallpaperOpen
+        val externalFilm = (galleryDecoder.value && wallpaperOpen) || VideoSaverFrames.active
         val clockEditor = remember { mutableStateOf<ClockSession?>(null) }
         LaunchedEffect(wallpaperOpen, design) { if (!wallpaperOpen) clockEditor.value = null }
         val editor = clockEditor.value.takeIf { wallpaperOpen }
@@ -895,7 +894,7 @@ fun HomeScreen(
         val largeClock = display.large
         val look = LocalAssignedLook.current
         val outline = look.outline
-        val selectedName = AerialSettings.showAppNames && !plateNames
+        val selectedName = nameMode == AerialSettings.APP_NAMES_FOCUSED
         val metrics = remember(maxWidth, maxHeight, columns, plateNames, peek, largeClock, apps.size, outline, selectedName) {
             GridMetrics(maxWidth, maxHeight, columns, plateNames, peek, largeClock, apps.size, outline, selectedName)
         }
@@ -996,8 +995,22 @@ fun HomeScreen(
         val livePreview = ccPage?.livePreview == true
         val showcase = design.custom && !Restricted.active &&
             (ccPage == CcPage.Main || ccPage == CcPage.Looks || overlay is Overlay.Wallpaper)
-        val controlIn = animateFloatAsState(if (ccOpen) 1f else 0f,
-            Motion.panel(ccOpen, reduced), label = "control-center")
+        val panelTarget = when {
+            ccOpen -> 1f
+            wallpaperOpen -> -1f
+            else -> 0f
+        }
+        val panel = remember { Animatable(panelTarget) }
+        LaunchedEffect(panelTarget, reduced) {
+            val from = panel.value
+            if (reduced) panel.snapTo(panelTarget)
+            else if (from != panelTarget) panel.animateTo(panelTarget, Motion.handoff(from, panelTarget))
+        }
+        val controlIn = remember { derivedStateOf { Motion.controlAlpha(panel.value) } }
+        val sheetIn = remember { derivedStateOf { Motion.sheetAlpha(panel.value) } }
+        // Travel only when crossing the desktop boundary. Text stays still between panels.
+        val panelLift = animateFloatAsState(if (ccOpen || wallpaperOpen) 0f else 1f,
+            Motion.panel(ccOpen || wallpaperOpen, reduced), label = "panel-lift")
         val backdropMotion = Motion.panel(ccOpen || wallpaperOpen || folderOpen, reduced)
         val clockHidden = !editingClock && (showcase || ccPage == CcPage.Scenes || previewTop > 0.dp)
         val clockFade by animateFloatAsState(if (clockHidden) 1f else 0f, backdropMotion, label = "panel-clock")
@@ -1075,7 +1088,7 @@ fun HomeScreen(
         val filmStandsIn = overlay == Overlay.None || overlay is Overlay.ControlCenter || overlay is Overlay.Wallpaper ||
             (overlay is Overlay.AppMenu && overlay.inFolder == null)
         when {
-            previewFilm -> Unit
+            externalFilm -> Unit
             Wallpapers.selectedId == Wallpapers.LIVE -> key("live", epoch) { LiveWallpaper(
                 shouldMove = filmMoves,
                 keep = vm.filmFront && (!vm.screensaverVisible || filmSaver),
@@ -1187,7 +1200,7 @@ fun HomeScreen(
                 }
             }
             // Another wallpaper chosen: nothing shows through until the new one has a frame.
-            LaunchedEffect(Wallpapers.selectedId, previewFilm) { filmCover.snapTo(0f) }
+            LaunchedEffect(Wallpapers.selectedId, externalFilm) { filmCover.snapTo(0f) }
             // Before Android 7 there is no picture of Home under Control Center (issue #466), so the
             // GPU draws every tile again under the panel each frame. Lite there once let the clock and
             // tiles fade out under the veil; Home looked gone behind the panel (issue #823), so they stay.
@@ -1232,7 +1245,7 @@ fun HomeScreen(
                 plateProgress = { shelfK },
                 scroll = { scroll.value },
                 collapse = collapsePx,
-                cover = { if (trial == null && !previewFilm) filmCover.value else 0f },
+                cover = { if (trial == null && !externalFilm) filmCover.value else 0f },
                 // An input's picture gets the shade a picture has; in the grid it gives way to the
                 // glass, as any wallpaper does (it cannot be blurred). Not a film, moving or not
                 // (the owner, 2026-10-29): since the aerial wallpaper keeps moving under keys
@@ -1388,8 +1401,12 @@ fun HomeScreen(
                                     if (end > index) requester(apps[end].key) else null
                                 } else null,
                                 // The selected-only shelf caption sits below the outer ornament.
-                                showName = AerialSettings.showAppNames && (plate == null || index >= columns || plateNames),
-                                nameOnPlate = plate != null && index < columns,
+                                showName = nameMode != AerialSettings.APP_NAMES_NONE &&
+                                    (plate == null || index >= columns || plateNames || nameMode == AerialSettings.APP_NAMES_GRID),
+                                gridNameReveal = if (index < columns && nameMode == AerialSettings.APP_NAMES_GRID) {
+                                    { shelfK }
+                                } else null,
+                                nameOnPlate = plateNames && plate != null && index < columns,
                             )
                         }
                     }
@@ -1526,6 +1543,9 @@ fun HomeScreen(
         // Preserve scroll state on a quick return. Once the user stays on Home, release
         // secondary subcompositions and cold picker images, keeping the first page ready.
         var visitedPages by remember { mutableStateOf(false) }
+        DisposableEffect(wallpaperOpen) {
+            onDispose { if (wallpaperOpen) app.orchard.tv.wallpaper.DisplayPictures.clear() }
+        }
         LaunchedEffect(wallpaperOpen, overlay == Overlay.None) {
             if (wallpaperOpen) visitedPages = true
             if (overlay == Overlay.None && visitedPages) {
@@ -1546,6 +1566,7 @@ fun HomeScreen(
                     visible = overlay is Overlay.ControlCenter,
                     requestedPage = ccPage ?: CcPage.Main,
                     progress = controlIn,
+                    lift = panelLift,
                     vm = vm,
                     now = now,
                     onOpen = { vm.overlay = Overlay.None; onOpen(it) },
@@ -1698,6 +1719,7 @@ fun HomeScreen(
                     onSize = { vm.overlay = Overlay.ControlCenter(it, focus = ControlCenterFocus.Personalize) },
                     onStudio = { vm.overlay = Overlay.ControlCenter(CcPage.Looks, focus = ControlCenterFocus.Personalize) },
                     visible = overlay is Overlay.Wallpaper,
+                    progress = sheetIn,
                     focusTarget = (overlay as? Overlay.Wallpaper)?.focus ?: WallpaperFocus.Default,
                     warm = sheetWarm,
                     onDismiss = {

@@ -71,11 +71,9 @@ import app.orchard.tv.wallpaper.inPlayOrder
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -701,7 +699,7 @@ private fun PhotoSaver(
             // A one-photo loop still starts a fresh pan, but can share the pixels across the fade.
             val bmp = image?.takeIf {
                 it.wallpaper == wp && it.version == version && it.bitmap.width == w && it.bitmap.height == h
-            }?.bitmap ?: withContext(Dispatchers.Default) { Wallpapers.saverPicture(wp, w, h)?.asImageBitmap() }
+            }?.bitmap ?: Wallpapers.displayPicture(wp, w, h, saver = true)
             if (bmp != null) image = PhotoSlide(slide, wp, version, bmp)
         }
         delay(seconds * 1000L)

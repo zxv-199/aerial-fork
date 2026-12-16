@@ -57,15 +57,13 @@ internal fun rememberGalleryImage(item: Wallpaper?, full: Boolean, saver: Boolea
     LaunchedEffect(source, version, crop, width, height, running, saver) {
         if (!running || (poster?.width ?: 0) >= width) return@LaunchedEffect
         if (poster == null) {
-            val seed = withContext(Dispatchers.IO) { Wallpapers.thumbnail(source)?.asImageBitmap() }
+            val seed = DisplayPictures.card(source)
             if (seed != null) poster = Poster(0, seed)
         }
         if (media == null || item.kind == WallpaperKind.Auto || item.kind == WallpaperKind.Video) return@LaunchedEffect
         if (!full) delay(90)
-        val image = withContext(Dispatchers.IO) {
-            if (saver) Wallpapers.saverPicture(media, width, height) else Wallpapers.picture(media, width, height)
-        }
-        if (image != null) poster = Poster(width, image.asImageBitmap())
+        val image = Wallpapers.displayPicture(media, width, height, saver)
+        if (image != null) poster = Poster(width, image)
     }
     return poster?.image
 }
@@ -115,7 +113,8 @@ internal val LocalGalleryDecoder = staticCompositionLocalOf<MutableState<Boolean
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-internal fun PreviewFilm(id: String, full: Boolean) {
+internal fun PreviewFilm(id: String, full: Boolean, speed: Float = 1f) {
+    if (VideoSaverFrames.active) return
     val context = LocalContext.current
     var ready by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -137,6 +136,7 @@ internal fun PreviewFilm(id: String, full: Boolean) {
     val media = source ?: return
     val decoder = LocalGalleryDecoder.current
     DisposableEffect(decoder) {
+        HomeVideo.onHome?.rememberPreviewPosition()
         decoder?.value = true
         onDispose { decoder?.value = false }
     }
@@ -149,12 +149,13 @@ internal fun PreviewFilm(id: String, full: Boolean) {
     }
     if (!released) return
     val view = remember { TextureView(context) }
-    DisposableEffect(media) {
+    DisposableEffect(media, speed) {
         val player = runCatching {
             ExoPlayer.Builder(context).setLoadControl(localVideoLoadControl()).build()
         }.getOrNull()
         if (player == null) failed = true else runCatching {
             player.volume = 0f
+            player.setPlaybackSpeed(speed)
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
             player.repeatMode = Player.REPEAT_MODE_ONE
             player.addListener(object : Player.Listener {

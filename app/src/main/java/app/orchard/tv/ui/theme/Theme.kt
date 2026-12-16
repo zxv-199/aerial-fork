@@ -154,6 +154,29 @@ object Motion {
     private val PanelIn = CubicBezierEasing(.22f, .54f, .28f, 1f)
     private val PanelOut = CubicBezierEasing(.26f, .16f, .38f, 1f)
 
+    // Signed opacity: +1 Control Center, 0 desktop, -1 Personalize. Opposite signs
+    // cannot paint two sets of text at once, even if Back interrupts a handoff.
+    internal fun controlAlpha(value: Float) = value.coerceIn(0f, 1f)
+    internal fun sheetAlpha(value: Float) = (-value).coerceIn(0f, 1f)
+
+    internal fun panelTiming(from: Float, to: Float): Int {
+        val distance = kotlin.math.abs(to - from)
+        val duration = when {
+            from * to < 0f -> 110f * kotlin.math.abs(from) + 155f
+            kotlin.math.abs(to) > kotlin.math.abs(from) -> PanelEnterMs * distance
+            else -> PanelExitMs * distance
+        }
+        return duration.toInt()
+    }
+
+    internal fun handoff(from: Float, to: Float) = tween<Float>(
+        panelTiming(from, to), easing = when {
+            from * to < 0f -> Glide
+            to == 0f -> PanelOut
+            else -> PanelIn
+        },
+    )
+
     /** The panel and the wallpaper behind it must settle on the same frame. */
     fun panel(opening: Boolean, reduced: Boolean) = tween<Float>(
         if (reduced) 0 else if (opening) PanelEnterMs else PanelExitMs,

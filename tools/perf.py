@@ -1,31 +1,39 @@
 #!/usr/bin/env python3
-"""Frame times of Aerial on a TV, per operation: presses remote keys over ADB, then reads
+"""Frame times of FastTV on a TV, per operation: presses remote keys over ADB, then reads
 `dumpsys gfxinfo app.fasttv.launcher framestats`.
 
   python3 tools/perf.py <adb serial> [scenario ...]        e.g. 192.168.1.73:5555 row cc
 
-Scenarios: row, row_hold, grid, grid_hold, cc, wallpaper, menu, idle, saver, cold (all when none given).
+Scenarios: row, row_hold, grid, grid_hold, cc, wallpaper, menu, idle, saver, cold.
+Use 'compare' on the desktop for a JSONL version record (three cold launches and three rows).
+Use 'gallery' only after checking the navigation and starting state described in docs/PERFORMANCE.md.
 Per scenario it prints the system's own summary (frames, janky, p50/p90/p99, in whole ms, all
 frames since the reset) and, from the last 120 frames' timestamps: med / q90 / max (vsync to frame
 done), ui (vsync to the main thread handing over), rt (render thread) and gpu (GPU after swap;
 Android 9+). A frame budget at 60 Hz is 16.7 ms; on a weak TV GPU the gpu column decides.
 
-Before measuring: a release build, compiled (`cmd package compile -m speed -f app.fasttv.launcher`
-after Aerial has started once), and Home in front. `wallpaper` reaches Personalize as Control
-Center lays out on Xiaomi MiTV-MFTR0 (four rows down from Inputs: brightness, app icon size,
+Before measuring, install the standard release with its matching DM, check speed-profile
+and bring Home to the front. The wallpaper scenario assumes the Xiaomi MiTV-MFTR0 Control
+Center layout (four rows down from Inputs: brightness, app icon size,
 dock size, Personalize); check with a screenshot when the dock is hidden or on other TVs. It only moves focus over the wallpaper cards,
 never presses OK on them. Each `input keyevent` starts a Java process on the TV, which a 2-core
 box feels; compare runs on the same TV only.
 """
-import re, statistics, subprocess, sys, time
+import argparse
+import json
+import re
+import statistics
+import subprocess
+import time
 
 PKG = "app.fasttv.launcher"
-S = sys.argv[1]
-ONLY = sys.argv[2:]
+ACTIVITY = f"{PKG}/app.orchard.tv.MainActivity"
+S = None
 
 
 def sh(cmd, timeout=300):
-    return subprocess.run(["adb", "-s", S, "shell", cmd], capture_output=True, text=True, timeout=timeout).stdout
+    return subprocess.run(["adb", "-s", S, "shell", cmd], capture_output=True, check=True,
+                          encoding="utf-8", errors="replace", timeout=timeout).stdout
 
 
 def keys(seq, gap=0.25):
@@ -59,6 +67,12 @@ def collect():
         found = re.findall(rx, out)
         if found:
             r[key] = int(found[0])  # the first block is the whole app's
+    start = re.search(r"Stats since: (\d+)ns", out)
+    end = re.search(r"Uptime: (\d+)", out)
+    if start and end and "frames" in r:
+        seconds = int(end[1]) / 1000 - int(start[1]) / 1e9
+        if seconds > 0:
+            r["render_fps"] = round(r["frames"] / seconds, 2)
     total, ui, rt, gpu = [], [], [], []
     for block in re.findall(r"---PROFILEDATA---\n(.*?)---PROFILEDATA---", out, re.S):
         lines = [l for l in block.strip().splitlines() if l.strip()]
@@ -114,27 +128,126 @@ SCENARIOS = {
     # The first keys on a playing film: it stops, its frame is fetched, focus moves.
     "film_row": lambda: keys([R] * 6 + [L] * 6, gap=0.3),
     # The screensaver coming in, 8 s of it, and a key back.
-    "saver": lambda: (sh(f"am start -a {PKG}.PREVIEW_SCREENSAVER -n {PKG}/.MainActivity"), keys([("sleep", 8), D, ("sleep", 2)])),
+    "saver": lambda: (sh(f"am start -a {PKG}.PREVIEW_SCREENSAVER -n {ACTIVITY}"), keys([("sleep", 8), D, ("sleep", 2)])),
 }
 
 
 def cold():
     sh(f"am force-stop {PKG}")
     time.sleep(1)
-    m = re.search(r"TotalTime: (\d+)", sh(f"am start -W -n {PKG}/.MainActivity"))
+    m = re.search(r"TotalTime: (\d+)", sh(f"am start -W -n {ACTIVITY}"))
     time.sleep(4)
     return int(m.group(1)) if m else None
 
 
-for name in ONLY or list(SCENARIOS) + ["cold"]:
-    if name == "cold":
-        print("cold", "start ms:", [cold() for _ in range(3)], flush=True)
-        continue
-    keys([3, ("sleep", 2.5)])  # Home, out of any panel or screensaver
-    if name.startswith("film_"):
-        time.sleep(14)  # the film fades in after 10 s without keys
-    sh(f"dumpsys gfxinfo {PKG} reset")
-    SCENARIOS[name]()
-    time.sleep(1)
-    print(name, collect(), flush=True)
-    keys([3, ("sleep", 2.5)])
+def memory():
+    """PSS in MiB by process ID (some vendor builds ignore a package-name filter)."""
+    pid = sh(f"pidof {PKG}").strip()
+    if not pid.isdecimal():
+        raise RuntimeError("Missing FastTV process")
+    dump = sh(f"dumpsys meminfo {pid}")
+    if f"[{PKG}]" not in dump:
+        raise RuntimeError("FastTV process changed")
+    def mib(pattern):
+        match = re.search(pattern, dump)
+        if not match:
+            raise RuntimeError("No matching memory counter")
+        return round(int(match[1]) / 1024, 2)
+    return dict(pid=int(pid), pss=mib(r"(?m)^ +TOTAL +([0-9]+)"),
+                native=mib(r"(?m)^ +Native Heap +([0-9]+)"))
+
+
+def guard():
+    if ACTIVITY not in sh("dumpsys window | grep mCurrentFocus"):
+        raise RuntimeError("Stopped because FastTV is not in front")
+
+
+def record(version, scenario, **fields):
+    print(json.dumps(dict(version=version, scenario=scenario, **fields)), flush=True)
+
+
+def compare(version):
+    for run in range(3):
+        guard()
+        elapsed = cold()
+        if elapsed is None:
+            raise RuntimeError("No cold launch time")
+        record(version, "cold", run=run + 1, launch_ms=elapsed, **memory())
+    time.sleep(6)
+    for run in range(3):
+        guard()
+        sh(f"dumpsys gfxinfo {PKG} reset")
+        SCENARIOS["row"]()
+        time.sleep(.6)
+        record(version, "row", run=run + 1, **collect(), **memory())
+
+
+def gallery(version, rounds):
+    """Horizontal tabs, video wallpaper, clock saver. D-pad and Back only, never apply."""
+    pid = memory()["pid"]
+    began = time.monotonic()
+
+    def sample(stage):
+        guard()
+        counters = memory()
+        if counters["pid"] != pid:
+            raise RuntimeError("FastTV restarted")
+        record(version, stage, seconds=round(time.monotonic() - began, 1), **counters)
+
+    def browse(sequence):
+        guard()
+        keys(sequence, gap=.17)
+
+    photos = [R, R, "burst:21x2", "burst:22x2", L, L]
+    sample("start")
+    for run in range(rounds):
+        if run:
+            browse([B, B, L, D, B, L, D])
+        browse(photos)
+        sample("wallpaper")
+        browse([B, B, R, D, L, L, D])
+        browse(photos)
+        sample("screensaver")
+    browse([B] * 4)
+    time.sleep(8)
+    sample("exit8")
+    time.sleep(27)
+    sample("exit35")
+
+
+def main():
+    global S
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("serial")
+    parser.add_argument("scenarios", nargs="*", help="compare, gallery, cold or a scenario name")
+    parser.add_argument("--rounds", type=int, default=4)
+    args = parser.parse_args()
+    S = args.serial
+    names = args.scenarios or list(SCENARIOS) + ["cold"]
+    if args.rounds < 1 or set(names) - set(SCENARIOS) - {"cold", "compare", "gallery"}:
+        parser.error("Check the scenario names and positive round count")
+    if ("compare" in names or "gallery" in names) and len(names) != 1:
+        parser.error("Run compare and gallery separately, from their required starting screens")
+    version = re.search(r"versionName=(\S+)", sh(f"dumpsys package {PKG}"))[1]
+    if names == ["compare"]:
+        return compare(version)
+    if names == ["gallery"]:
+        return gallery(version, args.rounds)
+    for name in names:
+        guard()
+        if name == "cold":
+            print("cold", "start ms:", [cold() for _ in range(3)], flush=True)
+            continue
+        sh(f"am start -W -n {ACTIVITY}")
+        time.sleep(14 if name.startswith("film_") else 2.5)
+        guard()
+        sh(f"dumpsys gfxinfo {PKG} reset")
+        SCENARIOS[name]()
+        time.sleep(1)
+        print(name, collect(), flush=True)
+        guard()
+        sh(f"am start -W -n {ACTIVITY}")
+
+
+if __name__ == "__main__":
+    main()

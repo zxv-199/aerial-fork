@@ -456,13 +456,26 @@ object Wallpapers {
         else -> null
     }
 
-    /**
-     * For the photo screensaver: a portrait photo of the owner's whole, on a blurred copy of itself
-     * (Images.decodeWhole, issue #647); anything else as [picture]. Call off the main thread.
-     */
-    fun saverPicture(wp: Wallpaper, w: Int, h: Int): Bitmap? =
-        if (wp.kind == WallpaperKind.Photo) fileFor(wp)?.takeIf { it.exists() }?.let { Images.decodeWhole(it, w, h) }
-        else picture(wp, w, h)
+    /** The same photo can be shared unless the wallpaper was reframed or the saver must fit it whole. */
+    internal suspend fun displayPicture(wp: Wallpaper, w: Int, h: Int, saver: Boolean): ImageBitmap? {
+        val revision = pictureVersion
+        val file = if (wp.kind == WallpaperKind.Photo) fileFor(wp) else null
+        val whole = if (saver && file != null) withContext(Dispatchers.IO) {
+            // Library files were stored upright. Reading the header avoids a second full decode.
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, bounds)
+            (bounds.outHeight <= bounds.outWidth) != (h <= w)
+        } else false
+        val crop = if (!saver && file != null) crop(wp.id) else Crop()
+        val key = DisplayPictures.Key(wp.id, w, h, revision, crop, whole)
+        return DisplayPictures.load(key) {
+            when {
+                file == null -> picture(wp, w, h)
+                whole -> Images.decodeWhole(file, w, h)
+                else -> Images.decodeCover(file, w, h, crop = crop)
+            }
+        }
+    }
 
     /** Full picture at [w]×[h] without shading, for the photo screensaver. Call off the main thread. */
     fun picture(wp: Wallpaper, w: Int, h: Int, forShading: Boolean = false): Bitmap? = when (wp.kind) {
@@ -558,7 +571,10 @@ object Wallpapers {
     }
 
     /** Drops the thumbnails (about 330 KB each); the picker makes them again when it opens. */
-    fun trimMemory() = synchronized(thumbs) { thumbs.clear() }
+    fun trimMemory() {
+        DisplayPictures.clear()
+        synchronized(thumbs) { thumbs.clear() }
+    }
 
     /** Keep the last few picker cards hot without holding a whole gallery on Home. */
     internal fun coolThumbnails() = synchronized(thumbs) {

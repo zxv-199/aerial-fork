@@ -260,7 +260,8 @@
     <string name="st_names_none">Don\'t Show</string>
     <string name="st_names_focused">Selected App</string>
     <string name="st_names_all">All Apps</string>
-    <string name="st_names_hint">Hide app names, show only the selected one, or show every name. Names use white text with a dark shadow to stay readable over bright wallpaper.</string>
+    <string name="st_names_grid">Focused outside dock</string>
+    <string name="st_names_hint">Focused outside dock hides names on the dock and shows only the selected app’s name in the expanded grid.</string>
     <string name="ss_kind">Style</string>
     <string name="wp_weather_city">Location</string>
     <string name="st_plate_effect">材质</string>

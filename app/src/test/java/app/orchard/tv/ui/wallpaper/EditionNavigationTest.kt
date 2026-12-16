@@ -65,7 +65,7 @@ class EditionNavigationTest {
                     key(Editions.current) {
                         WithAssignedLook(LocalDateTime.of(2026, 1, 1, 12, 0), false) {
                             WallpaperSheet(onStudio = {}, iconMax = 110, shelfMax = 110, onSize = {},
-                                focusTarget = focus, visible = true, onDismiss = dismiss, hiddenCount = 0,
+                                focusTarget = focus, visible = true, progress = mutableStateOf(1f), onDismiss = dismiss, hiddenCount = 0,
                                 onHiddenApps = {}, onHomeLock = {}, onPin = {}, onKids = {},
                                 homeStatus = HomeStatus.Default, onUpdate = {})
                         }

@@ -200,6 +200,8 @@ internal fun AppTile(
     leftWrap: FocusRequester? = null,
     /** Home draws its selected-only shelf caption outside the ornamental frame. */
     showName: Boolean = true,
+    /** The shelf's first row becomes part of the grid as the plate fades away. */
+    gridNameReveal: (() -> Float)? = null,
     /** The name sits on the glass plate, which ends just under it: it does not step down past the focus frame. */
     nameOnPlate: Boolean = false,
     /** Keep the focus target attached even when a distant tile has no display list. */
@@ -609,7 +611,8 @@ internal fun AppTile(
                 .graphicsLayer {
                     // Only the focused app shows its name. With every name shown, the others stay a
                     // little dimmer than the focused one.
-                    alpha = (if (AerialSettings.showAllNames) 0.7f + 0.3f * lift else lift) * opacity()
+                    alpha = (if (AerialSettings.showAllNames) 0.7f + 0.3f * lift else lift) *
+                        opacity() * (gridNameReveal?.invoke() ?: 1f)
                     // Keep the shadow outside the text bounds when the name is dimmed or fading.
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                     scaleX = shelfScale

@@ -309,10 +309,12 @@ object AerialSettings {
     const val APP_NAMES_NONE = 0
     const val APP_NAMES_FOCUSED = 1
     const val APP_NAMES_ALL = 2
+    const val APP_NAMES_GRID = 3
 
-    /** Every app's name under its tile, only the focused one's, or none at all. */
+    /** The old two flags still describe the grid for backups and older builds. */
     private var chosenAllNames by mutableStateOf(false)
     private var chosenShowNames by mutableStateOf(true)
+    private var gridNamesOnly by mutableStateOf(false)
 
     /** As chosen; always every name in Elders mode (Restricted). */
     private val elderNames get() = Restricted.active && Restricted.kind == RestrictedKind.Elders
@@ -320,6 +322,7 @@ object AerialSettings {
     val showAppNames: Boolean get() = chosenShowNames || elderNames
     val appNameMode: Int get() = when {
         !showAppNames -> APP_NAMES_NONE
+        gridNamesOnly && !elderNames -> APP_NAMES_GRID
         showAllNames -> APP_NAMES_ALL
         else -> APP_NAMES_FOCUSED
     }
@@ -458,8 +461,10 @@ object AerialSettings {
         wallpaperLight = prefs.getInt(Editions.key("wall_light"), 100).coerceIn(10, 100)
         wallpaperBlur = prefs.getInt(Editions.key("wall_blur"), 0).coerceIn(0, 100)
         sharpBackdrop = prefs.getBoolean(Editions.readKey("sharp_backdrop"), false)
-        chosenAllNames = prefs.getBoolean(Editions.readKey("show_all_names"), false)
         chosenShowNames = prefs.getBoolean(Editions.readKey("show_app_names"), true)
+        val scopedNames = prefs.contains(Editions.key("show_all_names"))
+        gridNamesOnly = prefs.getBoolean(if (scopedNames) Editions.key("grid_names_only") else "grid_names_only", false)
+        chosenAllNames = !gridNamesOnly && prefs.getBoolean(Editions.readKey("show_all_names"), false)
         iconStyle = IconStyle.of(prefs.getInt(Editions.readKey("icon_style"), IconStyle.Rounded.id))
     }
 
@@ -594,20 +599,15 @@ object AerialSettings {
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("home_locked", on) }
     }
 
-    fun chooseShowAllNames(on: Boolean) {
-        chosenAllNames = on
-        chosenShowNames = true
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
-            putBoolean(Editions.key("show_all_names"), on)
-            putBoolean(Editions.key("show_app_names"), true)
-        }
-    }
+    fun chooseShowAllNames(on: Boolean) = chooseAppNameMode(if (on) APP_NAMES_ALL else APP_NAMES_FOCUSED)
 
     fun chooseAppNameMode(mode: Int) {
-        if (mode !in APP_NAMES_NONE..APP_NAMES_ALL) return
+        if (mode !in APP_NAMES_NONE..APP_NAMES_GRID) return
         chosenShowNames = mode != APP_NAMES_NONE
+        gridNamesOnly = mode == APP_NAMES_GRID
         chosenAllNames = mode == APP_NAMES_ALL
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putBoolean(Editions.key("grid_names_only"), gridNamesOnly)
             putBoolean(Editions.key("show_app_names"), chosenShowNames)
             putBoolean(Editions.key("show_all_names"), chosenAllNames)
         }

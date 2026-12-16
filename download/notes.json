@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "1.0.24",
+      "zh": [
+        "在「个性化 → 桌面布局 → App 名称」新增「仅底板外选中时显示」。底板上隐藏名称，展开列表后只显示当前选中的应用名。",
+        "优化控制中心与个性化之间的过渡，避免两层文字同时出现。返回时保留当前页面直到淡出结束，减少拖影和闪烁。",
+        "壁纸和屏保共用相同尺寸和裁剪方式的图片。快速切换时取消过期加载，退出个性化后释放临时预览缓存。",
+        "优化视频壁纸与视频屏保的解码器交接，退出视频预览后从原来的播放位置继续。"
+      ],
+      "en": [
+        "Added “Focused outside dock” under Personalize → Home layout → App names. The dock hides labels, and the expanded grid shows only the focused app’s name.",
+        "Control Center and Personalize now fade in sequence. The outgoing page stays in place until the fade finishes to reduce overlapping text and flicker.",
+        "Wallpapers and screensavers share decoded images when size and crop match. Fast browsing cancels outdated loads, and leaving Personalize clears the temporary preview cache.",
+        "Improved decoder handoff between video wallpapers and screensavers. Closing a video preview resumes the wallpaper at its previous position."
+      ]
+    },
+    {
       "v": "1.0.23",
       "zh": [
         "连续左右移动时，焦点光圈、底板高光和应用名称同步滑动。换行或首尾循环时，光圈直接落到目标图标。",

@@ -135,7 +135,8 @@
     <string name="st_names">Назви застосунків</string>
     <string name="st_names_focused">Вибраний застосунок</string>
     <string name="st_names_all">Усі застосунки</string>
-    <string name="st_names_hint">Назви під кожним застосунком або лише під вибраним, як на Apple TV.</string>
+    <string name="st_names_grid">Вибір поза панеллю</string>
+    <string name="st_names_hint">У режимі «Вибір поза панеллю» видно назву лише вибраної програми в розгорнутому списку.</string>
     <string name="ss_kind">Вигляд</string>
     <string name="wp_weather_city">Місцезнаходження</string>
     <string name="st_sounds">Звуки</string>

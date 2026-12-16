@@ -135,7 +135,8 @@
     <string name="st_names">Названия приложений</string>
     <string name="st_names_focused">Выбранное приложение</string>
     <string name="st_names_all">Все приложения</string>
-    <string name="st_names_hint">Названия под каждым приложением или только под выбранным, как на Apple TV.</string>
+    <string name="st_names_grid">Выбор вне панели</string>
+    <string name="st_names_hint">В режиме «Выбор вне панели» имя видно только у выбранного приложения в раскрытом списке.</string>
     <string name="ss_kind">Вид</string>
     <string name="wp_weather_city">Местоположение</string>
     <string name="st_sounds">Звуки</string>

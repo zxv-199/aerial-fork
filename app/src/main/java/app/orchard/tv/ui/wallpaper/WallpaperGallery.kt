@@ -31,6 +31,7 @@ import app.orchard.tv.settings.AerialSettings as Settings
 import app.orchard.tv.settings.Editions
 import app.orchard.tv.ui.components.*
 import app.orchard.tv.ui.home.MediaTone
+import app.orchard.tv.ui.home.wallpaperSpeed
 import app.orchard.tv.ui.control.*
 import app.orchard.tv.ui.theme.*
 import app.orchard.tv.wallpaper.*
@@ -376,7 +377,8 @@ private fun WallpaperStage(item: Wallpaper, image: ImageBitmap?, display: Displa
     val video = item.kind == WallpaperKind.Video && item.id != Wallpapers.VIDEOS
     Box(Modifier.fillMaxSize()) {
         image?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium) }
-        if (video && active && state.isAtLeast(Lifecycle.State.RESUMED)) key(item.id) { PreviewFilm(item.id, full) }
+        if (video && active && state.isAtLeast(Lifecycle.State.RESUMED))
+            key(item.id) { PreviewFilm(item.id, full, wallpaperSpeed(display.frame)) }
         MediaTone(image, display.light, display.blur, video = video)
     }
 }

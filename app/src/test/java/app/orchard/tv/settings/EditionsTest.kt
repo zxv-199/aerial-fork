@@ -15,6 +15,22 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class EditionsTest {
+    @Test fun dockLabelsAreIndependentByEditionAndSurviveReload() {
+        val app = RuntimeEnvironment.getApplication()
+        AerialSettings.init(app)
+        for (mode in 0..3) {
+            Editions.choose(Edition.Coast)
+            AerialSettings.chooseAppNameMode(mode)
+            Editions.choose(Edition.Pine)
+            AerialSettings.chooseShowAllNames(true)
+            assertEquals(AerialSettings.APP_NAMES_ALL, AerialSettings.appNameMode)
+            Editions.choose(Edition.Coast)
+            AerialSettings.reload(app)
+            assertEquals(mode, AerialSettings.appNameMode)
+            assertEquals(mode == AerialSettings.APP_NAMES_ALL, AerialSettings.showAllNames)
+        }
+    }
+
     @Test fun idleContentAndTimerStayTogetherAcrossSwitchesAndRestart() {
         val app = RuntimeEnvironment.getApplication()
         AerialSettings.init(app)

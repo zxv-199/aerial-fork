@@ -24,7 +24,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
 import androidx.media3.common.C
-import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -64,6 +63,13 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 class HomeVideo {
     internal var player: ExoPlayer? = null
+    private var previewReturn: Pair<String, Long>? = null
+
+    internal fun rememberPreviewPosition() {
+        spot()?.let { previewReturn = it }
+    }
+
+    internal fun takePreviewPosition() = previewReturn.also { previewReturn = null }
 
     fun skip(step: Int) {
         val p = player ?: return
@@ -95,6 +101,8 @@ class HomeVideo {
  * past VIDEO_KEY_FRAME_MS, no software decoder) leaves Home as it was.
  */
 internal object VideoSaverFrames {
+    // Includes the system dream and the saver exit fade, both of which can overlap resumed Home.
+    var active by mutableStateOf(false)
     class Picture(val film: String, val atMs: Long, val prepared: Wallpapers.PreparedFrame)
 
     @Volatile var latest: Picture? = null
@@ -183,7 +191,7 @@ fun VideoWallpaper(
         val films = withContext(Dispatchers.IO) { Wallpapers.videoFilms() }
         if (films.isEmpty()) return null
         // Where the picture on screen came from, so moving again does not cut to another place.
-        val spot = Wallpapers.videoSpot()
+        val spot = home.takePreviewPosition() ?: Wallpapers.videoSpot()
         val first = films.indexOfFirst { it.id == spot?.first }
         var rendered = false
         var failures = 0
@@ -198,13 +206,7 @@ fun VideoWallpaper(
             videoScalingMode = scalingFor(shape)
             // Home is drawn over it: the display keeps its rate (see LiveWallpaper).
             videoChangeFrameRateStrategy = C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
-            // A film the set cannot decode fast enough to keep Home drawn over it starts black
-            // (1080p60, 10 Mbps, the owner's, 2026-12-03). At 30 the film is played at half speed:
-            // the decoder still meets the clock, with half the frames.
-            if (AerialSettings.filmFrame == AerialSettings.FRAME_30) {
-                setPlaybackParameters(PlaybackParameters(0.5f))
-                DiagLog.i("film frame rate: 30 a second, played at half speed")
-            }
+            setPlaybackSpeed(wallpaperSpeed(AerialSettings.filmFrame))
             addListener(object : Player.Listener {
                 override fun onRenderedFirstFrame() {
                     DiagLog.i("video wallpaper rendered its first frame")
@@ -231,6 +233,7 @@ fun VideoWallpaper(
                 // it stayed the first film's, and so did the glass of the plate and Control Center
                 // through every film after it (TCL MT9655, issue #1158). Each film's poster now.
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) return
                     val id = mediaItem?.mediaId ?: return
                     filmShapes[id]?.let { shape = it; videoScalingMode = scalingFor(it) }
                     if (copyGlassPossible || reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) return
@@ -631,6 +634,9 @@ private fun reportAhead(windows: Int, from: Long, to: Long, worst: Long, lost: I
             "from $from ms to $to ms, $lost frames dropped" + if (panel) " (under a menu)" else "",
     )
 }
+
+/** Use the same saved playback setting in Home, the gallery and a linked saver. */
+internal fun wallpaperSpeed(frame: Int) = if (frame == AerialSettings.FRAME_30) .5f else 1f
 
 // Wallpaper and saver both read local files. Give each player its own bounded queue of
 // compressed samples; the decoder, resolution, playback speed and output stay unchanged.
