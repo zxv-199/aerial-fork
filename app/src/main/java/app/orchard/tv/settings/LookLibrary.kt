@@ -27,11 +27,15 @@ internal data class LookAssignments(
 
 internal data class StudioOptions(
     val grid: Boolean = true, val keepMaterial: Boolean = false, val keepFocus: Boolean = false,
+    val keepClock: Boolean = false, val keepWeather: Boolean = false, val keepIcon: Boolean = false,
 ) {
     fun combine(base: LookSelection, next: LookSelection) = next.copy(
         material = if (keepMaterial) base.material else next.material,
         focusStyle = if (keepFocus) base.focusStyle else next.focusStyle,
         focusAccent = if (keepFocus) base.focusAccent else next.focusAccent,
+        clockStyle = if (keepClock) base.clockStyle else next.clockStyle,
+        weatherStyle = if (keepWeather) base.weatherStyle else next.weatherStyle,
+        iconStyle = if (keepIcon) base.iconStyle else next.iconStyle,
     )
 }
 
@@ -43,11 +47,15 @@ internal class LookLibrary(context: Context) {
 
     var options: StudioOptions
         get() = StudioOptions(prefs.getBoolean("grid", true), prefs.getBoolean("keep_material", false),
-            prefs.getBoolean("keep_focus", false))
+            prefs.getBoolean("keep_focus", false), prefs.getBoolean("keep_clock", false),
+            prefs.getBoolean("keep_weather", false), prefs.getBoolean("keep_icon", false))
         set(value) = prefs.edit {
             putBoolean("grid", value.grid)
             putBoolean("keep_material", value.keepMaterial)
             putBoolean("keep_focus", value.keepFocus)
+            putBoolean("keep_clock", value.keepClock)
+            putBoolean("keep_weather", value.keepWeather)
+            putBoolean("keep_icon", value.keepIcon)
         }
 
     // Assignments are snapshots, local to this TV. They never travel with exported schemes.

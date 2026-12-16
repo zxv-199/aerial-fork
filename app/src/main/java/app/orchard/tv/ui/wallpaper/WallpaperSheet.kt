@@ -140,6 +140,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun WallpaperSheet(
     clockEditor: MutableState<ClockSession?> = remember { mutableStateOf(null) },
+    clockLook: app.orchard.tv.ui.home.AssignedLook? = null,
     onStudio: () -> Unit,
     iconMax: Int,
     shelfMax: Int,
@@ -303,7 +304,7 @@ internal fun WallpaperSheet(
                 }
                 if (page == SheetSection.Status) {
                     section = page
-                    editor = ClockSession(AerialSettings.display)
+                    editor = ClockSession(clockLook?.display ?: AerialSettings.display)
                     return
                 }
                 if (section == page) {
@@ -318,7 +319,20 @@ internal fun WallpaperSheet(
                 }
             }
             fun finishClock(apply: Boolean) {
-                if (apply) editor?.let { AerialSettings.applyDisplay(it.selected) }
+                if (apply) editor?.let { session ->
+                    val selected = session.selected
+                    val binding = clockLook?.assignments
+                    val slot = binding?.active
+                    val look = binding?.selection
+                    if (slot != null && look != null) {
+                        val base = AerialSettings.display
+                        AerialSettings.applyDisplay(selected.copy(style = base.style, weatherStyle = base.weatherStyle))
+                        if (selected.style != look.clockStyle || selected.weatherStyle != look.weatherStyle) {
+                            clockLook.library.bind(slot, binding.wallpaperId,
+                                look.copy(clockStyle = selected.style, weatherStyle = selected.weatherStyle))
+                        }
+                    } else AerialSettings.applyDisplay(selected)
+                }
                 editor = null
                 pendingPick[0]?.cancel()
                 pendingPick[0] = scope.launch {
@@ -517,7 +531,7 @@ internal fun WallpaperSheet(
                 }
                 }
                 if (page == SheetSection.Status) {
-                    ClockSummary(pageFirst) { enter(SheetSection.Status) }
+                    ClockSummary(pageFirst, clockLook?.display ?: AerialSettings.display) { enter(SheetSection.Status) }
                 }
                 if (page == SheetSection.System) {
                     if (!custom) Spacer(Modifier.height(22.dp))

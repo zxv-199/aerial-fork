@@ -50,4 +50,9 @@
     <string name="atelier_edit">К выбору</string>
     <string name="studio_apply_outline">Применить контур</string>
     <string name="studio_apply_set">Применить набор</string>
+    <string name="atelier_lock_clock">Закрепить часы</string>
+    <string name="atelier_lock_weather">Закрепить погоду</string>
+    <string name="weather_degrees">%1$d°</string>
+    <string name="sky_date_pattern">d MMM, EEE</string>
+    <string name="atelier_lock_icon">Закрепить значки</string>
 </resources>

@@ -176,9 +176,15 @@ private fun HorizonReadout(now: LocalDateTime, options: SaverOptions, scale: Flo
         val designer = face >= AerialSettings.CLOCK_STYLE_LIQUID
         val size = (if (designer) 155.sp else Type.Clock.fontSize) * (scale * zoom)
         val title = (Type.ClockDate.fontSize.value * scale * kotlin.math.sqrt(zoom)).coerceAtLeast(11f).sp
-        BasicText(dateText(now), style = Type.ClockDate.copy(fontSize = title, color = Color.White.copy(.88f)))
+        val sky = app.orchard.tv.settings.SkyStyle.of(face)
+        if (sky == null) BasicText(dateText(now), style = Type.ClockDate.copy(fontSize = title, color = Color.White.copy(.88f)))
         ClockDigits(timeText(now), face, Type.Clock.copy(color = Color.White, fontSize = size, fontWeight = FontWeight.W500),
-            Modifier.padding(vertical = if (designer) 16.dp * scale else 0.dp), sample = preview, saver = true)
+            Modifier.padding(vertical = if (designer && sky == null) 16.dp * scale else 0.dp), sample = preview, saver = true)
+        if (sky != null) {
+            SkyReadout(AerialSettings.display.copy(style = face, weatherStyle = face, date = true),
+                now, size, false, { !preview }, reading = if (preview) null else Weather.shown(instant))
+            return@Column
+        }
         if (!preview && AerialSettings.showWeather) Weather.shown(instant)?.let { reading ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 WeatherIcon(reading, now.minute, 32.dp, { true })

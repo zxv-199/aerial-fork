@@ -46,6 +46,10 @@ internal class AssignedLook(val library: LookLibrary, val assignments: LookAssig
     val focus by derivedStateOf { effective?.focusStyle ?: AerialSettings.focusStyle }
     val accent by derivedStateOf { effective?.focusAccent ?: AerialSettings.focusAccent }
     val status by derivedStateOf { effective?.statusStyle ?: SofaSettings.statusStyle }
+    val display by derivedStateOf {
+        val base = AerialSettings.display
+        effective?.display(base) ?: base
+    }
 }
 
 internal val LocalAssignedLook = compositionLocalOf<AssignedLook> { error("Missing home look") }

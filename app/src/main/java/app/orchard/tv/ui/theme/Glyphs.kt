@@ -33,7 +33,7 @@ import kotlin.math.roundToInt
  * closest to SF Symbols among icons an Android app may ship (SF Symbols are licensed for Apple
  * platforms only). Vector paths, rasterized at each UI size, in a square box.
  */
-enum class Glyph { Folder, Pencil, Wifi, Ethernet, Offline, Gear, Input, Speaker, SpeakerMuted, Switches, EyeSlash, Move, ShelfSize, Info, Trash, ChevronRight, ChevronLeft, Check, Hdmi, Antenna, Av, Sun, Photo, Play, Bag, CloudSun, Calendar, Cast, Shield, Globe, Moon, Cloud, CloudRain, CloudSnow, CloudFog, CloudBolt, Download, Power, Usb, Home, Kids, Mic, Wand, Palette, Heart, Close }
+enum class Glyph { Folder, Pencil, Wifi, Ethernet, Offline, Gear, Input, Speaker, SpeakerMuted, Switches, EyeSlash, Move, ShelfSize, Info, Trash, ChevronRight, ChevronLeft, Check, Hdmi, Antenna, Av, Sun, Photo, Play, Bag, CloudSun, Calendar, Cast, Shield, Globe, Moon, Cloud, CloudRain, CloudSnow, CloudFog, CloudBolt, Download, Power, Usb, Home, Kids, Mic, Wand, Palette, Heart, Close, Clock }
 
 @Composable
 fun GlyphIcon(glyph: Glyph, color: Color, size: Dp, modifier: Modifier = Modifier, level: Float = 1f) {
@@ -75,6 +75,9 @@ private fun glyphPath(glyph: Glyph, level: Float): String? {
         Glyph.EyeSlash -> GlyphPaths.VISIBILITY_OFF
         Glyph.Move -> GlyphPaths.OPEN_WITH
         Glyph.ShelfSize -> GlyphPaths.SHELF_SIZE
+        Glyph.Clock -> "M480 -80a400 400 0 1 1 0 -800a400 400 0 1 1 0 800Z" +
+            "M480 -156a324 324 0 1 0 0 -648a324 324 0 1 0 0 648Z" +
+            "M444 -688a36 36 0 0 1 72 0V-496L665 -397a36 36 0 0 1 -40 60L460 -447Q444 -458 444 -480Z"
         Glyph.Folder -> GlyphPaths.FOLDER
         Glyph.Pencil -> GlyphPaths.EDIT
         Glyph.Info -> GlyphPaths.INFO

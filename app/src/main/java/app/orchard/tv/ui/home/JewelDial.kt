@@ -2,7 +2,6 @@ package app.orchard.tv.ui.home
 
 import android.content.res.Resources
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -15,11 +14,18 @@ import android.graphics.Typeface
 import androidx.core.graphics.PathParser
 import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings as Settings
-import app.orchard.tv.ui.components.baked
+import app.orchard.tv.settings.SkyStyle
 
 /** A 284 × 76 dial. The two middle ornaments replace the colon, never the numerals.
  * Paths and shaders live for the full minute. No second hand or idle animation is needed. */
-internal class JewelDial(resources: Resources, time: String, style: Int, dark: Boolean, compact: Boolean) : ClockPainter {
+internal class JewelDial(resources: Resources, time: String, style: Int, dark: Boolean, compact: Boolean) :
+    ClockPainter by when (style) {
+        Settings.CLOCK_STYLE_MOON -> MoonDial(resources, time, dark, compact)
+        in Settings.CLOCK_STYLE_VEIL..Settings.CLOCK_STYLE_CRANE -> InlaidDial(resources, time, style, dark, compact)
+        else -> CollectionDial(resources, time, requireNotNull(SkyStyle.of(style)), dark, compact)
+    }
+
+private class InlaidDial(resources: Resources, time: String, style: Int, dark: Boolean, compact: Boolean) : ClockPainter {
     override val width = 284f
     override val height = 76f
     private val shapes = mutableListOf<Pair<Path, Paint>>()
@@ -71,15 +77,12 @@ internal class JewelDial(resources: Resources, time: String, style: Int, dark: B
 
     init {
         val crane = style == Settings.CLOCK_STYLE_CRANE
-        val moon = style == Settings.CLOCK_STYLE_MOON
         val butterfly = style == Settings.CLOCK_STYLE_BUTTERFLY
-        fun sample(id: Int) = baked(listOf("clock-inlay", id)) {
-            BitmapFactory.decodeResource(resources, id)
-        }
+        fun sample(id: Int) = prism(resources, id)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 96f
             typeface = Typeface.create(if (butterfly) "serif" else "sans-serif",
-                if (compact || (!moon && !butterfly)) Typeface.BOLD else Typeface.NORMAL)
+                if (compact || !butterfly) Typeface.BOLD else Typeface.NORMAL)
         }
         val digits = Path()
         // Fixed centres prevent the clock from jumping when a narrow digit rolls over.
@@ -106,7 +109,6 @@ internal class JewelDial(resources: Resources, time: String, style: Int, dark: B
         val texture = when (style) {
             Settings.CLOCK_STYLE_VEIL -> finish(sample(R.drawable.dial_veil), 122f, 31f, -16f)
             Settings.CLOCK_STYLE_CHAIN -> finish(sample(R.drawable.dial_chain), 44f, 16f, -8f)
-            Settings.CLOCK_STYLE_MOON -> finish(sample(R.drawable.dial_moon), 16f, 38f, 13f)
             Settings.CLOCK_STYLE_BUTTERFLY -> finish(sample(R.drawable.dial_butterfly), 36f, 46f, -10f)
             else -> finish(sample(R.drawable.dial_crane), 53f, 74f, -8f)
         }
@@ -139,6 +141,9 @@ internal class JewelDial(resources: Resources, time: String, style: Int, dark: B
             layer(digits, 0xDBFFFFFF, .85f, metal)
             when (style) {
                 Settings.CLOCK_STYLE_CRANE -> {
+                    val fins = path("M3 9L63 1H112L124 10H68Z M281 67L221 75H172L160 66H216Z")
+                    layer(fins, ink, tint = metal)
+                    layer(path("M5 10L62 3H111L117 8 M279 66L222 73H173L167 68"), 0xFFE92134, 1.5f)
                     val wing = sample(R.drawable.inlay_crane)
                     val crest = path("M121 24 L142 34 163 24 156 41 142 53 128 41Z")
                     layer(crest, outline, 1.6f)
@@ -149,23 +154,32 @@ internal class JewelDial(resources: Resources, time: String, style: Int, dark: B
                 }
                 Settings.CLOCK_STYLE_BUTTERFLY -> {
                     val wing = sample(R.drawable.inlay_butterfly)
+                    val silk = path("M3 45C31 94 87 68 141 38S252 -16 281 31 M1 49C35 97 81 64 141 38S250 -19 283 27")
+                    layer(silk, 0xDCFFD6FF, .8f)
+                    for (x in listOf(24f, 67f, 217f, 260f)) {
+                        val y = if (x < 142) 65f else 11f
+                        inlay(wing, x - 5f, y - 7f, x + 1f, y + 6f)
+                        inlay(wing, x + 5f, y - 7f, x - 1f, y + 6f)
+                    }
                     inlay(wing, 118f, 13f, 143f, 63f)
                     inlay(wing, 166f, 13f, 141f, 63f)
                     star(142f, 38f, 6f)
                     star(122f, 15f, 3f)
                 }
-                Settings.CLOCK_STYLE_MOON -> {
-                    val orbit = path("M12 53 Q-9 76 47 73 C116 70 226 12 256 8 Q287 0 274 23 " +
-                        "M6 60 C-6 101 182 23 218 14 Q268 -3 277 10")
-                    layer(orbit, 0x89101C32, 1.75f)
-                    layer(orbit, ink, .8f)
-                    inlay(sample(R.drawable.inlay_moon), 124f, 13f, 158f, 63f)
-                    star(150f, 31f, 7f)
-                    star(90f, 64f, 4.2f)
-                    star(219f, 14f, 4.8f)
-                }
                 Settings.CLOCK_STYLE_CHAIN -> {
                     val gem = sample(R.drawable.inlay_chain)
+                    val thread = path("M5 9Q67 49 142 19Q217 -11 279 29 M5 47Q67 87 142 57Q217 27 279 67")
+                    layer(thread, outline, 1.7f)
+                    layer(thread, ink, .8f, metal)
+                    for (y in listOf(0f, 38f)) for (i in 1..11) {
+                        if (i == 6) continue
+                        val f = (i % 6) / 6f
+                        val right = i > 6
+                        val x = if (right) 142f + 150f*f - 13f*f*f else 5f + 124f*f + 13f*f*f
+                        val cy = y + if (right) 19f - 60f*f + 70f*f*f else 9f + 80f*f - 70f*f*f
+                        if (i % 3 == 0) inlay(gem, x-7f, cy-7f, x+7f, cy+7f)
+                        else star(x, cy, if (i % 2 == 0) 2.4f else 3.3f)
+                    }
                     inlay(gem, 123f, 1f, 161f, 38f)
                     inlay(gem, 123f, 38f, 161f, 75f)
                     star(142f, 21f, 4f)
@@ -173,11 +187,14 @@ internal class JewelDial(resources: Resources, time: String, style: Int, dark: B
                     star(265f, 65f, 5f)
                 }
                 else -> {
-                    val knots = path("M130 17 Q157 4 150 25 Q139 40 130 17Z M154 58 Q127 71 134 50 Q145 35 154 58Z")
-                    layer(knots, outline, 2f)
-                    layer(knots, ink, tint = texture)
-                    layer(knots, ink, .85f)
-                    star(149f, 17f, 4f)
+                    val folds = path("M1 50C41 91 99 72 141 33C179 -3 248 -3 283 23C240 8 184 7 147 43C108 79 42 91 1 50Z")
+                    layer(folds, outline, 1.3f)
+                    layer(folds, ink, tint = texture)
+                    layer(folds, ink, .7f)
+                    layer(path("M5 33Q82 97 142 38T279 43"), 0xC2F9F7FF, .95f)
+                    star(146f, 35f, 8f)
+                    star(126f, 21f, 4f)
+                    star(155f, 56f, 5f)
                 }
             }
         }

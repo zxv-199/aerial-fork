@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
 
-/** A set only changes the shelf. Wallpapers are selected independently. */
+/** A set coordinates the shelf, clock and weather. Wallpaper and layout stay independent. */
 internal enum class LookSet(
     val outline: PlateOutline, val focus: FocusStyle = FocusStyle.StarGlint,
     val accent: Int = AerialSettings.FOCUS_PASTEL,
@@ -45,9 +45,13 @@ internal enum class LookSet(
     Filament(PlateOutline.Filament, FocusStyle.Pulse),
     Celadon(PlateOutline.Celadon, FocusStyle.Gilt);
 
+    val sky get() = SkyStyle.forOutline(outline)
+
     fun wearing(base: LookSelection) = base.copy(
         outline = outline, material = outline.matchingMaterial, wallpaperId = null, dock = null,
         focusStyle = focus, focusAccent = accent,
+        clockStyle = sky.id, weatherStyle = sky.id,
+        iconStyle = IconStyle.paired(outline),
     )
 }
 
@@ -62,7 +66,12 @@ internal data class LookSelection(
     // Absent in older schemes and single-piece edits. Never infer a wallpaper from an outline.
     val wallpaperId: String? = null,
     val dock: Edition? = null,
+    val clockStyle: Int = AerialSettings.CLOCK_STYLE_CLASSIC,
+    val weatherStyle: Int = 0,
 ) {
+    fun display(base: ClockDisplay) = if (clockStyle == base.style && weatherStyle == base.weatherStyle) base
+        else base.copy(style = clockStyle, weatherStyle = weatherStyle)
+
     fun withOutline(value: PlateOutline) = copy(
         outline = value, dock = null,
         material = if (material == outline.matchingMaterial) value.matchingMaterial else material,
@@ -77,6 +86,7 @@ internal data class LookSelection(
         if (AerialSettings.savedFocusStyle != focusStyle) AerialSettings.chooseFocusStyle(focusStyle)
         if (AerialSettings.focusAccent != focusAccent) AerialSettings.chooseFocusAccent(focusAccent)
         if (SofaSettings.statusStyle != statusStyle) SofaSettings.chooseStatusStyle(statusStyle)
+        AerialSettings.applyDisplay(display(AerialSettings.display))
     }
 
     fun toJson() = JSONObject()
@@ -86,6 +96,8 @@ internal data class LookSelection(
         .put("focusStyle", focusStyle.key)
         .put("focusAccent", focusAccent)
         .put("statusStyle", statusStyle)
+        .put("clockStyle", clockStyle)
+        .put("weatherStyle", weatherStyle)
         .put("wallpaper", wallpaperId)
         .put("dock", dock?.code)
 
@@ -103,6 +115,7 @@ internal data class LookSelection(
             AerialSettings.focusAccent,
             SofaSettings.statusStyle,
             dock = Editions.nativeDock,
+            clockStyle = AerialSettings.display.style, weatherStyle = AerialSettings.display.weatherStyle,
         )
 
         // Recognize complete pre-jewel triples only. Keep named schemes, app styling and
@@ -131,8 +144,14 @@ internal data class LookSelection(
             val accent = (json.opt("focusAccent") as? Int)?.takeIf { it in AerialSettings.focusAccents } ?: return null
             val status = (json.opt("statusStyle") as? Int)?.takeIf { it in SofaSettings.ICE..SofaSettings.AUTO }
                 ?: return null
+            // Older schemes only described the shelf. Keep the current clock and weather.
+            val current = AerialSettings.display
+            val clock = if (!json.has("clockStyle")) current.style else
+                (json.opt("clockStyle") as? Int)?.takeIf { it in AerialSettings.clockStyles } ?: return null
+            val weather = if (!json.has("weatherStyle")) current.weatherStyle else
+                (json.opt("weatherStyle") as? Int)?.takeIf { it == 0 || SkyStyle.of(it) != null } ?: return null
             return LookSelection(outline, material, icon, focus, accent, status, json.opt("wallpaper") as? String,
-                Edition.from(json.opt("dock") as? String).takeIf { it.custom })
+                Edition.from(json.opt("dock") as? String).takeIf { it.custom }, clock, weather)
         }
     }
 }

@@ -16,7 +16,7 @@ internal object DesktopSnapshot {
     private val settings = setOf(
         "design", "mode", "tint", "opacity", "icon", "paired", "dock", "edition_shortcuts",
         "focus_style", "focus_accent", "peek_next_row", "home_columns", "home_icon_size", "home_shelf_size",
-        "clock_side", "clock_date", "clock_opacity", "weather_mode", "status_mode", "large_clock", "clock_style", "clock_hours", "photo_minutes", "plate_border", "plate_style",
+        "clock_side", "clock_date", "clock_opacity", "weather_mode", "weather_style", "status_mode", "large_clock", "clock_style", "clock_hours", "photo_minutes", "plate_border", "plate_style",
         "ring_style", "film_frame", "sharp_backdrop", "show_all_names", "show_app_names", "grid_names_only", "wallpaper_always_moves",
         "show_weather", "pill_on_focus_only", "panel_tint", "panel_style", "surface_style", "icon_style",
         "status_detailed_v2", "screensaver_clock", "screensaver_caption", "ui_sounds_kind", "screensaver_minutes",
@@ -34,7 +34,7 @@ internal object DesktopSnapshot {
         "layout" -> key in setOf("order", "folders", "hidden", "initialized")
         "wallpaper" -> mediaKey.matches(key) || key in setOf("selected", "screensaver", "saver_picks", "saver_favorites",
             "saver_face", "saver_ground", "saver_night", "saver_shuffle", "saver_scale", "saver_drift", "saver_light", "saver_blur")
-        "look_library" -> key in setOf("schemes", "previous", "look_history", "grid", "keep_material", "keep_focus",
+        "look_library" -> key in setOf("schemes", "previous", "look_history", "grid", "keep_material", "keep_focus", "keep_clock", "keep_weather", "keep_icon",
             "at_day", "at_night") || key.startsWith("wall:") || key.startsWith("favorites_") || key.startsWith("recent_")
         "icon_library" -> key == "use_own" || key == "use_library" || key.startsWith("choice:") || key.startsWith("borrow:")
         "quick_actions" -> key == "long_menu" || key == "double_menu"

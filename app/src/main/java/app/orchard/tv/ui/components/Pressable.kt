@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,15 +25,20 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import app.orchard.tv.system.Sounds
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Whether controls composed under this provider may take the focus. A panel kept composed but
@@ -53,6 +59,14 @@ class PressState {
 
     /** The press under way came from the remote; a finger on the control must not end it. */
     internal var byKey = false
+    internal var hold: Job? = null
+
+    internal fun release() {
+        hold?.cancel()
+        hold = null
+        pressed = false
+        byKey = false
+    }
 }
 
 /**
@@ -94,12 +108,23 @@ fun Pressable(
      * anyway; give it where the control shows only a glyph, or where the texts alone say too little.
      */
     label: String? = null,
+    /** Optional remote hold. Controls with their own key handling keep the touch-only callback. */
+    onLongSelect: (() -> Unit)? = null,
     content: @Composable BoxScope.(PressState) -> Unit,
 ) {
     val state = remember { PressState() }
     val ownRequester = remember { FocusRequester() }
     val requester = focusRequester ?: ownRequester
     val click by rememberUpdatedState(onClick)
+    val holdScope = if (onLongSelect != null) rememberCoroutineScope() else null
+    val holdMillis = if (onLongSelect != null) LocalViewConfiguration.current.longPressTimeoutMillis else 0L
+    val touchHold = onLongPress ?: onLongSelect
+    fun held() {
+        if (!state.byKey || onLongSelect == null) return
+        state.release()
+        Sounds.select()
+        onLongSelect()
+    }
     val reduced = LocalReducedMotion.current
     val scale by animateFloatAsState(
         targetValue = when {
@@ -117,14 +142,11 @@ fun Pressable(
             .onFocusChanged {
                 if (it.isFocused && !state.focused) Sounds.focusMoved()
                 state.focused = it.isFocused
-                if (!it.isFocused) {
-                    state.pressed = false
-                    state.byKey = false
-                }
+                if (!it.isFocused) state.release()
             }
-            .pointerInput(enabled, onLongPress != null) {
+            .pointerInput(enabled, touchHold != null) {
                 if (!enabled) return@pointerInput
-                val held = onLongPress
+                val held = touchHold
                 detectTapGestures(
                     onPress = {
                         state.pressed = true
@@ -153,16 +175,25 @@ fun Pressable(
                 if (!e.isSelect()) return@onKeyEvent false
                 when (e.type) {
                     KeyEventType.KeyDown -> {
-                        if (e.nativeKeyEvent.repeatCount == 0) {
+                        val key = e.nativeKeyEvent
+                        if (key.repeatCount == 0) {
+                            state.hold?.cancel()
                             state.pressed = true
                             state.byKey = true
+                            state.hold = holdScope?.launch {
+                                delay(holdMillis)
+                                held()
+                            }
+                        } else if (key.isLongPress || key.eventTime - key.downTime >= holdMillis) {
+                            held()
                         }
                         true
                     }
                     KeyEventType.KeyUp -> {
-                        val was = state.pressed && state.byKey
-                        state.pressed = false
-                        state.byKey = false
+                        val key = e.nativeKeyEvent
+                        if (!key.isCanceled && key.eventTime - key.downTime >= holdMillis) held()
+                        val was = state.pressed && state.byKey && !key.isCanceled
+                        state.release()
                         if (was) {
                             Sounds.select()
                             onClick()
@@ -179,6 +210,7 @@ fun Pressable(
                 label?.let { contentDescription = it }
                 if (!enabled) disabled()
                 onClick { Sounds.select(); click(); true }
+                if (onLongSelect != null) onLongClick { Sounds.select(); onLongSelect(); true }
             }
             .focusable(enabled && LocalControlsFocusable.current)
             // After the focusable: the bounds a scroll container brings into view are then the

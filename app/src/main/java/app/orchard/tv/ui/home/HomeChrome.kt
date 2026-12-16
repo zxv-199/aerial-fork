@@ -95,6 +95,7 @@ import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.ClockHours
 import app.orchard.tv.settings.ClockDisplay
+import app.orchard.tv.settings.SkyStyle
 import app.orchard.tv.settings.WeatherMode
 import app.orchard.tv.settings.SofaSettings
 import app.orchard.tv.system.DiagLog
@@ -543,6 +544,7 @@ internal fun ShelfClock(
 ) {
     val drift = heldDrift(saving, now)
     val style = display.style
+    val sky = SkyStyle.of(style)
     // Neon keeps the digits white-hot and puts the colour in the halo: a sign, not a filter.
     val dark = darkInk && !saving && !away && style != AerialSettings.CLOCK_STYLE_GLASS
     val ink = if (dark) Color(0xff0a172b) else Color.White.copy(alpha = .98f)
@@ -551,7 +553,7 @@ internal fun ShelfClock(
     }
     // Held per style: the clock recomposes every second, and a new Shadow or TextStyle each time is
     // churn the renderer pays for on the biggest text on screen.
-    val fontSize = Type.Clock.fontSize * (display.scale / 100f)
+    val fontSize = (if (sky != null && !display.large) 49.sp else Type.Clock.fontSize) * (display.scale / 100f)
     val smallScale = kotlin.math.sqrt(display.scale / 100f)
     val timeStyle = remember(style, ink, halo, fontSize) {
         Type.Clock.copy(fontSize = fontSize, color = ink, shadow = if (style == AerialSettings.CLOCK_STYLE_MINIMAL) null else halo)
@@ -625,7 +627,7 @@ internal fun ShelfClock(
         }
         val dateStyle = remember(subInk, subShadow, smallScale) { Type.ClockDate.copy(fontSize = Type.ClockDate.fontSize * smallScale, color = subInk, shadow = subShadow) }
         if (showTime) {
-            if (display.date) BasicText(
+            if (display.date && sky == null) BasicText(
                 dateLine,
                 style = dateStyle,
                 modifier = aside.capBox(dateStyle.fontSize), maxLines = 1,
@@ -639,8 +641,8 @@ internal fun ShelfClock(
             // lambda, so one held reference follows the animation.
             val saverProgress = remember { toSaver }
             val customDial = style >= AerialSettings.CLOCK_STYLE_LIQUID
-            val timeModifier = remember(softDigits, drift, saverProgress, display.date, customDial, fontSize) {
-                Modifier.padding(top = if (display.date) 16.dp else 0.dp)
+            val timeModifier = remember(softDigits, drift, saverProgress, display.date, customDial, fontSize, sky) {
+                Modifier.padding(top = if (display.date && sky == null) 16.dp else 0.dp)
                     .toSaverClock(saverProgress, fontSize, 0.dp, drift)
                     .then(if (customDial) Modifier else Modifier.capBox(fontSize))
                     .then(if (!customDial && softDigits) Modifier.softwareText({ timeLayout.value }, saverProgress) else Modifier)
@@ -652,6 +654,10 @@ internal fun ShelfClock(
                 sample = saving || away, active = weatherActive, onLayout = onTimeLayout)
         }
         val atMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        if (sky != null && showTime) {
+            SkyReadout(display, now, fontSize, dark, weatherActive, aside, Weather.shown(atMs))
+            return@Column
+        }
         Weather.shown(atMs)?.takeIf { display.showWeather }?.let { w ->
             val place = Weather.place?.takeIf { it.length <= 12 }
             val range = if (w.high != null && w.low != null) stringResource(R.string.weather_high_low, w.high, w.low) else null
@@ -671,7 +677,7 @@ internal fun ShelfClock(
             }
             val detailStyle = remember(subInk, subShadow, smallScale) { Type.ClockDetail.copy(fontSize = Type.ClockDetail.fontSize * smallScale, color = subInk, shadow = subShadow) }
             Row(aside.padding(top = 18.dp).capBox(detailStyle.fontSize), verticalAlignment = Alignment.CenterVertically) {
-                WeatherIcon(w, now.minute, 28.dp * smallScale, weatherActive, Modifier.padding(end = 7.dp))
+                WeatherIcon(w, now.minute, 28.dp * smallScale, weatherActive, Modifier.padding(end = 7.dp), display.weatherStyle)
                 if (display.weather != WeatherMode.Icon) BasicText(weatherLine, style = detailStyle, maxLines = 1)
             }
         }
@@ -792,6 +798,10 @@ internal fun CornerClock(
     /** False with the clock's position set to Off: the weather stays, the time goes. */
     showTime: Boolean = true,
 ) {
+    if (showTime && SkyStyle.of(display.style) != null) {
+        ShelfClock(display, now, modifier, display.right, darkInk, weatherActive, toSaver, saving, away = saving)
+        return
+    }
     val digitSize = Type.Title.fontSize * (display.scale / 100f)
     val smallScale = kotlin.math.sqrt(display.scale / 100f)
     val drift = heldDrift(saving, now)
@@ -830,7 +840,7 @@ private fun ClockWeather(
     smallScale: Float, dim: Color, shadow: Shadow,
 ) {
     Weather.shown(now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())?.let { w ->
-        WeatherIcon(w, now.minute, 22.dp * smallScale, weatherActive)
+        WeatherIcon(w, now.minute, 22.dp * smallScale, weatherActive, style = display.weatherStyle)
         if (display.weather != WeatherMode.Icon) {
             val temperature = stringResource(R.string.weather_temperature, w.celsius)
             val label = if (display.weather == WeatherMode.Detail)
@@ -930,7 +940,7 @@ internal fun StatusPill(
             if (visible) {
                 val atMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 Weather.shown(atMs)?.takeIf { display.pillInfo && display.showWeather && !display.on && !display.large }?.let { w ->
-                    WeatherIcon(w, now.minute, 21.dp, weatherActive)
+                    WeatherIcon(w, now.minute, 21.dp, weatherActive, style = display.weatherStyle)
                     if (display.weather != WeatherMode.Icon) BasicText(
                         stringResource(R.string.weather_temperature, w.celsius), style = Type.Callout.copy(color = fg),
                     )

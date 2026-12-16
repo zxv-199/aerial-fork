@@ -8,6 +8,7 @@ import app.orchard.tv.settings.LookSet
 import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.settings.PlateOutline
 import app.orchard.tv.settings.SofaSettings
+import app.orchard.tv.settings.StudioOptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,7 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [28])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class StudioFinishTest {
-    @Test fun setRoundTripsWithoutChangingTheIconOrStatus() {
+    @Test fun setRoundTripsWithMatchedOrLockedIconAndKeepsStatus() {
         val base = LookSelection(PlateOutline.Aurora, PlateMaterial.Polar, IconStyle.Obsidian,
             FocusStyle.StarGlint, AerialSettings.FOCUS_CHAMPAGNE, SofaSettings.MINIMAL)
         assertEquals(34, LookSet.entries.size)
@@ -32,7 +33,8 @@ class StudioFinishTest {
         for (material in PlateMaterial.entries) assertEquals(material, PlateMaterial.fromId(material.id))
         for (set in LookSet.entries) {
             val look = set.wearing(base)
-            assertEquals(base.iconStyle, look.iconStyle)
+            assertEquals(set.outline, look.iconStyle.pairedOutline)
+            assertEquals(base.iconStyle, StudioOptions(keepIcon = true).combine(base, look).iconStyle)
             assertEquals(base.statusStyle, look.statusStyle)
             assertEquals(look.outline.matchingMaterial, look.material)
             assertEquals(look.outline, PlateOutline.fromId(look.outline.id))

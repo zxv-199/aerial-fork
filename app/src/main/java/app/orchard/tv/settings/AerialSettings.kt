@@ -252,7 +252,7 @@ object AerialSettings {
     const val CLOCK_STYLE_MOON = 16
     const val CLOCK_STYLE_BUTTERFLY = 17
     const val CLOCK_STYLE_CRANE = 18
-    val clockStyles = CLOCK_STYLE_CLASSIC..CLOCK_STYLE_CRANE
+    val clockStyles = CLOCK_STYLE_CLASSIC..47
 
     /**
      * How often "My Photos, in turn" moves to the next photo, in minutes; a day (1440) unless the

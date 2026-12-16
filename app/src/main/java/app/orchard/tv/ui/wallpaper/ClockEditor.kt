@@ -3,6 +3,8 @@ package app.orchard.tv.ui.wallpaper
 import android.os.Build
 import android.view.KeyEvent as RemoteKey
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.background
@@ -18,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -34,6 +37,7 @@ import app.orchard.tv.ui.control.controlSurface
 import app.orchard.tv.ui.control.editionPanel
 import app.orchard.tv.ui.home.ClockDigits
 import app.orchard.tv.ui.theme.*
+import kotlinx.coroutines.delay
 
 internal val clockFaces = listOf(
     AerialSettings.CLOCK_STYLE_MINIMAL to R.string.clock_face_thin,
@@ -50,6 +54,9 @@ internal val clockFaces = listOf(
     AerialSettings.CLOCK_STYLE_BRUSH to R.string.clock_face_brush,
     AerialSettings.CLOCK_STYLE_PRISM to R.string.clock_face_prism,
     AerialSettings.CLOCK_STYLE_ORBIT to R.string.clock_face_orbit,
+) + SkyStyle.entries.filter { it.id > AerialSettings.CLOCK_STYLE_CRANE }.map {
+    it.id to it.outline.label
+} + listOf(
     AerialSettings.CLOCK_STYLE_VEIL to R.string.jewel_veil,
     AerialSettings.CLOCK_STYLE_CHAIN to R.string.jewel_chain,
     AerialSettings.CLOCK_STYLE_MOON to R.string.jewel_moon,
@@ -107,8 +114,7 @@ private fun Control(
 }
 
 @Composable
-internal fun ClockSummary(first: FocusRequester, open: () -> Unit) {
-    val display = AerialSettings.display
+internal fun ClockSummary(first: FocusRequester, display: ClockDisplay = AerialSettings.display, open: () -> Unit) {
     val items = listOf(
         R.string.st_clock to if (display.on) clockFaces.first { it.first == display.style }.second else R.string.st_off,
         R.string.st_status_bar to modes.first { it.first == display.status }.second,
@@ -184,8 +190,12 @@ private fun ClockOptions(session: ClockSession, size: FocusRequester) {
             Control(stringResource(R.string.clock_reset_layout), Modifier.width(135.dp)
                 .onFocusChanged { if (it.isFocused) session.browse() }) { session.resetGeometry() }
         }
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val weatherLocked = remember(session) { LookLibrary(context).options.keepWeather }
         ClockFaceStrip(option.style) { style, label, card ->
-            val next = option.copy(style = style)
+            val paired = option.weatherStyle == (SkyStyle.of(option.style)?.id ?: 0)
+            val next = option.copy(style = style, weatherStyle =
+                if (paired && !weatherLocked) SkyStyle.of(style)?.id ?: 0 else option.weatherStyle)
             Control(stringResource(label), card.onFocusChanged {
                 if (it.isFocused) session.browse(next)
             }, style == option.style, dial = style) { session.select(next) }
@@ -294,15 +304,38 @@ internal fun ClockEditor(session: ClockSession, finish: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun ClockOverlay(session: ClockSession, mode: ClockAdjustment, finish: () -> Unit) {
+internal fun ClockOverlay(
+    session: ClockSession,
+    mode: ClockAdjustment,
+    onResize: (() -> Unit)? = null,
+    finish: () -> Unit,
+) {
     val target = remember { FocusRequester() }
     LaunchedEffect(Unit) { target.requestFocus() }
     BackHandler(onBack = finish)
     val resize = mode == ClockAdjustment.Size
-    val hint = stringResource(if (resize) R.string.clock_resize_keys else R.string.clock_move_keys)
+    val hint = stringResource(when {
+        resize -> R.string.clock_resize_keys
+        onResize != null -> R.string.sofa_clock_move_hint
+        else -> R.string.clock_move_keys
+    })
     val percent = session.selected.scale
+    var activity by remember(session) { mutableIntStateOf(0) }
+    var visible by remember(session) { mutableStateOf(true) }
+    LaunchedEffect(mode, activity) {
+        visible = true
+        delay(3500)
+        visible = false
+    }
+    val opacity = animateFloatAsState(if (visible) 1f else 0f,
+        tween(if (LocalReducedMotion.current) 0 else if (visible) 90 else 280, easing = Motion.EaseOut),
+        label = "clock-position-help")
     Pressable(
-        onClick = { session.adjust(if (resize) ClockAdjustment.Move else ClockAdjustment.Size) },
+        onClick = onResize ?: { session.adjust(if (resize) ClockAdjustment.Move else ClockAdjustment.Size) },
+        onLongSelect = {
+            activity++
+            if (resize) session.resize(100 - percent) else session.resetPosition()
+        },
         modifier = Modifier.fillMaxSize(), focusRequester = target, focusedScale = 1f,
         label = hint, onKey = { event ->
             val key = event.nativeKeyEvent
@@ -318,11 +351,16 @@ private fun ClockOverlay(session: ClockSession, mode: ClockAdjustment, finish: (
             }
             if (dx != 0 || dy != 0) {
                 if (event.type == KeyEventType.KeyDown) {
+                    activity++
                     val fast = key.repeatCount > 6
                     if (resize && dx != 0) session.resize(dx * if (fast) 5 else 1)
                     else {
                         if (resize) session.adjust(ClockAdjustment.Move)
-                        val step = if (fast) 12 else 3
+                        val step = when {
+                            fast -> 12
+                            key.repeatCount > 2 -> 6
+                            else -> 3
+                        }
                         session.move(dx * step, dy * step)
                     }
                 }
@@ -331,6 +369,7 @@ private fun ClockOverlay(session: ClockSession, mode: ClockAdjustment, finish: (
         },
     ) {
         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)
+            .graphicsLayer { alpha = opacity.value }
             .background(Color(0xe6081220), RoundedCornerShape(20.dp))
             .padding(horizontal = 16.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

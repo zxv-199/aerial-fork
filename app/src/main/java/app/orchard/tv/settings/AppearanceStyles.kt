@@ -2,7 +2,7 @@ package app.orchard.tv.settings
 
 import app.orchard.tv.R
 
-enum class IconStyle(val id: Int, val label: Int, val cornerDp: Float) {
+enum class IconStyle(val id: Int, val label: Int, val cornerDp: Float, val pairedOutline: PlateOutline? = null) {
     Rounded(1, R.string.st_icon_rounded, 25f),
     Obsidian(8, R.string.st_icon_obsidian, 12f),
     Enamel(9, R.string.st_icon_enamel, 20f),
@@ -11,9 +11,46 @@ enum class IconStyle(val id: Int, val label: Int, val cornerDp: Float) {
     Porcelain(12, R.string.st_icon_porcelain, 23f),
     Titanium(13, R.string.st_icon_titanium, 8f),
     AmberLens(14, R.string.st_icon_amber_lens, 29f),
-    SoftGlass(15, R.string.edition_icon_glass, 11f);
+    SoftGlass(15, R.string.edition_icon_glass, 11f),
+    Frost(PlateOutline.Frost, 12f),
+    Lantern(PlateOutline.Lantern, 18f),
+    Aurora(PlateOutline.Aurora, 21f),
+    Chain(PlateOutline.Chain, 12f),
+    Wings(PlateOutline.Wings, 11f),
+    Veil(PlateOutline.Veil, 18f),
+    Moon(PlateOutline.Moon, 16f),
+    Bamboo(PlateOutline.Bamboo, 13f),
+    Butterfly(PlateOutline.Butterfly, 17f),
+    Crown(PlateOutline.Crown, 15f),
+    Sapphire(PlateOutline.Sapphire, 8f),
+    Rose(PlateOutline.Rose, 19f),
+    Ruby(PlateOutline.Ruby, 13f),
+    Aqua(PlateOutline.Aqua, 18f),
+    Onyx(PlateOutline.Onyx, 9f),
+    Tide(PlateOutline.Tide, 20f),
+    Wisteria(PlateOutline.Wisteria, 16f),
+    Ginkgo(PlateOutline.Ginkgo, 14f),
+    Orbit(PlateOutline.Orbit, 18f),
+    Nebula(PlateOutline.Nebula, 16f),
+    Plum(PlateOutline.Plum, 18f),
+    Surge(PlateOutline.Surge, 17f),
+    Manta(PlateOutline.Manta, 12f),
+    Peacock(PlateOutline.Peacock, 16f),
+    Fan(PlateOutline.Fan, 12f),
+    Magnolia(PlateOutline.Magnolia, 19f),
+    Speedway(PlateOutline.Speedway, 10f),
+    Delft(PlateOutline.Delft, 13f),
+    Koi(PlateOutline.Koi, 17f),
+    Vinyl(PlateOutline.Vinyl, 23f),
+    SilverArc(PlateOutline.SilverArc, 12f),
+    Crane(PlateOutline.Crane, 8f),
+    Filament(PlateOutline.Filament, 16f),
+    Celadon(PlateOutline.Celadon, 17f);
+
+    constructor(outline: PlateOutline, corner: Float) : this(1000 + outline.id, outline.label, corner, outline)
 
     companion object {
+        fun paired(outline: PlateOutline) = entries.first { it.pairedOutline == outline }
         fun of(id: Int) = entries.firstOrNull { it.id == id } ?: Rounded
     }
 }

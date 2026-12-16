@@ -1,6 +1,8 @@
 package app.orchard.tv.ui.home
 
 import android.graphics.Bitmap
+import android.content.res.Resources
+import androidx.core.graphics.withSave
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -23,6 +25,7 @@ import androidx.core.graphics.createBitmap
 import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.apps.TileArt
 import app.orchard.tv.settings.IconStyle
+import app.orchard.tv.settings.SkyStyle
 import app.orchard.tv.ui.components.smoothRectPath
 import kotlinx.coroutines.Dispatchers
 import java.util.WeakHashMap
@@ -48,13 +51,18 @@ internal fun tileContour(rect: Rect, style: IconStyle, unit: Float, outset: Floa
 }
 
 /** Studio uses the same shell with a reference gradient instead of decoding an app banner. */
-internal class TileFaceDrawing(art: TileArt?, w: Int, h: Int, val style: IconStyle, private val unit: Float) {
+internal class TileFaceDrawing(
+    art: TileArt?, w: Int, h: Int, val style: IconStyle, private val unit: Float, resources: Resources? = null,
+) {
     private val bounds = Rect(0f, 0f, w.toFloat(), h.toFloat())
     private val contour = tileContour(bounds, style, unit).asAndroidPath()
+    private val sky = style.pairedOutline?.let(SkyStyle::forOutline)
+    private val detail = if (resources == null || sky == null || sky == SkyStyle.Ruby || h < 22) null
+        else SkyCraft(resources, sky)
     private val layers = mutableListOf<Pair<android.graphics.Path, Paint>>()
 
     init {
-        val keepArtwork = style == IconStyle.Rounded || style == IconStyle.SoftGlass || (art != null && art.fore == null)
+        val keepArtwork = sky == null && (style == IconStyle.Rounded || style == IconStyle.SoftGlass || (art != null && art.fore == null))
         val base = if (keepArtwork && art != null) {
             val bitmap = art.back.asAndroidBitmap()
             BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
@@ -72,6 +80,7 @@ internal class TileFaceDrawing(art: TileArt?, w: Int, h: Int, val style: IconSty
             IconStyle.Titanium -> shade(Color(0xFF39444E), Color(0xFF202933), Color(0xFF444F59), diagonal = true)
             IconStyle.AmberLens -> shade(Color(0xFF8C6347), Color(0xFF50372F), Color(0xFF34272B))
             IconStyle.Rounded, IconStyle.SoftGlass -> shade(Color(0xFF38B9FF), Color(0xFF154EDB), diagonal = true)
+            else -> collectionGlass(checkNotNull(sky))
         }
         layer(contour, base)
         when (style) {
@@ -124,7 +133,12 @@ internal class TileFaceDrawing(art: TileArt?, w: Int, h: Int, val style: IconSty
                 layer(reflection, shade(Color(0x4AFFF1CC), Color.Transparent))
                 rim(1.6f * unit, shade(Color(0xFFE6C994), Color(0x82674D3D), Color(0xFFE9AB6E)))
             }
+            else -> collectionEdges(checkNotNull(sky))
         }
+        if (sky == null) reflection()
+    }
+
+    private fun reflection() {
         // Single baked reflection on the lens. Keep the foreground artwork unobscured.
         val gleam = android.graphics.Path().apply {
             addOval(-bounds.width * .14f, -bounds.height * .67f, bounds.width * .91f,
@@ -133,6 +147,113 @@ internal class TileFaceDrawing(art: TileArt?, w: Int, h: Int, val style: IconSty
         }
         layer(gleam, shade(Color(0x21FFFFFF), Color.Transparent, diagonal = true))
         rim(.65f * unit, shade(Color(0x52FFFFFF), Color.Transparent, Color(0x31213E60), diagonal = true))
+    }
+
+    private fun collectionGlass(theme: SkyStyle): Shader {
+        val edge = Color(theme.edge)
+        val body = Color(theme.body)
+        val night = Color(0xFF070918)
+        return when (theme) {
+            SkyStyle.Ruby -> shade(Color(0xFF7D0926), Color(0xFF360511), Color(0xFF1E0309), Color(0xFF5A0415))
+            SkyStyle.Koi -> shade(Color(0xFF309894), Color(0xFF094A4B), Color(0xFF053437), Color(0xFF1B6868))
+            SkyStyle.Vinyl, SkyStyle.Onyx -> shade(Color(0xFF42353A), Color(0xFF0A0C10), Color(0xFF201D23), diagonal = true)
+            SkyStyle.Crane -> shade(Color(0xFF77818D), Color(0xFF252532), Color(0xFF13131F), Color(0xFF514048))
+            SkyStyle.Delft, SkyStyle.Celadon, SkyStyle.Magnolia ->
+                shade(Color(theme.light), lerp(body, edge, .48f), lerp(edge, night, .35f), body)
+            SkyStyle.SilverArc, SkyStyle.Wings, SkyStyle.Chain, SkyStyle.Crown ->
+                shade(lerp(body, night, .22f), lerp(edge, night, .74f), lerp(edge, night, .85f), lerp(body, night, .42f))
+            else -> shade(lerp(body, edge, .62f), lerp(edge, night, .60f), lerp(edge, night, .81f), lerp(body, night, .56f))
+        }
+    }
+
+    // These paths are baked into the existing tile cache, below the app's own logo.
+    private fun collectionEdges(theme: SkyStyle) {
+        val light = Color(theme.light)
+        val edge = Color(theme.edge)
+        val body = if (theme == SkyStyle.Ruby) Color(0xFFFF0039) else Color(theme.body)
+        val clear = Color.Transparent
+        val glint = shade(light.copy(.95f), body.copy(.24f), light.copy(.68f), body, diagonal = true)
+        val w = bounds.width
+        val h = bounds.height
+        fun stroke(path: android.graphics.Path, width: Float, shader: Shader) {
+            val strip = android.graphics.Path()
+            Paint().apply {
+                style = Paint.Style.STROKE
+                strokeWidth = width * unit
+            }.getFillPath(path, strip)
+            strip.op(contour, android.graphics.Path.Op.INTERSECT)
+            layer(strip, shader)
+        }
+        when (theme) {
+            SkyStyle.Ruby, SkyStyle.Sapphire, SkyStyle.Chain, SkyStyle.Frost, SkyStyle.Crown, SkyStyle.Aqua -> {
+                val cuts = android.graphics.Path()
+                val bevels = android.graphics.Path()
+                val planes = android.graphics.Path()
+                for (left in listOf(true, false)) for (top in listOf(true, false)) {
+                    fun x(f: Float) = w * if (left) f else 1f - f
+                    fun y(f: Float) = h * if (top) f else 1f - f
+                    val span = if (theme == SkyStyle.Sapphire) .145f else .24f
+                    cuts.apply {
+                        moveTo(x(0f), y(0f)); lineTo(x(span), y(0f)); lineTo(x(0f), y(.37f)); close()
+                    }
+                    bevels.apply {
+                        moveTo(x(.035f), y(.065f)); lineTo(x(.16f), y(0f)); lineTo(x(.116f), y(.19f)); close()
+                        moveTo(x(0f), y(.32f)); lineTo(x(.113f), y(.18f)); lineTo(x(.022f), y(.126f)); close()
+                    }
+                    planes.apply {
+                        moveTo(x(.045f), y(.06f)); lineTo(x(.30f), y(.39f)); lineTo(x(.157f), y(.17f)); close()
+                    }
+                }
+                for (path in listOf(cuts, bevels, planes)) path.op(contour, android.graphics.Path.Op.INTERSECT)
+                layer(cuts, shade(body, edge, body.copy(.37f), body))
+                layer(bevels, shade(edge, light, edge, if (theme == SkyStyle.Ruby) body else light, diagonal = true))
+                layer(planes, shade(light.copy(.31f), clear, body.copy(.1f), light.copy(.27f)))
+            }
+            SkyStyle.Crane, SkyStyle.Speedway, SkyStyle.Onyx, SkyStyle.Wings, SkyStyle.Fan -> {
+                for (i in 0..2) {
+                    val f = .055f * i
+                    val strip = if (i == 1) shade(edge, body, edge) else glint
+                    facet(floatArrayOf(0f,.26f+f, .24f+f,0f, .34f+f,0f, 0f,.30f+f), strip)
+                    facet(floatArrayOf(1f,.74f-f, .76f-f,1f, .66f-f,1f, 1f,.70f-f), strip)
+                }
+            }
+            SkyStyle.Moon, SkyStyle.Orbit, SkyStyle.Vinyl, SkyStyle.Nebula -> {
+                val grooves = android.graphics.Path()
+                if (theme == SkyStyle.Vinyl) {
+                    for (i in 0..6) grooves.addCircle(.50f*w,.50f*h, (.72f+.037f*i)*h, android.graphics.Path.Direction.CW)
+                } else {
+                    grooves.addOval(-.05f*w, .05f*h, 1.05f*w, .95f*h, android.graphics.Path.Direction.CW)
+                    grooves.transform(Matrix().apply { setRotate(-13f, w*.5f, h*.5f) })
+                }
+                stroke(grooves, if (theme == SkyStyle.Vinyl) .4f else .7f, glint)
+            }
+            SkyStyle.Bamboo, SkyStyle.Ginkgo, SkyStyle.Plum, SkyStyle.Wisteria, SkyStyle.Magnolia,
+            SkyStyle.Butterfly, SkyStyle.Peacock, SkyStyle.Delft -> {
+                val vine = android.graphics.Path().apply {
+                    moveTo(0f, h*.69f)
+                    quadTo(w*.01f, h*.01f, w*.37f, h*.07f)
+                    moveTo(w*.08f, h*.20f)
+                    quadTo(w*.16f, h*.03f, w*.28f, h*.12f)
+                }
+                vine.addPath(android.graphics.Path(vine), Matrix().apply { setRotate(180f,w/2,h/2) })
+                stroke(vine, .64f, glint)
+            }
+            else -> {
+                val waves = android.graphics.Path()
+                for (i in 0..1) {
+                    waves.moveTo(0f, (.69f+i*.12f)*h)
+                    waves.cubicTo(.31f*w,1.29f*h,.63f*w,(.67f+i*.22f)*h,w,.87f*h)
+                    waves.moveTo(0f, (.23f-i*.13f)*h)
+                    waves.cubicTo(.46f*w,-.22f*h,.72f*w,.36f*h,w,.09f*h)
+                }
+                stroke(waves, if (theme == SkyStyle.Filament) .55f else 1.2f, glint)
+            }
+        }
+        layer(contour, LinearGradient(0f, 0f, 0f, h,
+            intArrayOf(light.copy(.44f).toArgb(), 0, 0, body.copy(.29f).toArgb()),
+            floatArrayOf(0f, .115f, .83f, 1f), Shader.TileMode.CLAMP))
+        rim(1.25f * unit, shade(light, light.copy(.6f), edge, light))
+        rim(.52f * unit, glint)
     }
 
     private fun shade(first: Color, second: Color, third: Color? = null, fourth: Color? = null, diagonal: Boolean = false) = LinearGradient(
@@ -163,6 +284,31 @@ internal class TileFaceDrawing(art: TileArt?, w: Int, h: Int, val style: IconSty
 
     fun draw(canvas: Canvas) {
         for ((path, paint) in layers) canvas.drawPath(path, paint)
+        val craft = detail ?: return
+        val w = bounds.width
+        val h = bounds.height
+        val d = when {
+            craft.ink || craft.sky == SkyStyle.Wisteria || craft.sky == SkyStyle.Peacock -> h*.29f
+            craft.cut || craft.sky == SkyStyle.Vinyl -> h*.18f
+            else -> h*.236f
+        }
+        canvas.withSave {
+            clipPath(contour)
+            for (side in 0..1) {
+                if (side == 1) rotate(180f, w*.5f, h*.5f)
+                when (craft.sky) {
+                    SkyStyle.Moon, SkyStyle.Orbit, SkyStyle.Nebula -> {
+                        craft.stamp(this, w*.14f, h*.23f, d, d)
+                        craft.stamp(this, w*.214f, h*.16f, d*.36f, d*.36f)
+                    }
+                    SkyStyle.Koi -> craft.stamp(this, w*.117f, h*.255f, d*1.17f, d, 8f)
+                    SkyStyle.Wings, SkyStyle.Butterfly -> craft.stamp(this, w*.114f, h*.234f, d*1.44f, d)
+                    SkyStyle.Bamboo -> craft.stamp(this, w*.142f, h*.217f, d*1.48f, d)
+                    SkyStyle.Crane, SkyStyle.Speedway -> Unit
+                    else -> craft.stamp(this, w*.111f, h*.213f, d, d)
+                }
+            }
+        }
     }
 }
 
@@ -177,7 +323,7 @@ internal data class TileFace(
         return copy(w = width, h = focusedPx(h.toFloat()), unit = unit * width / w)
     }
 
-    fun painter() = TileFaceDrawing(art, w, h, style, unit)
+    fun painter(resources: Resources? = null) = TileFaceDrawing(art, w, h, style, unit, resources)
 }
 
 internal fun needsLargeFace(scale: Float) = scale > (1f + FOCUSED_SCALE) / 2f
@@ -283,11 +429,13 @@ object TileFaces {
     internal fun resize(bytes: Int) = made.resize(bytes)
 
     internal fun coolDown() = synchronized(made) {
+        BannerMarks.trim()
         generation++
         made.trimToSize(made.maxSize() / 2)
     }
 
     fun trimMemory() = synchronized(made) {
+        BannerMarks.trim()
         generation++
         // A display list may still refer to an evicted bitmap.
         made.evictAll()
@@ -301,7 +449,7 @@ object TileFaces {
         private var bitmap: Bitmap? = null
         private var canvas = Canvas()
 
-        fun render(key: TileFace): Bitmap {
+        fun render(key: TileFace, resources: Resources?): Bitmap {
             val old = bitmap
             val surface = if (old == null || old.width != key.w || old.height != key.h) {
                 close()
@@ -310,7 +458,7 @@ object TileFaces {
                     canvas.setBitmap(it)
                 }
             } else old.apply { eraseColor(android.graphics.Color.TRANSPARENT) }
-            key.painter().draw(canvas)
+            key.painter(resources).draw(canvas)
             return surface.copy(Bitmap.Config.ARGB_8888, false)
         }
 
@@ -327,7 +475,7 @@ object TileFaces {
     }
 
     /** Protect warm entries before inserting new ones. Never queue multiple workers per row. */
-    internal suspend fun prepare(wanted: Set<TileFace>) {
+    internal suspend fun prepare(wanted: Set<TileFace>, resources: Resources? = null) {
         val requestedGeneration = synchronized(made) { generation }
         val todo = wanted.filter { made.get(it) == null }
         if (todo.isEmpty()) return
@@ -339,7 +487,7 @@ object TileFaces {
                     ensureActive()
                     if (synchronized(made) { generation != requestedGeneration }) break
                     if (face.bytes > budget || made.get(face) != null) continue
-                    val bitmap = runCatching { buffer.render(face) }.getOrNull() ?: continue
+                    val bitmap = runCatching { buffer.render(face, resources) }.getOrNull() ?: continue
                     val accepted = synchronized(made) {
                         if (generation != requestedGeneration || made.get(face) != null) false
                         else {

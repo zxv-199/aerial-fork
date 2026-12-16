@@ -36,6 +36,7 @@ public final class ShelfAtlas {
 
     private void render() throws IOException {
         if (!output.isDirectory() && !output.mkdirs()) throw new IOException(output.toString());
+        moonDial();
         originals();
         crane();
         celadon();
@@ -185,17 +186,94 @@ public final class ShelfAtlas {
         ImageIO.write(atlas.getSubimage(0, height, W, height), "png", new File(output, "mask_" + name + ".png"));
         // Small dial inlays use the very same optical surfaces as the corresponding rim.
         // Extract them at build time so displaying a clock never decodes a whole shelf.
+        medallion(atlas, name);
         switch (name) {
             case "veil" -> dial(atlas, name, 110, 284, 21, 61, 0, 0, 0, 0, null);
             case "chain" -> dial(atlas, name, 362, 418, 51, 68, 718, 5, 101, 98,
                 "M 768 5 L 780 42 818 55 780 67 768 103 756 67 718 55 756 42 Z");
-            case "moon" -> dial(atlas, name, 92, 111, 107, 150, 84, 69, 96, 137,
-                "M 84 137 Q 88 74 174 69 L 180 90 119 128 180 182 180 206 Q 93 202 84 137 Z");
             case "butterfly" -> dial(atlas, name, 78, 131, 47, 107, 44, 24, 125, 228,
                 "M 44 24 C 118 15 160 75 169 138 Q 173 214 53 252 L 44 24 Z");
             case "crane" -> dial(atlas, name, 106, 177, 44, 124, 7, 3, 218, 155,
                 "M 7 3 L 163 41 225 138 215 158 7 106 Z");
         }
+    }
+
+    // Trim the ornament, without the shelf, into a bounded transparent sprite. Coordinates
+    // belong to the shelf master, so changes to lighting are shared by clock and weather.
+    private void medallion(BufferedImage image, String name) throws IOException {
+        switch (name) {
+            case "frost" -> cut(image, name, 48, 28, 145, 163,
+                "M 118 30 L 128 73 151 63 146 79 187 74 169 92 188 103 151 108 189 140 152 145 132 133 121 190 104 137 51 148 78 112 53 83 91 79 Z");
+            case "lantern" -> cut(image, name, 63, 99, 84, 125,
+                "M 64 136 Q 76 86 122 112 Q 170 136 121 202 L 90 224 Q 96 201 113 175 Q 133 143 114 130 Q 91 117 82 140 L 103 134 102 158 Q 64 169 64 136 Z");
+            case "wings" -> cut(image, name, 30, 7, 247, 129,
+                "M 31 7 L 276 47 Q 169 77 146 135 Q 52 117 31 7 Z");
+            case "bamboo" -> cut(image, name, 36, 4, 258, 160,
+                "M 37 130 L 47 18 225 4 208 16 97 85 86 72 39 131 Z");
+            case "crown" -> cut(image, name, 661, 5, 214, 105,
+                "M 662 66 L 693 57 707 28 743 37 768 6 794 34 825 28 842 56 875 69 850 82 805 90 783 109 753 109 736 88 680 79 Z");
+            case "sapphire" -> cut(image, name, 33, 18, 113, 221,
+                "M 34 100 L 125 19 145 123 125 238 34 160 Z");
+            case "rose" -> cut(image, name, 51, 89, 51, 99,
+                "M 75 101 Q 112 141 75 182 Q 38 142 75 101 Z");
+            case "ruby" -> cut(image, name, 745, 231, 46, 60,
+                "M 768 231 Q 814 287 769 290 Q 723 288 768 231 Z");
+            case "aqua" -> cut(image, name, 47, 93, 96, 70,
+                "M 50 128 Q 54 103 125 105 Q 113 152 77 157 Q 45 154 50 128 Z");
+            case "onyx" -> cut(image, name, 49, 42, 114, 198,
+                "M 50 94 L 157 42 Q 87 133 163 230 L 56 181 Z");
+            case "tide" -> cut(image, name, 90, 127, 66, 63,
+                "M 94 157 C 94 118 153 121 153 157 C 153 197 94 197 94 157 Z");
+            case "wisteria" -> cut(image, name, 25, 12, 260, 230,
+                "M 25 114 Q 84 22 285 15 L 234 80 131 178 108 241 70 231 Z");
+            case "ginkgo" -> cut(image, name, 22, 39, 131, 142,
+                "M 28 126 Q 38 26 101 42 Q 161 53 149 93 L 109 128 93 180 88 133 26 130 Z");
+            case "orbit" -> cut(image, name, 16, 26, 205, 133,
+                "M 20 140 L 80 26 159 34 174 55 216 46 180 94 Q 187 156 131 155 L 75 153 Z");
+            case "nebula" -> cut(image, name, 1370, 16, 151, 56, null);
+            case "plum" -> cut(image, name, 130, 13, 88, 81,
+                "M 131 44 Q 154 -3 194 18 Q 236 37 205 77 L 178 87 Q 137 106 131 44 Z");
+            case "surge" -> cut(image, name, 12, 4, 237, 206,
+                "M 14 150 Q 18 11 174 8 L 247 54 173 61 Q 56 89 157 204 L 77 194 Z");
+            case "manta" -> cut(image, name, 1416, 71, 81, 101,
+                "M 1416 84 L 1489 72 1496 138 1464 119 1416 171 Z");
+            case "peacock" -> cut(image, name, 19, 3, 181, 203,
+                "M 23 109 Q 26 19 196 10 Q 146 41 154 122 L 63 206 Z");
+            case "fan" -> cut(image, name, 5, 2, 177, 220,
+                "M 5 112 L 87 5 182 102 182 122 87 221 Z");
+            case "magnolia" -> cut(image, name, 12, 26, 157, 166,
+                "M 16 119 L 37 60 63 77 76 28 125 37 146 70 167 89 145 116 165 152 127 151 116 181 81 161 49 176 49 143 11 129 Z");
+            case "speedway" -> cut(image, name, 49, 38, 133, 148,
+                "M 51 112 L 91 42 180 42 139 112 180 182 91 182 Z");
+            case "delft" -> roundel(image, name, 103, 112, 74);
+            case "koi" -> cut(image, name, 16, 9, 169, 185,
+                "M 18 151 L 20 108 57 103 Q 62 57 111 54 L 120 60 180 10 183 39 145 53 185 69 111 74 103 94 164 88 174 105 134 139 Q 151 187 115 188 Q 80 191 68 143 Z");
+            case "vinyl" -> roundel(image, name, 94, 112, 90);
+        }
+    }
+
+    private void roundel(BufferedImage image, String name, int x, int y, int r) throws IOException {
+        var circle = new java.awt.geom.Ellipse2D.Double(x-r, y-r, 2*r, 2*r);
+        stamp(image, name, x-r, y-r, 2*r, 2*r, circle);
+    }
+
+    private void cut(BufferedImage image, String name, int x, int y, int w, int h, String outline) throws IOException {
+        stamp(image, name, x, y, w, h, outline == null ? new java.awt.Rectangle(x,y,w,h) : path(outline));
+    }
+
+    private void stamp(BufferedImage image, String name, int x, int y, int w, int h, java.awt.Shape shape)
+            throws IOException {
+        double scale = min(1, 156.0 / max(w, h));
+        var sprite = new BufferedImage((int)ceil(w*scale), (int)ceil(h*scale), BufferedImage.TYPE_INT_ARGB);
+        var g = sprite.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.scale(scale, scale);
+        g.translate(-x, -y);
+        g.setPaint(new java.awt.TexturePaint(image, new java.awt.Rectangle(0, 0, W, image.getHeight())));
+        g.fill(shape);
+        g.dispose();
+        ImageIO.write(sprite, "png", new File(output, "crest_" + name + ".png"));
     }
 
     private void dial(BufferedImage atlas, String name, int left, int right, int top, int bottom,
@@ -909,6 +987,50 @@ public final class ShelfAtlas {
                 fill(path("M 29 19 L 38 27 23 42 14 34 Z"),BRASS);
             });
         }
+    }
+
+    // Individual cuts, never a complete timestamp. The two ellipses and glints are
+    // composed at runtime and stay anchored when a digit changes.
+    private void moonDial() throws IOException {
+        var ref = ImageIO.read(new File(input, "moon-clock.png"));
+        if (ref.getWidth() != 1672 || ref.getHeight() != 941) throw new IOException("Unexpected moon dial");
+        var atlas = new BufferedImage(6 * 204, 300, BufferedImage.TYPE_INT_ARGB);
+        var g = atlas.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        String[] cuts = {
+            "M 217 300 L 226 262 Q 267 207 338 226 C 390 239 408 304 371 350 " +
+            "L 267 469 391 467 391 509 215 508 215 477 337 343 C 374 290 343 241 287 255 Q 251 269 217 300 Z",
+            "M 510 221 C 643 221 639 515 510 515 C 378 515 378 221 510 221 Z " +
+            "M 510 252 C 588 252 587 486 510 486 C 429 486 433 252 510 252 Z",
+            "M 853 272 C 870 221 942 205 987 239 C 1026 270 1022 336 962 354 " +
+            "C 1046 365 1049 481 966 509 C 910 527 857 504 841 452 L 872 433 " +
+            "C 893 503 989 497 989 427 Q 988 366 914 372 L 914 340 " +
+            "C 991 343 996 252 928 252 Q 895 251 881 285 Z",
+            "M 1156 224 L 1192 222 1106 353 C 1145 305 1244 335 1244 423 " +
+            "C 1244 547 1049 548 1049 423 Q 1049 389 1076 346 Z " +
+            "M 1146 358 C 1225 358 1225 487 1146 487 C 1065 487 1065 358 1146 358 Z",
+            "M 780 260 C 579 284 611 500 789 474 C 682 459 643 325 780 260 Z",
+            "M 921 561 Q 956 590 929 624 C 901 593 854 604 843 641 " +
+            "C 800 636 783 702 851 709 Q 898 712 962 712 C 1015 711 1026 655 974 643 " +
+            "C 995 613 971 570 921 561 Z"
+        };
+        int[] left = {201, 408, 832, 1045, 614, 804};
+        int[] top = {218, 218, 218, 218, 252, 560};
+        for (int i = 0; i < cuts.length; i++) {
+            var cut = path(cuts[i]);
+            cut.setWindingRule(Path2D.WIND_EVEN_ODD);
+            var cell = (java.awt.Graphics2D) g.create(i * 204, 0, 204, 300);
+            cell.translate(-left[i], -top[i]);
+            cell.setPaint(new java.awt.TexturePaint(ref, new java.awt.Rectangle(0, 0, 1672, 941)));
+            cell.fill(cut);
+            cell.setColor(new Color(255, 255, 255, 200));
+            cell.setStroke(new BasicStroke(1.55f));
+            cell.draw(cut);
+            cell.dispose();
+        }
+        g.dispose();
+        ImageIO.write(atlas, "png", new File(output, "moon_cuts.png"));
+        ImageIO.write(ref.getSubimage(569, 319, 32, 96), "png", new File(output, "moon_prism.png"));
     }
 
     private static Path2D path(String data) {

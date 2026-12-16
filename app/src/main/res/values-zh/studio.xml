@@ -50,4 +50,9 @@
     <string name="atelier_edit">继续试搭</string>
     <string name="studio_apply_outline">应用轮廓</string>
     <string name="studio_apply_set">应用整套</string>
+    <string name="atelier_lock_clock">锁定时钟</string>
+    <string name="atelier_lock_weather">锁定天气</string>
+    <string name="weather_degrees">%1$d°</string>
+    <string name="sky_date_pattern">M月d日\u0020\u0020EEE</string>
+    <string name="atelier_lock_icon">锁定图标</string>
 </resources>
