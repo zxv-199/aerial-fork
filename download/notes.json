@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "1.0.25",
+      "zh": [
+        "试搭新增「悬浮银弧」「朱鹤白铠」「一线浮光」「青瓷描金」四套底板，每套都有配套材质和焦点效果。",
+        "新增「幻彩流纱」「星钻之链」「星月双轨」「蝶影流光」「朱鹤白铠」五款桌面时钟，可与同名底板搭配。",
+        "修复双排试搭末页留空或只剩一行的问题。可选项达到六个时，末页从前一页补齐两行，按方向键回看时保持当前页。",
+        "图标缩略图直接展示桌面材质，便于比较边缘和光泽。优化切换底板时的图标尺寸，减少来回切换时的缩放跳动。"
+      ],
+      "en": [
+        "Added four dock sets with matching materials and focus effects in Try On. Choose from Floating Silver Arc, Crimson Crane, Floating Light and Gilded Celadon.",
+        "Added five clock faces to match the Crystal Veil, Diamond Chain, Moon Orbit, Butterfly Lace and Crimson Crane docks.",
+        "Fixed gaps and single rows on the last page of the two-row picker. Collections with six or more items now show a full final grid that stays in place when moving back through visible cards.",
+        "Icon previews now show the same finishes as the home screen, making edges and reflections easier to compare. Switching dock outlines also causes fewer jumps in icon size."
+      ]
+    },
+    {
       "v": "1.0.24",
       "zh": [
         "在「个性化 → 桌面布局 → App 名称」新增「仅底板外选中时显示」。底板上隐藏名称，展开列表后只显示当前选中的应用名。",
