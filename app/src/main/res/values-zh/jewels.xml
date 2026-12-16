@@ -104,4 +104,20 @@
     <string name="glass_sorbet">落日冰沙</string>
     <string name="glass_obsidian">曜石拉丝</string>
     <string name="glass_rain">雨夜玻璃</string>
+    <string name="jewel_silver_arc">悬浮银弧</string>
+    <string name="jewel_crane">朱鹤白铠</string>
+    <string name="jewel_filament">一线浮光</string>
+    <string name="jewel_celadon">青瓷描金</string>
+    <string name="glass_palladium">银镜流金</string>
+    <string name="glass_alloy">钛银雾面</string>
+    <string name="glass_ion">冰蓝光纤</string>
+    <string name="glass_bisque">天青瓷釉</string>
+    <string name="spark_ember">鎏金余晖</string>
+    <string name="spark_clasp">绯红锁扣</string>
+    <string name="spark_pulse">星尖霓光</string>
+    <string name="spark_gilt">金丝瓷环</string>
+    <string name="spark_ember_hint">银白细边下缘泛起暖金辉光</string>
+    <string name="spark_clasp_hint">四角朱红铠片扣住冰蓝光框</string>
+    <string name="spark_pulse_hint">青蓝光环右上角闪过一颗十字星</string>
+    <string name="spark_gilt_hint">柔白瓷光托起一圈香槟金线</string>
 </resources>

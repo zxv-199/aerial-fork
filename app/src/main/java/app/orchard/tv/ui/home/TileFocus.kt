@@ -1,6 +1,7 @@
 package app.orchard.tv.ui.home
 
 import android.content.res.Resources
+import android.graphics.BitmapFactory
 import android.graphics.PathMeasure
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -10,6 +11,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import app.orchard.tv.R
+import app.orchard.tv.ui.components.baked
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -21,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 
 /** Focus is drawn synchronously on the UI thread. Reuse its paths as focus moves along a row. */
 internal class TileFocusCache(private val resources: Resources) {
@@ -84,6 +92,10 @@ internal class TileFocus(
         FocusStyle.Tide -> colors(0xFF90EDFF, 0xFFFFE9FF, 0xFFFFCA9D, accent)
         FocusStyle.Wisteria -> colors(0xFFB27CFF, 0xFFFEF5FF, 0xFFE4ADFF, accent)
         FocusStyle.Ginkgo -> colors(0xFFFFBB24, 0xFFFFFFCE, 0xFFFFA136, accent)
+        FocusStyle.Ember -> colors(0xFFFFFEFB, 0xFFFFF2B5, 0xFFFF971D, accent)
+        FocusStyle.Clasp -> colors(0xFF37DFFF, 0xFFE0FCFF, 0xFF00B7FF, accent)
+        FocusStyle.Pulse -> colors(0xFF00FDFF, 0xFFBCFFFF, 0xFF16DCFF, accent)
+        FocusStyle.Gilt -> colors(0xFFFAA33C, 0xFFFFEDBA, 0xFFF28E18, accent)
     }
     private val band = Brush.linearGradient(colors, Offset.Zero, Offset(width, height))
     private val fine = style == FocusStyle.StarGlint
@@ -125,7 +137,7 @@ internal class TileFocus(
     }
 
     // Measure the real contour. Even a capsule and a bevel have different corner positions.
-    private val tip = if (!fine && style != FocusStyle.Ginkgo) Offset.Zero else point(corner(1f, -1f))
+    private val tip = if (!fine && style != FocusStyle.Ginkgo && style != FocusStyle.Pulse) Offset.Zero else point(corner(1f, -1f))
     private fun corner(sx: Float, sy: Float): Float {
         var fraction = 0f
         var best = Float.NEGATIVE_INFINITY
@@ -143,9 +155,31 @@ internal class TileFocus(
     private val ornament = if (style.ornament == 0) null else
         FocusOrnament(resources, style, icon, bounds.size, dp, unit, weight)
 
+    private val clasp = if (style != FocusStyle.Clasp) null else baked(listOf("clasp", R.drawable.crane_clasp)) {
+        BitmapFactory.decodeResource(resources, R.drawable.crane_clasp)
+    }.asImageBitmap()
+    private val outer = when (style) {
+        FocusStyle.Gilt, FocusStyle.Pulse -> tileContour(bounds, icon, dp, 4.1f * unit)
+        else -> null
+    }
+
     fun draw(scope: DrawScope, phase: Float, entrance: Float = 1f) = with(scope) {
         val pulse = .5f + .5f * cos(phase * 2f * PI.toFloat())
         val power = .68f + .32f * entrance.coerceIn(0f, 1f)
+        if (outer != null) {
+            val gold = style == FocusStyle.Gilt
+            val tint = if (gold) Color(0xFFFFF4D6) else colors.first()
+            drawPath(outer, tint, (.24f + .1f * pulse) * power, style = diffuse)
+            drawPath(outer, tint, if (gold) .95f else .58f, style = halo)
+            drawPath(outer, Color.White, style = gleam)
+            drawPath(edge, if (gold) Color.White else tint, .75f, style = halo)
+            if (gold) drawPath(edge, band, style = lip)
+            else {
+                drawPath(edge, Color.White, style = gleam)
+                star(tip + Offset(unit * 2, -unit * 2), tint, 3.4f + pulse * 2.3f)
+            }
+            return@with
+        }
         if (ornament != null) {
             ornament.draw(this, power * (.956f + .044f * pulse))
             if (accent != AerialSettings.FOCUS_PASTEL) drawPath(edge, band, alpha = .4f, style = halo)
@@ -153,10 +187,27 @@ internal class TileFocus(
             drawPath(edge, band, alpha = (if (fine) .055f else .1f) * power, style = haze)
             drawPath(edge, band, alpha = (.09f + .055f * pulse) * power, style = diffuse)
             drawPath(edge, band, alpha = (if (fine) .17f else .33f) * power, style = halo)
-            drawPath(edge, band, alpha = if (fine) 1f else .52f, style = lip)
+            drawPath(edge, band, alpha = if (fine || clasp != null || style == FocusStyle.Ember) 1f else .52f, style = lip)
             if (fine) drawPath(edge, Color.White, alpha = .68f, style = gleam)
         }
         when (style) {
+            FocusStyle.Gilt, FocusStyle.Pulse -> Unit
+            FocusStyle.Ember -> {
+                drawPath(edge, Color.White, .92f, style = gleam)
+                star(Offset(width * .5f, height + unit), colors.last(), 1.8f + pulse)
+            }
+            FocusStyle.Clasp -> {
+                drawPath(edge, Color.White, .92f, style = gleam)
+                val w = minOf(width * .24f, height * .45f, 26f * unit)
+                val offset = -5f * unit
+                val at = IntOffset(offset.roundToInt(), offset.roundToInt())
+                val extent = IntSize(w.roundToInt().coerceAtLeast(1), (w * .71f).roundToInt().coerceAtLeast(1))
+                repeat(4) { i ->
+                    withTransform({
+                        scale(if (i % 2 == 1) -1f else 1f, if (i >= 2) -1f else 1f, bounds.center)
+                    }) { drawImage(requireNotNull(clasp), dstOffset = at, dstSize = extent) }
+                }
+            }
             FocusStyle.StarGlint -> star(tip, colors.first(), 3.5f + 2.2f * pulse)
             FocusStyle.FrostBloom -> {
                 star(Offset(width / 2, -unit), colors.first(), 2.6f + 2.6f * pulse)

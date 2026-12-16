@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -356,7 +357,16 @@ internal fun LookStudio(
     // The hidden picker still owns remote focus. Hold its page while the live shelf changes,
     // then show the final page on return without decoding the intervening thumbnails.
     val pickerIndex = if (full) remember(cards, capacity) { index } else index
-    val start = pickerIndex / capacity * capacity
+    // A short final page borrows the preceding cards. Keep that window in place when
+    // returning to one of those cards, otherwise one D-pad step would flip the page.
+    var windowStart by remember(tab, filter, capacity, cards.size) { mutableIntStateOf(0) }
+    val aligned = pickerIndex / capacity * capacity
+    val start = when {
+        !options.grid -> aligned
+        pickerIndex in windowStart until windowStart + capacity -> windowStart
+        else -> minOf(aligned, (cards.size - capacity).coerceAtLeast(0))
+    }
+    if (windowStart != start) SideEffect { windowStart = start }
     if (page == StudioPage.Browse && !full && tab != LookTab.Focus && tab != LookTab.Icons && cards.isNotEmpty()) {
         val resources = LocalContext.current.resources
         LaunchedEffect(cards, start, capacity) {
@@ -584,8 +594,8 @@ private fun StudioCards(
 ) {
     val design = Editions.current
     val visible = minOf(capacity, cards.size - start)
-    // Balance a short page (e.g. the four focus styles) across both rows too.
-    val columns = if (grid) (visible + 1) / 2 else capacity
+    val columns = if (grid) capacity / 2 else capacity
+    val cardHeight = studioCardHeight(design, grid, tab == LookTab.Sets)
     if (!grid && tab == LookTab.Sets && design == Edition.Silk && cards.size >= 3) {
         SilkCarousel(cards, index, checked, preview, select)
         return
@@ -595,25 +605,24 @@ private fun StudioCards(
     } else null
     val slots = remember(capacity) { List(capacity) { FocusRequester() } }
     var jump by remember { mutableIntStateOf(-1) }
-    LaunchedEffect(jump) {
+    LaunchedEffect(jump, start) {
         if (jump >= 0) {
-            slots[jump % capacity].requestFocus()
+            if (jump in start until start + visible) slots[jump - start].requestFocus()
             jump = -1
         }
     }
+    // A short filtered collection still uses the same card size and shelf position.
+    val height = if (grid) cardHeight * 2 + TvUi.gap else cardHeight
     Column(
-        Modifier.fillMaxWidth().focusProperties {
-            onEnter = { slots[index % capacity].requestFocus() }
+        Modifier.fillMaxWidth().height(height).focusProperties {
+            onEnter = { slots[index - start].requestFocus() }
         }.focusGroup(), verticalArrangement = Arrangement.spacedBy(TvUi.gap),
     ) {
         for (row in 0 until visible step columns) {
+            val count = minOf(columns, visible - row)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                for (slot in row until row + columns) {
+                for (slot in row until row + count) {
                     val i = start + slot
-                    if (i >= cards.size) {
-                        Box(Modifier.weight(1f))
-                        continue
-                    }
                     val card = cards[i]
                     LookOption(
                         card, tab, filter, scenery, slots[slot], i == checked, grid, Modifier.weight(1f).onPreviewKeyEvent { event ->
@@ -624,16 +633,17 @@ private fun StudioCards(
                             }
                             if (event.type == KeyEventType.KeyDown) {
                                 val next = (i + delta + cards.size) % cards.size
-                                if (next / capacity != i / capacity) {
+                                if (next !in start until start + visible) {
                                     preview(next)
                                     jump = next
-                                } else slots[next % capacity].requestFocus()
+                                } else slots[next - start].requestFocus()
                             }
                             true
                         },
                         onFocus = { preview(i) }, onClick = { select(i) },
                     )
                 }
+                repeat(columns - count) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -736,6 +746,16 @@ private fun RenameLook(
     }
 }
 
+private fun studioCardHeight(design: Edition, grid: Boolean, isSet: Boolean) = when {
+    grid && design == Edition.Coast -> 81.dp
+    design.side -> if (grid) 86.dp else 134.dp
+    grid -> 97.dp
+    design == Edition.Ocean -> 147.dp
+    isSet && design == Edition.Coast -> 130.dp
+    isSet && design == Edition.Silk -> 148.dp
+    else -> 97.dp
+}
+
 @Composable
 private fun LookOption(
     card: LookCard,
@@ -753,15 +773,7 @@ private fun LookOption(
     val selection = card.selection
     val design = Editions.current
     val isSet = tab == LookTab.Sets
-    val height = when {
-        grid && design == Edition.Coast -> 81.dp
-        design.side -> if (grid) 86.dp else 134.dp
-        grid -> 97.dp
-        design == Edition.Ocean -> 147.dp
-        isSet && design == Edition.Coast -> 130.dp
-        isSet && design == Edition.Silk -> 148.dp
-        else -> 97.dp
-    }
+    val height = studioCardHeight(design, grid, isSet)
     Pressable(
         onClick,
         modifier.height(height).semantics { this.selected = selected }.onFocusChanged { if (it.isFocused) onFocus() },
@@ -792,7 +804,8 @@ private fun LookOption(
                 LookTab.Sets, LookTab.Outline, LookTab.Schemes ->
                     LookPlatePreview(selection.outline, selection.material, preview, selection.takeIf { isSet })
                 LookTab.Material -> LookPlatePreview(null, selection.material, preview)
-                LookTab.Focus, LookTab.Icons -> if (filter == LookFilter.Status) {
+                LookTab.Icons -> LookIconSample(selection.iconStyle, preview)
+                LookTab.Focus -> if (filter == LookFilter.Status) {
                     Box(preview, contentAlignment = Alignment.Center) { LookStatus(selection.statusStyle) }
                 } else {
                     LookTiles(selection.iconStyle, selection.focusStyle, selection.focusAccent, preview)

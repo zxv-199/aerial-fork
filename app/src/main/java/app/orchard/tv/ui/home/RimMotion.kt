@@ -79,7 +79,9 @@ internal class RimTrack(
 }
 
 /** Destination changes once per key. Only the drawing pass reads the shared shelf spring. */
-internal class RimFocus(val target: State<Float>, val offset: () -> Float)
+internal class RimFocus(
+    val target: State<Float>, val row: RailRow?, val active: State<Int>, val offset: () -> Float,
+)
 
 /** A finite response to focus settling. Fast navigation cancels pending passes. */
 @Composable

@@ -104,4 +104,20 @@
     <string name="glass_sorbet">Sunset sorbet</string>
     <string name="glass_obsidian">Brushed obsidian</string>
     <string name="glass_rain">Rain glass</string>
+    <string name="jewel_silver_arc">Floating silver arc</string>
+    <string name="jewel_crane">Crimson crane</string>
+    <string name="jewel_filament">Floating light</string>
+    <string name="jewel_celadon">Gilded celadon</string>
+    <string name="glass_palladium">Liquid palladium</string>
+    <string name="glass_alloy">Satin titanium</string>
+    <string name="glass_ion">Ice-blue fibre</string>
+    <string name="glass_bisque">Celadon glaze</string>
+    <string name="spark_ember">Amber afterglow</string>
+    <string name="spark_clasp">Scarlet clasps</string>
+    <string name="spark_pulse">Neon star</string>
+    <string name="spark_gilt">Porcelain halo</string>
+    <string name="spark_ember_hint">Silver light with a warm gold lower edge</string>
+    <string name="spark_clasp_hint">Scarlet corner clasps around an icy blue rim</string>
+    <string name="spark_pulse_hint">A star glints on the upper right of a cyan halo</string>
+    <string name="spark_gilt_hint">A fine gold line set in soft porcelain light</string>
 </resources>

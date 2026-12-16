@@ -15,6 +15,7 @@ import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
@@ -77,8 +79,13 @@ internal fun ArtworkPlate(
     val sourceScale = sourceShelf.width / referenceShelf.width
     val clearance = PlateClearance(tileClearance.horizontal * sourceScale, tileClearance.vertical * sourceScale)
     val (side, top, bottom) = artwork.frameOutsets(sourceShelf.width, clearance)
-    val frame by produceState<PlateRaster?>(null, resources, outline, material, sourceShelf, clearance, screen, wallpaperSample, moving, finish) {
+    val row = rimFocus.row
+    val frame by produceState<PlacedPlate?>(null, resources, outline, material, sourceShelf, clearance, screen, wallpaperSample, moving, finish, row) {
         if (screen.width <= 0 || screen.height <= 0 || sourceShelf.width <= 0f || sourceShelf.height <= 0f) return@produceState
+        if (artwork.rail != null && row != null) {
+            value = PlacedPlate(outline, shelf, LiveRail(artwork.rail, material, finish, row, side / sourceShelf.width))
+            return@produceState
+        }
         rasterLock.withLock {
             var pending: ImageBitmap? = null
             var glow: ImageBitmap? = null
@@ -103,7 +110,7 @@ internal fun ArtworkPlate(
                     spill.prepareToDraw()
                     PlateRaster(image, spill, sourceShelf.width, sourceShelf.height, side, top, bottom, outline, track)
                 }
-                value = raster
+                value = PlacedPlate(outline, shelf, raster)
                 pending = null
                 glow = null
             } finally {
@@ -118,32 +125,53 @@ internal fun ArtworkPlate(
         derivedStateOf { scroll().coerceAtMost(fadeDistance) }
     }
     val blend = rememberImageBlend(frame, Motion.PlateMs)
+    val current = blend.current
+    SideEffect { current?.place(outline, shelf) }
     Canvas(Modifier.fillMaxSize().onSizeChanged { screen = it }) {
-        val raster = blend.current ?: return@Canvas
+        val shown = current ?: return@Canvas
         if (distance >= fadeDistance) return@Canvas
         val p = (distance / fadeDistance).coerceAtLeast(0f)
         val fade = p * p * (3f - 2f * p)
         val alpha = (1f - fade) * (1f - toSaver())
         if (alpha < .01f) return@Canvas
-        val rect = if (shelf == expanded) shelf else lerp(shelf, expanded, progress().coerceIn(0f, 1f))
-        val body = rect.translate(0f, -distance)
+        val amount = progress().coerceIn(0f, 1f)
+        fun drawFrame(item: PlacedPlate, opacity: Float) {
+            val base = item.shelf
+            val rect = if (amount == 0f) base else lerp(base, expanded, amount)
+            drawPlate(item.layer, rect.translate(0f, -distance), opacity, rimFocus)
+        }
         val t = blend.progress
-        if (t < 1f) blend.previous?.let { drawPlate(it, body, alpha * (1f - t)) }
-        drawPlate(raster, body, alpha * t)
+        if (t < 1f) blend.previous?.let { drawFrame(it, alpha * (1f - t)) }
+        drawFrame(shown, alpha * t)
     }
-    val current = blend.current
-    if (current != null) {
-        val dx = minOf(current.side * shelf.width / current.width, shelf.left, screen.width - shelf.right)
-        val dy = shelf.height / current.height
-        val bounds = Rect(shelf.left - dx, shelf.top - current.top * dy,
-            shelf.right + dx, shelf.bottom + current.bottom * dy)
-        RimMotion(current.outline, current.track, bounds, shelf, rimFocus) { blend.progress }
+    val raster = current?.layer as? PlateRaster
+    if (raster != null && raster.outline == outline) {
+        val dx = minOf(raster.side * shelf.width / raster.width, shelf.left, screen.width - shelf.right)
+        val dy = shelf.height / raster.height
+        val bounds = Rect(shelf.left - dx, shelf.top - raster.top * dy,
+            shelf.right + dx, shelf.bottom + raster.bottom * dy)
+        RimMotion(outline, raster.track, bounds, shelf, rimFocus) { blend.progress }
     }
 }
 
-/** Keep both silhouettes aligned to the same tile opening during an interrupted change. */
-private fun DrawScope.drawPlate(raster: PlateRaster, body: Rect, alpha: Float) {
+/** Keep the outgoing frame at its last fitted size through decoding and crossfade.
+ * Zoom changes for the same design can still reuse an existing raster. */
+internal class PlacedPlate(private val outline: PlateOutline, initial: Rect, val layer: PlateLayer) {
+    var shelf by mutableStateOf(initial)
+        private set
+
+    fun place(requested: PlateOutline, bounds: Rect) {
+        if (outline == requested) shelf = bounds
+    }
+}
+
+private fun DrawScope.drawPlate(raster: PlateLayer, body: Rect, alpha: Float, focus: RimFocus) {
     if (alpha < .005f) return
+    if (raster is LiveRail) {
+        raster.draw(drawContext.canvas.nativeCanvas, body, focus.active.value, focus.offset(), alpha)
+        return
+    }
+    raster as PlateRaster
     val xScale = body.width / raster.width
     val yScale = body.height / raster.height
     // During expansion, squeezing the ends into the viewport would push them over the apps.
@@ -164,10 +192,12 @@ private fun DrawScope.drawPlate(raster: PlateRaster, body: Rect, alpha: Float) {
     )
 }
 
+internal sealed interface PlateLayer
+
 private data class PlateRaster(
     val image: ImageBitmap, val spill: ImageBitmap, val width: Float, val height: Float,
     val side: Float, val top: Float, val bottom: Float, val outline: PlateOutline, val track: RimTrack,
-)
+) : PlateLayer
 
 private const val SPILL_PAD = 12
 
@@ -241,6 +271,14 @@ internal fun bakePlateArtwork(
     val scale = minOf(1f, 1920f / width, 768f / height)
     val w = (width * scale).roundToInt().coerceAtLeast(4)
     val h = (height * scale).roundToInt().coerceAtLeast(4)
+    if (artwork.rail != null) {
+        // Studio thumbnails use the live curve, frozen on their central sample tile.
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val row = RailRow.sample(shelf.width, shelf.height)
+        LiveRail(artwork.rail, material, finish, row, side / shelf.width).draw(BitmapCanvas(out),
+            Rect(side * scale, top * scale, (side + shelf.width) * scale, (top + shelf.height) * scale), 1, 0f, 1f)
+        return out.asImageBitmap()
+    }
     val options = BitmapFactory.Options().apply {
         inScaled = false
         inMutable = true

@@ -10,6 +10,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntOffsetAsState
+import androidx.compose.animation.core.animateRectAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -190,9 +191,12 @@ internal class GridMetrics(
     private val rowFull = screenW - GridMargin * 2
     private val shelfRowW = if (columns == 3) rowFull * .79f else rowFull - pitchX
     private val shelfCount = topApps.coerceIn(1, columns)
-    private val shelfFit = shelfRowW / (shelfCount + (shelfCount - 1) * (gap / tileW))
+    // Compact frames have a narrow opening. Keep enough space for the largest focus
+    // even with seven columns, without widening the gutters of the app grid.
+    private val gutter = if (outline.artwork.compact) maxOf(.13f, 16.dp / tileW) else gap / tileW
+    private val shelfFit = shelfRowW / (shelfCount + (shelfCount - 1) * gutter)
     val shelfTileW = minOf(shelfFit, tileW)
-    val shelfGap = gap * (shelfTileW / tileW)
+    val shelfGap = shelfTileW * gutter
     val shelfTileH = shelfTileW * 9f / 16f
     private val shelfStartX = (screenW - shelfRowW) / 2f
     private val shelfPadH = PlatePadH * (shelfTileW / tileW)
@@ -263,8 +267,9 @@ internal class GridMetrics(
     val captionTop = screenH - (if (peek) 28.dp else 8.dp) - ShelfCaptionHeight
     private val bottomLimit = if (selectedName) captionTop - 4.dp else screenH - PlateMarginBottom
     val bottomRoom = outsets.bottom.dp
-    private val sideRoom = outsets.side.dp
-    private val topRoom = outsets.top.dp
+    // The open styles can sit inside the shelf padding. Fit both the layout and its visible edges.
+    private val sideRoom = maxOf(0.dp, outsets.side.dp)
+    private val topRoom = maxOf(0.dp, outsets.top.dp)
     private val topLimit = if (largeClock) LargeClockTop + LargeClockHeight else RowAboveTop
     private val fit = minOf(
         (screenW - 20.dp) / (plateWidth + sideRoom * 2),
@@ -344,6 +349,7 @@ private fun GridTileSlot(
     gridGapOffset: () -> Int,
     gridAlpha: () -> Float,
     zoom: ShelfZoom,
+    animateFit: Boolean,
     shelfFraction: () -> Float,
     saverFade: () -> Float,
     content: @Composable (Dp, Dp, Dp, Float, Modifier) -> Unit,
@@ -360,13 +366,25 @@ private fun GridTileSlot(
         val endX = grid.x + metrics.tileW / 2
         val endY = grid.y + metrics.tileH / 2
         val startScale = metrics.shelfTileW * zoom.scale / metrics.tileW
+        // Wide ornaments and open rails have different usable spans. Interpolate only
+        // the tile layer, keeping the texture and layout at their final resolution.
+        val fit = if (animateFit && atShelf) {
+            val half = width.value * zoom.scale / 2
+            animateRectAsState(Rect(startX.value - half, startY.value - half,
+                startX.value + half, startY.value + half), tween(Motion.PlateMs, easing = Motion.Glide),
+                label = "shelf-fit")
+        } else null
         content(width, height, gap, if (atShelf) zoom.scale else 1f, Modifier.graphicsLayer {
             val k = shelfFraction()
-            val scale = if (atShelf) 1f else startScale + (1f - startScale) * k
+            val bounds = fit?.value
+            val scale = if (!atShelf) startScale + (1f - startScale) * k
+                else if (bounds != null) bounds.width / (width.value * zoom.scale) else 1f
             scaleX = scale
             scaleY = scale
-            translationX = (lerp(startX, endX, k) - width / 2).roundToPx().toFloat()
-            translationY = (lerp(startY, endY, k) - height / 2 + 18.dp * saverFade()).roundToPx().toFloat()
+            val x = bounds?.center?.x?.dp ?: lerp(startX, endX, k)
+            val y = bounds?.center?.y?.dp ?: lerp(startY, endY, k)
+            translationX = (x - width / 2).roundToPx().toFloat()
+            translationY = (y - height / 2 + 18.dp * saverFade()).roundToPx().toFloat()
         })
     } else {
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -907,7 +925,7 @@ fun HomeScreen(
         // fit only the preview to the measured space below them.
         val fitting = ccPage == CcPage.Looks
         val panelScale = remember(themed, design, maxWidth, maxHeight, columns, plateNames, peek,
-            selectedName, largeClock, shelfSize, if (fitting) null else outline) {
+            selectedName, largeClock, AerialSettings.shelfSizePercent, if (fitting) null else outline) {
             if (themed) metrics.panelScale(shelfSize) else 1f
         }
         val panelDensity = remember(density, panelScale) {
@@ -1228,9 +1246,13 @@ fun HomeScreen(
                         (metrics.shelfPlate.right - metrics.shelfPlate.left)
                 }
             }
-            val rimFocus = remember(rimTarget, travel, metrics) {
+            val rail = outline.artwork.rail
+            val row = remember(rail, metrics, iconSize, apps) {
+                if (rail == null) null else RailRow.forShelf(metrics, iconSize, apps.take(columns).map { it.art.tint })
+            }
+            val rimFocus = remember(rimTarget, travel, metrics, row, activeIndex) {
                 val pitch = metrics.shelfPitch / (metrics.shelfPlate.right - metrics.shelfPlate.left)
-                RimFocus(rimTarget) { travel() * pitch }
+                RimFocus(rimTarget, row, activeIndex) { travel() * pitch }
             }
             HomeBackground(
                 // The chosen wallpaper; in "Follow App" mode, light from the focused app.
@@ -1281,6 +1303,7 @@ fun HomeScreen(
                     metrics, shelfZoom, activeIndex, travel,
                     label = { column -> apps.getOrNull(column)?.label?.takeIf { selectedName } },
                     accent = look.accent,
+                    openRail = rail != null,
                     reflections = reflections,
                     opacity = { if (saverAfterIdle) 0f else (1f - gridOpacity) * (1f - toSaver.value) },
                 )
@@ -1322,7 +1345,7 @@ fun HomeScreen(
                                 peek -> 1f
                                 else -> gridOpacity
                             }
-                        }, shelfZoom, { shelfK }, saverFade) { tileW, tileH, tileGap, tileScale, placement ->
+                        }, shelfZoom, previewing && !reduced, { shelfK }, saverFade) { tileW, tileH, tileGap, tileScale, placement ->
                             val activeTile by remember(index, activeIndex) {
                                 derivedStateOf { activeIndex.value == index }
                             }

@@ -37,6 +37,8 @@ public final class ShelfAtlas {
     private void render() throws IOException {
         if (!output.isDirectory() && !output.mkdirs()) throw new IOException(output.toString());
         originals();
+        crane();
+        celadon();
         load("winter");
         focus("frost", 133, true);
         focus("lantern", 442, false);
@@ -181,6 +183,34 @@ public final class ShelfAtlas {
         int height = atlas.getHeight() / 2;
         ImageIO.write(atlas.getSubimage(0, 0, W, height), "png", new File(output, "jewel_" + name + ".png"));
         ImageIO.write(atlas.getSubimage(0, height, W, height), "png", new File(output, "mask_" + name + ".png"));
+        // Small dial inlays use the very same optical surfaces as the corresponding rim.
+        // Extract them at build time so displaying a clock never decodes a whole shelf.
+        switch (name) {
+            case "veil" -> dial(atlas, name, 110, 284, 21, 61, 0, 0, 0, 0, null);
+            case "chain" -> dial(atlas, name, 362, 418, 51, 68, 718, 5, 101, 98,
+                "M 768 5 L 780 42 818 55 780 67 768 103 756 67 718 55 756 42 Z");
+            case "moon" -> dial(atlas, name, 92, 111, 107, 150, 84, 69, 96, 137,
+                "M 84 137 Q 88 74 174 69 L 180 90 119 128 180 182 180 206 Q 93 202 84 137 Z");
+            case "butterfly" -> dial(atlas, name, 78, 131, 47, 107, 44, 24, 125, 228,
+                "M 44 24 C 118 15 160 75 169 138 Q 173 214 53 252 L 44 24 Z");
+            case "crane" -> dial(atlas, name, 106, 177, 44, 124, 7, 3, 218, 155,
+                "M 7 3 L 163 41 225 138 215 158 7 106 Z");
+        }
+    }
+
+    private void dial(BufferedImage atlas, String name, int left, int right, int top, int bottom,
+                      int x, int y, int w, int h, String cut) throws IOException {
+        ImageIO.write(atlas.getSubimage(left, top, right - left, bottom - top), "png",
+            new File(output, "dial_" + name + ".png"));
+        if (cut == null) return;
+        var gem = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        var g = gem.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.translate(-x, -y);
+        g.setPaint(new java.awt.TexturePaint(atlas, new java.awt.Rectangle(0, 0, W, atlas.getHeight())));
+        g.fill(path(cut));
+        g.dispose();
+        ImageIO.write(gem, "png", new File(output, "inlay_" + name + ".png"));
     }
 
     private static final int COLORED = -1;
@@ -481,6 +511,68 @@ public final class ShelfAtlas {
     private static int rgba(int r, int g, int b, int a) {
         if (a <= 0) return 0;
         return (a << 24) | (max(0,min(255,r)) << 16) | (max(0,min(255,g)) << 8) | max(0,min(255,b));
+    }
+
+    // Isolate the folded shell rather than the demonstration's app faces or backdrop.
+    // The centre remains empty for live glass, and the clasps travel with the user's focus.
+    private void crane() throws IOException {
+        BufferedImage source = ImageIO.read(new File(input, "crane.png"));
+        if (source.getWidth() != 1774 || source.getHeight() != 887) throw new IOException("Unexpected crane sheet");
+        var bands = new BufferedImage(W, 408, BufferedImage.TYPE_INT_ARGB);
+        var g = bands.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.translate(0, 204);
+        g.setColor(Color.WHITE);
+        g.fill(new java.awt.geom.RoundRectangle2D.Float(157, 35, 1222, 141, 86, 86));
+        g.translate(0, -204);
+        // Preserve the stepped underside, negative spaces and polished tips of the original.
+        Path2D left = path("M 19 167 L 199 210 Q 210 213 219 208 Q 243 195 262 196 L 888 196 " +
+            "888 388 810 369 259 372 Q 237 373 221 365 L 141 360 86 328 91 316 51 292 110 297 " +
+            "78 267 12 274 76 236 106 235 116 231 Z");
+        Path2D window = path("M 314 217 L 888 217 888 352 301 352 Q 251 353 233 298 " +
+            "270 332 259 301 234 268 Q 244 217 314 217 Z");
+        left.append(window, false);
+        left.setWindingRule(Path2D.WIND_EVEN_ODD);
+        var origin = g.getTransform();
+        for (int side = 0; side < 2; side++) {
+            g.setTransform(origin);
+            if (side == 1) { g.translate(W, 0); g.scale(-1, 1); }
+            g.scale(W / 1774.0, 204.0 / 232);
+            g.translate(0, -162);
+            // Use the curved geometry as an alpha mask, keeping antialiasing down to the smallest tips.
+            g.setPaint(new java.awt.TexturePaint(source, new java.awt.Rectangle(0, 0, 1774, 887)));
+            g.fill(left);
+        }
+        g.dispose();
+        writeBands(bands, "crane");
+
+        var clasp = new BufferedImage(51, 36, BufferedImage.TYPE_INT_ARGB);
+        var c = clasp.createGraphics();
+        c.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        c.setPaint(new java.awt.TexturePaint(source, new java.awt.Rectangle(-692, -217, 1774, 887)));
+        c.fill(path("M 1 23 L 13 5 Q 16 2 22 2 L 49 2 44 12 26 12 20 19 26 21 " +
+            "23 26 12 25 6 33 3 31 Z"));
+        c.dispose();
+        ImageIO.write(clasp, "png", new File(output, "crane_clasp.png"));
+    }
+
+    private void celadon() throws IOException {
+        var bands = new BufferedImage(W, 388, BufferedImage.TYPE_INT_ARGB);
+        var g = bands.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        var body = new java.awt.geom.RoundRectangle2D.Float(4, 4, 1528, 186, 99, 99);
+        g.translate(0, 194);
+        g.setColor(Color.WHITE);
+        g.fill(body);
+        g.translate(0, -194);
+        var art = new Studio(g);
+        art.line(body, 7, Studio.tint(0xe4fffc, 65));
+        art.line(body, 3.5, Studio.ramp(0, 4, 0, 190, 0xfaffff, 0x99e1ef, 0xc2fcfa, 0xfffde6, 0xe2a352));
+        art.line(body, 1.4, Studio.ramp(0, 4, 0, 190, 0xffffff, 0xc7eaff, 0xeefffb, 0xffffdf));
+        g.dispose();
+        writeBands(bands, "celadon");
     }
 
     /** Vector originals. The same silhouette cuts the glass and carries its bevel. */

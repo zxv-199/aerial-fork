@@ -39,7 +39,11 @@ internal enum class LookSet(
     Speedway(PlateOutline.Speedway, FocusStyle.TwinComet, AerialSettings.FOCUS_CYBER),
     Delft(PlateOutline.Delft, FocusStyle.StarGlint, AerialSettings.FOCUS_BLUE),
     Koi(PlateOutline.Koi, FocusStyle.Ginkgo, AerialSettings.FOCUS_SUNSET),
-    Vinyl(PlateOutline.Vinyl, FocusStyle.StarGlint, AerialSettings.FOCUS_CHAMPAGNE);
+    Vinyl(PlateOutline.Vinyl, FocusStyle.StarGlint, AerialSettings.FOCUS_CHAMPAGNE),
+    SilverArc(PlateOutline.SilverArc, FocusStyle.Ember),
+    Crane(PlateOutline.Crane, FocusStyle.Clasp),
+    Filament(PlateOutline.Filament, FocusStyle.Pulse),
+    Celadon(PlateOutline.Celadon, FocusStyle.Gilt);
 
     fun wearing(base: LookSelection) = base.copy(
         outline = outline, material = outline.matchingMaterial, wallpaperId = null, dock = null,

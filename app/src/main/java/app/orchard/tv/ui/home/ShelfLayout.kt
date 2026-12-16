@@ -77,7 +77,7 @@ internal fun rememberShelfTravel(focus: State<Int>, columns: Int, reduced: Boole
 @Composable
 internal fun ShelfAccent(
     grid: GridMetrics, zoom: ShelfZoom, focus: State<Int>, travel: () -> Float,
-    label: (Int) -> String?, accent: Int, reflections: List<Color>, opacity: () -> Float,
+    label: (Int) -> String?, accent: Int, openRail: Boolean, reflections: List<Color>, opacity: () -> Float,
 ) {
     val column = focus.value
     if (column !in 0 until grid.columns) return
@@ -89,7 +89,7 @@ internal fun ShelfAccent(
     val top = zoom.y(plate.top + grid.clearanceV)
     val width = zoom.x(plate.right - grid.clearanceH) - left
     val height = zoom.y(plate.bottom - grid.clearanceV - grid.firstGap) - top
-    if (!AerialSettings.lite && DiagLayers.shows("plate")) {
+    if (!openRail && !AerialSettings.lite && DiagLayers.shows("plate")) {
         val base = FocusInk.color(accent)
         val reflection = reflections.getOrNull(column) ?: Color.Unspecified
         val color = if (reflection.isSpecified) lerp(base, reflection, .32f) else base

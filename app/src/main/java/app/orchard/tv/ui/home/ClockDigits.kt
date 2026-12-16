@@ -41,7 +41,7 @@ internal fun ClockDigits(
     onLayout: (TextLayoutResult) -> Unit = {},
 ) {
     val still = LocalReducedMotion.current || sample
-    if (style in Settings.CLOCK_STYLE_LIQUID..Settings.CLOCK_STYLE_ORBIT) {
+    if (style in Settings.CLOCK_STYLE_LIQUID..Settings.clockStyles.last) {
         DesignerClock(text, style, base, modifier, still, active, saver)
         return
     }

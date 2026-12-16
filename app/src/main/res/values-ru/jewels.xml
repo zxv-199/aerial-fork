@@ -104,4 +104,20 @@
     <string name="glass_sorbet">Щербет</string>
     <string name="glass_obsidian">Обсидиан</string>
     <string name="glass_rain">Дождь</string>
+    <string name="jewel_silver_arc">Серебряная дуга</string>
+    <string name="jewel_crane">Алый журавль</string>
+    <string name="jewel_filament">Световая нить</string>
+    <string name="jewel_celadon">Селадон с позолотой</string>
+    <string name="glass_palladium">Жидкий палладий</string>
+    <string name="glass_alloy">Матовый титан</string>
+    <string name="glass_ion">Ледяное волокно</string>
+    <string name="glass_bisque">Небесная глазурь</string>
+    <string name="spark_ember">Янтарный отблеск</string>
+    <string name="spark_clasp">Алые зажимы</string>
+    <string name="spark_pulse">Неоновая звезда</string>
+    <string name="spark_gilt">Фарфоровый ореол</string>
+    <string name="spark_ember_hint">Серебряный контур с золотым сиянием снизу</string>
+    <string name="spark_clasp_hint">Алые углы на голубой световой рамке</string>
+    <string name="spark_pulse_hint">Звезда на бирюзовой рамке справа вверху</string>
+    <string name="spark_gilt_hint">Золотая нить в мягком свете фарфора</string>
 </resources>

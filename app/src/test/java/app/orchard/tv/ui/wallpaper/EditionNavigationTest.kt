@@ -137,7 +137,7 @@ class EditionNavigationTest {
             key(KeyEvent.KEYCODE_DPAD_CENTER)
             key(KeyEvent.KEYCODE_DPAD_LEFT)
             click(R.string.look_apply)
-            assertEquals(AerialSettings.CLOCK_STYLE_ORBIT, AerialSettings.clockStyle)
+            assertEquals(AerialSettings.CLOCK_STYLE_CRANE, AerialSettings.clockStyle)
             assertEquals(before, SaverPlan.current())
             click(SheetSection.Saver.title)
             click(R.string.ss_clock)
@@ -148,8 +148,8 @@ class EditionNavigationTest {
             capturePreview(host.get(), "Saver-Faces")
             assertEquals(before, SaverPlan.current())
             click(R.string.sg_apply)
-            assertEquals(AerialSettings.CLOCK_STYLE_PRISM, Wallpapers.saverOptions.face)
-            assertEquals(AerialSettings.CLOCK_STYLE_ORBIT, AerialSettings.clockStyle)
+            assertEquals(AerialSettings.CLOCK_STYLE_BUTTERFLY, Wallpapers.saverOptions.face)
+            assertEquals(AerialSettings.CLOCK_STYLE_CRANE, AerialSettings.clockStyle)
         } finally {
             compose.runOnUiThread {
                 Wallpapers.applySaver(before)
@@ -473,7 +473,7 @@ class EditionNavigationTest {
             compose.mainClock.advanceTimeBy(450)
             button(R.string.sg_preview).assertIsFocused()
             key(KeyEvent.KEYCODE_DPAD_DOWN)
-            button(R.string.clock_face_orbit).assertIsFocused()
+            button(R.string.jewel_crane).assertIsFocused()
             button(R.string.sg_apply).performClick()
             compose.mainClock.advanceTimeBy(400)
             assertEquals(AerialSettings.CLOCK_STYLE_MINIMAL, Wallpapers.saverOptions.face)

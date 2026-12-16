@@ -24,7 +24,13 @@ class ShelfLayoutTest {
             val zoom = grid.shelfZoom(112)
             val height = zoom.y(plate.bottom + edges.bottom.dp) - zoom.y(plate.top - edges.top.dp)
             val pixels = height.value * 2f // 1080p reference display
-            val target = if (outline in slim) 230f..250f else 250f..275f
+            val target = when {
+                outline.artwork.rail != null -> 196f..216f
+                outline == PlateOutline.Celadon -> 196f..216f
+                outline == PlateOutline.Crane -> 220f..241f
+                outline in slim -> 230f..250f
+                else -> 250f..275f
+            }
             assertTrue("$outline: $pixels px", pixels in target)
         }
     }
@@ -197,7 +203,7 @@ class ShelfLayoutTest {
 
     @Test fun colorfulFramesFitTheFocusRingAndLabelsAtBothZoomLimits() {
         val frames = PlateOutline.entries
-        assertEquals(30, frames.size)
+        assertEquals(34, frames.size)
         for (outline in frames) for (columns in 3..7) {
             for (names in listOf(false, true)) for (peek in listOf(false, true)) {
                 val grid = GridMetrics(960.dp, 540.dp, columns, names, peek, true, columns, outline)

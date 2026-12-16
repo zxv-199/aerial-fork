@@ -70,12 +70,16 @@ internal fun paintPlateSurface(
     drawInclusions(canvas, surface, body, material, paint)
 
     if (finish.blend > 0) {
-        fun tint(offset: Int) = Color.HSVToColor(floatArrayOf((finish.hue + offset) % 360f, .72f, 1f))
-        paint.shader = LinearGradient(body.left, body.top, body.right, body.bottom,
-            intArrayOf(tint(0), tint(36), tint(82)), null, Shader.TileMode.CLAMP)
+        paint.shader = finish.tintGradient(body)
         paint.alpha = 255 * finish.blend / 100
         canvas.drawRect(surface, paint)
     }
+}
+
+internal fun Finish.tintGradient(body: RectF): LinearGradient {
+    fun tint(offset: Int) = Color.HSVToColor(floatArrayOf((hue + offset) % 360f, .72f, 1f))
+    return LinearGradient(body.left, body.top, body.right, body.bottom,
+        intArrayOf(tint(0), tint(36), tint(82)), null, Shader.TileMode.CLAMP)
 }
 
 /** Pigment and specks live in the material band, clipped by the actual inside edge of each rim. */
@@ -117,6 +121,25 @@ private fun drawInclusions(canvas: Canvas, bounds: RectF, body: RectF, material:
         }
     }
     when (material) {
+        PlateMaterial.Alloy -> {
+            glow(.1f, .10f, .22f, .65f, 0x58FFF0F3)
+            glow(.9f, .10f, .22f, .65f, 0x58FFF0F3)
+            glow(.5f, .97f, .54f, .47f, 0x5694BEFF)
+        }
+        PlateMaterial.Bisque -> {
+            glow(.5f, .05f, .47f, .36f, 0x70FFFFFD)
+            glow(.5f, .95f, .44f, .45f, 0x8CFFF6D7.toInt())
+            glow(.08f, .7f, .3f, .55f, 0x5C74FFC7)
+            glow(.92f, .7f, .3f, .55f, 0x5C74FFC7)
+        }
+        PlateMaterial.Palladium -> {
+            glow(.16f, .3f, .24f, .82f, 0x80FFEFDF.toInt(), -2.5f)
+            glow(.78f, .2f, .22f, .81f, 0x80FFFFFF.toInt(), -2.5f)
+        }
+        PlateMaterial.Ion -> {
+            glow(.44f, .9f, .4f, .6f, 0x8832FFFE.toInt())
+            glow(.93f, .12f, .64f, .36f, 0x7B1680FE)
+        }
         PlateMaterial.Snow -> {
             glow(.5f, 0f, .55f, .45f, 0x6855BDFF)
             glow(.5f, 1f, .58f, .52f, 0x604DA9FF)

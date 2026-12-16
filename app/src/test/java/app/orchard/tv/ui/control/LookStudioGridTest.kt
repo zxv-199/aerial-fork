@@ -26,6 +26,8 @@ import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.Editions
 import app.orchard.tv.settings.Edition
+import app.orchard.tv.settings.FocusStyle
+import app.orchard.tv.settings.IconStyle
 import app.orchard.tv.settings.LookAssignments
 import app.orchard.tv.settings.LookLibrary
 import app.orchard.tv.settings.LookSelection
@@ -126,6 +128,71 @@ class LookStudioGridTest {
                 layout(R.string.atelier_grid)
                 assertTrue(y(R.string.spark_frostbloom) < y(R.string.spark_starglint))
 
+                // Go backwards through the wrap. The last effects must keep the width
+                // of ordinary cards, share a row, and remain reachable in both layouts.
+                fun arrow(key: Int) {
+                    compose.runOnUiThread {
+                        host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
+                        host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
+                    }
+                    compose.mainClock.advanceTimeBy(100)
+                }
+                fun assertLastGrid(labels: List<Int>) {
+                    val cells = labels.takeLast(6).map { text(it).assertIsDisplayed().getUnclippedBoundsInRoot() }
+                    for (column in 0..2) {
+                        val top = cells[column]
+                        val lower = cells[column + 3]
+                        assertTrue("Missing row in $style", top.bottom < lower.top)
+                        assertTrue("Column $column shifted in $style",
+                            kotlin.math.abs((top.left + top.right - lower.left - lower.right).value) < 3f)
+                    }
+                }
+                text(R.string.spark_starglint).requestFocus().assertIsFocused()
+                repeat(3) { arrow(KeyEvent.KEYCODE_DPAD_LEFT) }
+                text(R.string.spark_frostbloom).assertIsFocused()
+                arrow(KeyEvent.KEYCODE_DPAD_LEFT)
+                text(R.string.spark_gilt).assertIsFocused().assertIsNotSelected()
+                assertLastGrid(FocusStyle.entries.map { it.label })
+                assertEquals(y(R.string.spark_pulse), y(R.string.spark_gilt))
+                val pulse = text(R.string.spark_pulse).getUnclippedBoundsInRoot()
+                assertTrue(pulse.right < text(R.string.spark_gilt).getUnclippedBoundsInRoot().left)
+                arrow(KeyEvent.KEYCODE_DPAD_LEFT)
+                text(R.string.spark_pulse).assertIsFocused()
+                arrow(KeyEvent.KEYCODE_DPAD_UP)
+                text(FocusStyle.Ginkgo.label).assertIsFocused()
+                assertLastGrid(FocusStyle.entries.map { it.label })
+                arrow(KeyEvent.KEYCODE_DPAD_DOWN)
+                text(R.string.spark_pulse).assertIsFocused()
+                arrow(KeyEvent.KEYCODE_DPAD_RIGHT)
+                arrow(KeyEvent.KEYCODE_DPAD_RIGHT)
+                text(R.string.spark_frostbloom).assertIsFocused()
+
+                for ((tab, labels) in listOf(
+                    R.string.look_outlines to PlateOutline.entries.map { it.label },
+                    R.string.look_icons to IconStyle.entries.map { it.label },
+                )) {
+                    text(tab).performClick()
+                    compose.mainClock.advanceTimeBy(120)
+                    arrow(KeyEvent.KEYCODE_DPAD_DOWN)
+                    if (tab == R.string.look_outlines) {
+                        text(labels.first()).requestFocus().assertIsFocused()
+                        arrow(KeyEvent.KEYCODE_DPAD_LEFT)
+                    }
+                    text(labels.last()).assertIsFocused()
+                    assertLastGrid(labels)
+                    repeat(5) { arrow(KeyEvent.KEYCODE_DPAD_LEFT) }
+                    text(labels[labels.size - 6]).assertIsFocused()
+                    assertLastGrid(labels)
+                    arrow(KeyEvent.KEYCODE_DPAD_LEFT)
+                    text(labels[labels.size - 7]).assertIsFocused()
+                    for (label in labels.takeLast(6)) {
+                        arrow(KeyEvent.KEYCODE_DPAD_RIGHT)
+                        text(label).assertIsFocused()
+                    }
+                    assertLastGrid(labels)
+                    arrow(KeyEvent.KEYCODE_DPAD_RIGHT)
+                    text(labels.first()).assertIsFocused()
+                }
                 text(R.string.look_materials).performClick()
                 text(R.string.atelier_more).performClick()
                 text(R.string.glass_universal).performClick()

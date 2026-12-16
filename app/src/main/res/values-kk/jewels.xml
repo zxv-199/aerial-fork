@@ -104,4 +104,20 @@
     <string name="glass_sorbet">Шербет</string>
     <string name="glass_obsidian">Обсидиан</string>
     <string name="glass_rain">Жаңбыр</string>
+    <string name="jewel_silver_arc">Күміс доға</string>
+    <string name="jewel_crane">Алқызыл тырна</string>
+    <string name="jewel_filament">Жарық жіп</string>
+    <string name="jewel_celadon">Алтын жиекті фарфор</string>
+    <string name="glass_palladium">Сұйық палладий</string>
+    <string name="glass_alloy">Күңгірт титан</string>
+    <string name="glass_ion">Көгілдір талшық</string>
+    <string name="glass_bisque">Аспан түсті кіреуке</string>
+    <string name="spark_ember">Кәріптас нұры</string>
+    <string name="spark_clasp">Қызыл бекіткіш</string>
+    <string name="spark_pulse">Неон жұлдыз</string>
+    <string name="spark_gilt">Фарфор сақина</string>
+    <string name="spark_ember_hint">Төменгі жиегі алтын түсті күміс жиек</string>
+    <string name="spark_clasp_hint">Көгілдір жиектегі төрт қызыл бекіткіш</string>
+    <string name="spark_pulse_hint">Көгілдір жиектің оң жақ жоғарғы бұрышында жұлдыз жымыңдайды</string>
+    <string name="spark_gilt_hint">Жұмсақ фарфор сәулесіндегі алтын жіп</string>
 </resources>

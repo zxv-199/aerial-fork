@@ -32,6 +32,8 @@ internal fun focusGlass(style: FocusStyle, box: Rect): Brush? {
         FocusStyle.Tide -> listOf(Color(0xAA455E77), Color(0xB01F2A39), Color(0x974D6982))
         FocusStyle.Wisteria -> listOf(Color(0xAA622B8E), Color(0xB030213F), Color(0x9769399A))
         FocusStyle.Ginkgo -> listOf(Color(0xAA804409), Color(0xB0392412), Color(0x979E550C))
+        FocusStyle.Clasp -> listOf(Color(0x8849DFFF), Color(0x771987F6), Color(0x9900C9FA))
+        FocusStyle.Pulse -> listOf(Color(0xAA00FFF9), Color(0x8A09B6D6), Color(0x991CEBF1))
         else -> return null
     }
     return Brush.verticalGradient(colors, box.top, box.bottom)

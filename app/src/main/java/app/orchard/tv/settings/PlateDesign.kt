@@ -66,18 +66,30 @@ enum class PlateOutline(
     Koi(347, R.string.jewel_koi, PlateMaterial.Lotus,
         PlateArtwork(R.drawable.jewel_koi, R.drawable.mask_koi, 224, 220, 48, 176, 30)),
     Vinyl(348, R.string.jewel_vinyl, PlateMaterial.Mahogany,
-        PlateArtwork(R.drawable.jewel_vinyl, R.drawable.mask_vinyl, 224, 220, 48, 176, 30));
+        PlateArtwork(R.drawable.jewel_vinyl, R.drawable.mask_vinyl, 224, 220, 48, 176, 30)),
+    SilverArc(355, R.string.jewel_silver_arc, PlateMaterial.Palladium,
+        PlateArtwork.open(Rail.Silver, 52)),
+    Crane(356, R.string.jewel_crane, PlateMaterial.Alloy,
+        PlateArtwork(R.drawable.jewel_crane, R.drawable.mask_crane, 204, 236, 50, 164, 0, compact = true)),
+    Filament(357, R.string.jewel_filament, PlateMaterial.Ion,
+        PlateArtwork.open(Rail.Light, 32)),
+    Celadon(358, R.string.jewel_celadon, PlateMaterial.Bisque,
+        PlateArtwork(R.drawable.jewel_celadon, R.drawable.mask_celadon, 194, 37, 16, 178, 0, compact = true));
 
     companion object {
         fun fromId(id: Int) = entries.firstOrNull { it.id == id }
     }
 }
 
+enum class Rail { Silver, Light }
+
 /** Native pixels in one 1536-wide band. Both bands use the same stretch seams. */
 class PlateArtwork(
     val drawable: Int, val mask: Int, height: Int, inset: Int, upper: Int, lower: Int, sideRoom: Int,
     // Scale just the ornament above and below the protected app row. Keep the atlas seams fixed.
     val rimScaleY: Float = 1f,
+    val compact: Boolean = false,
+    val rail: Rail? = null,
 ) {
     // Use the clear part of each end for spacing, without changing the outer width.
     // The artwork and fill both stretch from the new edge of the unobstructed opening.
@@ -87,6 +99,11 @@ class PlateArtwork(
     val top = upper.toFloat() / height
     val bottom = lower.toFloat() / height
     val frameAspect = 1536f / height
+
+    companion object {
+        // An open rail has no bitmap or backing sheet. Reserve its curved lip below the focus.
+        fun open(rail: Rail, inset: Int) = PlateArtwork(0, 0, 198, inset, 4, 166, 0, compact = true, rail = rail)
+    }
 }
 
 enum class PlateMaterial(
@@ -153,6 +170,14 @@ enum class PlateMaterial(
         listOf(Color(0xFF065451), Color(0xFF003542), Color(0xFF07353F), Color(0xFF27766C)), 200, 0.32f),
     Mahogany(448, R.string.glass_mahogany,
         listOf(Color(0xFF472218), Color(0xFF78321D), Color(0xFF391C1D), Color(0xFF693122), Color(0xFF331C1A)), 225, 0.24f, horizontalGradient = true),
+    Palladium(455, R.string.glass_palladium,
+        listOf(Color(0xFFF8F8FF), Color(0xFF9B96AF), Color(0xFFDCC5B6), Color(0xFFFFEAC9)), 215, .22f),
+    Alloy(456, R.string.glass_alloy,
+        listOf(Color(0xFFC5BBC9), Color(0xFF827F95), Color(0xFF605D70), Color(0xFFB9ADBA)), 205, .31f),
+    Ion(457, R.string.glass_ion,
+        listOf(Color(0xFF134577), Color(0xFF22C8FF), Color(0xFF83FFFF), Color(0xFF4095FF)), 155, .09f, horizontalGradient = true),
+    Bisque(458, R.string.glass_bisque,
+        listOf(Color(0xFF93D4DE), Color(0xFFB0D8FD), Color(0xFFFFF6E2), Color(0xFFBCDEF4), Color(0xFF9ADDCB)), 228, .41f, horizontalGradient = true),
     Clear(419, R.string.glass_clear,
         listOf(Color(0xFFE0F7FF), Color(0xFFC9E9FF), Color(0xFFB8DBFF)), 22, 0.04f, universal = true),
     Mist(420, R.string.glass_mist,

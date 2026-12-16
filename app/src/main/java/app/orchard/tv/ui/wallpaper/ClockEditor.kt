@@ -50,6 +50,11 @@ internal val clockFaces = listOf(
     AerialSettings.CLOCK_STYLE_BRUSH to R.string.clock_face_brush,
     AerialSettings.CLOCK_STYLE_PRISM to R.string.clock_face_prism,
     AerialSettings.CLOCK_STYLE_ORBIT to R.string.clock_face_orbit,
+    AerialSettings.CLOCK_STYLE_VEIL to R.string.jewel_veil,
+    AerialSettings.CLOCK_STYLE_CHAIN to R.string.jewel_chain,
+    AerialSettings.CLOCK_STYLE_MOON to R.string.jewel_moon,
+    AerialSettings.CLOCK_STYLE_BUTTERFLY to R.string.jewel_butterfly,
+    AerialSettings.CLOCK_STYLE_CRANE to R.string.jewel_crane,
 )
 
 @Composable

@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -87,8 +88,11 @@ internal fun DesignerClock(
         else -> .76f
     }
     val width = if (round) height * (if (compact) 2.8f else 1f) else em * 2.84f
-    val dial = remember(digits, previous, style, dark, compact) {
-        DialPainter(digits, previous, style, dark, compact)
+    val resources = LocalContext.current.resources
+    val dial = remember(digits, previous, style, dark, compact, resources) {
+        if (style in Settings.CLOCK_STYLE_VEIL..Settings.CLOCK_STYLE_CRANE)
+            JewelDial(resources, digits, style, dark, compact)
+        else DialPainter(digits, previous, style, dark, compact)
     }
     // The ink face clips 126 brush strokes to the digits. Rasterise them once on
     // the GPU per minute, not for every focus frame. Bound the layer to 2 MiB.
@@ -108,10 +112,16 @@ internal fun DesignerClock(
     })
 }
 
+internal interface ClockPainter {
+    val width: Float
+    val height: Float
+    fun draw(c: Canvas, second: Int, fraction: Float)
+}
+
 /** Geometry, type outlines and gradients are rebuilt only on a face, time or size change. */
 private class DialPainter(
     private val time: String, previous: String, private val style: Int, private val dark: Boolean, private val compact: Boolean,
-) {
+) : ClockPainter {
     private val swiss = style == Settings.CLOCK_STYLE_SWISS
     private val orbit = style == Settings.CLOCK_STYLE_ORBIT
     private val split = style == Settings.CLOCK_STYLE_SPLIT
@@ -120,8 +130,8 @@ private class DialPainter(
     private val thin = style == Settings.CLOCK_STYLE_HAIRLINE
     private val glass = style == Settings.CLOCK_STYLE_LIQUID
     private val prism = style == Settings.CLOCK_STYLE_PRISM
-    val width = if (swiss || orbit) (if (compact) 280f else 100f) else 284f
-    val height = if (swiss || orbit) 100f else if (split) 86f else 76f
+    override val width = if (swiss || orbit) (if (compact) 280f else 100f) else 284f
+    override val height = if (swiss || orbit) 100f else if (split) 86f else 76f
     private val ink = if (dark) 0xff0b1728.toInt() else 0xfffafcff.toInt()
     private val shade = if (dark) 0x80ffffff.toInt() else 0x90031022.toInt()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -199,7 +209,7 @@ private class DialPainter(
 
     private val reflection = if (gloss != null) gradient(0x9cf6ffff, 0x15ffffff, 0x70d9faff, 0x00ffffff) else null
 
-    fun draw(c: Canvas, second: Int, fraction: Float) {
+    override fun draw(c: Canvas, second: Int, fraction: Float) {
         when {
             swiss || orbit -> drawRound(c, second)
             split -> drawPlates(c, fraction)

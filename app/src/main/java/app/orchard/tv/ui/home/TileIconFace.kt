@@ -47,15 +47,15 @@ internal fun tileContour(rect: Rect, style: IconStyle, unit: Float, outset: Floa
     }
 }
 
-/** Bakes the shell with the app's background; the original foreground is drawn separately. */
-internal class TileFaceDrawing(art: TileArt, w: Int, h: Int, val style: IconStyle, private val unit: Float) {
+/** Studio uses the same shell with a reference gradient instead of decoding an app banner. */
+internal class TileFaceDrawing(art: TileArt?, w: Int, h: Int, val style: IconStyle, private val unit: Float) {
     private val bounds = Rect(0f, 0f, w.toFloat(), h.toFloat())
     private val contour = tileContour(bounds, style, unit).asAndroidPath()
     private val layers = mutableListOf<Pair<android.graphics.Path, Paint>>()
 
     init {
-        val keepArtwork = style == IconStyle.Rounded || style == IconStyle.SoftGlass || art.fore == null
-        val base = if (keepArtwork) {
+        val keepArtwork = style == IconStyle.Rounded || style == IconStyle.SoftGlass || (art != null && art.fore == null)
+        val base = if (keepArtwork && art != null) {
             val bitmap = art.back.asAndroidBitmap()
             BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
                 setLocalMatrix(Matrix().apply { setScale(w.toFloat() / bitmap.width, h.toFloat() / bitmap.height) })
@@ -63,15 +63,15 @@ internal class TileFaceDrawing(art: TileArt, w: Int, h: Int, val style: IconStyl
         } else when (style) {
             IconStyle.Obsidian -> shade(Color(0xFF242D37), Color(0xFF080B10), diagonal = true)
             IconStyle.Enamel -> shade(
-                lerp(Color(0xFF52657A), art.tint, .36f),
-                lerp(Color(0xFF171D28), art.tint, .18f),
+                lerp(Color(0xFF52657A), art?.tint ?: Color(0xFF328AFE), .36f),
+                lerp(Color(0xFF171D28), art?.tint ?: Color(0xFF328AFE), .18f),
             )
             IconStyle.Laminate -> shade(Color(0xFF31445E), Color(0xFF182434), Color(0xFF0D1521))
             IconStyle.Nacre -> shade(Color(0xFF445366), Color(0xFF242A36), Color(0xFF344051))
             IconStyle.Porcelain -> shade(Color(0xFFB6D1CC), Color(0xFF5A817F), Color(0xFF3C595E))
             IconStyle.Titanium -> shade(Color(0xFF39444E), Color(0xFF202933), Color(0xFF444F59), diagonal = true)
             IconStyle.AmberLens -> shade(Color(0xFF8C6347), Color(0xFF50372F), Color(0xFF34272B))
-            IconStyle.Rounded, IconStyle.SoftGlass -> error("Style uses original artwork")
+            IconStyle.Rounded, IconStyle.SoftGlass -> shade(Color(0xFF38B9FF), Color(0xFF154EDB), diagonal = true)
         }
         layer(contour, base)
         when (style) {

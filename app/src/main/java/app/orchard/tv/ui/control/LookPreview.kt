@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -42,6 +43,7 @@ import app.orchard.tv.settings.LookSelection
 import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.settings.PlateOutline
 import app.orchard.tv.ui.home.PlateClearance
+import app.orchard.tv.ui.home.TileFaceDrawing
 import app.orchard.tv.ui.home.TileFocus
 import app.orchard.tv.ui.home.bakePlateArtwork
 import app.orchard.tv.ui.home.focusGlass
@@ -110,6 +112,10 @@ private fun Modifier.scenery(atlas: ImageBitmap?, outline: PlateOutline, picture
         PlateOutline.Delft -> 1
         PlateOutline.Koi -> 0
         PlateOutline.Vinyl -> 2
+        PlateOutline.Crane -> 5
+        PlateOutline.SilverArc -> 3
+        PlateOutline.Filament -> 4
+        PlateOutline.Celadon -> 1
     }
     val shade = Brush.verticalGradient(listOf(Color(0x1608162B), Color(0x79061124)))
     val height = (atlas?.height ?: 0) / 6
@@ -224,6 +230,24 @@ private fun renderLookPlate(resources: Resources, key: LookPlateKey, job: Job): 
 }
 
 private fun Rect.opening(gap: PlateClearance) = Size(width - 2 * gap.horizontal, height - 2 * gap.vertical)
+
+/** Keep the material and contour visible without the user's current focus overlay. */
+@Composable
+internal fun LookIconSample(icon: IconStyle, modifier: Modifier) {
+    Box(modifier.drawWithCache {
+        val width = minOf(size.width * .76f, size.height * 1.35f, 110.dp.toPx()).roundToInt()
+        val height = (width * 9f / 16f).roundToInt()
+        if (height < 4) return@drawWithCache onDrawBehind {}
+        val face = TileFaceDrawing(null, width, height, icon, height / 61f)
+        val dx = (size.width - width) / 2f
+        val dy = (size.height - height) / 2f
+        val span = height * .56f
+        onDrawBehind {
+            inset(dx, dy) { face.draw(drawContext.canvas.nativeCanvas) }
+            inset((size.width - span) / 2f, (size.height - span) / 2f) { drawGlyph(Glyph.Play, Color.White) }
+        }
+    })
+}
 
 /** Draw the existing focus effect on recognizable sample tiles without changing Home focus. */
 @Composable

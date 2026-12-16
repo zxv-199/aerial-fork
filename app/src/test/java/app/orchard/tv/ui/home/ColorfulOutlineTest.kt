@@ -26,10 +26,11 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ColorfulOutlineTest {
     private val designs = PlateOutline.entries
+    private val closed = designs.filter { it.artwork.rail == null }
 
     @Test fun everyMaskAndRimShareOneDecodeBufferAtBothScales() {
         val resources = RuntimeEnvironment.getApplication().resources
-        for (outline in designs) for (sample in listOf(1, 2)) {
+        for (outline in closed) for (sample in listOf(1, 2)) {
             val options = BitmapFactory.Options().apply {
                 inScaled = false
                 inMutable = true
@@ -112,7 +113,7 @@ class ColorfulOutlineTest {
     }
 
     @Test fun decorativeBandsScaleWithTheWidthOfTheOpening() {
-        assertEquals((301..318) + (331..336) + (343..348), designs.map { it.id }.sorted())
+        assertEquals((301..318) + (331..336) + (343..348) + (355..358), designs.map { it.id }.sorted())
         for (outline in designs) {
             val art = outline.artwork
             val gap = PlateClearance(-4f, -2f)
@@ -143,7 +144,7 @@ class ColorfulOutlineTest {
         val resources = RuntimeEnvironment.getApplication().resources
         val shelf = Rect(0f, 0f, 260f, 49f)
         val gap = PlateClearance(11f, 5f)
-        for (outline in designs) {
+        for (outline in closed) {
             val (side, top, bottom) = outline.outsets(shelf.width, gap)
             for (material in PlateMaterial.entries) {
                 val plate = bakePlateArtwork(resources, outline.artwork, material, shelf, gap, side, top, bottom, null)
@@ -162,7 +163,7 @@ class ColorfulOutlineTest {
 
     @Test fun outlinesKeepTheIconRowClearAndAllowMaterialChanges() {
         val resources = RuntimeEnvironment.getApplication().resources
-        for (outline in designs) {
+        for (outline in closed) {
             val artwork = outline.artwork
             for ((width, height) in listOf(350f to 80f, 900f to 108.25f, 900f to 230f)) {
                 val shelf = Rect(0f, 0f, width, height)
