@@ -116,6 +116,8 @@ fun Screensaver(visible: Boolean, now: LocalDateTime, skips: ScreensaverSkips, c
         when (val carried = held.value) {
             is SaverCarry.Film -> { FilmCarry(carried.film, now, skips.steps); return@AnimatedVisibility }
             is SaverCarry.Video -> {
+                val tone = Wallpapers.saverOptions
+                MediaTone(null, tone.light, tone.blur, video = true, frost = Wallpapers.filmFrost ?: Wallpapers.frosted)
                 LaunchedEffect(skips.steps) { skips.steps.collect { carried.film.skip(it) } }
                 return@AnimatedVisibility
             }
@@ -716,9 +718,11 @@ private fun PhotoSaver(
         steps.collect { slide += it }
     }
 
+    val tone = Wallpapers.saverOptions
     // Each photo fades in over the last, which stays whole beneath it (no dip to black mid-way).
     if (image == null && carried == null) {
         Wallpapers.backdrop?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        MediaTone(Wallpapers.backdrop, tone.light, tone.blur, frost = Wallpapers.frosted)
     }
     Dissolve(targetState = image, durationMs = 2000, easing = LinearEasing, label = "photo",
         fadeFromNothing = carried != null) { current ->
@@ -727,14 +731,16 @@ private fun PhotoSaver(
             val push = remember { Animatable(0f) }
             LaunchedEffect(Unit) { if (!reduced) push.animateTo(1f, tween(seconds * 1000 + 2000, easing = LinearEasing)) }
             val dir = if (current.number.mod(2) == 0) 1f else -1f
-            Canvas(
+            Box(
                 Modifier.fillMaxSize().graphicsLayer {
                     val s = 1.04f + 0.08f * push.value
                     scaleX = s; scaleY = s
                     translationX = dir * (push.value - 0.5f) * 40.dp.toPx()
                 },
             ) {
-                drawImage(current.bitmap, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Medium)
+                Image(current.bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds,
+                    filterQuality = FilterQuality.Medium)
+                MediaTone(current.bitmap, tone.light, tone.blur)
             }
         }
     }

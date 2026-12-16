@@ -13,13 +13,14 @@ import java.util.zip.ZipFile
 internal object DesktopRestore {
     const val MAX_BYTES = 128L * 1024 * 1024
     private val integers = setOf("mode", "tint", "opacity", "icon", "hidden_rows", "home_icon_size", "home_shelf_size", "home_columns", "focus_accent",
+        "clock_scale", "clock_dx", "clock_dy", "wall_light", "wall_blur", "saver_scale", "saver_light", "saver_blur",
         "clock_side", "clock_opacity", "clock_style", "photo_minutes", "plate_border", "plate_style", "ring_style",
         "film_frame", "panel_tint", "panel_style", "surface_style", "icon_style", "screensaver_minutes",
         "back_choice", "pill_style", "idle_wallpaper", "saver_slide", "saver_face")
     private val flags = setOf("paired", "clock_date", "peek_next_row", "large_clock", "sharp_backdrop", "show_all_names",
         "show_app_names", "wallpaper_always_moves", "show_weather", "pill_on_focus_only", "status_detailed_v2",
         "screensaver_clock", "screensaver_caption", "timed_skin", "show_rate", "show_accessories",
-        "grid", "keep_material", "keep_focus", "initialized", "horizon_clock", "saver_shuffle")
+        "grid", "keep_material", "keep_focus", "initialized", "horizon_clock", "saver_shuffle", "saver_drift")
     private val sets = setOf("pinned_sources", "hidden_sources", "hidden", "use_own", "use_library", "saver_picks", "saver_favorites")
     private val input = Regex("input-[0-9a-f]{40}")
 

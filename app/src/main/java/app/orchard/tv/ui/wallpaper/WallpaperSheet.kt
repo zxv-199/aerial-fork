@@ -605,6 +605,7 @@ internal fun WallpaperSheet(
             val session = editor
             if (gallery) {
                 val leave: () -> Unit = {
+                    wallpaperAnchor = null
                     gallery = false
                     pendingPick[0]?.cancel()
                     pendingPick[0] = scope.launch {

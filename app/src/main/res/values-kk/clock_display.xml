@@ -30,4 +30,10 @@
     <string name="clock_edit">Қарау және өзгерту</string>
     <string name="clock_location_help">Қаланы ауыстыру үшін %1$s → %2$s бөліміндегі кодты сканерлеңіз.</string>
     <string name="clock_off_hint">Сағат пен күнді баптау үшін бұрышты таңдаңыз.</string>
+    <string name="clock_center">Орта</string>
+    <string name="clock_arrange">Өлшем мен орын</string>
+    <string name="clock_reset_layout">Қалпына келтіру</string>
+    <string name="clock_resize_keys">← → Өлшем   OK — жылжыту   Артқа — дайын</string>
+    <string name="clock_move_keys">Бағытпен жылжыту   OK — өлшем   Артқа — дайын</string>
+    <string name="clock_adjust_help">ОК — реттеу · Артқа — аяқтау · Сақтау үшін қолдану</string>
 </resources>

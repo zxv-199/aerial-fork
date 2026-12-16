@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -285,9 +289,25 @@ internal fun HomeBackground(
         Box(Modifier.fillMaxSize().diagLayer("picture")) {
             Pictures(backdrop, gridGlass ?: frosted, filmGlass.takeIf { glassAwaitsStop }, wallpaper, scroll, collapse, cover, filmStopped, toSaver)
         }
-        if (saverImage != null) Canvas(Modifier.fillMaxSize()) {
-            val a = saverReveal()
-            if (a > 0.01f) drawDrawingIn(saverImage, saverPush(), a)
+        // Re-use the backdrop mip already produced for the dock. No full-size blur buffer.
+        val blur = AerialSettings.wallpaperBlur
+        val light = AerialSettings.wallpaperLight
+        if (blur > 0) PanelBackdrop(panelFrost, { blur / 100f * (1f - toSaver()) }, { 0f }, shadeFrost = false)
+        if (light < 100) Canvas(Modifier.fillMaxSize()) {
+            drawRect(Color.Black, alpha = (1f - light / 100f) * (1f - toSaver()))
+        }
+        if (saverImage != null) {
+            val tone = Wallpapers.saverOptions
+            val soft = softLayer(saverImage, tone.blur > 0)
+            Canvas(Modifier.fillMaxSize()) {
+                val a = saverReveal()
+                if (a > 0.01f) {
+                    val push = saverPush()
+                    drawDrawingIn(saverImage, push, a)
+                    if (soft != null) drawDrawingIn(soft, push, a * tone.blur / 100f)
+                    if (tone.light < 100) drawRect(Color.Black, alpha = a * (100 - tone.light) / 100f)
+                }
+            }
         }
         // Only the background softens. Text, focused icons and the dock stay sharp.
         PanelBackdrop(panelFrost, panelDepth, { 0f })
@@ -430,7 +450,10 @@ private fun plateTinted(src: ImageBitmap): ImageBitmap {
  * owners took for everything gone blurry).
  */
 @Composable
-internal fun PanelBackdrop(blend: ImageBlend<ImageBitmap>, frost: () -> Float, veil: () -> Float, warm: Boolean = false) {
+internal fun PanelBackdrop(
+    blend: ImageBlend<ImageBitmap>, frost: () -> Float, veil: () -> Float,
+    warm: Boolean = false, shadeFrost: Boolean = true,
+) {
     // Fold the veil into the frost. The filter is keyed by an 8-bit alpha, matching
     // Android's black overlay. No extra bitmap per wallpaper or per cross-fade.
     val shades = remember { arrayOfNulls<ColorFilter>(256) }
@@ -447,15 +470,17 @@ internal fun PanelBackdrop(blend: ImageBlend<ImageBitmap>, frost: () -> Float, v
             return@Canvas
         }
         if (shown == null || f == 0f) {
-            drawRect(Color.Black, alpha = overlayAlpha(GRID_SHADE * f, v))
+            if (shadeFrost) drawRect(Color.Black, alpha = overlayAlpha(GRID_SHADE * f, v))
             return@Canvas
         }
         val full = IntSize(size.width.roundToInt(), size.height.roundToInt())
         fun drawFrost(image: ImageBitmap, amount: Float, dim: Float) {
             val alpha = overlayAlpha(amount, dim)
             if (alpha <= 0f) return
-            val shade = (255 * frostShade(amount, dim)).roundToInt().coerceIn(0, 255)
-            val filter = shades[shade] ?: frostFilter(shade).also { shades[shade] = it }
+            val filter = if (shadeFrost) {
+                val shade = (255 * frostShade(amount, dim)).roundToInt().coerceIn(0, 255)
+                shades[shade] ?: frostFilter(shade).also { shades[shade] = it }
+            } else null
             drawImage(image, dstSize = full, filterQuality = FilterQuality.Low, alpha = alpha, colorFilter = filter)
         }
         val under = blend.previous
@@ -526,8 +551,10 @@ internal fun ShelfClock(
     }
     // Held per style: the clock recomposes every second, and a new Shadow or TextStyle each time is
     // churn the renderer pays for on the biggest text on screen.
-    val timeStyle = remember(style, ink, halo) {
-        Type.Clock.copy(color = ink, shadow = if (style == AerialSettings.CLOCK_STYLE_MINIMAL) null else halo)
+    val fontSize = Type.Clock.fontSize * (display.scale / 100f)
+    val smallScale = kotlin.math.sqrt(display.scale / 100f)
+    val timeStyle = remember(style, ink, halo, fontSize) {
+        Type.Clock.copy(fontSize = fontSize, color = ink, shadow = if (style == AerialSettings.CLOCK_STYLE_MINIMAL) null else halo)
     }
     val subInk = ink
     val subShadow = if (style == AerialSettings.CLOCK_STYLE_MINIMAL) null else halo
@@ -578,7 +605,11 @@ internal fun ShelfClock(
                 Modifier
             },
         ),
-        horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
+        horizontalAlignment = when {
+            display.centered -> Alignment.CenterHorizontally
+            alignEnd -> Alignment.End
+            else -> Alignment.Start
+        },
     ) {
         // On a TV set to Chinese, the Chinese calendar's date follows, as on the iPhone's lock screen.
         // The date line changes with the day, not with the second: held, so a tick of the clock
@@ -592,12 +623,12 @@ internal fun ShelfClock(
                 if (lunar != null) withStyle(second) { append("  $lunar") }
             }
         }
-        val dateStyle = remember(subInk, subShadow) { Type.ClockDate.copy(color = subInk, shadow = subShadow) }
+        val dateStyle = remember(subInk, subShadow, smallScale) { Type.ClockDate.copy(fontSize = Type.ClockDate.fontSize * smallScale, color = subInk, shadow = subShadow) }
         if (showTime) {
             if (display.date) BasicText(
                 dateLine,
                 style = dateStyle,
-                modifier = aside.capBox(Type.ClockDate.fontSize),
+                modifier = aside.capBox(dateStyle.fontSize), maxLines = 1,
             )
             val context = LocalContext.current
             val softDigits = remember { DiagLog.softClock(context) }
@@ -608,10 +639,10 @@ internal fun ShelfClock(
             // lambda, so one held reference follows the animation.
             val saverProgress = remember { toSaver }
             val customDial = style >= AerialSettings.CLOCK_STYLE_LIQUID
-            val timeModifier = remember(softDigits, drift, saverProgress, display.date, customDial) {
+            val timeModifier = remember(softDigits, drift, saverProgress, display.date, customDial, fontSize) {
                 Modifier.padding(top = if (display.date) 16.dp else 0.dp)
-                    .toSaverClock(saverProgress, Type.Clock.fontSize, 0.dp, drift)
-                    .then(if (customDial) Modifier else Modifier.capBox(Type.Clock.fontSize))
+                    .toSaverClock(saverProgress, fontSize, 0.dp, drift)
+                    .then(if (customDial) Modifier else Modifier.capBox(fontSize))
                     .then(if (!customDial && softDigits) Modifier.softwareText({ timeLayout.value }, saverProgress) else Modifier)
             }
             val onTimeLayout = remember {
@@ -638,9 +669,9 @@ internal fun ShelfClock(
                     if (display.weather == WeatherMode.Detail) withStyle(second) { append("  $detail") }
                 }
             }
-            val detailStyle = remember(subInk, subShadow) { Type.ClockDetail.copy(color = subInk, shadow = subShadow) }
-            Row(aside.padding(top = 18.dp).capBox(Type.ClockDetail.fontSize), verticalAlignment = Alignment.CenterVertically) {
-                WeatherIcon(w, now.minute, 28.dp, weatherActive, Modifier.padding(end = 7.dp))
+            val detailStyle = remember(subInk, subShadow, smallScale) { Type.ClockDetail.copy(fontSize = Type.ClockDetail.fontSize * smallScale, color = subInk, shadow = subShadow) }
+            Row(aside.padding(top = 18.dp).capBox(detailStyle.fontSize), verticalAlignment = Alignment.CenterVertically) {
+                WeatherIcon(w, now.minute, 28.dp * smallScale, weatherActive, Modifier.padding(end = 7.dp))
                 if (display.weather != WeatherMode.Icon) BasicText(weatherLine, style = detailStyle, maxLines = 1)
             }
         }
@@ -747,7 +778,7 @@ internal fun conditionName(kind: WeatherKind): Int = when (kind) {
 /**
  * The small clock: the time and the weather in one quiet line in the top left, level with the status
  * pill, so the wallpaper keeps the rest of the screen. A soft shadow keeps it readable on photos.
- * No date: tried for issue #104, the owner found the line too busy (2026-11-08).
+ * The date and the weather use a gentler scale than the digits.
  */
 @Composable
 internal fun CornerClock(
@@ -761,6 +792,8 @@ internal fun CornerClock(
     /** False with the clock's position set to Off: the weather stays, the time goes. */
     showTime: Boolean = true,
 ) {
+    val digitSize = Type.Title.fontSize * (display.scale / 100f)
+    val smallScale = kotlin.math.sqrt(display.scale / 100f)
     val drift = heldDrift(saving, now)
     val dark = darkInk && !saving && display.style != AerialSettings.CLOCK_STYLE_GLASS
     val dim = if (dark) Color(0xff0a172b) else Color.White.copy(alpha = .96f)
@@ -768,7 +801,7 @@ internal fun CornerClock(
         Shadow((if (dark) Color.White else Color.Black).copy(.7f), Offset(0f, 1f), blurRadius = 6f)
     }
     Row(
-        modifier.height(38.dp).graphicsLayer {
+        modifier.requiredHeight(38.dp * smallScale).graphicsLayer {
             alpha = if (saving) 1f else display.opacity / 100f
             compositingStrategy = CompositingStrategy.ModulateAlpha
         }.then(if (display.style == AerialSettings.CLOCK_STYLE_GLASS && !saving)
@@ -780,22 +813,30 @@ internal fun CornerClock(
     ) {
         if (showTime) {
             ClockDigits(
-                timeText(now, display.hours), display.style, base = Type.SmallClock.copy(fontSize = Type.Title.fontSize, color = dim, shadow = shadow),
-                active = weatherActive, modifier = Modifier.toSaverClock(toSaver, Type.Title.fontSize, Type.Title.fontSize.value.dp * CAP_TOP, drift),
+                timeText(now, display.hours), display.style, base = Type.SmallClock.copy(fontSize = digitSize, color = dim, shadow = shadow),
+                active = weatherActive, modifier = Modifier.toSaverClock(toSaver, digitSize, digitSize.value.dp * CAP_TOP, drift),
             )
-            if (display.date) BasicText(dateText(now), style = Type.Callout.copy(color = dim.copy(.89f), shadow = shadow))
+            if (display.date) BasicText(dateText(now), style = Type.Callout.copy(fontSize = Type.Callout.fontSize * smallScale, color = dim.copy(.89f), shadow = shadow), maxLines = 1)
         }
         if (display.showWeather && !saving) {
-            Weather.shown(now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())?.let { w ->
-                WeatherIcon(w, now.minute, 22.dp, weatherActive)
-                if (display.weather != WeatherMode.Icon) {
-                    val temperature = stringResource(R.string.weather_temperature, w.celsius)
-                    val label = if (display.weather == WeatherMode.Detail)
-                        listOfNotNull(Weather.place?.take(12), stringResource(conditionName(w.kind)), temperature).joinToString(" · ")
-                    else temperature
-                    BasicText(label, style = Type.Callout.copy(color = dim, shadow = shadow), maxLines = 1)
-                }
-            }
+            ClockWeather(display, now, weatherActive, smallScale, dim, shadow)
+        }
+    }
+}
+
+@Composable
+private fun ClockWeather(
+    display: ClockDisplay, now: LocalDateTime, weatherActive: () -> Boolean,
+    smallScale: Float, dim: Color, shadow: Shadow,
+) {
+    Weather.shown(now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())?.let { w ->
+        WeatherIcon(w, now.minute, 22.dp * smallScale, weatherActive)
+        if (display.weather != WeatherMode.Icon) {
+            val temperature = stringResource(R.string.weather_temperature, w.celsius)
+            val label = if (display.weather == WeatherMode.Detail)
+                listOfNotNull(Weather.place?.take(12), stringResource(conditionName(w.kind)), temperature).joinToString(" · ")
+            else temperature
+            BasicText(label, style = Type.Callout.copy(fontSize = Type.Callout.fontSize * smallScale, color = dim, shadow = shadow), maxLines = 1)
         }
     }
 }
@@ -974,6 +1015,20 @@ private fun BatteryBadge(battery: Battery, fg: Color) {
                 size = Size((body.width - 2 * inset) * battery.percent.coerceIn(0, 100) / 100f, body.height - 2 * inset),
                 cornerRadius = CornerRadius(1.5.dp.toPx()),
             )
+        }
+    }
+}
+
+/** Measure the complete clock block before shrinking it to the space above the shelf or editor. */
+internal fun Modifier.fitClock() = layout { child, bounds ->
+    val content = child.measure(Constraints())
+    val ratio = minOf(1f, bounds.maxWidth.toFloat() / content.width.coerceAtLeast(1),
+        bounds.maxHeight.toFloat() / content.height.coerceAtLeast(1))
+    layout(bounds.constrainWidth((content.width * ratio).toInt()), bounds.constrainHeight((content.height * ratio).toInt())) {
+        if (ratio == 1f) content.place(0, 0) else content.placeWithLayer(0, 0) {
+            transformOrigin = TransformOrigin(0f, 0f)
+            scaleX = ratio
+            scaleY = ratio
         }
     }
 }

@@ -30,4 +30,10 @@
     <string name="clock_edit">Просмотр и настройка</string>
     <string name="clock_location_help">Для выбора города сканируйте код в разделе %1$s → %2$s.</string>
     <string name="clock_off_hint">Выберите угол, чтобы настроить часы и дату.</string>
+    <string name="clock_center">Центр</string>
+    <string name="clock_arrange">Размер и положение</string>
+    <string name="clock_reset_layout">Сбросить</string>
+    <string name="clock_resize_keys">← → Размер   ОК — сдвиг   Назад — готово</string>
+    <string name="clock_move_keys">Стрелки — сдвиг   ОК — размер   Назад — готово</string>
+    <string name="clock_adjust_help">OK — настроить · Назад — готово · Применить для сохранения</string>
 </resources>

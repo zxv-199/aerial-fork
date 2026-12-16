@@ -37,6 +37,7 @@ import app.orchard.tv.wallpaper.SaverInbox
 import app.orchard.tv.wallpaper.SaverPlan
 import app.orchard.tv.wallpaper.ScreensaverMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -170,6 +171,21 @@ class EditionNavigationTest {
             compose.mainClock.advanceTimeBy(500)
             val original = AerialSettings.display
             press(R.string.st_status_and_clock)
+            item(R.string.clock_arrange).performSemanticsAction(SemanticsActions.RequestFocus)
+            compose.runOnUiThread {
+                host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
+                host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
+            }
+            compose.mainClock.advanceTimeBy(300)
+            compose.runOnUiThread {
+                host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT))
+                host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT))
+            }
+            compose.mainClock.advanceTimeBy(250)
+            compose.onNodeWithText((original.scale + 1).toString() + "%").assertIsDisplayed()
+            compose.runOnUiThread { host.get().onBackPressedDispatcher.onBackPressed() }
+            compose.mainClock.advanceTimeBy(300)
+            item(R.string.clock_arrange).assertIsFocused()
             press(R.string.clock_face_flip)
             assertEquals(original, AerialSettings.display)
             press(R.string.wp_cancel)
@@ -187,6 +203,38 @@ class EditionNavigationTest {
             assertEquals(AerialSettings.CLOCK_STYLE_FLIP, AerialSettings.clockStyle)
             assertEquals(StatusMode.Custom, AerialSettings.display.status)
             assertEquals(WeatherMode.Icon, AerialSettings.display.weather)
+        } finally {
+            compose.runOnUiThread { host.close() }
+        }
+    }
+
+    @Test fun clockPanelFitsEachEditionAndBackReturnsToItsTab() {
+        val host = openSheet(Edition.Ocean, WallpaperFocus.Saver)
+        val app = RuntimeEnvironment.getApplication()
+        fun button(id: Int) = compose.onNode(hasText(app.getString(id)) and hasClickAction())
+        try {
+            for (style in Edition.entries.filter { it.custom }) {
+                compose.runOnUiThread { Editions.choose(style) }
+                compose.mainClock.advanceTimeBy(450)
+                button(R.string.ss_clock).performClick()
+                compose.mainClock.advanceTimeBy(250)
+                val index = clockFaces.indexOfFirst { it.first == Wallpapers.saverOptions.face }
+                repeat(index.coerceAtLeast(0)) {
+                    compose.runOnUiThread {
+                        host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT))
+                        host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_LEFT))
+                    }
+                    compose.mainClock.advanceTimeBy(250)
+                }
+                button(R.string.clock_face_thin).assertIsFocused().performClick()
+                compose.mainClock.advanceTimeBy(350)
+                button(R.string.sg_apply).assertIsDisplayed()
+                button(R.string.sg_preview).assertIsDisplayed()
+                capturePreview(host.get(), "Clock-" + style.code)
+                compose.runOnUiThread { host.get().onBackPressedDispatcher.onBackPressed() }
+                compose.mainClock.advanceTimeBy(250)
+                button(R.string.ss_clock).assertIsFocused()
+            }
         } finally {
             compose.runOnUiThread { host.close() }
         }
@@ -211,6 +259,15 @@ class EditionNavigationTest {
             press(R.string.ss_clock)
             press(R.string.clock_face_flip)
             press(R.string.sg_playback)
+            compose.onNodeWithContentDescription(app.getString(R.string.st_clock_size))
+                .performSemanticsAction(SemanticsActions.RequestFocus)
+            compose.runOnUiThread {
+                host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT))
+                host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT))
+            }
+            compose.mainClock.advanceTimeBy(250)
+            compose.onNodeWithText((before.options.scale + 1).toString() + "%").assertIsDisplayed()
+            capturePreview(host.get(), "Saver-Settings")
             press(R.string.st_ring_black)
             back()
             press(R.string.sg_preview)
@@ -271,7 +328,7 @@ class EditionNavigationTest {
         var id: String? = null
         try {
             compose.mainClock.advanceTimeBy(400)
-            compose.onNodeWithText(app.getString(if (asWallpaper) R.string.wg_builtin else R.string.sg_featured))
+            compose.onNode(hasText(app.getString(if (asWallpaper) R.string.wg_daily else R.string.ss_photos)) and hasClickAction())
                 .performSemanticsAction(SemanticsActions.RequestFocus)
             compose.runOnUiThread { active.value = false }
             compose.mainClock.advanceTimeBy(100)
@@ -387,7 +444,48 @@ class EditionNavigationTest {
         }
     }
 
-    @Test fun longPhotoStripsHaveDirectAddAndReturnToTheirOwnTabBeforeTheRail() {
+    @Test fun fullScreenClockBrowsingChangesThePreviewWithoutSelectingOrSaving() {
+        val app = RuntimeEnvironment.getApplication()
+        val host = openSheet(Edition.Coast, WallpaperFocus.Saver)
+        val before = SaverPlan.current()
+        fun button(id: Int) = compose.onNode(hasText(app.getString(id)) and hasClickAction())
+        fun key(code: Int) {
+            compose.runOnUiThread {
+                host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+                host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+            }
+            compose.mainClock.advanceTimeBy(160)
+        }
+        try {
+            compose.mainClock.advanceTimeBy(500)
+            button(R.string.ss_clock).performClick()
+            compose.mainClock.advanceTimeBy(350)
+            repeat(clockFaces.indexOfFirst { it.first == before.options.face }.coerceAtLeast(0)) {
+                key(KeyEvent.KEYCODE_DPAD_LEFT)
+            }
+            button(R.string.clock_face_thin).assertIsFocused().performClick()
+            key(KeyEvent.KEYCODE_DPAD_UP)
+            button(R.string.sg_preview).assertIsFocused().performClick()
+            compose.mainClock.advanceTimeBy(400)
+            repeat(clockFaces.size - 1) { key(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            capturePreview(host.get(), "Saver-Face-Paging")
+            compose.runOnUiThread { host.get().onBackPressedDispatcher.onBackPressed() }
+            compose.mainClock.advanceTimeBy(450)
+            button(R.string.sg_preview).assertIsFocused()
+            key(KeyEvent.KEYCODE_DPAD_DOWN)
+            button(R.string.clock_face_orbit).assertIsFocused()
+            button(R.string.sg_apply).performClick()
+            compose.mainClock.advanceTimeBy(400)
+            assertEquals(AerialSettings.CLOCK_STYLE_MINIMAL, Wallpapers.saverOptions.face)
+        } finally {
+            compose.runOnUiThread {
+                Wallpapers.applySaver(before)
+                host.close()
+            }
+        }
+    }
+
+    @Test fun longPhotoStripsPreviewAboveApplyBelowAndReturnToTheirOwnTab() {
         val context = RuntimeEnvironment.getApplication()
         val host = openSheet(Edition.Classic)
         val image = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888)
@@ -420,7 +518,8 @@ class EditionNavigationTest {
             for (section in listOf(SheetSection.Wallpaper, SheetSection.Saver)) {
                 button(section.title).performClick()
                 compose.mainClock.advanceTimeBy(450)
-                button(R.string.ss_photos).performSemanticsAction(SemanticsActions.RequestFocus)
+                val album = if (section == SheetSection.Wallpaper) R.string.ui_photos else R.string.ss_photos
+                button(album).performSemanticsAction(SemanticsActions.RequestFocus)
                 compose.mainClock.advanceTimeBy(300)
                 press(KeyEvent.KEYCODE_DPAD_DOWN)
                 repeat(8) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
@@ -429,17 +528,51 @@ class EditionNavigationTest {
                 val id = current.fetchSemanticsNode().id
                 capturePreview(host.get(), "Gallery-$section")
                 press(KeyEvent.KEYCODE_DPAD_UP)
+                button(R.string.sg_preview).assertIsFocused()
+                press(KeyEvent.KEYCODE_DPAD_CENTER)
+                fun centerPixel() = compose.runOnIdle {
+                    val root = host.get().findViewById<android.view.View>(android.R.id.content)
+                    val pixel = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+                    val canvas = android.graphics.Canvas(pixel)
+                    canvas.translate(-root.width / 2f, -root.height / 2f)
+                    root.draw(canvas)
+                    pixel.getPixel(0, 0).also { pixel.recycle() }
+                }
+                val firstPixel = centerPixel()
+                repeat(4) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+                val lastPixel = centerPixel()
+                assertTrue("full-screen preview should track the focused photo", firstPixel != lastPixel)
+                back()
+                button(R.string.sg_preview).assertIsFocused()
+                press(KeyEvent.KEYCODE_DPAD_UP)
+                val saver = section == SheetSection.Saver
+                compose.onNodeWithContentDescription(context.getString(if (saver) R.string.sg_blur else R.string.ui_wall_blur))
+                    .assertIsFocused()
+                press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                press(KeyEvent.KEYCODE_DPAD_UP)
+                compose.onNodeWithContentDescription(context.getString(if (saver) R.string.sg_light else R.string.ui_wall_light))
+                    .assertIsFocused()
+                press(KeyEvent.KEYCODE_DPAD_LEFT)
+                repeat(4) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+                button(if (saver) R.string.sg_apply else R.string.wg_apply).assertIsFocused()
+                press(KeyEvent.KEYCODE_DPAD_UP)
+                val afterPaging = current.fetchSemanticsNode().id
+                assertTrue(id != afterPaging)
+                back()
+                compose.onNode(hasText(context.getString(album)) and isFocused()).assertIsFocused()
+                press(KeyEvent.KEYCODE_DPAD_DOWN)
+                repeat(4) { press(KeyEvent.KEYCODE_DPAD_UP) }
                 button(R.string.sg_add).assertIsFocused()
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
                 button(R.string.sg_local).assertIsDisplayed()
                 back()
                 button(R.string.sg_add).assertIsFocused()
                 press(KeyEvent.KEYCODE_DPAD_DOWN)
-                assertEquals(id, current.fetchSemanticsNode().id)
+                assertEquals(afterPaging, current.fetchSemanticsNode().id)
                 back()
-                button(R.string.ss_photos).assertIsFocused()
+                compose.onNode(hasText(context.getString(album)) and isFocused()).assertIsFocused()
                 press(KeyEvent.KEYCODE_DPAD_DOWN)
-                assertEquals(id, current.fetchSemanticsNode().id)
+                assertEquals(afterPaging, current.fetchSemanticsNode().id)
                 back()
                 back()
                 button(section.title).assertIsFocused()
@@ -454,7 +587,7 @@ class EditionNavigationTest {
         }
     }
 
-    @Test fun wallpaperEntryRestoresTheLastBuiltinAndAcceptsOk() {
+    @Test fun hiddenCoversRemainAvailableAndDailyIsStagedUntilApply() {
         val context = RuntimeEnvironment.getApplication()
         val host = openSheet(Edition.Classic)
         try {
@@ -474,34 +607,38 @@ class EditionNavigationTest {
                     compose.mainClock.advanceTimeBy(450)
                 }
                 open()
-                val covers = Wallpapers.desktopItems().filter { it.kind == WallpaperKind.Builtin }
-                assertEquals(3, covers.size)
-                if (style == Edition.Coast) {
-                    compose.waitUntil(8000) { covers.all { Wallpapers.cachedThumbnail(it.id) != null } }
-                    compose.mainClock.advanceTimeBy(550)
-                    capturePreview(host.get(), "Builtin")
+                assertEquals(0, Wallpapers.desktopItems().count { it.kind == WallpaperKind.Builtin })
+                for (cover in app.orchard.tv.settings.Cover.desktop) {
+                    assertEquals(WallpaperKind.Builtin, Wallpapers.resolve(cover)?.kind)
                 }
-                val goal = if (covers.last().id == Wallpapers.selectedId) covers.first() else covers.last()
-                repeat(2) {
-                    if (compose.onAllNodes(hasText(goal.title) and isFocused()).fetchSemanticsNodes().isEmpty())
-                        press(if (goal == covers.last()) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
-                }
-                compose.onNode(hasText(goal.title) and isFocused()).assertIsFocused()
-                compose.runOnUiThread { host.get().onBackPressedDispatcher.onBackPressed() }
-                compose.mainClock.advanceTimeBy(400)
-                compose.onNodeWithText(context.getString(R.string.wg_builtin)).assertIsFocused()
-                compose.runOnUiThread { host.get().onBackPressedDispatcher.onBackPressed() }
-                compose.mainClock.advanceTimeBy(300)
-                open()
-                val expected = goal
-                compose.onNode(hasText(expected.title) and isFocused()).assertIsFocused()
+                val daily = compose.onNode(hasText(context.getString(R.string.wg_daily)) and hasClickAction())
+                daily.performSemanticsAction(SemanticsActions.RequestFocus)
+                compose.mainClock.advanceTimeBy(250)
+                press(KeyEvent.KEYCODE_DPAD_DOWN)
+                compose.onNode(hasText(context.getString(R.string.wp_daily_latest)) and isFocused()).assertIsFocused()
                 val before = Wallpapers.selectedId
                 val saver = SaverPlan.current()
+                val light = AerialSettings.wallpaperLight
+                val blur = AerialSettings.wallpaperBlur
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
+                compose.onNodeWithText(context.getString(R.string.wg_view))
+                    .performSemanticsAction(SemanticsActions.RequestFocus)
+                press(KeyEvent.KEYCODE_DPAD_UP)
+                compose.onNodeWithText(context.getString(R.string.sg_preview)).assertIsFocused()
+                press(KeyEvent.KEYCODE_DPAD_UP)
+                compose.onNodeWithContentDescription(context.getString(R.string.ui_wall_blur)).assertIsFocused()
+                press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                press(KeyEvent.KEYCODE_DPAD_UP)
+                compose.onNodeWithContentDescription(context.getString(R.string.ui_wall_light)).assertIsFocused()
+                press(KeyEvent.KEYCODE_DPAD_LEFT)
+                assertEquals(light, AerialSettings.wallpaperLight)
+                assertEquals(blur, AerialSettings.wallpaperBlur)
                 assertEquals(before, Wallpapers.selectedId)
                 compose.onNodeWithText(context.getString(R.string.wg_apply)).performClick()
                 compose.mainClock.advanceTimeBy(400)
-                assertEquals(expected.id, Wallpapers.selectedId)
+                assertEquals(Wallpapers.LATEST_DAILY, Wallpapers.selectedId)
+                assertEquals(light - 1, AerialSettings.wallpaperLight)
+                assertEquals(blur + 1, AerialSettings.wallpaperBlur)
                 assertEquals(saver, SaverPlan.current())
                 compose.runOnUiThread { Wallpapers.select(before) }
             }
@@ -549,7 +686,7 @@ class EditionNavigationTest {
                     text(R.string.atelier_title).assertDoesNotExist()
                     back()
                     if (category == SheetSection.Wallpaper) {
-                        text(R.string.wg_builtin).assertIsFocused()
+                        text(R.string.wg_daily).assertIsFocused()
                         back()
                     }
                     assertEquals("$style / $category", before, dismissals)

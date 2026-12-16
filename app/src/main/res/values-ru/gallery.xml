@@ -23,7 +23,6 @@
     <string name="sg_space">Файл слишком большой или мало места</string>
     <string name="sg_transfer">Проверьте файл или сеть и повторите попытку</string>
     <string name="sg_auto">Без выбора действует обычный порядок</string>
-    <string name="sg_featured">Подборка</string>
     <string name="sg_likes">Избранное</string>
     <string name="sg_add">Добавить</string>
     <string name="sg_playback">Воспроизведение</string>
@@ -50,7 +49,6 @@
     <string name="wg_apply">Применить</string>
     <string name="wg_library">Фото и видео попадут в галерею обоев. Чтобы изменить фон, примените обои.</string>
     <string name="wg_title">Обои</string>
-    <string name="wg_builtin">Встроенные</string>
     <string name="wg_daily">Обои дня</string>
     <string name="wg_follow_app">Цвет приложения</string>
     <string name="wg_source">Источники</string>
@@ -58,4 +56,15 @@
     <string name="wg_empty">Пока пусто</string>
     <string name="wg_hint">ОК — выбрать · Применить — сменить обои</string>
     <string name="wg_shared">Это также удалит файл из заставки.</string>
+    <string name="ui_inline">Строка</string>
+    <string name="ui_stacked">Блок</string>
+    <string name="ui_drift">Смещение</string>
+    <string name="ui_photos">Мои фото</string>
+    <string name="ui_videos">Мои видео</string>
+    <string name="ui_wall_light">Яркость фона</string>
+    <string name="ui_wall_blur">Размытие фона</string>
+    <string name="sg_light">Яркость заставки</string>
+    <string name="sg_blur">Размытие фона</string>
+    <string name="wg_controls">↑ Просмотр · ↓ Применить · Назад к вкладкам</string>
+    <string name="wg_back">OK — назад</string>
 </resources>

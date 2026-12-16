@@ -30,20 +30,19 @@ import app.orchard.tv.R
 import app.orchard.tv.settings.AerialSettings as Settings
 import app.orchard.tv.settings.Editions
 import app.orchard.tv.ui.components.*
+import app.orchard.tv.ui.home.MediaTone
 import app.orchard.tv.ui.control.*
 import app.orchard.tv.ui.theme.*
 import app.orchard.tv.wallpaper.*
 
 private enum class Album(val label: Int) {
-    Builtin(R.string.wg_builtin), Daily(R.string.wg_daily),
-    Photos(R.string.ss_photos), Videos(R.string.ss_videos)
+    Daily(R.string.wg_daily), Photos(R.string.ui_photos), Videos(R.string.ui_videos), Favorites(R.string.sg_likes)
 }
 
 private val Wallpaper.album get() = when (kind) {
     WallpaperKind.Video -> Album.Videos
     WallpaperKind.Photo -> Album.Photos
     WallpaperKind.Daily -> Album.Daily
-    WallpaperKind.Builtin -> Album.Builtin
     else -> null
 }
 
@@ -55,11 +54,14 @@ private val Wallpaper.removable get() = !saverOnly && when (kind) {
 
 private data class DisplayDraft(
     val sharp: Boolean = Settings.sharpBackdrop,
+    val light: Int = Settings.wallpaperLight,
+    val blur: Int = Settings.wallpaperBlur,
     val play: Boolean = Settings.wallpaperAlwaysMoves,
     val interval: Int = Settings.photoMinutes,
     val frame: Int = Settings.filmFrame,
 ) {
     fun commit(id: String) {
+        if (light != Settings.wallpaperLight || blur != Settings.wallpaperBlur) Settings.wallpaperTone(light, blur)
         if (sharp != Settings.sharpBackdrop) Settings.chooseSharpBackdrop(sharp)
         if (play != Settings.wallpaperAlwaysMoves) Settings.chooseWallpaperAlwaysMoves(play)
         if (frame != Settings.filmFrame) Settings.chooseFilmFrame(frame)
@@ -78,17 +80,16 @@ private fun desktopCatalog(): List<Wallpaper> {
     return remember(Wallpapers.items, selected, daily, rotate, films) {
         val pool = Wallpapers.desktopItems()
         buildList {
-            addAll(pool.filter { it.album == Album.Builtin })
             add(Wallpaper(Wallpapers.LATEST_DAILY, WallpaperKind.Daily, daily))
             addAll(pool.filter { it.album == Album.Daily })
-            val photos = pool.filter { it.album == Album.Photos }
+            val photos = pool.filter { it.album == Album.Photos && it.id != Wallpapers.ROTATE_PHOTOS }
+            addAll(photos)
             if (photos.size > 1 || selected == Wallpapers.ROTATE_PHOTOS)
                 add(Wallpaper(Wallpapers.ROTATE_PHOTOS, WallpaperKind.Photo, rotate))
-            addAll(photos)
             val videos = pool.filter { it.kind == WallpaperKind.Video && it.id != Wallpapers.VIDEOS }
+            addAll(videos)
             if (videos.size > 1 || selected == Wallpapers.VIDEOS)
                 add(Wallpaper(Wallpapers.VIDEOS, WallpaperKind.Video, films))
-            addAll(videos)
         }
     }
 }
@@ -105,16 +106,34 @@ internal fun WallpaperGallery(
     val catalog = desktopCatalog()
     val current = Wallpapers.selectedId
     val original = remember { catalog.find { it.id == anchor } ?: catalog.find { it.id == current } }
-    var album by remember { mutableStateOf(original?.album ?: Album.Builtin) }
+    var album by remember { mutableStateOf(original?.album ?: Album.Daily) }
     var chosen by remember { mutableStateOf(current) }
     val positions = remember { mutableStateMapOf<Album, String>() }
     val selected = catalog.find { it.id == chosen } ?: Wallpapers.resolve(chosen)
-    val cards = remember(album, catalog) { catalog.filter { it.album == album } }
+    val favorites = Wallpapers.saverOptions.favorites
+    val cards = remember(album, catalog, favorites) {
+        catalog.filter { if (album == Album.Favorites) it.id in favorites else it.album == album }
+    }
+    val pictures = remember(cards) {
+        cards.filterNot { it.id == Wallpapers.ROTATE_PHOTOS || it.id == Wallpapers.VIDEOS || it.id == Wallpapers.LATEST_DAILY }
+    }
     val id = positions[album] ?: original?.id
     val item = cards.find { it.id == id } ?: cards.find { it.id == chosen } ?: cards.firstOrNull()
+    val star = when (item?.id) {
+        Wallpapers.LATEST_DAILY -> Wallpapers.resolve(Wallpapers.LATEST_DAILY)?.takeIf { it.kind == WallpaperKind.Daily }
+        Wallpapers.ROTATE_PHOTOS, Wallpapers.VIDEOS -> null
+        else -> item?.takeIf { it.isCollectible }
+    }
     val design = Editions.current
-    val settings = remember { FocusRequester() }
     val tabs = remember { Album.entries.associateWith { FocusRequester() } }
+    var enter by remember { mutableStateOf(false) }
+    LaunchedEffect(enter) {
+        if (enter) {
+            focus.enter(item != null, tabs.getValue(album))
+            enter = false
+        }
+    }
+    val settings = remember { FocusRequester() }
     val surface = if (design.custom) Modifier.editionPanel(design, solid = true) else Modifier.controlSurface()
     var expanded by remember { mutableStateOf(false) }
     var controls by remember { mutableStateOf(false) }
@@ -122,6 +141,12 @@ internal fun WallpaperGallery(
     var restore by remember { mutableStateOf<FocusRequester?>(null) }
     val browsing = active && !expanded && !controls && !adding
     val poster = rememberGalleryImage(item, expanded, saver = false, active = active && !controls)
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val loadDaily = active && album == Album.Daily && !adding && !controls && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    DisposableEffect(loadDaily) {
+        if (loadDaily) Wallpapers.browseDaily(true)
+        onDispose { if (loadDaily) Wallpapers.browseDaily(false) }
+    }
     LaunchedEffect(catalog) {
         if (selected?.id != chosen) chosen = current
     }
@@ -169,23 +194,33 @@ internal fun WallpaperGallery(
                             .focusProperties { if (tab == album) down = if (item != null) focus.card else focus.add }
                             .onFocusChanged { if (navigating && it.isFocused) album = tab }, tabs.getValue(tab), selected = tab == album) {
                             album = tab
-                            if (cards.isEmpty()) focus.add.requestFocus() else runCatching { focus.card.requestFocus() }
+                            enter = true
                         }
                     }
-                    GalleryAction(R.string.wp_cancel, Modifier.width(88.dp), click = close)
+                    AddMediaButton(focus, item != null) { restore = focus.add; adding = true }
+                    GalleryAction(R.string.wp_cancel, Modifier.width(76.dp).focusProperties { down = focus.light }, click = close)
                 }
                 val detail = when {
                     item == null -> stringResource(R.string.wg_empty)
                     item.id == Wallpapers.LATEST_DAILY -> stringResource(R.string.wp_daily_note)
-                    else -> item.caption?.takeIf { it.isNotBlank() } ?: stringResource(album.label) +
-                        "   ·   " + (cards.indexOf(item) + 1) + " / " + cards.size
+                    else -> {
+                        val count = pictures.size
+                        if (item.id == Wallpapers.ROTATE_PHOTOS || item.id == Wallpapers.VIDEOS)
+                            stringResource(album.label) + "  ·  " + count
+                        else item.caption?.takeIf { it.isNotBlank() } ?: stringResource(album.label) +
+                            "   ·   " + (pictures.indexOf(item) + 1) + " / " + count
+                    }
                 }
                 GalleryPreview(Modifier.weight(1f).fillMaxWidth(), item?.title ?: stringResource(album.label),
-                    detail, focus, tabs.getValue(album),
-                    onAdd = { restore = focus.add; adding = true },
+                    detail, focus,
+                    adjustments = {
+                        GalleryAdjustments(focus, display.light, display.blur, saver = false) { light, blur ->
+                            display = display.copy(light = light, blur = blur)
+                        }
+                    },
                     onFull = if (item == null) null else ({ restore = focus.full; expanded = true }),
                 ) {
-                    if (item != null && !expanded) WallpaperStage(item, poster, browsing, false)
+                    if (item != null && !expanded) WallpaperStage(item, poster, display, browsing, false)
                     else if (item == null) GlyphIcon(if (album == Album.Videos) Glyph.Play else Glyph.Photo,
                         Palette.SecondaryLabel, 38.dp, Modifier.align(Alignment.Center))
                 }
@@ -193,9 +228,18 @@ internal fun WallpaperGallery(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (cards.isNotEmpty()) key(album, importedCard) {
                         val scroll = rememberLazyListState(cards.indexOf(item).coerceAtLeast(0))
+                        LaunchedEffect(expanded, item?.id) {
+                            if (expanded && item != null) scroll.scrollToItem(cards.indexOf(item))
+                        }
                         LazyRow(Modifier.weight(1f), state = scroll, horizontalArrangement = Arrangement.spacedBy(10.dp),
                             contentPadding = PaddingValues(4.dp)) {
                             items(cards, key = { it.id }) { card ->
+                                val modeIcon = when (card.id) {
+                                    Wallpapers.LATEST_DAILY -> Glyph.Calendar
+                                    Wallpapers.ROTATE_PHOTOS -> Glyph.Photo
+                                    Wallpapers.VIDEOS -> Glyph.Play
+                                    else -> null
+                                }
                                 GalleryTile(Modifier.width(128.dp).then(focus.tile)
                                     .then(if (card.id == item?.id) Modifier.focusRequester(focus.card) else Modifier)
                                     .onFocusChanged {
@@ -207,8 +251,10 @@ internal fun WallpaperGallery(
                                         positions[album] = card.id
                                         rememberAnchor(card.id)
                                         chosen = card.id
-                                    }, imageId = card.id, remove = if (card.removable) ({ onRemove(card) }) else null) {
-                                    if (card.album == Album.Videos)
+                                    }, liked = card.id in favorites, imageId = card.id.takeIf { modeIcon == null }, remove = if (card.removable) ({ onRemove(card) }) else null) {
+                                    if (modeIcon != null) GlyphIcon(modeIcon, Color.White, 23.dp,
+                                        Modifier.align(Alignment.Center).padding(bottom = 16.dp))
+                                    else if (card.album == Album.Videos)
                                         GlyphIcon(Glyph.Play,
                                             Color.White, 18.dp, Modifier.align(Alignment.Center))
                                 }
@@ -218,20 +264,28 @@ internal fun WallpaperGallery(
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
+                    if (star != null) GalleryAction(if (star.id in favorites) R.string.ml_unlike else R.string.ml_like,
+                        Modifier.width(114.dp), selected = star.id in favorites,
+                        glyph = Glyph.Heart) {
+                        if (album == Album.Favorites && cards.size == 1) tabs.getValue(album).requestFocus()
+                        Wallpapers.favoriteWallpaper(star.id)
+                    }
                     if (item?.removable == true) GalleryAction(R.string.wp_remove, Modifier.width(94.dp), glyph = Glyph.Trash) {
                         onRemove(item)
                     }
                     Column(Modifier.weight(1f)) {
                         BasicText(stringResource(R.string.sg_mode) + "  ·  " + selected?.title.orEmpty(),
                             style = Type.Headline.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        BasicText(stringResource(R.string.wg_hint), style = Type.Callout.copy(color = Palette.SecondaryLabel),
+                        BasicText(stringResource(R.string.wg_controls), style = Type.Callout.copy(color = Palette.SecondaryLabel),
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    GalleryAction(R.string.wg_view, Modifier.width(132.dp), settings, glyph = Glyph.Switches) {
+                    GalleryAction(R.string.wg_view, Modifier.width(132.dp)
+                        .focusProperties { up = if (item != null) focus.full else focus.light }, settings, glyph = Glyph.Switches) {
                         restore = settings
                         controls = true
                     }
-                    GalleryAction(R.string.wg_apply, Modifier.width(134.dp), primary = true) {
+                    GalleryAction(R.string.wg_apply, Modifier.width(134.dp)
+                        .focusProperties { if (item != null) up = focus.card }, focus.apply, primary = true) {
                         display.commit(selected?.id ?: current)
                         close()
                     }
@@ -239,8 +293,22 @@ internal fun WallpaperGallery(
             }
         }
         if (expanded && item != null) {
+            fun pageIndex(): Int {
+                val currentId = positions[album] ?: item.id
+                val source = if (currentId == Wallpapers.ROTATE_PHOTOS || currentId == Wallpapers.LATEST_DAILY)
+                    Wallpapers.resolve(currentId)?.id else currentId
+                return pictures.indexOfFirst { it.id == source }.coerceAtLeast(0)
+            }
             Pressable({ expanded = false }, Modifier.fillMaxSize().background(Palette.Card),
-                focusRequester = fullScreenFocus(), focusedScale = 1f) { WallpaperStage(item, poster, active, true) }
+                focusRequester = fullScreenFocus(), focusedScale = 1f,
+                onKey = { event -> event.browseMedia(pageIndex(), pictures.size) { nextIndex ->
+                    val next = pictures[nextIndex].id
+                    positions[album] = next
+                    rememberAnchor(next)
+                } }) {
+                WallpaperStage(item, poster, display, active, true)
+                GalleryPageHint(item.title, pageIndex(), pictures.size)
+            }
         }
         if (adding) {
             val first = remember { FocusRequester() }
@@ -303,14 +371,12 @@ private fun DisplayControls(
 }
 
 @Composable
-private fun WallpaperStage(item: Wallpaper, image: ImageBitmap?, active: Boolean, full: Boolean) {
+private fun WallpaperStage(item: Wallpaper, image: ImageBitmap?, display: DisplayDraft, active: Boolean, full: Boolean) {
     val state by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val video = item.kind == WallpaperKind.Video && item.id != Wallpapers.VIDEOS
     Box(Modifier.fillMaxSize()) {
-        Dissolve(targetState = image, durationMs = if (LocalReducedMotion.current) 0 else 300,
-            easing = Motion.Glide, label = "wallpaper-preview", fadeFromNothing = false) { current ->
-            current?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium) }
-        }
+        image?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium) }
         if (video && active && state.isAtLeast(Lifecycle.State.RESUMED)) key(item.id) { PreviewFilm(item.id, full) }
+        MediaTone(image, display.light, display.blur, video = video)
     }
 }

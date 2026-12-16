@@ -29,5 +29,11 @@
     <string name="clock_detail_hint">增加网速、可用内存和设备支持的配件电量。</string>
     <string name="clock_edit">预览与编辑</string>
     <string name="clock_location_help">更换城市请前往「%1$s → %2$s」，用手机扫码设置。</string>
-    <string name="clock_off_hint">选择左上或右上，预览时钟样式并设置日期。</string>
+    <string name="clock_off_hint">选择位置即可显示时钟、预览样式和设置日期。</string>
+    <string name="clock_center">居中</string>
+    <string name="clock_arrange">大小与位置</string>
+    <string name="clock_reset_layout">复位</string>
+    <string name="clock_resize_keys">← → 调大小　确定切换移动　返回完成</string>
+    <string name="clock_move_keys">方向键移动　确定切换大小　返回完成</string>
+    <string name="clock_adjust_help">确定进入桌面调整 · 返回完成 · 应用保存</string>
 </resources>

@@ -23,7 +23,6 @@
     <string name="sg_space">File too large or insufficient space</string>
     <string name="sg_transfer">Check the file or connection and try again</string>
     <string name="sg_auto">No picks uses the default rotation</string>
-    <string name="sg_featured">Featured</string>
     <string name="sg_likes">Favorites</string>
     <string name="sg_add">Add media</string>
     <string name="sg_playback">Playback</string>
@@ -50,7 +49,6 @@
     <string name="wg_apply">Apply wallpaper</string>
     <string name="wg_library">Photos and videos go to the wallpaper gallery. Select Apply wallpaper to change the desktop.</string>
     <string name="wg_title">Wallpapers</string>
-    <string name="wg_builtin">Built-in</string>
     <string name="wg_daily">Daily wallpaper</string>
     <string name="wg_follow_app">Follow app</string>
     <string name="wg_source">Live sources</string>
@@ -58,4 +56,15 @@
     <string name="wg_empty">Nothing here yet</string>
     <string name="wg_hint">Select with OK · Apply to change wallpaper</string>
     <string name="wg_shared">This will also remove the item from the screensaver.</string>
+    <string name="ui_inline">Inline</string>
+    <string name="ui_stacked">Stacked</string>
+    <string name="ui_drift">Slow drift</string>
+    <string name="ui_photos">My photos</string>
+    <string name="ui_videos">My videos</string>
+    <string name="ui_wall_light">Wallpaper light</string>
+    <string name="ui_wall_blur">Wallpaper blur</string>
+    <string name="sg_light">Saver brightness</string>
+    <string name="sg_blur">Background blur</string>
+    <string name="wg_controls">↑ Preview · ↓ Apply · Back to tabs</string>
+    <string name="wg_back">OK to return</string>
 </resources>

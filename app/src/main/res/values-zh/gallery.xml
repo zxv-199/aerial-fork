@@ -23,7 +23,6 @@
     <string name="sg_space">文件过大或电视空间不足</string>
     <string name="sg_transfer">读取失败，请检查文件或网络后重试</string>
     <string name="sg_auto">未勾选时沿用原来的播放规则</string>
-    <string name="sg_featured">精选</string>
     <string name="sg_likes">收藏</string>
     <string name="sg_add">添加素材</string>
     <string name="sg_playback">播放设置</string>
@@ -50,12 +49,22 @@
     <string name="wg_apply">应用壁纸</string>
     <string name="wg_library">图片和视频会加入壁纸图库，按「应用壁纸」后才会更换桌面。</string>
     <string name="wg_title">壁纸图库</string>
-    <string name="wg_builtin">内置</string>
-    <string name="wg_daily">每日壁纸</string>
+    <string name="wg_daily">每日一图</string>
     <string name="wg_follow_app">跟随应用</string>
     <string name="wg_source">动态来源</string>
     <string name="wg_close">返回图库</string>
     <string name="wg_empty">这里还没有素材</string>
     <string name="wg_hint">确定选中 · 应用后更换桌面</string>
     <string name="wg_shared">这份素材也用于屏保，删除后会从两处移除。</string>
+    <string name="ui_inline">单行</string>
+    <string name="ui_stacked">分行</string>
+    <string name="ui_drift">缓慢移动</string>
+    <string name="ui_photos">我的照片</string>
+    <string name="ui_videos">我的视频</string>
+    <string name="ui_wall_light">壁纸亮度</string>
+    <string name="ui_wall_blur">壁纸模糊</string>
+    <string name="sg_light">屏保亮度</string>
+    <string name="sg_blur">背景模糊</string>
+    <string name="wg_controls">↑ 全屏预览 · ↓ 应用 · 返回分类</string>
+    <string name="wg_back">确定返回</string>
 </resources>

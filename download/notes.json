@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "1.0.22",
+      "zh": [
+        "壁纸保留必应每日一图、我的照片、我的视频和收藏，隐藏内置栏目。屏保按照片、视频、时钟和收藏分类。",
+        "在壁纸和屏保缩略图上按上键直达全屏预览，按下键到应用，按返回键回到当前分类。全屏左右翻页，退出后保留浏览位置。",
+        "修复连续切图时大图短暂显示上一张的问题，区分浏览焦点和已选内容。壁纸与屏保可分别调节亮度和模糊程度。",
+        "桌面时钟合并为「大小与位置」入口，支持在真实桌面上调整位置和 60% 至 200% 缩放。屏保时钟可独立缩放和缓慢移动。"
+      ],
+      "en": [
+        "Browse Bing Daily, photos, videos and favorites in Wallpapers. Built-in images stay available to the app without a separate tab. Screensavers now group photos, videos, clocks and favorites.",
+        "From a thumbnail, press Up for Full Screen Preview, Down for Apply or Back for the current tab. Browse with Left and Right in full screen and return to the same item.",
+        "Fixed stale images during rapid browsing and made focus distinct from selection. Adjust brightness and blur independently for wallpapers and screensavers.",
+        "Move and resize the desktop clock from 60% to 200% in one on-screen editor. The screensaver clock has its own size and slow drift settings."
+      ]
+    },
+    {
       "v": "1.0.21",
       "zh": [
         "新增青花缠枝、锦鲤游波、黑胶夜曲、鎏金折扇、白玉兰庭和霓虹飞驰 6 套轮廓与配套材质。",

@@ -26,7 +26,6 @@ import androidx.media3.common.*
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import app.orchard.tv.R
-import app.orchard.tv.ui.components.Dissolve
 import app.orchard.tv.ui.home.*
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Type
@@ -36,43 +35,39 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 
-private data class Poster(val id: String, val version: Int, val width: Int, val image: ImageBitmap)
+private data class Poster(val width: Int, val image: ImageBitmap)
 
 /** Keep one preview across inline/full-screen layout changes. Upgrade only once per selection. */
 @Composable
 internal fun rememberGalleryImage(item: Wallpaper?, full: Boolean, saver: Boolean, active: Boolean): ImageBitmap? {
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val running = active && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
-    val id = item?.id
+    val id = item?.id ?: return null
     val version = Wallpapers.pictureVersion
+    val crop = Wallpapers.cropRevision
+    val media = Wallpapers.resolve(id)
+    val source = media?.id ?: id
     val screenWidth = Wallpapers.screenW
     val width = if (full) screenWidth else minOf(1440, screenWidth)
     val height = if (full) Wallpapers.screenH else width * 9 / 16
-    var poster by remember { mutableStateOf<Poster?>(null) }
-    val seed = remember(id, version) { id?.let(Wallpapers::cachedThumbnail)?.asImageBitmap() }
-    LaunchedEffect(id, version, width, height, running) {
-        if (item == null) {
-            poster = null
-            return@LaunchedEffect
+    // Never carry a bitmap across identities. Reuse it only for this card's full-screen upgrade.
+    var poster by remember(source, version, crop, saver) {
+        mutableStateOf(Wallpapers.cachedThumbnail(source)?.let { Poster(0, it.asImageBitmap()) })
+    }
+    LaunchedEffect(source, version, crop, width, height, running, saver) {
+        if (!running || (poster?.width ?: 0) >= width) return@LaunchedEffect
+        if (poster == null) {
+            val seed = withContext(Dispatchers.IO) { Wallpapers.thumbnail(source)?.asImageBitmap() }
+            if (seed != null) poster = Poster(0, seed)
         }
-        val previous = poster
-        if (!running || previous != null && previous.id == item.id &&
-            previous.version == version && previous.width >= width) return@LaunchedEffect
+        if (media == null || item.kind == WallpaperKind.Auto || item.kind == WallpaperKind.Video) return@LaunchedEffect
         if (!full) delay(90)
         val image = withContext(Dispatchers.IO) {
-            val media = Wallpapers.resolve(item.id)
-            val bitmap = when {
-                media == null || item.kind == WallpaperKind.Auto || item.kind == WallpaperKind.Video ->
-                    Wallpapers.thumbnail(item.id)
-                saver -> Wallpapers.saverPicture(media, width, height)
-                else -> Wallpapers.picture(media, width, height)
-            }
-            bitmap?.asImageBitmap()
+            if (saver) Wallpapers.saverPicture(media, width, height) else Wallpapers.picture(media, width, height)
         }
-        poster = image?.let { Poster(item.id, version, width, it) }
+        if (image != null) poster = Poster(width, image.asImageBitmap())
     }
-    val last = poster
-    return if (full && last?.id != id && seed != null) seed else last?.image ?: seed
+    return poster?.image
 }
 
 @Composable
@@ -89,35 +84,35 @@ internal fun SaverStage(
         if (mode == ScreensaverMode.Clock) {
             SaverClock(now, plan.options, preview = !full)
         } else {
-            Dissolve(targetState = poster, durationMs = if (reduced) 0 else 320,
-                easing = LinearEasing, label = "gallery-poster", fadeFromNothing = false) { current ->
-                if (current != null) {
-                    val zoom = remember { Animatable(1f) }
-                    LaunchedEffect(running, reduced) {
-                        if (full && running && !reduced && !film) zoom.animateTo(1.08f, tween(plan.seconds * 1000, easing = LinearEasing))
-                    }
-                    Image(current, null, Modifier.fillMaxSize().graphicsLayer {
-                        scaleX = zoom.value
-                        scaleY = scaleX
-                    }, contentScale = if (full) ContentScale.Crop else ContentScale.Fit, filterQuality = FilterQuality.Medium)
+            key(id) {
+                val zoom = remember { Animatable(1f) }
+                LaunchedEffect(full, running, reduced, film) {
+                    if (full && running && !reduced && !film)
+                        zoom.animateTo(1.08f, tween(plan.seconds * 1000, easing = LinearEasing))
                 }
-            }
-            if (film && running && id != null) key(id) {
-                PreviewFilm(id, full)
+                Box(Modifier.fillMaxSize().graphicsLayer { scaleX = zoom.value; scaleY = scaleX }) {
+                    val fit = if (full) ContentScale.Crop else ContentScale.Fit
+                    poster?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = fit, filterQuality = FilterQuality.Medium) }
+                    if (film && running && id != null) PreviewFilm(id, full)
+                    MediaTone(poster, plan.options.light, plan.options.blur, fit, video = film)
+                }
             }
             if (mode != ScreensaverMode.Videos) {
                 val inset = if (full) 44.dp else 23.dp
                 val ink = Type.Title.copy(fontSize = if (full) 31.sp else 23.sp, color = Color.White,
                     shadow = Shadow(Color.Black.copy(.8f), blurRadius = 10f))
                 if (plan.time) BasicText(timeText(now), Modifier.align(Alignment.TopEnd).padding(inset), style = ink)
-                if (plan.caption && item != null) BasicText(stillCaption(item) ?: item.title,
-                    Modifier.align(Alignment.BottomStart).padding(inset), style = ink, maxLines = 1)
+                if (plan.caption) item?.let(::stillCaption)?.let { caption ->
+                    BasicText(caption, Modifier.align(Alignment.BottomStart).padding(inset), style = ink, maxLines = 1)
+                }
             }
         }
     }
 }
 
-/** The desktop has released its decoder while this panel owns playback. No playlist or resume-point writes. */
+/** Only a playing preview needs the desktop's decoder. Stills and clocks leave it alone. */
+internal val LocalGalleryDecoder = staticCompositionLocalOf<MutableState<Boolean>?> { null }
+
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 internal fun PreviewFilm(id: String, full: Boolean) {
@@ -140,6 +135,19 @@ internal fun PreviewFilm(id: String, full: Boolean) {
         return
     }
     val media = source ?: return
+    val decoder = LocalGalleryDecoder.current
+    DisposableEffect(decoder) {
+        decoder?.value = true
+        onDispose { decoder?.value = false }
+    }
+    // Let Home remove its player before requesting the hardware decoder on single-decoder TVs.
+    var released by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        withFrameNanos { }
+        released = true
+    }
+    if (!released) return
     val view = remember { TextureView(context) }
     DisposableEffect(media) {
         val player = runCatching {

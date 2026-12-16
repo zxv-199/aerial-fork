@@ -1,6 +1,10 @@
 package app.orchard.tv.ui.wallpaper
 
 import android.os.Build
+import android.view.KeyEvent as RemoteKey
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -24,6 +28,7 @@ import app.orchard.tv.R
 import app.orchard.tv.settings.*
 import app.orchard.tv.ui.components.Pressable
 import app.orchard.tv.ui.components.consumeTaps
+import app.orchard.tv.ui.control.SliderRow
 import app.orchard.tv.ui.control.actionFace
 import app.orchard.tv.ui.control.controlSurface
 import app.orchard.tv.ui.control.editionPanel
@@ -48,8 +53,12 @@ internal val clockFaces = listOf(
 )
 
 @Composable
-internal fun ClockFaceStrip(current: Int, tile: @Composable (Int, Int, Modifier) -> Unit) {
+internal fun ClockFaceStrip(current: Int, paging: Boolean = false, tile: @Composable (Int, Int, Modifier) -> Unit) {
     val state = rememberLazyListState((clockFaces.indexOfFirst { it.first == current } - 2).coerceAtLeast(0))
+    if (paging) LaunchedEffect(current) {
+        val index = clockFaces.indexOfFirst { it.first == current }
+        if (index >= 0 && state.layoutInfo.visibleItemsInfo.none { it.index == index }) state.scrollToItem(index)
+    }
     LazyRow(Modifier.fillMaxWidth(), state = state, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         items(clockFaces, key = { it.first }) { (style, label) -> tile(style, label, Modifier.width(126.dp)) }
@@ -130,14 +139,20 @@ private fun <T> Choices(
 }
 
 @Composable
-private fun ClockOptions(session: ClockSession) {
+internal fun ClockSizeSlider(percent: Int, change: (Int) -> Unit) {
+    SliderRow(Glyph.Calendar, stringResource(R.string.st_clock_size), (percent - 60) / 140f,
+        "$percent%", 140, { by -> change((percent + by).coerceIn(60, 200)) }) { change(100) }
+}
+
+@Composable
+private fun ClockOptions(session: ClockSession, size: FocusRequester) {
     val option = session.selected
-    val position = listOf(AerialSettings.CLOCK_LEFT to R.string.st_clock_left,
+    val position = listOf(AerialSettings.CLOCK_LEFT to R.string.st_clock_left, AerialSettings.CLOCK_CENTER to R.string.clock_center,
         AerialSettings.CLOCK_RIGHT to R.string.st_clock_right, AerialSettings.CLOCK_OFF to R.string.st_clock_off)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        Choices(session, R.string.clock_position, position, option.side, Modifier.weight(1.35f)) { copy(side = it) }
+        Choices(session, R.string.clock_position, position, option.side, Modifier.weight(1.65f)) { anchored(it) }
         if (option.on) {
-            Choices(session, R.string.st_clock_size, listOf(false to R.string.st_clock_small, true to R.string.st_clock_large),
+            Choices(session, null, listOf(false to R.string.ui_inline, true to R.string.ui_stacked),
                 option.large, Modifier.weight(1f)) { copy(large = it) }
             Choices(session, R.string.clock_date, toggle, option.date, Modifier.weight(1f)) { copy(date = it) }
         }
@@ -145,6 +160,25 @@ private fun ClockOptions(session: ClockSession) {
     if (!option.on) {
         BasicText(stringResource(R.string.clock_off_hint), style = Type.Body.copy(color = Palette.SecondaryLabel))
     } else {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val label = stringResource(R.string.clock_arrange)
+            Pressable({ session.adjust(ClockAdjustment.Size) },
+                Modifier.weight(1f).height(38.dp).onFocusChanged { if (it.isFocused) session.browse() },
+                focusRequester = size, focusedScale = TvUi.rowScale, label = label) { state ->
+                val face = actionFace(state.focused, false)
+                Box(face.paint(Modifier.matchParentSize(), RoundedCornerShape(13.dp)))
+                Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GlyphIcon(Glyph.Move, face.ink, 18.dp)
+                    BasicText(label, Modifier.weight(1f), style = Type.Headline.copy(fontSize = 14.sp, color = face.ink))
+                    BasicText(option.scale.toString() + "%", style = Type.Headline.copy(fontSize = 15.sp, color = face.ink))
+                    GlyphIcon(Glyph.ChevronRight, face.ink, 14.dp)
+                }
+            }
+            Control(stringResource(R.string.clock_reset_layout), Modifier.width(135.dp)
+                .onFocusChanged { if (it.isFocused) session.browse() }) { session.resetGeometry() }
+        }
         ClockFaceStrip(option.style) { style, label, card ->
             val next = option.copy(style = style)
             Control(stringResource(label), card.onFocusChanged {
@@ -206,11 +240,21 @@ private fun WeatherOptions(session: ClockSession) {
 internal fun ClockEditor(session: ClockSession, finish: (Boolean) -> Unit) {
     var tab by remember(session) { mutableStateOf(Tab.Clock) }
     val first = remember { FocusRequester() }
-    LaunchedEffect(session) { first.requestFocus() }
+    val size = remember { FocusRequester() }
+    val mode = session.adjusting
+    var returnTo by remember(session) { mutableStateOf(first) }
+    if (mode != null) {
+        ClockOverlay(session, mode) {
+            returnTo = size
+            session.adjust(null)
+        }
+        return
+    }
+    LaunchedEffect(session) { returnTo.requestFocus() }
     val design = Editions.current
     val surface = if (design.custom) Modifier.editionPanel(design, solid = true) else Modifier.controlSurface()
     Box(Modifier.fillMaxSize().padding(bottom = 12.dp), contentAlignment = Alignment.BottomCenter) {
-        Column(Modifier.width(880.dp).height(272.dp).consumeTaps().then(surface)
+        Column(Modifier.width(880.dp).height(310.dp).consumeTaps().then(surface)
             .padding(horizontal = 20.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -224,14 +268,14 @@ internal fun ClockEditor(session: ClockSession, finish: (Boolean) -> Unit) {
             }
             Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically)) {
                 when (tab) {
-                    Tab.Clock -> ClockOptions(session)
+                    Tab.Clock -> ClockOptions(session, size)
                     Tab.Status -> StatusOptions(session)
                     Tab.Weather -> WeatherOptions(session)
                 }
             }
             Row(Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                BasicText(stringResource(R.string.clock_help), Modifier.weight(1f),
+                BasicText(stringResource(if (tab == Tab.Clock && session.selected.on) R.string.clock_adjust_help else R.string.clock_help), Modifier.weight(1f),
                     style = Type.Callout.copy(color = Palette.SecondaryLabel), maxLines = 2)
                 Control(stringResource(R.string.wp_cancel), Modifier.width(102.dp).onFocusChanged {
                     if (it.isFocused) session.browse()
@@ -240,6 +284,58 @@ internal fun ClockEditor(session: ClockSession, finish: (Boolean) -> Unit) {
                     if (it.isFocused) session.browse()
                 }, checked = true, primary = true) { finish(true) }
             }
+        }
+    }
+}
+
+@Composable
+private fun ClockOverlay(session: ClockSession, mode: ClockAdjustment, finish: () -> Unit) {
+    val target = remember { FocusRequester() }
+    LaunchedEffect(Unit) { target.requestFocus() }
+    BackHandler(onBack = finish)
+    val resize = mode == ClockAdjustment.Size
+    val hint = stringResource(if (resize) R.string.clock_resize_keys else R.string.clock_move_keys)
+    val percent = session.selected.scale
+    Pressable(
+        onClick = { session.adjust(if (resize) ClockAdjustment.Move else ClockAdjustment.Size) },
+        modifier = Modifier.fillMaxSize(), focusRequester = target, focusedScale = 1f,
+        label = hint, onKey = { event ->
+            val key = event.nativeKeyEvent
+            val dx = when (key.keyCode) {
+                RemoteKey.KEYCODE_DPAD_LEFT -> -1
+                RemoteKey.KEYCODE_DPAD_RIGHT -> 1
+                else -> 0
+            }
+            val dy = when (key.keyCode) {
+                RemoteKey.KEYCODE_DPAD_UP -> -1
+                RemoteKey.KEYCODE_DPAD_DOWN -> 1
+                else -> 0
+            }
+            if (dx != 0 || dy != 0) {
+                if (event.type == KeyEventType.KeyDown) {
+                    val fast = key.repeatCount > 6
+                    if (resize && dx != 0) session.resize(dx * if (fast) 5 else 1)
+                    else {
+                        if (resize) session.adjust(ClockAdjustment.Move)
+                        val step = if (fast) 12 else 3
+                        session.move(dx * step, dy * step)
+                    }
+                }
+                true
+            } else false
+        },
+    ) {
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)
+            .background(Color(0xe6081220), RoundedCornerShape(20.dp))
+            .padding(horizontal = 16.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            GlyphIcon(if (resize) Glyph.ShelfSize else Glyph.Move, Color.White, 16.dp)
+            if (resize) Box(Modifier.width(124.dp).height(5.dp).background(Color.White.copy(.23f), RoundedCornerShape(4.dp))) {
+                Box(Modifier.fillMaxWidth((percent - 60) / 140f).fillMaxHeight()
+                    .background(Color(0xff7de2ff), RoundedCornerShape(4.dp)))
+            }
+            BasicText(percent.toString() + "%", style = Type.Headline.copy(color = Color(0xff7de2ff)))
+            BasicText(hint, style = Type.Callout.copy(color = Color.White), maxLines = 1)
         }
     }
 }

@@ -63,8 +63,7 @@ internal val ScreensaverMode.title: Int get() = when (this) {
 }
 
 private enum class Shelf(val label: Int) {
-    Featured(R.string.sg_featured), Photos(R.string.ss_photos),
-    Videos(R.string.ss_videos), Clock(R.string.ss_clock), Favorites(R.string.sg_likes)
+    Photos(R.string.ss_photos), Videos(R.string.ss_videos), Clock(R.string.ss_clock), Favorites(R.string.sg_likes)
 }
 
 private enum class Dialog { Playback, Advanced, Add, Delete, Full }
@@ -72,8 +71,7 @@ private enum class Dialog { Playback, Advanced, Add, Delete, Full }
 private fun SaverPlan.shelf(): Shelf = when (mode ?: Wallpapers.followingMode()) {
     ScreensaverMode.Videos -> Shelf.Videos
     ScreensaverMode.Clock -> Shelf.Clock
-    ScreensaverMode.Photos -> if (picks.any { it.startsWith("photo:") }) Shelf.Photos else Shelf.Featured
-    else -> Shelf.Featured
+    else -> Shelf.Photos
 }
 
 @Composable
@@ -116,7 +114,9 @@ internal fun GallerySources(first: FocusRequester, hint: Int, local: () -> Unit,
 }
 
 @Composable
-internal fun GalleryImage(id: String, modifier: Modifier) = key(id, Wallpapers.cropRevision) {
+internal fun GalleryImage(id: String, modifier: Modifier) = key(id, Wallpapers.cropRevision,
+    if (id == Wallpapers.LATEST_DAILY) Wallpapers.pictureVersion else 0,
+) {
     val image by produceState<ImageBitmap?>(null) {
         value = withContext(Dispatchers.IO) { Wallpapers.thumbnail(id)?.asImageBitmap() }
     }
@@ -136,10 +136,9 @@ internal fun SaverGallery(
     var shelf by remember { mutableStateOf(initial.shelf()) }
     val catalog = Wallpapers.items
     val favorites = draft.options.favorites
-    val library = remember(catalog) { catalog.filter { it.isSaverMedia }.sortedByDescending { it.id.startsWith("edition:") } }
+    val library = remember(catalog) { catalog.filter { it.isSaverMedia } }
     val tiles = remember(shelf, library, favorites) {
         library.filter { item -> when (shelf) {
-            Shelf.Featured -> item.kind == WallpaperKind.Builtin
             Shelf.Photos -> item.kind == WallpaperKind.Photo
             Shelf.Videos -> item.kind == WallpaperKind.Video
             Shelf.Favorites -> item.id in favorites
@@ -163,6 +162,14 @@ internal fun SaverGallery(
         else -> if (item?.kind == WallpaperKind.Video) ScreensaverMode.Videos else ScreensaverMode.Photos
     }
     val canPreview = item != null || shelf == Shelf.Clock
+    var enter by remember { mutableStateOf(false) }
+    LaunchedEffect(enter) {
+        if (enter) {
+            if (canPreview && shelf != Shelf.Favorites) draft = draft.copy(mode = mode)
+            focus.enter(canPreview, tabs.getValue(shelf))
+            enter = false
+        }
+    }
     val checked = draft.mode == mode
     val browsing = dialog == null && active
     val poster = rememberGalleryImage(item, dialog == Dialog.Full, saver = true,
@@ -240,18 +247,13 @@ internal fun SaverGallery(
                             .focusProperties { if (tab == shelf) down = if (canPreview) focus.card else focus.add }
                             .onFocusChanged { if (navigating && it.isFocused) shelf = tab }, tabs.getValue(tab), selected = shelf == tab) {
                             shelf = tab
-                            if (tab == Shelf.Clock ||
-                                tab == Shelf.Photos || tab == Shelf.Videos && tiles.isNotEmpty()) {
-                                draft = draft.copy(mode = when (tab) {
-                                    Shelf.Clock -> ScreensaverMode.Clock
-                                    Shelf.Videos -> ScreensaverMode.Videos
-                                    else -> ScreensaverMode.Photos
-                                })
-                            }
-                            if (canPreview) focus.card.requestFocus() else focus.add.requestFocus()
+                            enter = true
                         }
                     }
-                    Pressable({ close() }, Modifier.size(37.dp), label = stringResource(R.string.wp_cancel)) { state ->
+                    AddMediaButton(focus, canPreview) { open(Dialog.Add, focus.add) }
+                    Pressable({ close() }, Modifier.size(37.dp).focusProperties {
+                        down = if (canPreview) focus.full else playback
+                    }, label = stringResource(R.string.wp_cancel)) { state ->
                         val face = actionFace(state.focused, false)
                         Box(face.paint(Modifier.matchParentSize(), CircleShape))
                         GlyphIcon(Glyph.Close, face.ink, 17.dp, Modifier.align(Alignment.Center))
@@ -268,8 +270,12 @@ internal fun SaverGallery(
                     shelf == Shelf.Favorites -> stringResource(R.string.sg_liked_empty)
                     else -> stringResource(R.string.sg_empty)
                 }
-                GalleryPreview(Modifier.weight(1f).fillMaxWidth(), previewTitle, detail, focus, tabs.getValue(shelf),
-                    onAdd = { open(Dialog.Add, focus.add) },
+                GalleryPreview(Modifier.weight(1f).fillMaxWidth(), previewTitle, detail, focus,
+                    adjustments = {
+                        GalleryAdjustments(focus, draft.options.light, draft.options.blur, saver = true) { light, blur ->
+                            draft = draft.copy(options = draft.options.copy(light = light, blur = blur))
+                        }
+                    },
                     onFull = if (canPreview) ({ open(Dialog.Full, focus.full) }) else null,
                 ) {
                     Box(Modifier.fillMaxSize().then(if (mode == ScreensaverMode.Clock) Modifier else Modifier.horizon(now))) {
@@ -284,7 +290,7 @@ internal fun SaverGallery(
                 Row(Modifier.fillMaxWidth().height(78.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     when (shelf) {
-                        Shelf.Clock -> ClockFaceStrip(dial) { face, label, card ->
+                        Shelf.Clock -> ClockFaceStrip(dial, paging = dialog == Dialog.Full) { face, label, card ->
                             GalleryTile(card.then(focus.tile)
                                 .then(if (dial == face) Modifier.focusRequester(focus.card) else Modifier)
                                 .onFocusChanged { if (navigating && it.isFocused) dial = face },
@@ -299,6 +305,9 @@ internal fun SaverGallery(
                         else -> {
                             if (tiles.isNotEmpty()) key(shelf, importedCard) {
                                 val scroll = rememberLazyListState(tiles.indexOf(item).coerceAtLeast(0))
+                                LaunchedEffect(dialog, item?.id) {
+                                    if (dialog == Dialog.Full && item != null) scroll.scrollToItem(tiles.indexOf(item))
+                                }
                                 LazyRow(Modifier.weight(1f), state = scroll, horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     contentPadding = PaddingValues(4.dp)) {
                                     itemsIndexed(tiles, key = { _, m -> m.id }) { _, tile ->
@@ -320,7 +329,8 @@ internal fun SaverGallery(
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    if (item != null) GalleryAction(R.string.sg_likes, Modifier.width(101.dp), selected = item.id in favorites,
+                    if (item != null) GalleryAction(if (item.id in favorites) R.string.ml_unlike else R.string.ml_like,
+                        Modifier.width(114.dp), selected = item.id in favorites,
                         glyph = Glyph.Heart) {
                         draft = draft.favorite(item.id)
                         if (shelf == Shelf.Favorites && favorites.size == 1) tabs.getValue(shelf).requestFocus()
@@ -336,13 +346,15 @@ internal fun SaverGallery(
                             if (count > 0) "  ·  $count" else if (selectedMode == ScreensaverMode.Photos ||
                                 selectedMode == ScreensaverMode.Videos) "  ·  " + stringResource(R.string.sg_all) else "",
                             style = Type.Headline.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        BasicText(stringResource(R.string.sg_tip), style = Type.Callout.copy(color = Palette.SecondaryLabel),
+                        BasicText(stringResource(R.string.wg_controls), style = Type.Callout.copy(color = Palette.SecondaryLabel),
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    GalleryAction(R.string.sg_playback, Modifier.width(132.dp), playback, glyph = Glyph.Switches) {
+                    GalleryAction(R.string.sg_playback, Modifier.width(132.dp)
+                        .focusProperties { if (canPreview) up = focus.full }, playback, glyph = Glyph.Switches) {
                         open(Dialog.Playback, playback)
                     }
-                    GalleryAction(R.string.sg_apply, Modifier.width(127.dp), primary = true) {
+                    GalleryAction(R.string.sg_apply, Modifier.width(127.dp)
+                        .focusProperties { if (canPreview) up = focus.card }, focus.apply, primary = true) {
                         Wallpapers.applySaver(draft)
                         close()
                     }
@@ -351,8 +363,19 @@ internal fun SaverGallery(
         }
         val page = dialog
         if (page == Dialog.Full) {
-            Pressable(::back, Modifier.fillMaxSize().then(if (mode == ScreensaverMode.Clock) Modifier else Modifier.horizon(now)), focusRequester = fullScreenFocus(), focusedScale = 1f) {
+            val clock = shelf == Shelf.Clock
+            // Read the live position on each event, even if more keys arrive before recomposition.
+            fun pageIndex() = if (clock) clockFaces.indexOfFirst { it.first == dial }
+                else tiles.indexOfFirst { it.id == (positions[shelf] ?: item?.id) }
+            val size = if (clock) clockFaces.size else tiles.size
+            val index = pageIndex()
+            Pressable(::back, Modifier.fillMaxSize().then(if (clock) Modifier else Modifier.horizon(now)),
+                focusRequester = fullScreenFocus(), focusedScale = 1f,
+                onKey = { event -> event.browseMedia(pageIndex(), size) { next ->
+                    if (clock) dial = clockFaces[next].first else positions[shelf] = tiles[next].id
+                } }) {
                 SaverStage(mode, item, draft.copy(options = draft.options.copy(face = dial)), now, active, poster, full = true)
+                GalleryPageHint(if (clock && index >= 0) stringResource(clockFaces[index].second) else item?.title.orEmpty(), index, size)
             }
         } else if (page != null) {
             val first = remember(page) { FocusRequester() }
@@ -403,9 +426,9 @@ internal fun GalleryTile(
     modifier: Modifier, checked: Boolean, title: String, click: () -> Unit, liked: Boolean = false, imageId: String? = null,
     remove: (() -> Unit)? = null, content: @Composable BoxScope.() -> Unit,
 ) {
-    val accent = controlAccent()
+    val accent = if (Palette.lightPanels) Color(0xff0067f0) else controlAccent()
     var held by remember { mutableStateOf(false) }
-    Pressable(click, modifier.height(70.dp).semantics { selected = checked }, focusedScale = 1.035f,
+    Pressable(click, modifier.height(70.dp).semantics { selected = checked }, focusedScale = 1.055f,
         label = title, onLongPress = remove, onKey = { event ->
             val key = event.nativeKeyEvent
             when {
@@ -437,6 +460,8 @@ internal fun GalleryTile(
                 .padding(4.dp).background(Color(0xff1672de), CircleShape).padding(2.dp))
             if (liked) GlyphIcon(Glyph.Heart, Color.White, 14.dp, Modifier.align(Alignment.TopStart).padding(6.dp))
         }
+        if (state.focused) Box(Modifier.matchParentSize().padding(3.dp)
+            .border(1.5.dp, Color.White, RoundedCornerShape(10.dp)))
         Box(Modifier.matchParentSize().border(if (state.focused) 3.dp else 1.dp,
             if (state.focused) accent else Palette.Hairline, shape))
     }

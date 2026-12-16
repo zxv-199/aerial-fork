@@ -23,7 +23,6 @@
     <string name="sg_space">Файл тым үлкен немесе орын аз</string>
     <string name="sg_transfer">Файлды не желіні тексеріп, қайталаңыз</string>
     <string name="sg_auto">Таңдаусыз әдеттегі рет қолданылады</string>
-    <string name="sg_featured">Таңдаулы</string>
     <string name="sg_likes">Ұнаған</string>
     <string name="sg_add">Медиа қосу</string>
     <string name="sg_playback">Ойнату</string>
@@ -50,7 +49,6 @@
     <string name="wg_apply">Қолдану</string>
     <string name="wg_library">Фото мен видео тұсқағаз галереясына қосылады. Фонды өзгерту үшін тұсқағазды қолданыңыз.</string>
     <string name="wg_title">Тұсқағаз</string>
-    <string name="wg_builtin">Кіріктірілген</string>
     <string name="wg_daily">Күн тұсқағазы</string>
     <string name="wg_follow_app">Қолданба түсі</string>
     <string name="wg_source">Көздер</string>
@@ -58,4 +56,15 @@
     <string name="wg_empty">Әзірге бос</string>
     <string name="wg_hint">OK — таңдау · Қолдану — өзгерту</string>
     <string name="wg_shared">Бұл файл экран сақтағыштан да өшіріледі.</string>
+    <string name="ui_inline">Бір жол</string>
+    <string name="ui_stacked">Блок</string>
+    <string name="ui_drift">Баяу қозғалыс</string>
+    <string name="ui_photos">Фотоларым</string>
+    <string name="ui_videos">Бейнелерім</string>
+    <string name="ui_wall_light">Фон жарығы</string>
+    <string name="ui_wall_blur">Фон бұлдырлығы</string>
+    <string name="sg_light">Экран жарықтығы</string>
+    <string name="sg_blur">Фонды бұлыңғырлау</string>
+    <string name="wg_controls">↑ Көру · ↓ Қолдану · Артқа — бөлімдер</string>
+    <string name="wg_back">OK — артқа</string>
 </resources>

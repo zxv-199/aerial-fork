@@ -113,7 +113,7 @@ object Wallpapers {
     /** Let go this close to where the picture was taken: the film did not move on from it. */
     private const val SAME_SPOT_MS = 2_000L
 
-    /** The built-ins Personalize offers, one or two of each family; the rest stay for whoever chose them. */
+    /** Legacy screensaver picks stay playable after the Featured tab is retired. */
     val FEATURED_BUILTINS = setOf("grad:hills_dawn", "grad:hills_night", "grad:dunes_gold", "grad:sea_sunset", "grad:waves_blue", "grad:aurora")
 
     private lateinit var app: Context
@@ -136,7 +136,7 @@ object Wallpapers {
     }
 
     var items by mutableStateOf<List<Wallpaper>>(emptyList()); private set
-    private var personalId by mutableStateOf(LATEST_DAILY)
+    private var personalId by mutableStateOf(defaultBackdrop)
     // Old backups and edition overrides can still contain the retired aerial wallpaper.
     internal fun desktopId(id: String) = if (id == LIVE) defaultBackdrop else id
     val selectedId: String get() = desktopId(Editions.wallpaper ?: personalId)
@@ -254,7 +254,7 @@ object Wallpapers {
         measure(context).let { (w, h) -> screenW = w; screenH = h }
         saverOptions = SaverOptions.read(prefs)
         saverPicks = prefs.getStringSet("saver_picks", null).orEmpty().toSet()
-        personalId = (prefs.getString("selected", LATEST_DAILY) ?: LATEST_DAILY)
+        personalId = (prefs.getString("selected", defaultBackdrop) ?: defaultBackdrop)
             // A built-in wallpaper from before the Mac-style set: its nearest one now.
             .let { if (it.startsWith("grad:")) "grad:" + Gradients.currentKey(it.removePrefix("grad:")) else it }
         chosenScreensaver = when (val key = prefs.getString("screensaver", null)) {
@@ -267,7 +267,6 @@ object Wallpapers {
         schedulePurge()
         loadBaked()
         rebuildBackdrop()
-        scope.launch { refreshDaily() }
         scope.launch(Dispatchers.IO) { clearStaleUploads() }
         // Installs from before 1.42 have a baked picture but no copy yet.
         scope.launch(Dispatchers.IO) { keepForLockedBoot() }
@@ -317,9 +316,9 @@ object Wallpapers {
         cropRevision++
         synchronized(thumbs) { thumbs.clear() }
         pictureVersion++
-        val id = prefs.getString("selected", null) ?: LATEST_DAILY
+        val id = prefs.getString("selected", null) ?: defaultBackdrop
         val valid = id == LIVE || id == LATEST_DAILY || id == AUTO || resolve(id)?.saverOnly == false
-        personalId = if (valid) id else LATEST_DAILY
+        personalId = if (valid) id else defaultBackdrop
         chosenScreensaver = when (val mode = prefs.getString("screensaver", null)) {
             null, FOLLOW, "wallpaper" -> null
             else -> ScreensaverMode.of(mode)
@@ -394,14 +393,14 @@ object Wallpapers {
 
     internal fun desktopItems(): List<Wallpaper> = items.filter {
         when (it.kind) {
-            WallpaperKind.Builtin -> it.id in Cover.desktop
+            WallpaperKind.Builtin -> false
             WallpaperKind.Live -> false
             else -> !it.saverOnly || it.id == selectedId
         }
     }
 
     internal fun canPick(id: String) = id == LATEST_DAILY || id == ROTATE_PHOTOS ||
-        desktopItems().any { it.id == id }
+        id in Cover.desktop || desktopItems().any { it.id == id }
 
     fun chooseScreensaver(mode: ScreensaverMode?) {
         chosenScreensaver = mode
@@ -419,7 +418,7 @@ object Wallpapers {
     fun resolve(id: String = selectedId): Wallpaper? = when (id) {
         LATEST_DAILY -> items.firstOrNull { it.kind == WallpaperKind.Daily } ?: resolve(defaultBackdrop)
         ROTATE_PHOTOS -> rotatingPhotos(items).let { photos ->
-            if (photos.isEmpty()) resolve(LATEST_DAILY) else photos[Math.floorMod(photoSlot(), photos.size)]
+            if (photos.isEmpty()) resolve(defaultBackdrop) else photos[Math.floorMod(photoSlot(), photos.size)]
         }
         // Inputs are listed after Home starts; until then the input is taken on trust.
         else -> items.firstOrNull { it.id == id }
@@ -614,6 +613,7 @@ object Wallpapers {
 
     fun rebuildBackdrop() {
         if (!started) return
+        if (selectedId == LATEST_DAILY) refreshDailyIfStale() else dailyRetry?.cancel()
         backdropJob?.cancel()
         val id = selectedId
         backdropJob = scope.launch {
@@ -929,7 +929,7 @@ object Wallpapers {
         }
         // The chosen one deleted: the others in turn, if any are left.
         if (isVideo() && items.none { it.id == selectedId && !it.saverOnly }) {
-            select(if (items.any { it.id == VIDEOS && !it.saverOnly }) VIDEOS else LATEST_DAILY)
+            select(if (items.any { it.id == VIDEOS && !it.saverOnly }) VIDEOS else defaultBackdrop)
         }
         else if (isVideo()) rebuildBackdrop()
     }
@@ -1138,7 +1138,7 @@ object Wallpapers {
      * else a few minutes later (issue #129).
      */
     fun refreshDailyIfStale(networkCameUp: Boolean = false) {
-        if (!started) return
+        if (!started || selectedId != LATEST_DAILY || refreshingDaily) return
         val since = System.currentTimeMillis() - lastDailyRefresh
         // A clock set back (a TV that booted ahead of the time) makes since negative: due as well.
         val due = since < 0 || since >= 6 * 60 * 60 * 1000L ||
@@ -1166,67 +1166,151 @@ object Wallpapers {
     /** Looks again in half an hour while today's photo is not out; Home may stay up all night. */
     private fun retryDailyLater() {
         dailyRetry?.cancel()
-        if (hasTodaysDaily()) return
+        if (selectedId != LATEST_DAILY || hasTodaysDaily()) return
         dailyRetry = scope.launch {
             kotlinx.coroutines.delay(DAILY_RETRY_MS)
             refreshDailyIfStale()
         }
     }
 
-    suspend fun refreshDaily() = io.withLock {
+    private var refreshingDaily = false
+    @Volatile private var browsingDaily = false
+
+    internal fun browseDaily(open: Boolean) {
+        browsingDaily = open
+        if (!started || !open || refreshingDaily) return
+        val age = System.currentTimeMillis() - lastDailyRefresh
+        if (lastDailyRefresh == 0L || age < 0 || age >= DAILY_RETRY_MS) {
+            scope.launch { refreshDaily() }
+        }
+    }
+
+    internal fun favoriteWallpaper(id: String) {
+        val current = saverOptions.favorites
+        val next = if (id in current) current - id else current + id
+        saverOptions = saverOptions.copy(favorites = next)
+        prefs.edit { putStringSet("saver_favorites", next) }
+        library = library.map { if (it.item.id == id) it.copy(favorite = id in next) else it }
+    }
+
+    private fun keepDaily(id: String) = id == personalId || Editions.usesWallpaper(id) ||
+        id in saverOptions.favorites
+
+    private suspend fun refreshDaily() {
+        if (refreshingDaily || !started) return
+        refreshingDaily = true
+        try {
+            // The feed owns only the daily directory. Never hold the user import mutex across network I/O.
+            fetchDaily()
+        } finally {
+            refreshingDaily = false
+        }
+    }
+
+    private fun dailyWanted() = selectedId == LATEST_DAILY || browsingDaily
+
+    private suspend fun fetchDaily() {
+        if (!dailyWanted()) return
         lastDailyRefresh = System.currentTimeMillis()
         val added = withContext(Dispatchers.IO) {
-            runCatching {
-                // The market sets the language of the captions; Bing has no Russian or Ukrainian ones
-                // (it answers those markets in English), so everything but Chinese asks for English.
-                val market = if (Locale.getDefault().language == "zh") "zh-CN" else "en-US"
-                // Each market has its own photo for a given date, and the files are named by date.
-                val marketFile = File(dailyDir, "market")
-                // No file: kept before markets were told apart, which was always zh-CN.
-                val before = marketFile.takeIf { it.exists() }?.readText() ?: "zh-CN"
-                val json = JSONObject(get("https://cn.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=$market").decodeToString())
-                // Only once the new market's list is here: offline, the photos on hand stay.
-                if (before != market) dailyDir.listFiles { f -> f.extension == "jpg" }?.forEach { it.delete() }
-                if (before != market || !marketFile.exists()) marketFile.writeText(market)
-                val images = json.getJSONArray("images")
-                val index = JSONArray()
-                for (i in 0 until images.length()) {
-                    val img = images.getJSONObject(i)
-                    val date = img.getString("startdate")
-                    val file = File(dailyDir, "$date.jpg")
-                    if (!file.exists()) {
-                        // url is the 1920×1080 picture; a UI drawn above 1080p gets the UHD one, and
-                        // so does a portrait one, which shows only its middle, 1080 px tall in the small one.
-                        val path = if (screenW > 1920 || screenH > 1080) img.getString("urlbase") + "_UHD.jpg" else img.getString("url")
-                        val bytes = get("https://cn.bing.com" + path)
-                        file.writeBytes(bytes)
+            val pending = mutableListOf<File>()
+            fun stage(name: String) = File(dailyDir, "$name.part").also { pending.add(it) }
+            try {
+                runCatching {
+                    // The market sets the language of the captions; Bing has no Russian or Ukrainian ones
+                    // (it answers those markets in English), so everything but Chinese asks for English.
+                    val market = if (Locale.getDefault().language == "zh") "zh-CN" else "en-US"
+                    // Each market has its own photo for a given date, and the files are named by date.
+                    val marketFile = File(dailyDir, "market")
+                    // No file: kept before markets were told apart, which was always zh-CN.
+                    val before = marketFile.takeIf { it.exists() }?.readText() ?: "zh-CN"
+                    val feed = "https://cn.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=$market"
+                    val json = readDaily(feed) { JSONObject(it.bufferedReader().readText()) } ?: return@withContext false
+                    // Only once the new market's list is here: offline, the photos on hand stay.
+                    if (!dailyWanted()) return@withContext false
+                    val previous = runCatching { JSONArray(File(dailyDir, "index.json").readText()) }.getOrNull()
+                    // Retain the last usable index and photos until all downloads have succeeded.
+                    val replacements = mutableMapOf<File, File>()
+                    val images = json.getJSONArray("images")
+                    val index = JSONArray()
+                    for (i in 0 until images.length()) {
+                        if (!dailyWanted()) return@withContext false
+                        val img = images.getJSONObject(i)
+                        val date = img.getString("startdate")
+                        check(date.length == 8 && date.all { it in '0'..'9' })
+                        val file = File(dailyDir, "$date.jpg")
+                        if (!file.exists() || (before != market && !keepDaily("daily:$date"))) {
+                            // url is the 1920×1080 picture; a UI drawn above 1080p gets the UHD one, and
+                            // so does a portrait one, which shows only its middle, 1080 px tall in the small one.
+                            val path = if (screenW > 1920 || screenH > 1080) img.getString("urlbase") + "_UHD.jpg" else img.getString("url")
+                            val staging = stage(date)
+                            // Stream to disk so a UHD photo never needs a second in-memory copy.
+                            val complete = readDaily("https://cn.bing.com" + path) { input ->
+                                staging.outputStream().use { out ->
+                                    val buffer = ByteArray(32 * 1024)
+                                    while (dailyWanted()) {
+                                        val count = input.read(buffer)
+                                        if (count == -1) return@readDaily true
+                                        out.write(buffer, 0, count)
+                                    }
+                                    false
+                                }
+                            }
+                            if (complete != true || !dailyWanted()) return@withContext false
+                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeFile(staging.path, bounds)
+                            check(bounds.outWidth > 0 && bounds.outHeight > 0)
+                            replacements[staging] = file
+                        }
+                        val copyright = img.optString("copyright")
+                        val title = img.optString("title").ifBlank { copyright.substringBefore(" (").ifBlank { date } }
+                        index.put(
+                            JSONObject().put("date", date).put("title", title).put("caption", copyright)
+                                .put("start", img.optString("fullstartdate")),
+                        )
                     }
-                    val copyright = img.optString("copyright")
-                    val title = img.optString("title").ifBlank { copyright.substringBefore(" (").ifBlank { date } }
-                    index.put(
-                        JSONObject().put("date", date).put("title", title).put("caption", copyright)
-                            .put("start", img.optString("fullstartdate")),
-                    )
-                }
-                File(dailyDir, "index.json").writeText(index.toString())
-                // Keep only what Bing still lists.
-                val keep = (0 until index.length()).map { index.getJSONObject(it).getString("date") + ".jpg" }.toSet()
-                dailyDir.listFiles { f -> f.extension == "jpg" && f.name !in keep }?.forEach { it.delete() }
-                true
-            }.onFailure { Log.w(TAG, "daily photos unavailable", it) }.isSuccess.also { dailyFailed = !it }
+                    if (index.length() == 0) return@withContext false
+                    // A pinned/favorite date can outlive Bing's rolling eight-day index.
+                    val incoming = (0 until index.length()).map { index.getJSONObject(it).getString("date") }.toSet()
+                    if (previous != null) for (i in 0 until previous.length()) {
+                        val old = previous.getJSONObject(i)
+                        val date = old.getString("date")
+                        if (date !in incoming && keepDaily("daily:" + date)) index.put(old)
+                    }
+                    if (!dailyWanted()) return@withContext false
+                    val staging = stage("index")
+                    staging.writeText(index.toString())
+                    for ((part, image) in replacements) {
+                        check(part.renameTo(image))
+                        synchronized(thumbs) { thumbs.remove("daily:" + image.nameWithoutExtension) }
+                    }
+                    check(staging.renameTo(File(dailyDir, "index.json")))
+                    if (before != market || !marketFile.exists()) marketFile.writeText(market)
+                    val keep = (0 until index.length()).map { index.getJSONObject(it).getString("date") + ".jpg" }.toSet()
+                    dailyDir.listFiles { f -> f.extension == "jpg" && f.name !in keep }?.forEach { it.delete() }
+                    true
+                }.onFailure { Log.w(TAG, "daily photos unavailable", it) }.isSuccess
+            } finally {
+                pending.forEach { it.delete() }
+            }
         }
+        dailyFailed = !added && dailyWanted()
+        if (!added && !dailyFailed) lastDailyRefresh = 0L
         retryDailyLater()
         if (added) {
+            val latest = resolve(LATEST_DAILY)?.id
             rebuildList()
+            if (latest != resolve(LATEST_DAILY)?.id) pictureVersion++
             if (selectedId.startsWith("daily:")) rebuildBackdrop()
         }
     }
 
-    private fun get(url: String): ByteArray {
+    private fun <T> readDaily(url: String, read: (InputStream) -> T): T? {
+        if (!dailyWanted()) return null
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10_000
         c.readTimeout = 20_000
-        return c.inputStream.use { it.readBytes() }.also { c.disconnect() }
+        return try { c.inputStream.use(read) } finally { c.disconnect() }
     }
 
     // ---- uploads ----
@@ -1355,7 +1439,7 @@ object Wallpapers {
                     val previous = prefs.getString("undo:$id", "").orEmpty()
                     if ('p' in previous) picks.add(id)
                     if ('f' in previous) favorites.add(id)
-                    if (restoreSelection && 'a' in previous && selectedId == LATEST_DAILY) reactivate = id
+                    if (restoreSelection && 'a' in previous && selectedId == defaultBackdrop) reactivate = id
                 }
                 "delete" -> {
                     edit.putLong("trash:$id", now).putString("undo:$id", buildString {
@@ -1384,7 +1468,7 @@ object Wallpapers {
         val active = selectedId
         removed.forEach { Editions.forgetWallpaper(it) }
         if (personalId in removed) {
-            personalId = LATEST_DAILY
+            personalId = defaultBackdrop
             prefs.edit { putString("selected", personalId) }
         }
         synchronized(thumbs) { removed.forEach { thumbs.remove(it) } }

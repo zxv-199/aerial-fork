@@ -1,6 +1,7 @@
 package app.orchard.tv.wallpaper
 
 import android.app.Application
+import android.content.Context
 import android.graphics.Bitmap
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -126,12 +127,50 @@ class SaverLibraryTest {
         assertTrue(Wallpapers.emptyTrash(batch))
         assertTrue(Wallpapers.library.isEmpty())
         assertTrue(File(app.filesDir, "photos").listFiles().orEmpty().isEmpty())
+        checkDailyAndPlaybackReload(app)
+    }
+
+    private fun checkDailyAndPlaybackReload(app: Context) {
+        val dir = File(app.filesDir, "daily").apply { mkdirs() }
+        val picture = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888)
+        val days = listOf("20261215", "20261214")
+        for (date in days) File(dir, "$date.jpg").outputStream().use {
+            picture.compress(Bitmap.CompressFormat.JPEG, 90, it)
+        }
+        picture.recycle()
+        File(dir, "index.json").writeText(days.joinToString(prefix = "[", postfix = "]") {
+            """{"date":"$it","title":"$it","caption":""}"""
+        })
+        val pinned = "daily:20261214"
+        val latest = "daily:20261215"
+        app.getSharedPreferences("wallpaper", 0).edit().putString("selected", pinned).commit()
+        Wallpapers.reloadSelection()
+        assertEquals(pinned, Wallpapers.resolve()?.id)
+        assertEquals(latest, Wallpapers.resolve(Wallpapers.LATEST_DAILY)?.id)
+        Wallpapers.favoriteWallpaper(latest)
+        val plan = SaverPlan.current()
+        Wallpapers.applySaver(plan.copy(mode = ScreensaverMode.Clock, options = plan.options.copy(
+            scale = 185, drift = false, ground = ClockGround.Wallpaper, light = 62, blur = 37,
+        )))
+        Wallpapers.reloadSelection()
+        assertEquals(pinned, Wallpapers.selectedId)
+        assertEquals(setOf(latest), Wallpapers.saverOptions.favorites)
+        assertEquals(185, Wallpapers.saverOptions.scale)
+        assertEquals(62, Wallpapers.saverOptions.light)
+        assertEquals(37, Wallpapers.saverOptions.blur)
+        assertFalse(Wallpapers.saverOptions.drift)
+        assertEquals(ClockGround.Wallpaper, Wallpapers.saverOptions.ground)
+        Wallpapers.favoriteWallpaper(latest)
+        assertTrue(Wallpapers.saverOptions.favorites.isEmpty())
     }
 
     private fun checkWallpaperCatalog() {
         val gallery = Wallpapers.desktopItems()
-        assertEquals(listOf("edition:coast", "edition:ocean", "edition:pine"),
-            gallery.filter { it.kind == WallpaperKind.Builtin }.map { it.id })
+        assertTrue(gallery.none { it.kind == WallpaperKind.Builtin })
+        for (id in listOf("edition:coast", "edition:ocean", "edition:pine")) {
+            assertTrue(Wallpapers.canPick(id))
+            assertEquals(id, Wallpapers.resolve(id)?.id)
+        }
         assertFalse(Wallpapers.canPick(Wallpapers.LIVE))
         assertFalse(Wallpapers.canPick("grad:aurora"))
         assertNotNull(Wallpapers.resolve("grad:aurora"))

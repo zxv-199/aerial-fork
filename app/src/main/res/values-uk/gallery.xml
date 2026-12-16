@@ -23,7 +23,6 @@
     <string name="sg_space">Завеликий файл або бракує місця</string>
     <string name="sg_transfer">Перевірте файл чи мережу та повторіть спробу</string>
     <string name="sg_auto">Без вибору діє звичайний порядок</string>
-    <string name="sg_featured">Добірка</string>
     <string name="sg_likes">Обране</string>
     <string name="sg_add">Додати</string>
     <string name="sg_playback">Відтворення</string>
@@ -50,7 +49,6 @@
     <string name="wg_apply">Застосувати</string>
     <string name="wg_library">Фото й відео з’являться в галереї шпалер. Щоб змінити фон, застосуйте шпалери.</string>
     <string name="wg_title">Шпалери</string>
-    <string name="wg_builtin">Вбудовані</string>
     <string name="wg_daily">Шпалери дня</string>
     <string name="wg_follow_app">За застосунком</string>
     <string name="wg_source">Джерела</string>
@@ -58,4 +56,15 @@
     <string name="wg_empty">Наразі порожньо</string>
     <string name="wg_hint">ОК — вибрати · Застосувати — змінити шпалери</string>
     <string name="wg_shared">Файл також буде видалено із заставки.</string>
+    <string name="ui_inline">Рядок</string>
+    <string name="ui_stacked">Блок</string>
+    <string name="ui_drift">Плавний рух</string>
+    <string name="ui_photos">Мої фото</string>
+    <string name="ui_videos">Мої відео</string>
+    <string name="ui_wall_light">Яскравість фону</string>
+    <string name="ui_wall_blur">Розмиття фону</string>
+    <string name="sg_light">Яскравість заставки</string>
+    <string name="sg_blur">Розмиття фону</string>
+    <string name="wg_controls">↑ Перегляд · ↓ Застосувати · Назад до вкладок</string>
+    <string name="wg_back">OK — назад</string>
 </resources>

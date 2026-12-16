@@ -1,6 +1,13 @@
 package app.orchard.tv.ui.home
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import app.orchard.tv.wallpaper.Images
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -131,28 +138,44 @@ internal fun Modifier.saverNight(night: NightHours, hour: Int): Modifier =
 internal fun SaverClock(now: LocalDateTime, options: SaverOptions, preview: Boolean = false) {
     val background = if (options.ground == ClockGround.Horizon) Modifier.horizon(now) else Modifier.background(Color.Black)
     Box(Modifier.fillMaxSize().then(background), contentAlignment = Alignment.CenterStart) {
-        if (options.ground == ClockGround.Wallpaper) Wallpapers.backdrop?.let {
-            Image(it, null, Modifier.fillMaxSize(), alpha = .72f, contentScale = ContentScale.Crop)
+        if (options.ground == ClockGround.Wallpaper) {
+            Wallpapers.backdrop?.let {
+                Image(it, null, Modifier.fillMaxSize(), alpha = .72f, contentScale = ContentScale.Crop)
+            }
+            MediaTone(Wallpapers.backdrop, options.light, options.blur, ContentScale.Crop,
+                frost = Wallpapers.frosted, opacity = .72f)
+        } else if (options.ground == ClockGround.Horizon) {
+            val minute = now.hour * 60 + now.minute
+            val haze = if (options.blur > 0) produceState<ImageBitmap?>(null, minute) {
+                value = withContext(Dispatchers.Default) {
+                    val tile = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+                    HorizonArt(320f, 180f, Sky.at(now.hour), minute).draw(Canvas(tile))
+                    Images.frost(tile).asImageBitmap()
+                }
+            }.value else null
+            MediaTone(null, options.light, options.blur, frost = haze)
         }
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            HorizonReadout(now, options.face, maxWidth.value / 960f, preview)
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+            HorizonReadout(now, options, minOf(maxWidth.value / 960f, maxHeight.value / 540f), preview)
         }
     }
 }
 
 @Composable
-private fun HorizonReadout(now: LocalDateTime, face: Int, scale: Float, preview: Boolean) {
-    val drift = if (preview) androidx.compose.ui.unit.DpOffset.Zero else saverDrift(now)
+private fun HorizonReadout(now: LocalDateTime, options: SaverOptions, scale: Float, preview: Boolean) {
+    val face = options.face
+    val zoom = options.scale / 100f
+    val drift = if (preview || !options.drift) androidx.compose.ui.unit.DpOffset.Zero else saverDrift(now)
     val instant = remember(now) { now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
     Column(
-        Modifier.padding(start = 88.dp * scale).graphicsLayer {
+        Modifier.padding(start = 88.dp * scale, end = 40.dp * scale, top = 24.dp * scale, bottom = 24.dp * scale).fitClock().graphicsLayer {
             translationX = drift.x.toPx()
             translationY = drift.y.toPx()
         },
     ) {
         val designer = face >= AerialSettings.CLOCK_STYLE_LIQUID
-        val size = (if (designer) 155.sp else Type.Clock.fontSize) * scale
-        val title = (Type.ClockDate.fontSize.value * scale).coerceAtLeast(11f).sp
+        val size = (if (designer) 155.sp else Type.Clock.fontSize) * (scale * zoom)
+        val title = (Type.ClockDate.fontSize.value * scale * kotlin.math.sqrt(zoom)).coerceAtLeast(11f).sp
         BasicText(dateText(now), style = Type.ClockDate.copy(fontSize = title, color = Color.White.copy(.88f)))
         ClockDigits(timeText(now), face, Type.Clock.copy(color = Color.White, fontSize = size, fontWeight = FontWeight.W500),
             Modifier.padding(vertical = if (designer) 16.dp * scale else 0.dp), sample = preview, saver = true)

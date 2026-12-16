@@ -36,6 +36,34 @@ class EditionsTest {
         assertEquals(chosen, AerialSettings.display)
     }
 
+    @Test fun clockGeometryClampsResetsAndRestoresForItsEdition() {
+        val app = RuntimeEnvironment.getApplication()
+        AerialSettings.init(app)
+        Editions.choose(Edition.Coast)
+        val initial = AerialSettings.display
+        val session = ClockSession(initial.anchored(AerialSettings.CLOCK_CENTER))
+        session.adjust(ClockAdjustment.Size)
+        session.resize(-400)
+        assertEquals(60, session.preview.scale)
+        session.resize(400)
+        assertEquals(200, session.preview.scale)
+        session.adjust(ClockAdjustment.Move)
+        session.travel = ClockTravel(-80..100, -15..42)
+        session.move(120, -16)
+        assertEquals(100, session.preview.shiftX)
+        assertEquals(-15, session.preview.shiftY)
+        session.adjust(null)
+        assertEquals(initial, AerialSettings.display)
+        AerialSettings.applyDisplay(session.selected)
+        Editions.choose(Edition.Pine)
+        assertEquals(0, AerialSettings.display.shiftX)
+        Editions.choose(Edition.Coast)
+        AerialSettings.reload(app)
+        assertEquals(session.selected, AerialSettings.display)
+        session.resetGeometry()
+        assertEquals(initial, session.selected)
+    }
+
     @Test fun classicChangesDoNotOverrideTheOtherEditionDefaults() {
         val app = RuntimeEnvironment.getApplication()
         AerialSettings.init(app)

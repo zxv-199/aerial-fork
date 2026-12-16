@@ -2,6 +2,10 @@ package app.orchard.tv.ui.home
 
 import android.os.SystemClock
 import android.view.SurfaceHolder
+import android.view.SurfaceView
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import app.orchard.tv.wallpaper.Images
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -92,6 +96,8 @@ private fun LocalFilms(
     var attempt by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(false) }
     var aspect by remember { mutableFloatStateOf(16f / 9f) }
+    var surface by remember { mutableStateOf<SurfaceView?>(null) }
+    var activeFilm by remember { mutableStateOf<String?>(null) }
     // Films that have shown a frame this time: a pause in one of those is not a broken file.
     val shown = remember { HashSet<String>() }
 
@@ -119,6 +125,7 @@ private fun LocalFilms(
                 if (videoSize.width > 0 && videoSize.height > 0) aspect = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
             }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                activeFilm = mediaItem?.mediaId
                 // A film that ended hands over without a gap, and a single film starting over
                 // (REPEAT) may render no new first frame (it does on Xiaomi MiTV-MFTR0).
                 if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) playing = false
@@ -203,11 +210,25 @@ private fun LocalFilms(
                         override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
                         override fun surfaceDestroyed(holder: SurfaceHolder) = DiagLog.i("local screensaver surface destroyed")
                     })
+                    surface = it.surface
                     player.setVideoSurfaceView(it.surface)
                 }
             },
-            onRelease = { player.clearVideoSurfaceView(it.surface) },
+            onRelease = { player.clearVideoSurfaceView(it.surface); surface = null },
         )
+        val tone = Wallpapers.saverOptions
+        // Reuse the small-plane capture without starting a second decoder.
+        var haze by remember(activeFilm) { mutableStateOf<ImageBitmap?>(null) }
+        LaunchedEffect(surface, activeFilm, playing, leaving, tone.blur > 0) {
+            if (tone.blur == 0 || leaving || !playing) return@LaunchedEffect
+            val view = surface ?: return@LaunchedEffect
+            while (copyGlassPossible) {
+                delay(if (haze == null) 500 else 3000)
+                val frame = copyGlass(view) ?: continue
+                haze = withContext(Dispatchers.Default) { Images.frost(frame).asImageBitmap() }
+            }
+        }
+        MediaTone(null, tone.light, tone.blur, video = true, frost = haze)
     }
 }
 

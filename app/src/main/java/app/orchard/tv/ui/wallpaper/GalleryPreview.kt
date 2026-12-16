@@ -1,5 +1,8 @@
 package app.orchard.tv.ui.wallpaper
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -15,7 +18,12 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import kotlinx.coroutines.delay
 import androidx.compose.ui.layout.ContentScale
+import app.orchard.tv.ui.control.SliderRow
+import app.orchard.tv.ui.home.MediaTone
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +67,7 @@ internal fun MediaSummary(page: SheetSection, first: FocusRequester, open: () ->
                     ?: rememberGalleryImage(current, full = false, saver = false, active = true)
                 if (background != null) Image(background, null, Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium)
+                MediaTone(background, AerialSettings.wallpaperLight, AerialSettings.wallpaperBlur)
             } else {
                 val item = when (mode) {
                     ScreensaverMode.Photos -> Wallpapers.screensaverPicture()
@@ -115,11 +124,19 @@ private fun PreviewLabel(title: String, detail: String, modifier: Modifier = Mod
 internal class GalleryFocus {
     val add = FocusRequester()
     val full = FocusRequester()
+    val light = FocusRequester()
+    val apply = FocusRequester()
     val card = FocusRequester()
     private var atTop = false
 
     val header = Modifier.onFocusChanged { atTop = it.hasFocus }.focusGroup()
-    val tile = Modifier.focusProperties { up = add }
+    val tile = Modifier.focusProperties { up = full; down = apply }
+
+    // A newly selected album may still be attaching the lazy row's first item.
+    fun enter(hasCard: Boolean, tab: FocusRequester) {
+        val destination = if (hasCard) card else add
+        if (!runCatching { destination.requestFocus() }.getOrDefault(false)) tab.requestFocus()
+    }
 
     fun back(tab: FocusRequester, close: () -> Unit) {
         if (atTop) close() else tab.requestFocus()
@@ -127,9 +144,16 @@ internal class GalleryFocus {
 }
 
 @Composable
+internal fun AddMediaButton(focus: GalleryFocus, hasCard: Boolean, click: () -> Unit) {
+    GalleryAction(R.string.sg_add, Modifier.width(134.dp).focusProperties {
+        if (hasCard) down = focus.card
+    }, focus.add, glyph = Glyph.Download, click = click)
+}
+
+@Composable
 internal fun GalleryPreview(
-    modifier: Modifier, title: String, detail: String, focus: GalleryFocus, tab: FocusRequester,
-    onAdd: () -> Unit, onFull: (() -> Unit)?, content: @Composable BoxScope.() -> Unit,
+    modifier: Modifier, title: String, detail: String, focus: GalleryFocus,
+    onFull: (() -> Unit)?, adjustments: @Composable ColumnScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit,
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         Box(Modifier.aspectRatio(TV_ASPECT, matchHeightConstraintsFirst = true)
@@ -140,12 +164,58 @@ internal fun GalleryPreview(
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                 PreviewLabel(title, detail)
             }
+            adjustments()
             if (onFull != null) GalleryAction(R.string.sg_preview, Modifier.fillMaxWidth()
-                .focusProperties { up = tab; down = focus.add }, focus.full, glyph = Glyph.Play, click = onFull)
-            GalleryAction(R.string.sg_add, Modifier.fillMaxWidth().focusProperties {
-                up = if (onFull != null) focus.full else tab
-                if (onFull != null) down = focus.card
-            }, focus.add, glyph = Glyph.Download, click = onAdd)
+                .focusProperties { down = focus.card }, focus.full, glyph = Glyph.Play, click = onFull)
+        }
+    }
+}
+
+@Composable
+internal fun GalleryAdjustments(
+    focus: GalleryFocus, light: Int, blur: Int, saver: Boolean, change: (Int, Int) -> Unit,
+) {
+    SliderRow(Glyph.Sun, stringResource(if (saver) R.string.sg_light else R.string.ui_wall_light),
+        (light - 10) / 90f, light.toString() + "%", 90,
+        { change((light + it).coerceIn(10, 100), blur) }, modifier = Modifier.focusProperties { up = focus.add },
+        focusRequester = focus.light) { change(100, blur) }
+    SliderRow(Glyph.Photo, stringResource(if (saver) R.string.sg_blur else R.string.ui_wall_blur),
+        blur / 100f, blur.toString() + "%", 100,
+        { change(light, (blur + it).coerceIn(0, 100)) }) { change(light, 0) }
+}
+
+/** Full screen is another view of the hovered card. Changing pages never checks or saves it. */
+internal fun KeyEvent.browseMedia(index: Int, size: Int, show: (Int) -> Unit): Boolean {
+    val step = when (nativeKeyEvent.keyCode) {
+        android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1
+        android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+        else -> return false
+    }
+    if (index < 0) return false
+    if (nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN && index + step in 0 until size)
+        show(index + step)
+    return true
+}
+
+@Composable
+internal fun BoxScope.GalleryPageHint(title: String, index: Int, size: Int) {
+    if (index !in 0 until size) return
+    var visible by remember { mutableStateOf(true) }
+    LaunchedEffect(index) {
+        visible = true
+        delay(1850)
+        visible = false
+    }
+    AnimatedVisibility(visible = visible, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
+        .clearAndSetSemantics { }, enter = fadeIn(), exit = fadeOut()) {
+        Row(Modifier.background(Color(0xd409111f), RoundedCornerShape(24.dp))
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(title, Modifier.widthIn(max = 330.dp), style = Type.Headline.copy(color = Color.White),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (size > 1) BasicText((if (index > 0) "‹   " else "") + (index + 1) + " / " + size +
+                (if (index < size - 1) "   ›" else ""), style = Type.Headline.copy(color = Color(0xff99eaff)))
+            BasicText(stringResource(R.string.wg_back), style = Type.Callout.copy(color = Color.White))
         }
     }
 }

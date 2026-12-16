@@ -20,7 +20,7 @@ internal object DesktopSnapshot {
         "ring_style", "film_frame", "sharp_backdrop", "show_all_names", "show_app_names", "wallpaper_always_moves",
         "show_weather", "pill_on_focus_only", "panel_tint", "panel_style", "surface_style", "icon_style",
         "status_detailed_v2", "screensaver_clock", "screensaver_caption", "ui_sounds_kind", "screensaver_minutes",
-        "horizon_clock", "saver_slide",
+        "horizon_clock", "saver_slide", "clock_scale", "clock_dx", "clock_dy", "wall_light", "wall_blur",
         "aerial_quality", "effects", "pill_style", "idle_wallpaper", "timed_skin", "show_rate", "show_accessories",
         "hidden_rows", "control_shortcuts", "source_looks", "app_names", "back_choice", "pinned_sources", "hidden_sources", "manual_scene", "finish",
     )
@@ -33,7 +33,7 @@ internal object DesktopSnapshot {
         "settings" -> field(key) in settings || (field(key) == "wallpaper" && key != "wallpaper") || Scene.entries.any { field(key) == "scene_" + it.name }
         "layout" -> key in setOf("order", "folders", "hidden", "initialized")
         "wallpaper" -> mediaKey.matches(key) || key in setOf("selected", "screensaver", "saver_picks", "saver_favorites",
-            "saver_face", "saver_ground", "saver_night", "saver_shuffle")
+            "saver_face", "saver_ground", "saver_night", "saver_shuffle", "saver_scale", "saver_drift", "saver_light", "saver_blur")
         "look_library" -> key in setOf("schemes", "previous", "look_history", "grid", "keep_material", "keep_focus",
             "at_day", "at_night") || key.startsWith("wall:") || key.startsWith("favorites_") || key.startsWith("recent_")
         "icon_library" -> key == "use_own" || key == "use_library" || key.startsWith("choice:") || key.startsWith("borrow:")

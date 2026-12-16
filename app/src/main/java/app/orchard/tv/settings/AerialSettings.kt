@@ -200,6 +200,18 @@ object AerialSettings {
 
     val ringStyles = RING_ICE..RING_BLACK
 
+    internal var wallpaperLight by mutableIntStateOf(100); private set
+    internal var wallpaperBlur by mutableIntStateOf(0); private set
+
+    internal fun wallpaperTone(light: Int, blur: Int) {
+        wallpaperLight = light.coerceIn(10, 100)
+        wallpaperBlur = blur.coerceIn(0, 100)
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putInt(Editions.key("wall_light"), wallpaperLight)
+            putInt(Editions.key("wall_blur"), wallpaperBlur)
+        }
+    }
+
     /**
      * The grid's background: the whole screen frosted, as on tvOS (false), or the wallpaper left
      * sharp behind the apps (true). Only the picture changes; the plate under the top row stays.
@@ -210,6 +222,7 @@ object AerialSettings {
     const val CLOCK_OFF = 0
     const val CLOCK_LEFT = 1
     const val CLOCK_RIGHT = 2
+    const val CLOCK_CENTER = 3
 
     internal var display by mutableStateOf(ClockDisplay())
         private set
@@ -442,6 +455,8 @@ object AerialSettings {
             }
         }
         ringStyle = prefs.getInt(Editions.readKey("ring_style"), RING_ICE).takeIf { it in ringStyles } ?: RING_ICE
+        wallpaperLight = prefs.getInt(Editions.key("wall_light"), 100).coerceIn(10, 100)
+        wallpaperBlur = prefs.getInt(Editions.key("wall_blur"), 0).coerceIn(0, 100)
         sharpBackdrop = prefs.getBoolean(Editions.readKey("sharp_backdrop"), false)
         chosenAllNames = prefs.getBoolean(Editions.readKey("show_all_names"), false)
         chosenShowNames = prefs.getBoolean(Editions.readKey("show_app_names"), true)
@@ -561,7 +576,7 @@ object AerialSettings {
         display = next
     }
 
-    fun chooseClockRight(on: Boolean) = applyDisplay(display.copy(side = if (on) CLOCK_RIGHT else CLOCK_LEFT))
+    fun chooseClockRight(on: Boolean) = applyDisplay(display.anchored(if (on) CLOCK_RIGHT else CLOCK_LEFT))
     fun chooseLargeClock(on: Boolean) = applyDisplay(display.copy(large = on))
 
     fun chooseClockStyle(style: Int) {

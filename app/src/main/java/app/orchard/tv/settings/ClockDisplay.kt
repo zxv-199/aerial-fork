@@ -24,9 +24,14 @@ internal data class ClockDisplay(
     val memory: Boolean = false,
     val speed: Boolean = false,
     val accessories: Boolean = false,
+    val scale: Int = 100,
+    val shiftX: Int = 0,
+    val shiftY: Int = 0,
 ) {
     val on get() = side != Settings.CLOCK_OFF
     val right get() = side == Settings.CLOCK_RIGHT
+    val centered get() = side == Settings.CLOCK_CENTER
+    fun anchored(anchor: Int) = copy(side = anchor, shiftX = 0, shiftY = 0)
     val showWeather get() = weather != WeatherMode.Off
     val pillInfo get() = status != StatusMode.Minimal
     fun detail(custom: Boolean) = status == StatusMode.Detailed || (status == StatusMode.Custom && custom)
@@ -48,6 +53,9 @@ internal data class ClockDisplay(
                     }
                 }
             }
+            putInt(Editions.key("clock_scale"), scale)
+            putInt(Editions.key("clock_dx"), shiftX)
+            putInt(Editions.key("clock_dy"), shiftY)
             putInt(Editions.key("clock_side"), side)
             putBoolean(Editions.key("large_clock"), large)
             putInt(Editions.key("clock_style"), style)
@@ -89,7 +97,10 @@ internal data class ClockDisplay(
             val large = flag("large_clock", base.large)
             return ClockDisplay(
                 side = int("clock_side", if (right) Settings.CLOCK_RIGHT else Settings.CLOCK_LEFT)
-                    .takeIf { it in Settings.CLOCK_OFF..Settings.CLOCK_RIGHT } ?: base.side,
+                    .takeIf { it in Settings.CLOCK_OFF..Settings.CLOCK_CENTER } ?: base.side,
+                scale = prefs.getInt(Editions.key("clock_scale"), 100).coerceIn(60, 200),
+                shiftX = prefs.getInt(Editions.key("clock_dx"), 0).coerceIn(-1200, 1200),
+                shiftY = prefs.getInt(Editions.key("clock_dy"), 0).coerceIn(-800, 800),
                 large = large,
                 style = int("clock_style", base.style).takeIf { it in Settings.clockStyles } ?: base.style,
                 hours = ClockHours.of(text("clock_hours")),
@@ -109,12 +120,40 @@ internal data class ClockDisplay(
     }
 }
 
+internal enum class ClockAdjustment { Size, Move }
+
+/** Allowed offsets from the preset, measured in the desktop's density, not the panel's. */
+internal data class ClockTravel(val horizontal: IntRange, val vertical: IntRange)
+
 /** Focus only previews. OK stages a choice. Only the Apply action persists it. */
 internal class ClockSession(initial: ClockDisplay) {
     var selected by mutableStateOf(initial)
         private set
     var preview by mutableStateOf(initial)
         private set
+
+    var adjusting by mutableStateOf<ClockAdjustment?>(null)
+        private set
+    var travel = ClockTravel(-960..960, -540..540)
+
+    fun adjust(mode: ClockAdjustment?) {
+        preview = selected
+        adjusting = mode
+    }
+
+    fun resize(by: Int) = select(selected.copy(scale = (selected.scale + by).coerceIn(60, 200)))
+
+    fun move(dx: Int, dy: Int) {
+        fun axis(value: Int, step: Int, range: IntRange) =
+            (value.coerceIn(range) + step).coerceIn(range)
+        select(selected.copy(shiftX = axis(selected.shiftX, dx, travel.horizontal),
+            shiftY = axis(selected.shiftY, dy, travel.vertical)))
+    }
+
+    fun resetGeometry() {
+        val defaults = ClockDisplay.defaults(Editions.current)
+        select(selected.anchored(defaults.side).copy(scale = defaults.scale))
+    }
 
     fun browse(candidate: ClockDisplay = selected) { preview = candidate }
 

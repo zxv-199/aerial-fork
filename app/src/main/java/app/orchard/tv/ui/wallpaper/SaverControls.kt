@@ -87,11 +87,17 @@ internal fun SaverControls(
         }) { update(plan.copy(minutes = it)) }
     }
     when (mode) {
-        ScreensaverMode.Clock -> GalleryOptions(R.string.sg_clock_bg, options.ground, listOf(
-            ClockGround.Horizon to stringResource(R.string.sg_horizon),
-            ClockGround.Wallpaper to stringResource(R.string.wp_wallpaper),
-            ClockGround.Black to stringResource(R.string.st_ring_black),
-        )) { update(plan.copy(options = options.copy(ground = it))) }
+        ScreensaverMode.Clock -> {
+            ClockSizeSlider(options.scale) { update(plan.copy(options = options.copy(scale = it))) }
+            GalleryOptions(R.string.ui_drift, options.drift, listOf(
+                true to stringResource(R.string.st_on), false to stringResource(R.string.st_off),
+            )) { update(plan.copy(options = options.copy(drift = it))) }
+            GalleryOptions(R.string.sg_clock_bg, options.ground, listOf(
+                ClockGround.Horizon to stringResource(R.string.sg_horizon),
+                ClockGround.Wallpaper to stringResource(R.string.wp_wallpaper),
+                ClockGround.Black to stringResource(R.string.st_ring_black),
+            )) { update(plan.copy(options = options.copy(ground = it))) }
+        }
         ScreensaverMode.Photos -> GalleryOptions(R.string.sg_interval, plan.seconds, AerialSettings.slideSeconds.map {
             it to stringResource(R.string.sg_seconds, it)
         }) { update(plan.copy(seconds = it)) }

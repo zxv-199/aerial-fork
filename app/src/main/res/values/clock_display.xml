@@ -30,4 +30,10 @@
     <string name="clock_edit">Preview and edit</string>
     <string name="clock_location_help">To change the city, scan the code under %1$s → %2$s.</string>
     <string name="clock_off_hint">Select a corner to see clock faces and date settings.</string>
+    <string name="clock_center">Center</string>
+    <string name="clock_arrange">Size and position</string>
+    <string name="clock_reset_layout">Reset layout</string>
+    <string name="clock_resize_keys">← → Resize   OK to move   Back to finish</string>
+    <string name="clock_move_keys">Arrows to move   OK to resize   Back to finish</string>
+    <string name="clock_adjust_help">OK to adjust on Home · Back to finish · Apply to save</string>
 </resources>

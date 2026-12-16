@@ -24,10 +24,10 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
@@ -111,6 +111,7 @@ import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.ui.theme.directedVelocity
+import app.orchard.tv.ui.wallpaper.LocalGalleryDecoder
 import app.orchard.tv.ui.wallpaper.WallpaperSheet
 import app.orchard.tv.wallpaper.AerialFormats
 import app.orchard.tv.wallpaper.ScreensaverMode
@@ -219,6 +220,7 @@ internal class GridMetrics(
     val firstGap = if (plateNames) PlateNameRoom else 0.dp
 
     val clockY = LargeClockTop
+    fun clockBottom(percent: Int) = shelfZoom(percent).y(shelfPlate.top - topRoom) - 18.dp
 
     // Only the next row's top edge is visible with the preview enabled.
     val topRowY = if (peek) screenH - pitchY - 12.dp - firstGap
@@ -878,10 +880,14 @@ fun HomeScreen(
         val wallpaperOpen = overlay is Overlay.Wallpaper
         // The prewarmed sheet keeps focus callbacks across openings. Keep their state holder stable.
         val galleryOpen = remember { mutableStateOf(false) }
+        val galleryDecoder = remember { mutableStateOf(false) }
+        val previewFilm = galleryDecoder.value && wallpaperOpen
         val clockEditor = remember { mutableStateOf<ClockSession?>(null) }
         LaunchedEffect(wallpaperOpen, design) { if (!wallpaperOpen) clockEditor.value = null }
-        val editingClock = wallpaperOpen && clockEditor.value != null
-        val display = if (editingClock) clockEditor.value?.preview ?: AerialSettings.display else AerialSettings.display
+        val editor = clockEditor.value.takeIf { wallpaperOpen }
+        val editingClock = editor != null
+        val display = editor?.preview ?: AerialSettings.display
+        var pillWidth by remember { mutableStateOf(96.dp) }
         val largeClock = display.large
         val look = LocalAssignedLook.current
         val outline = look.outline
@@ -904,10 +910,14 @@ fun HomeScreen(
         val panelDensity = remember(density, panelScale) {
             if (panelScale == 1f) density else Density(density.density * panelScale, density.fontScale)
         }
-        val reserve = if (themed && (ccPage == CcPage.Main || overlay is Overlay.Wallpaper)) {
+        val reserve = if (themed && !editingClock && (ccPage == CcPage.Main || overlay is Overlay.Wallpaper)) {
             EditionPanelSpace * panelScale
         } else previewTop
         val shelfZoom = remember(metrics, shelfSize, reserve) { metrics.shelfZoom(shelfSize, reserve) }
+        val placement = Modifier.diagLayer("clock").desktopClock(
+            display, editor, metrics.margin, metrics.clockY, metrics.clockBottom(shelfSize),
+            maxHeight - 322.dp * panelScale - 22.dp, pillWidth,
+        )
         val collapsePx = with(density) { metrics.collapse.toPx() }
         // The shelf gives way as the picture travels, not when a threshold is crossed: the top row
         // shrinks onto the plate by as much as the scroll has moved. A boolean at 55% flipped a
@@ -939,7 +949,7 @@ fun HomeScreen(
         val pastShelf by remember(collapsePx) { derivedStateOf { scroll.value > collapsePx / 2 } }
         val decay = rememberSplineBasedDecay<Float>()
         val focusCache = remember(appContext) { TileFocusCache(appContext.resources) }
-        GridScrollEffects(vm, apps, metrics, scroll, { focusedRow }, { focusedIndex }, focusCache,
+        GridScrollEffects(vm, apps, metrics, scroll, { if (editingClock) 0 else focusedRow }, { focusedIndex }, focusCache,
             iconSize, shelfZoom.scale, dragged, gridEnabled)
 
         // A finger that left the picture somewhere else: once it stops, focus goes to the row it
@@ -1057,7 +1067,7 @@ fun HomeScreen(
         val filmStandsIn = overlay == Overlay.None || overlay is Overlay.ControlCenter || overlay is Overlay.Wallpaper ||
             (overlay is Overlay.AppMenu && overlay.inFolder == null)
         when {
-            galleryOpen.value && wallpaperOpen -> Unit
+            previewFilm -> Unit
             Wallpapers.selectedId == Wallpapers.LIVE -> key("live", epoch) { LiveWallpaper(
                 shouldMove = filmMoves,
                 keep = vm.filmFront && (!vm.screensaverVisible || filmSaver),
@@ -1135,7 +1145,7 @@ fun HomeScreen(
                 }
             }
             // Another wallpaper chosen: nothing shows through until the new one has a frame.
-            LaunchedEffect(Wallpapers.selectedId) { filmCover.snapTo(0f) }
+            LaunchedEffect(Wallpapers.selectedId, previewFilm) { filmCover.snapTo(0f) }
             // Before Android 7 there is no picture of Home under Control Center (issue #466), so the
             // GPU draws every tile again under the panel each frame. Lite there once let the clock and
             // tiles fade out under the veil; Home looked gone behind the panel (issue #823), so they stay.
@@ -1176,7 +1186,7 @@ fun HomeScreen(
                 plateProgress = { shelfK },
                 scroll = { scroll.value },
                 collapse = collapsePx,
-                cover = { if (trial == null) filmCover.value else 0f },
+                cover = { if (trial == null && !previewFilm) filmCover.value else 0f },
                 // An input's picture gets the shade a picture has; in the grid it gives way to the
                 // glass, as any wallpaper does (it cannot be blurred). Not a film, moving or not
                 // (the owner, 2026-10-29): since the aerial wallpaper keeps moving under keys
@@ -1214,22 +1224,15 @@ fun HomeScreen(
                     accent = look.accent,
                     opacity = { (1f - gridOpacity) * (1f - toSaver.value) },
                 )
-                val clockRight = display.right
-                // The large clock stands over the top row; the small one is the time and weather in
-                // one line, top left or beside the pill, so the wallpaper keeps the screen.
                 if ((display.on || display.showWeather) && display.large) {
                     ShelfClock(
                         display = display,
                         now = now,
                         weatherActive = weatherActive,
-                        alignEnd = clockRight,
-                        darkInk = brightCorner(panelFrost, clockRight, large = true),
+                        alignEnd = display.right,
+                        darkInk = clockInk(panelFrost, display),
                         showTime = display.on,
-                        modifier = Modifier
-                            .diagLayer("clock")
-                            .align(if (clockRight) Alignment.TopEnd else Alignment.TopStart)
-                            .padding(horizontal = metrics.margin)
-                            .padding(top = metrics.clockY)
+                        modifier = placement
                             // No offscreen buffer while it fades: it would be the clock's capBox, and the
                             // Chinese, the icon and the shadows above and below it were cut off (#727).
                             .graphicsLayer {
@@ -1353,47 +1356,17 @@ fun HomeScreen(
             warm = ccWarm == PanelWarm.Fade && !design.custom && overlay == Overlay.None,
         )
 
-        // Transparent home chrome: no full-width plate. Clock placement and visibility retain
-        // the user's settings; the network/control pill can still hide until focused.
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .padding(start = metrics.margin, top = 18.dp, end = 32.dp)
-                .graphicsLayer {
-                    alpha = if (editingClock) 1f else statusFade * foreground *
-                        (1f - (toSaver.value * 2f).coerceIn(0f, 1f))
-                },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val smallClock = display.on && !display.large
-            Box(Modifier.weight(1f)) {
-                if (smallClock && !display.right) {
-                    CornerClock(
-                        display = display,
-                        now = now,
-                        darkInk = brightCorner(panelFrost, display.right),
-                        weatherActive = weatherActive,
-                        showTime = true,
-                        modifier = Modifier.diagLayer("clock").align(Alignment.CenterStart),
-                        toSaver = { toSaver.value },
-                        saving = vm.screensaverVisible,
-                    )
-                }
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            alpha = if (editingClock) 1f else statusFade * foreground * (1f - (toSaver.value * 2f).coerceIn(0f, 1f))
+        }) {
+            if (display.on && !display.large) {
+                CornerClock(
+                    display = display, now = now, darkInk = clockInk(panelFrost, display),
+                    weatherActive = weatherActive, modifier = placement, toSaver = { toSaver.value },
+                    saving = vm.screensaverVisible,
+                )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (smallClock && display.right) {
-                    CornerClock(
-                        display = display,
-                        now = now,
-                        darkInk = brightCorner(panelFrost, display.right),
-                        weatherActive = weatherActive,
-                        showTime = true,
-                        modifier = Modifier.diagLayer("clock").padding(end = 14.dp),
-                        toSaver = { toSaver.value },
-                        saving = vm.screensaverVisible,
-                    )
-                }
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 32.dp).height(30.dp)) {
                 StatusPill(
                     display = display, editing = editingClock,
                     now = now,
@@ -1408,6 +1381,7 @@ fun HomeScreen(
                     focusRequester = pillRequester,
                     modifier = Modifier
                         .diagLayer("pill")
+                        .onSizeChanged { pillWidth = with(density) { it.width.toDp().coerceAtLeast(96.dp) } }
                         .focusProperties {
                             val key = focusedKey
                             val rowEnd = minOf(apps.size, columns) - 1
@@ -1479,7 +1453,7 @@ fun HomeScreen(
         }
         CompositionLocalProvider(LocalPanelFrost provides frostBlend) {
             CompositionLocalProvider(LocalDensity provides panelDensity) {
-                if (showEditionClock || clockVisible) {
+                if (!editingClock && (showEditionClock || clockVisible)) {
                     Box(Modifier.graphicsLayer { alpha = editionClock }) {
                         EditionClock(design, now, weatherActive)
                     }
@@ -1632,7 +1606,7 @@ fun HomeScreen(
                 onDismiss = { vm.overlay = Overlay.Wallpaper(WallpaperFocus.HiddenApps) },
             )
 
-            CompositionLocalProvider(LocalDensity provides panelDensity) {
+            CompositionLocalProvider(LocalDensity provides panelDensity, LocalGalleryDecoder provides galleryDecoder) {
                 WallpaperSheet(
                     clockEditor = clockEditor,
                     iconMax = metrics.iconMax,
