@@ -50,4 +50,9 @@
     <string name="atelier_edit">Keep editing</string>
     <string name="studio_apply_outline">Apply outline</string>
     <string name="studio_apply_set">Apply set</string>
+    <string name="atelier_lock_clock">Lock clock</string>
+    <string name="atelier_lock_weather">Lock weather</string>
+    <string name="weather_degrees">%1$d°</string>
+    <string name="sky_date_pattern">MMMdEEE</string>
+    <string name="atelier_lock_icon">Lock icons</string>
 </resources>

@@ -18,7 +18,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.border
+import app.orchard.tv.ui.home.fitClock
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,16 +40,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.orchard.tv.R
-import app.orchard.tv.settings.Edition
-import app.orchard.tv.settings.Editions
 import app.orchard.tv.system.CleanupState
 import app.orchard.tv.system.Memory
 import app.orchard.tv.system.MemoryReading
 import app.orchard.tv.system.PanelCleaner
 import app.orchard.tv.ui.components.Pressable
-import app.orchard.tv.ui.components.smoothBorder
-import app.orchard.tv.ui.theme.Glyph
-import app.orchard.tv.ui.theme.GlyphIcon
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
@@ -57,7 +56,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun MemoryCard(cleaner: PanelCleaner, active: Boolean) {
+internal fun MemoryCard(
+    cleaner: PanelCleaner, active: Boolean, row: Modifier, buttons: @Composable RowScope.() -> Unit,
+) {
     val context = LocalContext.current
     val state = cleaner.state
     val sample by produceState<MemoryReading?>(null, active, state) {
@@ -71,7 +72,7 @@ internal fun MemoryCard(cleaner: PanelCleaner, active: Boolean) {
             delay(5000)
         }
     }
-    MemoryCardContent(sample, state, active) {
+    MemoryCardContent(sample, state, active, row, buttons) {
         if (cleaner.state != CleanupState.Running) {
             PersonalizationCache.clear()
             cleaner.start()
@@ -80,10 +81,12 @@ internal fun MemoryCard(cleaner: PanelCleaner, active: Boolean) {
 }
 
 @Composable
-internal fun MemoryCardContent(sample: MemoryReading?, state: CleanupState, active: Boolean, clean: () -> Unit) {
+internal fun MemoryCardContent(
+    sample: MemoryReading?, state: CleanupState, active: Boolean,
+    row: Modifier = Modifier.fillMaxWidth(), buttons: @Composable RowScope.() -> Unit = {}, clean: () -> Unit,
+) {
     val accent = controlAccent()
     val busy = state == CleanupState.Running
-    val complete = state is CleanupState.Done
     val headline = when (state) {
         CleanupState.Idle -> stringResource(R.string.sofa_free_ram)
         CleanupState.Running -> stringResource(R.string.cc_mem_clearing)
@@ -98,41 +101,34 @@ internal fun MemoryCardContent(sample: MemoryReading?, state: CleanupState, acti
         }
     }
     val capacity = sample?.let { stringResource(R.string.st_mem_of, Memory.text(it.available), Memory.text(it.total)) }
-    Pressable(onClick = { if (active && !busy) clean() }, modifier = Modifier.fillMaxWidth(), focusedScale = TvUi.rowScale) { press ->
-        val ink = if (press.focused) controlInk() else Palette.Label
-        val track = if (press.focused) ink else accent
-        val simple = Editions.current.custom && state == CleanupState.Idle && sample != null
-        val fill = if (press.focused) accent else Palette.Label.copy(alpha = if (simple) 0f else .075f)
-        Row(
-            Modifier.fillMaxWidth().height(49.dp).focusFill(press.focused, fill, RoundedCornerShape(13.dp))
-                .smoothBorder(1.dp, if (press.focused) ink.copy(.4f) else Palette.Hairline, 13.dp)
-                .padding(horizontal = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (simple) {
-                if (Editions.current != Edition.Coast) MemoryDial(sample.percent, false, track, ink)
-                BasicText(headline, Modifier.weight(1f), style = Type.Headline.copy(color = ink, fontSize = TvUi.detail),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                BasicText(Memory.text(sample.available), style = Type.Headline.copy(color = ink, fontSize = TvUi.body))
-            } else {
-                MemoryDial(sample?.percent, busy && active, track, ink)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    BasicText(headline, style = Type.Headline.copy(color = ink, fontSize = TvUi.detail),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicText(capacity ?: "—", style = Type.Caption.copy(color = ink.copy(.82f), fontSize = 12.sp),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Row(row, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        buttons()
+        Pressable(onClick = { if (active && !busy) clean() }, modifier = Modifier.weight(1f),
+            focusedScale = TvUi.rowScale) { press ->
+            val ink = if (press.focused) controlInk() else Palette.Label
+            val track = if (press.focused) ink else accent
+            val fill = if (press.focused) accent else Palette.Label.copy(.08f)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.widthIn(max = 46.dp).aspectRatio(1f).focusFill(press.focused, fill, CircleShape)
+                    .border(if (press.focused) 2.dp else 1.dp,
+                        if (press.focused) Color.White.copy(.9f) else Palette.Label.copy(.16f), CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    MemoryDial(sample?.percent, busy && active, track, ink)
                 }
-            }
-            Row(
-                Modifier.widthIn(max = 85.dp).background(track.copy(.14f), RoundedCornerShape(14.dp))
-                    .padding(horizontal = 9.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (!simple) GlyphIcon(if (complete) Glyph.Check else Glyph.Trash, track, 13.dp)
-                BasicText(stringResource(R.string.cc_clean), style = Type.Callout.copy(color = track, fontSize = 12.sp),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(stringResource(R.string.cc_clean), Modifier.fitClock(),
+                    style = Type.Callout.copy(color = if (press.focused) accent else Palette.Label, fontSize = 11.sp),
+                    maxLines = 1)
             }
         }
+    }
+    Row(Modifier.fillMaxWidth().height(22.dp).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        BasicText(headline, Modifier.weight(1f).fitClock(),
+            style = Type.Headline.copy(color = if (state is CleanupState.Done) accent else Palette.Label, fontSize = TvUi.detail),
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(capacity ?: "—", Modifier.widthIn(max = 145.dp).fitClock(),
+            style = Type.Caption.copy(color = Palette.Label.copy(.84f), fontSize = 12.sp), maxLines = 1)
     }
 }
 

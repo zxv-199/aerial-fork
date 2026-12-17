@@ -18,9 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.core.graphics.withSave
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.SkyStyle
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.weather.WeatherKind
@@ -33,8 +35,13 @@ import kotlin.math.sin
 @Composable
 internal fun WeatherIcon(
     reading: WeatherNow, minute: Int, side: Dp, active: () -> Boolean, modifier: Modifier = Modifier,
+    style: Int = 0,
 ) {
-    val art = remember(reading.kind, reading.day) { WeatherArt(reading.kind, reading.day) }
+    val resources = LocalContext.current.resources
+    val sky = SkyStyle.of(style)
+    val art = remember(reading.kind, reading.day, sky, resources) {
+        WeatherArt(reading.kind, reading.day, sky, resources)
+    }
     val progress = remember { Animatable(0f) }
     val play = !LocalReducedMotion.current && !AerialSettings.lite && active()
     LaunchedEffect(art, minute, play) {
@@ -43,18 +50,36 @@ internal fun WeatherIcon(
         delay(360)
         progress.animateTo(1f, tween(4800, easing = LinearEasing))
     }
-    Spacer(modifier.size(side).graphicsLayer().drawBehind {
+    Spacer(modifier.size(side * art.aspect, side).graphicsLayer().drawBehind {
         drawContext.canvas.nativeCanvas.withSave {
-            scale(size.width / 64f, size.height / 64f)
+            val scale = minOf(size.width / (64f * art.aspect), size.height / 64f)
+            translate((size.width - 64f * scale * art.aspect) / 2, (size.height - 64f * scale) / 2)
+            scale(scale, scale)
             art.draw(this, progress.value)
         }
     })
 }
 
 /** A 64-unit vector miniature. Paths, gradients and paints stay with this icon. */
-internal class WeatherArt(private val kind: WeatherKind, private val day: Boolean) {
+internal class WeatherArt(
+    private val kind: WeatherKind, private val day: Boolean, private val sky: SkyStyle? = null,
+    resources: android.content.res.Resources? = null,
+) {
+    private val moonWeather = if (sky == SkyStyle.Moon && !day && resources != null &&
+        (kind == WeatherKind.Clear || kind == WeatherKind.PartlyCloudy))
+        MoonWeather(resources, kind == WeatherKind.Clear) else null
+    private val craft = if (sky != null && resources != null && moonWeather == null) SkyCraft(resources, sky) else null
+    private val frame = craft?.let(::WeatherJewels)
+    val aspect = when {
+        moonWeather != null && kind == WeatherKind.PartlyCloudy -> 292f / 176f
+        frame != null -> 94f / 64f
+        else -> 1f
+    }
+    private val surface = craft?.base(49f)
+    private val pattern = craft?.pattern(49f)
+    private val sun = sky?.let { gradient(12f, 50f, it.light, it.body, it.edge) }
     private val brush = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
-    private val cloud = Path().apply {
+    private val cloud = frame?.cloud ?: Path().apply {
         moveTo(15f, 45f)
         cubicTo(-1f, 45f, -1f, 23f, 15f, 22f)
         cubicTo(20f, 4f, 46f, 6f, 48f, 25f)
@@ -102,24 +127,31 @@ internal class WeatherArt(private val kind: WeatherKind, private val day: Boolea
             translate(0f, 1.6f)
             drawPath(path, ink(0x480E214A, 2.7f))
         }
-        drawPath(path, ink(0xFFFFFFFF, shader = paint))
+        drawPath(path, ink(0xFFFFFFFF, shader = if (path === bolt) paint else surface ?: paint))
+        if (sky != null && path !== bolt) {
+            if (pattern != null) drawPath(path, pattern)
+            drawPath(path, ink(sky.edge, 2.3f))
+            if (path === cloud) sparkle(15f, 22f, .63f)
+        }
         drawPath(path, ink(0xBBFFFFFF, 1.2f))
     }
 
     private fun Canvas.skyLight(t: Float) {
         val pulse = sin(4 * PI * t).toFloat()
-        drawCircle(32f, 32f, 32f, ink(0xFFFFFFFF, shader = glow, alpha = if (day) .9f else .45f))
+        if (sky == null) drawCircle(32f, 32f, 32f, ink(0xFFFFFFFF, shader = glow, alpha = if (day) .9f else .45f))
         if (day) {
             withSave {
                 rotate(90f * t, 32f, 32f)
                 repeat(8) {
-                    drawLine(32f, 4f - pulse, 32f, 9f, ink(0x92A35312, 5.6f))
-                    drawLine(32f, 4f - pulse, 32f, 9f, ink(0xFFFFDE6A, 4.2f))
+                    drawLine(32f, 4f - pulse, 32f, 9f, ink(sky?.edge ?: 0x92A35312, 5.6f))
+                    drawLine(32f, 4f - pulse, 32f, 9f, ink(sky?.light ?: 0xFFFFDE6A, 4.2f))
                     rotate(45f, 32f, 32f)
                 }
             }
-            drawCircle(32f, 32f, 17.8f + pulse, ink(0xFFFFFFFF, shader = solar))
-            drawCircle(32f, 32f, 17.8f + pulse, ink(0xFFFFF2A3, 1.5f))
+            drawCircle(32f, 32f, 17.8f + pulse, ink(0xFFFFFFFF, shader = surface ?: sun ?: solar))
+            if (pattern != null) drawCircle(32f, 32f, 17.8f + pulse, pattern)
+            drawCircle(32f, 32f, 17.8f + pulse, ink(sky?.light ?: 0xFFFFF2A3, 1.5f))
+            if (sky != null) sparkle(20f, 19f, .62f)
         } else {
             withSave {
                 rotate(6f * pulse, 32f, 32f)
@@ -159,6 +191,18 @@ internal class WeatherArt(private val kind: WeatherKind, private val day: Boolea
 
     fun draw(canvas: Canvas, progress: Float) = with(canvas) {
         val t = if (progress >= 1f) 0f else progress
+        if (moonWeather != null) return@with moonWeather.draw(canvas, t)
+        if (frame == null) return@with condition(t)
+        frame.behind(canvas)
+        withSave {
+            translate(frame.offset, 4f)
+            scale(.875f, .875f)
+            condition(t)
+        }
+        frame.inlay(canvas, t)
+    }
+
+    private fun Canvas.condition(t: Float) {
         val wind = sin(2 * PI * t).toFloat()
         when (kind) {
             WeatherKind.Clear -> skyLight(t)

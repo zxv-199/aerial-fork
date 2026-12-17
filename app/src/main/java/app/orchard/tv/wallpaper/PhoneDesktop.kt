@@ -149,8 +149,10 @@ internal object PhoneDesktop {
         if (!ready() || LookStudioState.preview != null) return false
         val set = LookSet.entries.firstOrNull { it.name == name } ?: return false
         val activity = foreground.get() ?: return false
-        val library = app.orchard.tv.settings.LookLibrary(activity)
-        library.apply(set.wearing(LookSelection.capture()))
+        val library = LookLibrary(activity)
+        val active = assignments(library)
+        val base = active.selection ?: LookSelection.capture()
+        library.apply(library.options.combine(base, set.wearing(base)), active)
         return true
     }
 

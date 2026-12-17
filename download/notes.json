@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "1.0.26",
+      "zh": [
+        "试搭的 34 套搭配新增配套时钟、天气和图标外观。切换整套时可锁定原图标，保留习惯的样式。",
+        "重新安排日期、天气图标和温度的间距，天气详情沿用套装的材质与配色。",
+        "控制中心新增时钟调节入口。短按确定切换大小和位置，长按重置当前项，按返回保存。清理功能也换成了圆形快捷按钮。",
+        "修复试搭全屏预览与当前选择不一致的问题。"
+      ],
+      "en": [
+        "All 34 Try On sets now include coordinated clocks, weather designs and app icon frames. Lock your current icon style to keep it when switching sets.",
+        "Refined the spacing of the date, weather icon and temperature. Weather details now use the materials and colors of your set.",
+        "Adjust the clock from Control Center. Press OK to switch between size and position, hold OK to reset the current adjustment and press Back to save. Cleanup now has a round shortcut.",
+        "Fixed full-screen previews in Try On so they show the current selection."
+      ]
+    },
+    {
       "v": "1.0.25",
       "zh": [
         "试搭新增「悬浮银弧」「朱鹤白铠」「一线浮光」「青瓷描金」四套底板，每套都有配套材质和焦点效果。",

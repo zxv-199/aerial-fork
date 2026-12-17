@@ -234,11 +234,12 @@ private fun Rect.opening(gap: PlateClearance) = Size(width - 2 * gap.horizontal,
 /** Keep the material and contour visible without the user's current focus overlay. */
 @Composable
 internal fun LookIconSample(icon: IconStyle, modifier: Modifier) {
+    val resources = LocalContext.current.resources
     Box(modifier.drawWithCache {
         val width = minOf(size.width * .76f, size.height * 1.35f, 110.dp.toPx()).roundToInt()
         val height = (width * 9f / 16f).roundToInt()
         if (height < 4) return@drawWithCache onDrawBehind {}
-        val face = TileFaceDrawing(null, width, height, icon, height / 61f)
+        val face = TileFaceDrawing(null, width, height, icon, height / 61f, resources)
         val dx = (size.width - width) / 2f
         val dy = (size.height - height) / 2f
         val span = height * .56f
@@ -290,12 +291,17 @@ private fun TileSample(
         ) else listOf(mid to Glyph.Play)
         val unit = minOf(.5f * density, h / 48f)
         val paths = tiles.map { (box, _) -> tileContour(box, icon, unit) }
+        val face = if (icon.pairedOutline != null && h >= 4f)
+            TileFaceDrawing(null, w.roundToInt(), h.roundToInt(), icon, unit, resources) else null
         val fill = Brush.verticalGradient(listOf(Color(0xFF434E6A), Color(0xFF202B40)), mid.top, mid.bottom)
         val glass = focusGlass(style, mid)
         val effect = TileFocus(resources, style, icon, Rect(Offset.Zero, mid.size), unit, accent)
         onDrawBehind {
             tiles.forEachIndexed { index, (box, glyph) ->
-                drawPath(paths[index], fill)
+                if (face == null) drawPath(paths[index], fill)
+                else inset(box.left, box.top, size.width - box.right, size.height - box.bottom) {
+                    face.draw(drawContext.canvas.nativeCanvas)
+                }
                 if (box == mid && glass != null) drawPath(paths[index], glass)
                 val span = box.height * .56f
                 val start = box.center - Offset(span / 2, span / 2)

@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,6 +25,12 @@ import app.orchard.tv.Overlay
 import app.orchard.tv.R
 import app.orchard.tv.apps.CustomIcons
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.ClockSession
+import app.orchard.tv.settings.ClockTravel
+import app.orchard.tv.settings.LookAssignments
+import app.orchard.tv.settings.LookLibrary
+import app.orchard.tv.ui.home.AssignedLook
+import app.orchard.tv.ui.home.LocalAssignedLook
 import app.orchard.tv.settings.Editions
 import app.orchard.tv.settings.Edition
 import org.junit.Assert.assertEquals
@@ -87,13 +95,107 @@ class SofaDashboardTest {
                 compose.runOnIdle { assertEquals(style.next(), Editions.current) }
                 for (label in listOf(R.string.wp_title, R.string.sofa_try, R.string.cc_network,
                     R.string.cc_inputs, R.string.sofa_icon_size, R.string.sofa_shelf_size,
-                    R.string.sofa_free_ram, R.string.quick_recent, R.string.scene_title)) {
+                    R.string.sofa_free_ram, R.string.cc_clean, R.string.st_clock_size, R.string.quick_recent, R.string.scene_title)) {
                     compose.onNodeWithText(context.getString(label)).assertIsDisplayed()
                 }
             }
         } finally {
             compose.runOnUiThread { host.close() }
         }
+    }
+
+    @Test fun clockShortPressSwitchesModesAndHoldOnlyResetsTheActiveSetting() {
+        val context = RuntimeEnvironment.getApplication()
+        AerialSettings.init(context)
+        CustomIcons.init(context)
+        val initial = AerialSettings.display.copy(scale = 116, shiftX = 24, shiftY = 9)
+        AerialSettings.applyDisplay(initial)
+        val moving = mutableStateOf<ClockSession?>(null)
+        val host = compose.runOnUiThread {
+            Robolectric.buildActivity(ComponentActivity::class.java).setup().also { controller ->
+                val activity = controller.get()
+                val vm = ViewModelProvider(activity)[HomeViewModel::class.java]
+                vm.overlay = Overlay.ControlCenter(CcPage.ClockSize)
+                val look = AssignedLook(LookLibrary(context), LookAssignments("", true, emptyMap()))
+                val progress = mutableStateOf(1f)
+                val lift = mutableStateOf(0f)
+                activity.setContent {
+                    CompositionLocalProvider(LocalAssignedLook provides look) {
+                        ControlCenter(moving, true, (vm.overlay as Overlay.ControlCenter).page,
+                            progress, lift, vm, LocalDateTime.of(2026, 1, 1, 9, 0), 110, 112, {}, {}, {}, {})
+                    }
+                }
+                controller.windowFocusChanged(true)
+            }
+        }
+        try {
+            fun press(code: Int, hold: Boolean = false) {
+                compose.runOnIdle { host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code)) }
+                if (hold) compose.mainClock.advanceTimeBy(950)
+                compose.runOnIdle { host.get().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code)) }
+                compose.waitForIdle()
+            }
+            val ok = KeyEvent.KEYCODE_DPAD_CENTER
+            press(ok)
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            press(KeyEvent.KEYCODE_DPAD_UP)
+            assertEquals(initial.copy(shiftX = 27, shiftY = 6), moving.value?.preview)
+            assertEquals(initial, AerialSettings.display)
+            press(ok, hold = true)
+            val reset = initial.copy(shiftX = 0, shiftY = 0)
+            assertEquals(reset, moving.value?.preview)
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            press(ok)
+            assertEquals(null, moving.value)
+            assertEquals(reset.copy(shiftY = 3), AerialSettings.display)
+            press(ok, hold = true)
+            assertEquals(null, moving.value)
+            assertEquals(reset.copy(shiftY = 3, scale = 100), AerialSettings.display)
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            press(KeyEvent.KEYCODE_ENTER)
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            compose.runOnIdle { host.get().onBackPressedDispatcher.onBackPressed() }
+            compose.runOnIdle {
+                assertEquals(reset.copy(shiftX = 3, shiftY = 3, scale = 102), AerialSettings.display)
+                val vm = ViewModelProvider(host.get())[HomeViewModel::class.java]
+                assertEquals(Overlay.ControlCenter(focus = ControlCenterFocus.ClockSize), vm.overlay)
+            }
+        } finally {
+            compose.runOnUiThread { host.close() }
+        }
+    }
+
+    @Test fun clockMovementCatchesCrossedAlignmentsAndCanLeaveThemInEitherDirection() {
+        val travel = ClockTravel(-32..440, -12..105, listOf(0, 204, 408))
+        assertEquals(204, travel.horizontalStep(197, 12))
+        assertEquals(207, travel.horizontalStep(204, 3))
+        assertEquals(204, travel.horizontalStep(207, -12))
+        assertEquals(192, travel.horizontalStep(204, -12))
+        assertEquals(0, travel.horizontalStep(-2, 3))
+        assertEquals(408, travel.horizontalStep(410, -3))
+        assertEquals(440, travel.horizontalStep(438, 12))
+        assertEquals(-32, travel.horizontalStep(-31, -12))
+    }
+
+    @Test fun clockScaleKeepsTheCurrentFaceAndDoesNotResizeTheShelf() {
+        AerialSettings.init(RuntimeEnvironment.getApplication())
+        val initial = AerialSettings.display.copy(scale = 124, shiftX = 28, weatherStyle = 27, style = 27)
+        AerialSettings.applyDisplay(initial)
+        val shelf = AerialSettings.shelfSizePercent
+        val icon = AerialSettings.iconSizePercent
+        val clock = sizeControl(CcPage.ClockSize, 110, 116)
+        assertEquals(124, clock.current())
+        clock.set(100)
+        assertEquals(.5f, clock.fraction(), .0001f)
+        repeat(100) { clock.adjust(-1) }
+        assertEquals(initial.copy(scale = 60), AerialSettings.display)
+        assertEquals(0f, clock.fraction(), .0001f)
+        repeat(100) { clock.adjust(1) }
+        assertEquals(initial.copy(scale = 200), AerialSettings.display)
+        assertEquals(1f, clock.fraction(), .0001f)
+        assertEquals(shelf, AerialSettings.shelfSizePercent)
+        assertEquals(icon, AerialSettings.iconSizePercent)
+        assertEquals(ControlCenterFocus.ClockSize, CcPage.ClockSize.returnFocus())
     }
 
     @Test fun networkBrightnessAndCleaningFitOnTheFirstPage() {
@@ -127,7 +229,8 @@ class SofaDashboardTest {
             for (id in listOf(R.string.sofa_try, R.string.wp_title, R.string.cc_inputs)) text(id).assertIsDisplayed()
             text(R.string.wp_wallpaper).assertDoesNotExist()
             text(R.string.cc_settings).assertDoesNotExist()
-            for ((id, page) in listOf(R.string.sofa_icon_size to CcPage.IconSize, R.string.sofa_shelf_size to CcPage.ShelfSize)) {
+            for ((id, page) in listOf(R.string.sofa_icon_size to CcPage.IconSize, R.string.sofa_shelf_size to CcPage.ShelfSize,
+                R.string.st_clock_size to CcPage.ClockSize)) {
                 text(id).performClick()
                 compose.runOnIdle {
                     val vm = ViewModelProvider(host.get())[HomeViewModel::class.java]

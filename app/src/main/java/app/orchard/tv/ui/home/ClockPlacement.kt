@@ -13,6 +13,7 @@ import app.orchard.tv.settings.ClockSession
 import app.orchard.tv.settings.ClockTravel
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 @Composable
 internal fun clockInk(image: ImageBitmap?, display: ClockDisplay): Boolean {
@@ -35,6 +36,7 @@ internal fun Modifier.desktopClock(
     val width = constraints.maxWidth
     val inset = margin.roundToPx()
     val large = display.large
+    val stacked = app.orchard.tv.settings.SkyStyle.of(display.style) != null
     val pillStart = width - (32.dp + statusWidth + 14.dp).roundToPx()
     val end = (if (large) width - inset else pillStart).coerceAtLeast(inset + 1)
     val top = if (large) homeTop.roundToPx() else 0
@@ -42,10 +44,11 @@ internal fun Modifier.desktopClock(
     val bottom = (if (sample) minOf(panelTop, shelfTop) else shelfTop).roundToPx().coerceAtLeast(top + 1)
     val block = child.measure(Constraints(
         maxWidth = if (large) end - inset else minOf(end - inset, 470.dp.roundToPx()),
-        maxHeight = if (large) bottom - top else minOf(bottom, 60.dp.roundToPx()),
+        maxHeight = if (large || stacked) bottom - top else minOf(bottom, 60.dp.roundToPx()),
     ))
+    val middle = ((width - block.width) / 2).coerceIn(inset, end - block.width)
     val x = when {
-        display.centered -> ((width - block.width) / 2).coerceIn(inset, end - block.width)
+        display.centered -> middle
         display.right -> end - block.width
         else -> inset
     }
@@ -65,7 +68,8 @@ internal fun Modifier.desktopClock(
             val low = ceil((from - origin) / density).toInt()
             return low..maxOf(low, floor((to - origin) / density).toInt())
         }
-        editor.travel = ClockTravel(offsets(left, maxX, x), offsets(minY, maxY, y))
+        val stops = listOf(inset, middle, end - block.width).map { ((it - x) / density).roundToInt() }
+        editor.travel = ClockTravel(offsets(left, maxX, x), offsets(minY, maxY, y), stops)
     }
     layout(width, bottom) { block.place(actualX, actualY) }
 }.fitClock()

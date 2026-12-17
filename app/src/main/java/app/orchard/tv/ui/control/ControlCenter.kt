@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -88,6 +89,8 @@ import app.orchard.tv.WallpaperFocus
 import app.orchard.tv.apps.AppEntry
 import app.orchard.tv.apps.SourceLooks
 import app.orchard.tv.settings.AerialSettings
+import app.orchard.tv.settings.ClockAdjustment
+import app.orchard.tv.settings.ClockSession
 import app.orchard.tv.settings.Edition
 import app.orchard.tv.settings.Editions
 import app.orchard.tv.settings.LookStudioState
@@ -107,6 +110,7 @@ import app.orchard.tv.ui.components.dismissOnTap
 import app.orchard.tv.ui.components.smoothBackground
 import app.orchard.tv.ui.components.smoothBorder
 import app.orchard.tv.ui.home.MenuRow
+import app.orchard.tv.ui.home.LocalAssignedLook
 import app.orchard.tv.ui.home.dateText
 import app.orchard.tv.ui.home.kidsTimeLine
 import app.orchard.tv.ui.home.timeText
@@ -117,6 +121,7 @@ import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.ui.theme.Palette
 import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
+import app.orchard.tv.ui.wallpaper.ClockOverlay
 import app.orchard.tv.update.ReleaseNotes
 import app.orchard.tv.update.Updates
 import app.orchard.tv.wallpaper.PhoneServer
@@ -134,7 +139,8 @@ enum class PanelWarm { None, Fade, Scale }
  * Inputs open as a second page inside the same panel, the way tvOS shows audio routes.
  */
 @Composable
-fun ControlCenter(
+internal fun ControlCenter(
+    clockMove: MutableState<ClockSession?>,
     visible: Boolean,
     requestedPage: CcPage,
     progress: State<Float>,
@@ -189,6 +195,20 @@ fun ControlCenter(
     // Android 9, whose log showed onCreate but no onStart for that instance (issue #892).
     LaunchedEffect(visible) { if (visible) vm.refreshPanel() }
 
+    val movingClock = clockMove.value
+    if (visible && page == CcPage.ClockSize && movingClock != null) {
+        fun savePosition() {
+            // A scheduled look may be active. Persist only the offsets, never its face or weather.
+            AerialSettings.applyDisplay(AerialSettings.display.withOffsetsFrom(movingClock.selected))
+            clockMove.value = null
+        }
+        ClockOverlay(movingClock, ClockAdjustment.Move, onResize = ::savePosition) {
+            savePosition()
+            back()
+        }
+        return
+    }
+
     if (visible || panelOnScreen) Box(Modifier.fillMaxSize().dismissOnTap(onClose))
 
     val design = Editions.current
@@ -223,11 +243,13 @@ fun ControlCenter(
     }
     val sideInset = if (themed || page == CcPage.Looks) 20.dp else 28.dp
     val alignment = when {
+        page == CcPage.ClockSize -> Alignment.BottomCenter
         themed && design == Edition.Pine -> Alignment.TopStart
         centered || themed -> Alignment.TopCenter
         else -> Alignment.TopEnd
     }
-    Box(Modifier.fillMaxSize().padding(top = panelTop, start = sideInset, end = sideInset),
+    Box(Modifier.fillMaxSize().padding(top = panelTop, start = sideInset, end = sideInset,
+        bottom = if (page == CcPage.ClockSize) 20.dp else 0.dp),
         contentAlignment = alignment) {
         if (fullPreview) {
             var showHint by remember { mutableStateOf(true) }
@@ -313,7 +335,12 @@ fun ControlCenter(
                             CcPage.Quick -> QuickActions(vm, { back() }, onLaunch, onOpen)
                             CcPage.Scenes -> ScenePanel(vm, iconMax, shelfMax) { back() }
                             CcPage.PanelOptions -> ShortcutOrder { back() }
-                            CcPage.IconSize, CcPage.ShelfSize -> SizePanel(vm, page, focus, iconMax, shelfMax) { back() }
+                            CcPage.IconSize, CcPage.ShelfSize, CcPage.ClockSize -> {
+                                val look = LocalAssignedLook.current
+                                SizePanel(vm, page, focus, iconMax, shelfMax, onMove = {
+                                    clockMove.value = ClockSession(look.display).apply { adjust(ClockAdjustment.Move) }
+                                }, back = ::back)
+                            }
                             CcPage.Inputs -> InputsPage(vm, visible && page == p, focusInputSettings, onOpen, ::back)
                             CcPage.InputSettings -> InputSettingsPage(vm, visible && page == p, ::back)
                             CcPage.Update -> UpdatePage(visible, ::back)
@@ -589,8 +616,9 @@ internal fun SliderRow(
     onStep: (Int) -> Unit,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
-    switchRow: (() -> Unit)? = null,
+    switchRow: ((Int) -> Unit)? = null,
     showLabel: Boolean = true,
+    onLongSelect: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     // Each step ticks, as focus does; a step past either end bumps instead. Read through state:
@@ -604,6 +632,7 @@ internal fun SliderRow(
     val stepCount by rememberUpdatedState(steps.coerceAtLeast(1))
     Pressable(
         onClick = onClick,
+        onLongSelect = onLongSelect,
         focusedScale = TvUi.rowScale,
         modifier = modifier.fillMaxWidth(),
         label = label,
@@ -611,7 +640,8 @@ internal fun SliderRow(
         onKey = { e ->
             val code = e.nativeKeyEvent.keyCode
             if (switchRow != null && (code == NativeKeyEvent.KEYCODE_DPAD_UP || code == NativeKeyEvent.KEYCODE_DPAD_DOWN)) {
-                if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) switchRow()
+                if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0)
+                    switchRow(if (code == NativeKeyEvent.KEYCODE_DPAD_UP) -1 else 1)
                 return@Pressable true
             }
             if (code != NativeKeyEvent.KEYCODE_DPAD_LEFT && code != NativeKeyEvent.KEYCODE_DPAD_RIGHT) return@Pressable false
@@ -690,12 +720,15 @@ private fun SizePanel(
     focus: ControlCenterFocus,
     iconMax: Int,
     shelfMax: Int,
+    onMove: () -> Unit,
     back: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { first.requestFocus() }
     val control = sizeControl(page, iconMax, shelfMax)
     val value = stringResource(R.string.cc_scale_value, control.current())
+    val clock = page == CcPage.ClockSize
+    val reset = { control.set(AerialSettings.DEFAULT_SCALE_PERCENT) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PanelHeader(stringResource(control.label), back) {
             BasicText(value, style = Type.Title.copy(color = Palette.Label))
@@ -705,13 +738,15 @@ private fun SizePanel(
             level = control.fraction(), value = value, focusRequester = first,
             steps = (control.max - control.min) / control.step, onStep = control::adjust,
             modifier = Modifier.semantics { stateDescription = value },
-            switchRow = {
-                val next = if (page == CcPage.IconSize) CcPage.ShelfSize else CcPage.IconSize
+            switchRow = { direction ->
+                val count = if (focus == ControlCenterFocus.Personalize) 2 else sizePages.size
+                val next = sizePages[(sizePages.indexOf(page) + direction + count) % count]
                 vm.overlay = Overlay.ControlCenter(next, focus = focus)
             },
-            onClick = { control.set(AerialSettings.DEFAULT_SCALE_PERCENT) },
+            onClick = if (clock) onMove else reset,
+            onLongSelect = if (clock) reset else null,
         )
-        BasicText(stringResource(R.string.sofa_size_hint), style = Type.Callout.copy(
+        BasicText(stringResource(if (clock) R.string.sofa_clock_size_hint else R.string.sofa_size_hint), style = Type.Callout.copy(
             fontSize = TvUi.detail, color = Palette.Label.copy(alpha = .85f), textAlign = TextAlign.Center,
         ), modifier = Modifier.fillMaxWidth())
     }

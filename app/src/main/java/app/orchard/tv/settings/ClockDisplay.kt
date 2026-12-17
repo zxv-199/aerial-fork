@@ -27,11 +27,13 @@ internal data class ClockDisplay(
     val scale: Int = 100,
     val shiftX: Int = 0,
     val shiftY: Int = 0,
+    val weatherStyle: Int = 0,
 ) {
     val on get() = side != Settings.CLOCK_OFF
     val right get() = side == Settings.CLOCK_RIGHT
     val centered get() = side == Settings.CLOCK_CENTER
     fun anchored(anchor: Int) = copy(side = anchor, shiftX = 0, shiftY = 0)
+    fun withOffsetsFrom(other: ClockDisplay) = copy(shiftX = other.shiftX, shiftY = other.shiftY)
     val showWeather get() = weather != WeatherMode.Off
     val pillInfo get() = status != StatusMode.Minimal
     fun detail(custom: Boolean) = status == StatusMode.Detailed || (status == StatusMode.Custom && custom)
@@ -59,6 +61,7 @@ internal data class ClockDisplay(
             putInt(Editions.key("clock_side"), side)
             putBoolean(Editions.key("large_clock"), large)
             putInt(Editions.key("clock_style"), style)
+            putInt(Editions.key("weather_style"), weatherStyle)
             putString(Editions.key("clock_hours"), hours.key)
             putInt(Editions.key("clock_opacity"), opacity)
             putBoolean(Editions.key("clock_date"), date)
@@ -73,6 +76,8 @@ internal data class ClockDisplay(
     }
 
     companion object {
+        const val MIN_SCALE = 60
+        const val MAX_SCALE = 200
         private val legacyKeys = listOf("clock_side", "clock_right", "large_clock", "clock_style", "clock_hours",
             "show_weather", "pill_on_focus_only", "status_detailed_v2", "show_rate", "show_accessories")
 
@@ -98,11 +103,13 @@ internal data class ClockDisplay(
             return ClockDisplay(
                 side = int("clock_side", if (right) Settings.CLOCK_RIGHT else Settings.CLOCK_LEFT)
                     .takeIf { it in Settings.CLOCK_OFF..Settings.CLOCK_CENTER } ?: base.side,
-                scale = prefs.getInt(Editions.key("clock_scale"), 100).coerceIn(60, 200),
+                scale = prefs.getInt(Editions.key("clock_scale"), 100).coerceIn(MIN_SCALE, MAX_SCALE),
                 shiftX = prefs.getInt(Editions.key("clock_dx"), 0).coerceIn(-1200, 1200),
                 shiftY = prefs.getInt(Editions.key("clock_dy"), 0).coerceIn(-800, 800),
                 large = large,
                 style = int("clock_style", base.style).takeIf { it in Settings.clockStyles } ?: base.style,
+                weatherStyle = SkyStyle.of(prefs.getInt(Editions.key("weather_style"),
+                    int("clock_style", base.style)))?.id ?: 0,
                 hours = ClockHours.of(text("clock_hours")),
                 opacity = int("clock_opacity", 100).coerceIn(40, 100),
                 date = flag("clock_date", true),
@@ -123,7 +130,19 @@ internal data class ClockDisplay(
 internal enum class ClockAdjustment { Size, Move }
 
 /** Allowed offsets from the preset, measured in the desktop's density, not the panel's. */
-internal data class ClockTravel(val horizontal: IntRange, val vertical: IntRange)
+internal data class ClockTravel(
+    val horizontal: IntRange,
+    val vertical: IntRange,
+    val stops: List<Int> = emptyList(),
+) {
+    // Stop once on a crossed alignment, but always allow the next step away from it.
+    fun horizontalStep(value: Int, by: Int): Int {
+        val from = value.coerceIn(horizontal)
+        val to = (from + by).coerceIn(horizontal)
+        return if (by > 0) stops.firstOrNull { it > from && it <= to } ?: to
+            else stops.lastOrNull { it < from && it >= to } ?: to
+    }
+}
 
 /** Focus only previews. OK stages a choice. Only the Apply action persists it. */
 internal class ClockSession(initial: ClockDisplay) {
@@ -141,14 +160,17 @@ internal class ClockSession(initial: ClockDisplay) {
         adjusting = mode
     }
 
-    fun resize(by: Int) = select(selected.copy(scale = (selected.scale + by).coerceIn(60, 200)))
+    fun resize(by: Int) = select(selected.copy(scale = (selected.scale + by).coerceIn(ClockDisplay.MIN_SCALE, ClockDisplay.MAX_SCALE)))
 
     fun move(dx: Int, dy: Int) {
-        fun axis(value: Int, step: Int, range: IntRange) =
-            (value.coerceIn(range) + step).coerceIn(range)
-        select(selected.copy(shiftX = axis(selected.shiftX, dx, travel.horizontal),
-            shiftY = axis(selected.shiftY, dy, travel.vertical)))
+        val range = travel.vertical
+        select(selected.copy(
+            shiftX = if (dx == 0) selected.shiftX else travel.horizontalStep(selected.shiftX, dx),
+            shiftY = if (dy == 0) selected.shiftY else (selected.shiftY.coerceIn(range) + dy).coerceIn(range),
+        ))
     }
+
+    fun resetPosition() = select(selected.anchored(selected.side))
 
     fun resetGeometry() {
         val defaults = ClockDisplay.defaults(Editions.current)

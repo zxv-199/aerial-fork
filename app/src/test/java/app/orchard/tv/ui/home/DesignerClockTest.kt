@@ -89,8 +89,8 @@ class DesignerClockTest {
             // The centre ornament is independent of the hour and minute.
             val center = Bitmap.createBitmap(morning, 209, 0, 62, 130)
             val repeated = Bitmap.createBitmap(evening, 209, 0, 62, 130)
-            assertTrue(center.sameAs(repeated))
-            assertTrue((0 until 130).any { center.getPixel(30, it) ushr 24 > 100 })
+            assertTrue(outline.name, center.sameAs(repeated))
+            assertTrue(outline.name, (0 until 130).any { center.getPixel(30, it) ushr 24 > 100 })
             center.recycle()
             repeated.recycle()
             canvas.drawBitmap(morning, 54f, y + 39f, paint)

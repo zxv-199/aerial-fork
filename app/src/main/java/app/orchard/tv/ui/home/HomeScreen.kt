@@ -421,6 +421,7 @@ private fun GridScrollEffects(
     gridEnabled: Boolean,
 ) {
     val density = LocalDensity.current
+    val resources = LocalContext.current.resources
     val reduced = LocalReducedMotion.current
     val columns = metrics.columns
     val rows = (apps.size + columns - 1) / columns
@@ -466,13 +467,13 @@ private fun GridScrollEffects(
             )
             if (direction != 0 && !reduced) {
                 val lead = metrics.leadingFaces(plan, apps, row, direction, column)
-                TileFaces.prepare(lead)
+                TileFaces.prepare(lead, resources)
             }
             plan
         }
         // New key presses cancel speculative work. Fill the rest only after the spring settles.
         snapshotFlow { scroll.isRunning }.first { !it }
-        TileFaces.prepare(wanted)
+        TileFaces.prepare(wanted, resources)
         if (!inGrid && warmShadow) {
             val width = with(density) { metrics.tileW.roundToPx() }
             val height = with(density) { metrics.tileH.roundToPx() }
@@ -905,12 +906,16 @@ fun HomeScreen(
         val externalFilm = (galleryDecoder.value && wallpaperOpen) || VideoSaverFrames.active
         val clockEditor = remember { mutableStateOf<ClockSession?>(null) }
         LaunchedEffect(wallpaperOpen, design) { if (!wallpaperOpen) clockEditor.value = null }
-        val editor = clockEditor.value.takeIf { wallpaperOpen }
-        val editingClock = editor != null
-        val display = editor?.preview ?: AerialSettings.display
+        val ccPage = (overlay as? Overlay.ControlCenter)?.page
+        val clockMove = remember(ccPage, design) { mutableStateOf<ClockSession?>(null) }
+        val editor = if (wallpaperOpen) clockEditor.value else clockMove.value
+        val editingClock = editor != null || ccPage == CcPage.ClockSize
+        val look = LocalAssignedLook.current
+        val display = (editor?.preview ?: look.display).let {
+            if (!it.on && ccPage == CcPage.ClockSize) it.copy(side = AerialSettings.CLOCK_LEFT) else it
+        }
         var pillWidth by remember { mutableStateOf(96.dp) }
         val largeClock = display.large
-        val look = LocalAssignedLook.current
         val outline = look.outline
         val selectedName = nameMode == AerialSettings.APP_NAMES_FOCUSED
         val metrics = remember(maxWidth, maxHeight, columns, plateNames, peek, largeClock, apps.size, outline, selectedName) {
@@ -918,7 +923,6 @@ fun HomeScreen(
         }
         val iconSize = AerialSettings.iconSizePercent.coerceAtMost(metrics.iconMax)
         val shelfSize = AerialSettings.shelfSizePercent.coerceAtMost(metrics.shelfMax)
-        val ccPage = (overlay as? Overlay.ControlCenter)?.page
         var previewTop by remember(ccPage) { mutableStateOf(0.dp) }
         val themed = design.custom && !Restricted.active
         // During an audition the outline changes on every key. Keep the controls still and
@@ -1030,7 +1034,7 @@ fun HomeScreen(
         val panelLift = animateFloatAsState(if (ccOpen || wallpaperOpen) 0f else 1f,
             Motion.panel(ccOpen || wallpaperOpen, reduced), label = "panel-lift")
         val backdropMotion = Motion.panel(ccOpen || wallpaperOpen || folderOpen, reduced)
-        val clockHidden = !editingClock && (showcase || ccPage == CcPage.Scenes || previewTop > 0.dp)
+        val clockHidden = !editingClock && ((showcase && !fitting) || ccPage == CcPage.Scenes || previewTop > 0.dp)
         val clockFade by animateFloatAsState(if (clockHidden) 1f else 0f, backdropMotion, label = "panel-clock")
         val showEditionClock = !editingClock && showcase && (ccPage != CcPage.Looks || previewTop > 0.dp)
         val editionClock by animateFloatAsState(if (showEditionClock) 1f else 0f, backdropMotion, label = "edition-clock")
@@ -1586,6 +1590,7 @@ fun HomeScreen(
                     }
                 }
                 ControlCenter(
+                    clockMove = clockMove,
                     visible = overlay is Overlay.ControlCenter,
                     requestedPage = ccPage ?: CcPage.Main,
                     progress = controlIn,
@@ -1737,6 +1742,7 @@ fun HomeScreen(
             CompositionLocalProvider(LocalDensity provides panelDensity, LocalGalleryDecoder provides galleryDecoder) {
                 WallpaperSheet(
                     clockEditor = clockEditor,
+                    clockLook = look,
                     iconMax = metrics.iconMax,
                     shelfMax = metrics.shelfMax,
                     onSize = { vm.overlay = Overlay.ControlCenter(it, focus = ControlCenterFocus.Personalize) },

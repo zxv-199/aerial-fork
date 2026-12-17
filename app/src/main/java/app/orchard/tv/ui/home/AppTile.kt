@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.isSpecified
@@ -493,14 +494,17 @@ internal fun AppTile(
                 }
                 .focusable(enabled),
         ) {
+            val art = app.art
+            val resources = LocalContext.current.resources
+            val banner = if (drawTile && iconStyle.pairedOutline != null && art.fore == null && !art.placeholder)
+                BannerMarks.rememberMark(art.back) else null
             if (drawTile) Spacer(Modifier.fillMaxSize().drawWithCache {
-                val art = app.art
                 val w = size.width.roundToInt().coerceAtLeast(1)
                 val h = size.height.roundToInt().coerceAtLeast(1)
                 val rest = TileFace(art, w, h, iconStyle, density)
                 val large = rest.enlarged()
                 fun light(face: TileFace): (DrawScope.() -> Unit)? {
-                    if (!showFrame || art.fore == null) return null
+                    if (!showFrame || (art.fore == null && banner == null)) return null
                     val box = Rect(0f, 0f, face.w.toFloat(), face.h.toFloat())
                     val brush = focusGlass(focusStyle, box) ?: return null
                     val outline = tileContour(box, iconStyle, face.unit)
@@ -508,11 +512,18 @@ internal fun AppTile(
                 }
                 val edge = if (reflection.isSpecified) tileReflection(w, h, iconStyle, density) else null
                 val tint = if (edge != null) ColorFilter.tint(reflection) else null
-                val at = art.foreAt.fitTileLogo()
+                val at = when {
+                    banner == null -> art.foreAt.fitTileLogo()
+                    banner === art.back -> Rect(.105f, .105f, .895f, .895f)
+                    else -> Rect(.054f, .054f, .946f, .946f)
+                }
+                val photo = if (banner === art.back) tileContour(
+                    Rect(at.left*w, at.top*h, at.right*w, at.bottom*h), IconStyle.Titanium, density
+                ) else null
                 val restLight = light(rest)
                 val largeLight = light(large)
-                val restPainter by lazy(LazyThreadSafetyMode.NONE) { rest.painter() }
-                val focusPainter by lazy(LazyThreadSafetyMode.NONE) { large.painter() }
+                val restPainter by lazy(LazyThreadSafetyMode.NONE) { rest.painter(resources) }
+                val focusPainter by lazy(LazyThreadSafetyMode.NONE) { large.painter(resources) }
                 onDrawBehind {
                     val face = if (enlarged) large else rest
                     val pw = face.w
@@ -527,8 +538,9 @@ internal fun AppTile(
                         if (prepared != null) drawImage(prepared) else {
                             (if (enlarged) focusPainter else restPainter).draw(drawContext.canvas.nativeCanvas)
                         }
-                        art.fore?.let { fore ->
+                        (banner ?: art.fore)?.let { fore ->
                             (if (face === large) largeLight else restLight)?.invoke(this)
+                            if (photo != null) return@let
                             val px = if (AerialSettings.lite) 0f else leanY.value / 7f * pw * .035f
                             val py = if (AerialSettings.lite) 0f else -leanX.value / 7f * ph * .035f
                             drawImage(fore,
@@ -536,6 +548,11 @@ internal fun AppTile(
                                 dstSize = IntSize((at.width * pw).roundToInt().coerceAtLeast(1), (at.height * ph).roundToInt().coerceAtLeast(1)),
                                 filterQuality = FilterQuality.Medium)
                         }
+                    }
+                    if (photo != null) clipPath(photo) {
+                        drawImage(art.back, dstOffset = IntOffset((at.left*w).roundToInt(), (at.top*h).roundToInt()),
+                            dstSize = IntSize((at.width*w).roundToInt(), (at.height*h).roundToInt()),
+                            filterQuality = FilterQuality.Medium)
                     }
                     if (edge != null) drawImage(edge, colorFilter = tint, alpha = finish.reflection / 150f)
                 }

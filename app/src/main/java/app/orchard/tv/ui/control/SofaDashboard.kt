@@ -7,6 +7,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,6 +49,8 @@ import app.orchard.tv.ControlCenterFocus
 import app.orchard.tv.HomeViewModel
 import app.orchard.tv.Overlay
 import app.orchard.tv.R
+import app.orchard.tv.settings.ClockDisplay
+import app.orchard.tv.ui.home.fitClock
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.Edition
 import app.orchard.tv.settings.Editions
@@ -78,6 +82,7 @@ internal fun CcPage.returnFocus() = when (this) {
     CcPage.PanelOptions -> ControlCenterFocus.Options
     CcPage.IconSize -> ControlCenterFocus.IconSize
     CcPage.ShelfSize -> ControlCenterFocus.ShelfSize
+    CcPage.ClockSize -> ControlCenterFocus.ClockSize
     else -> ControlCenterFocus.Personalize
 }
 
@@ -125,14 +130,23 @@ internal class DockScale(
     }
 }
 
-internal fun sizeControl(page: CcPage, iconMax: Int, shelfMax: Int) =
-    if (page == CcPage.IconSize) DockScale(
+internal val sizePages = listOf(CcPage.IconSize, CcPage.ShelfSize, CcPage.ClockSize)
+
+internal fun sizeControl(page: CcPage, iconMax: Int, shelfMax: Int) = when (page) {
+    CcPage.ClockSize -> DockScale(
+        ClockDisplay.MIN_SCALE, ClockDisplay.MAX_SCALE, R.string.st_clock_size, Glyph.Clock,
+        { AerialSettings.display.scale }, { AerialSettings.applyDisplay(AerialSettings.display.copy(scale = it)) },
+    )
+    CcPage.IconSize -> DockScale(
         AerialSettings.APP_ICON_SIZE_MIN, iconMax, R.string.cc_icon_size, Glyph.Move,
         { AerialSettings.iconSizePercent }, AerialSettings::chooseIconSize,
-    ) else DockScale(
+    )
+    CcPage.ShelfSize -> DockScale(
         AerialSettings.SHELF_SIZE_MIN, shelfMax, R.string.cc_shelf_size, Glyph.ShelfSize,
         { AerialSettings.shelfSizePercent }, AerialSettings::chooseShelfSize,
     )
+    else -> error("Not a size adjustment: $page")
+}
 
 @Composable
 internal fun PanelHeader(title: String, back: () -> Unit, trailing: @Composable () -> Unit = {}) {
@@ -185,7 +199,7 @@ internal fun SofaDashboard(
     val sizes = SofaSettings.shows(SofaSettings.SIZES)
     val initial = when {
         focus == ControlCenterFocus.Default -> shortcuts.first().focus
-        !sizes && (focus == ControlCenterFocus.IconSize || focus == ControlCenterFocus.ShelfSize) -> shortcuts.first().focus
+        !sizes && sizePages.any { it.returnFocus() == focus } -> shortcuts.first().focus
         else -> focus
     }
     LaunchedEffect(active, initial, design) {
@@ -213,14 +227,18 @@ internal fun SofaDashboard(
     @Composable
     fun Controls(modifier: Modifier) {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(if (silk) 14.dp else 9.dp)) {
-            Row(Modifier.fillMaxWidth().then(topRow), horizontalArrangement = Arrangement.spacedBy(if (design.side) 10.dp else 2.dp)) {
+            val buttons: @Composable RowScope.() -> Unit = {
                 for (i in 2..3) {
                     val button = shortcuts[i]
                     PanelAction(button, vm, first.takeIf { button.focus == initial }, Modifier.weight(1f), i, onOpen)
                 }
-                if (sizes) for (page in listOf(CcPage.IconSize, CcPage.ShelfSize)) {
+                if (sizes) for (page in sizePages) {
                     val control = sizeControl(page, iconMax, shelfMax)
-                    val caption = if (page == CcPage.IconSize) R.string.sofa_icon_size else R.string.sofa_shelf_size
+                    val caption = when (page) {
+                        CcPage.IconSize -> R.string.sofa_icon_size
+                        CcPage.ShelfSize -> R.string.sofa_shelf_size
+                        else -> control.label
+                    }
                     DashboardButton(
                         stringResource(caption), control.glyph, Modifier.weight(1f),
                         first.takeIf { page.returnFocus() == initial }, tile = true,
@@ -228,8 +246,10 @@ internal fun SofaDashboard(
                     ) { vm.overlay = Overlay.ControlCenter(page) }
                 }
             }
+            val row = Modifier.fillMaxWidth().then(topRow)
+            if (SofaSettings.shows(SofaSettings.MEMORY)) MemoryCard(vm.cleaner, active, row, buttons)
+            else Row(row, horizontalArrangement = Arrangement.spacedBy(3.dp), content = buttons)
             if (brightness) DashboardBrightness(vm, active)
-            if (!coast && SofaSettings.shows(SofaSettings.MEMORY)) MemoryCard(vm.cleaner, active)
         }
     }
     @Composable
@@ -313,7 +333,6 @@ internal fun SofaDashboard(
                     Controls(Modifier.weight(1f))
                     Box(Modifier.size(1.dp, 116.dp).background(Palette.Hairline))
                     Column(Modifier.width(215.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        if (SofaSettings.shows(SofaSettings.MEMORY)) MemoryCard(vm.cleaner, active)
                         Actions(Modifier.fillMaxWidth())
                     }
                 }
@@ -444,24 +463,22 @@ internal fun DashboardButton(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 val rim = if (state.focused) Color.White.copy(.9f) else Palette.Label.copy(.16f)
                 Box(
-                    Modifier.size(if (Editions.current.custom) 48.dp else 51.dp).focusFill(state.focused, fill, CircleShape)
+                    Modifier.widthIn(max = 46.dp).aspectRatio(1f).focusFill(state.focused, fill, CircleShape)
                         .border(if (state.focused) 2.dp else 1.dp, rim, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (value == null) {
                         GlyphIcon(glyph, if (!state.focused && glyph == Glyph.Offline) Palette.Red else ink, 23.dp, level = level)
-                    } else if (Editions.current.custom) {
-                        BasicText(value, style = Type.Headline.copy(fontSize = TvUi.body, color = ink), maxLines = 1)
                     } else {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            GlyphIcon(glyph, ink, 17.dp)
-                            BasicText(value, style = Type.Headline.copy(fontSize = TvUi.caption, color = ink), maxLines = 1)
+                            GlyphIcon(glyph, ink, 16.dp)
+                            BasicText(value, style = Type.Headline.copy(fontSize = 11.sp, color = ink), maxLines = 1)
                         }
                     }
                 }
                 Spacer(Modifier.height(5.dp))
-                BasicText(title, style = Type.Callout.copy(
-                    color = if (state.focused) accent else Palette.Label, fontSize = 12.sp, textAlign = TextAlign.Center,
+                BasicText(title, Modifier.fitClock(), style = Type.Callout.copy(
+                    color = if (state.focused) accent else Palette.Label, fontSize = 11.sp, textAlign = TextAlign.Center,
                 ), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             return@Pressable

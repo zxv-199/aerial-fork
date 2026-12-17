@@ -72,6 +72,13 @@ import app.orchard.tv.settings.LookStudioState
 import app.orchard.tv.settings.PlateMaterial
 import app.orchard.tv.settings.PlateOutline
 import app.orchard.tv.settings.StudioOptions
+import app.orchard.tv.settings.SkyStyle
+import app.orchard.tv.ui.home.ClockDigits
+import app.orchard.tv.ui.home.WeatherIcon
+import app.orchard.tv.ui.home.fitClock
+import app.orchard.tv.ui.wallpaper.clockFaces
+import app.orchard.tv.weather.WeatherKind
+import app.orchard.tv.weather.WeatherNow
 import app.orchard.tv.settings.suggestedFocus
 import app.orchard.tv.settings.suggestedMaterials
 import app.orchard.tv.ui.components.Pressable
@@ -90,6 +97,8 @@ private enum class LookTab(val label: Int, val kind: LookKind? = null) {
     Outline(R.string.look_outlines, LookKind.OUTLINE),
     Material(R.string.look_materials, LookKind.MATERIAL),
     Focus(R.string.st_group_focus),
+    Clock(R.string.st_clock),
+    Weather(R.string.wp_weather),
     Icons(R.string.look_icons),
     Schemes(R.string.atelier_mine),
 }
@@ -141,6 +150,7 @@ private fun filters(tab: LookTab) = when (tab) {
     LookTab.Sets, LookTab.Outline -> outlineFilters
     LookTab.Material -> materialFilters
     LookTab.Focus -> focusFilters
+    LookTab.Clock, LookTab.Weather -> listOf(LookFilter.All)
     LookTab.Icons -> listOf(LookFilter.Icons)
     LookTab.Schemes -> listOf(LookFilter.Saved, LookFilter.History)
 }
@@ -189,6 +199,9 @@ private fun cardsFor(
             }
             materials.map { LookCard(it.id, draft.copy(material = it, dock = null), it.label, favorite = it.id in favorites) }
         }
+        LookTab.Clock -> clockFaces.map { (id, title) -> LookCard(id, draft.copy(clockStyle = id), title) }
+        LookTab.Weather -> listOf(LookCard(0, draft.copy(weatherStyle = 0), R.string.look_classic)) +
+            SkyStyle.entries.map { LookCard(it.id, draft.copy(weatherStyle = it.id), it.outline.label) }
         LookTab.Icons -> IconStyle.entries.map { LookCard(it.id, draft.copy(iconStyle = it), it.label) }
         LookTab.Focus -> when (filter) {
             LookFilter.Colors -> focusAccentLabels.mapIndexed { index, label ->
@@ -295,7 +308,8 @@ internal fun LookStudio(
     val favorites = remember(kind, revision) { kind?.let(library::favorites).orEmpty() }
     val choices = remember(tab) { filters(tab) }
     val schemeCount = remember(revision) { library.schemes.size }
-    val cards = remember(tab, filter, draft, options.keepMaterial, options.keepFocus, revision) {
+    val cards = remember(tab, filter, draft, options.keepMaterial, options.keepFocus,
+        options.keepClock, options.keepWeather, options.keepIcon, revision) {
         cardsFor(tab, filter, draft, options, library, favorites)
     }
     val checked = remember(cards, draft, schemeName) {
@@ -314,6 +328,14 @@ internal fun LookStudio(
         })
     }
     var browsing by remember(tab, filter) { mutableStateOf(false) }
+    // Traversing the second row to reach the footer is not a confirmation.
+    // Start full screen from the complete draft, even when a filter hides the check mark.
+    fun openFull() {
+        if (checked >= 0) index = checked
+        browsing = false
+        LookStudioState.update(owner, draft)
+        onFull(true)
+    }
     fun preview(i: Int) {
         val card = cards.getOrNull(i) ?: return
         index = i
@@ -331,19 +353,23 @@ internal fun LookStudio(
     val candidate = cards.getOrNull(index)?.selection ?: draft
     val shown = when {
         comparing -> base
-        full || (browsing && page == StudioPage.Browse) -> candidate
+        browsing && page == StudioPage.Browse -> candidate
         else -> draft
     }
-    LaunchedEffect(shown, comparing) {
+    LaunchedEffect(shown, comparing, full) {
         // Skip intermediate full-sized renders during a burst of D-pad events.
-        if (!comparing) delay(32)
+        if (!comparing && !full) delay(32)
         LookStudioState.update(owner, shown)
     }
     // When leaving a preview for a commit action, show exactly what it will save.
     val showDraft = Modifier.onFocusChanged { if (it.isFocused) browsing = false }
     BackHandler(enabled = full || page != StudioPage.Browse) {
         browsing = false
-        if (full) onFull(false) else page = StudioPage.Browse
+        if (full) {
+            if (checked >= 0) index = checked
+            LookStudioState.update(owner, draft)
+            onFull(false)
+        } else page = StudioPage.Browse
     }
     var selectHeld by remember(full) { mutableStateOf(false) }
     val holdMillis = LocalViewConfiguration.current.longPressTimeoutMillis
@@ -367,7 +393,8 @@ internal fun LookStudio(
         else -> minOf(aligned, (cards.size - capacity).coerceAtLeast(0))
     }
     if (windowStart != start) SideEffect { windowStart = start }
-    if (page == StudioPage.Browse && !full && tab != LookTab.Focus && tab != LookTab.Icons && cards.isNotEmpty()) {
+    val plateTab = tab == LookTab.Sets || tab == LookTab.Schemes || tab == LookTab.Outline || tab == LookTab.Material
+    if (page == StudioPage.Browse && !full && plateTab && cards.isNotEmpty()) {
         val resources = LocalContext.current.resources
         LaunchedEffect(cards, start, capacity) {
             delay(220)
@@ -390,8 +417,8 @@ internal fun LookStudio(
                     } else if (selectHeld) {
                         selectHeld = false
                         if (comparing) onCompare(false)
-                        else if (!event.nativeKeyEvent.isCanceled && cards.isNotEmpty()) {
-                            select(index)
+                        else if (!event.nativeKeyEvent.isCanceled) {
+                            if (browsing) select(index)
                             onFull(false)
                         }
                     }
@@ -457,7 +484,7 @@ internal fun LookStudio(
                 pick(LookTab.Sets, LookFilter.All)
                 revision++
                 page = StudioPage.Browse
-            }) { apply(LookSelection.defaults()) }
+            }) { apply(LookSelection.defaults().copy(clockStyle = base.clockStyle, weatherStyle = base.weatherStyle)) }
             return@Column
         }
         @Composable
@@ -495,7 +522,8 @@ internal fun LookStudio(
             }
         } else {
             key(tab, filter, options.grid) {
-                StudioCards(cards, tab, filter, pickerIndex, checked, start, capacity, options.grid, ::preview, ::select)
+                StudioCards(cards, tab, filter, pickerIndex, checked, start, capacity, options.grid,
+                    { if (!full) preview(it) }, ::select)
             }
         }
         val name = schemeName
@@ -538,9 +566,13 @@ internal fun LookStudio(
                 else -> listOfNotNull(position, filter.takeIf { it != choices.firstOrNull() }?.let { stringResource(it.label) },
                     assignments.active?.let { stringResource(it.title()) }).joinToString("  ·  ")
             }
+            if (!design.side && (tab == LookTab.Sets || tab == LookTab.Clock || tab == LookTab.Weather)) {
+                SkySample(shown, Modifier.width(118.dp).height(31.dp)
+                    .background(Color(0xCC142137), RoundedCornerShape(10.dp)))
+            }
             LookText(status, Modifier.weight(1.4f), if (notice != 0) controlAccent() else Palette.SecondaryLabel)
             LookButton(stringResource(R.string.atelier_more), showDraft.width(if (design.side) 62.dp else 82.dp), quiet = true) { page = StudioPage.Tools }
-            LookButton(stringResource(R.string.atelier_full), Modifier.width(if (design.side) 92.dp else 112.dp)) { onFull(true) }
+            LookButton(stringResource(R.string.atelier_full), showDraft.width(if (design.side) 92.dp else 112.dp)) { openFull() }
             LookButton(stringResource(R.string.look_save), showDraft.width(if (design.side) 92.dp else 112.dp)) {
                 val existing = library.schemes.mapTo(hashSetOf()) { it.name }
                 val title = (1..LookLibrary.MAX_SCHEMES + 1).map { format.format(it) }.first { it !in existing }
@@ -704,6 +736,23 @@ private fun StudioTools(
             Modifier.weight(1f), active = options.keepFocus) {
             update(options.copy(keepFocus = !options.keepFocus))
         }
+        LookButton(stringResource(R.string.atelier_lock_icon) + " · " +
+            stringResource(if (options.keepIcon) R.string.st_on else R.string.st_off),
+            Modifier.weight(1f), active = options.keepIcon) {
+            update(options.copy(keepIcon = !options.keepIcon))
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvUi.gap)) {
+        LookButton(stringResource(R.string.atelier_lock_clock) + " · " +
+            stringResource(if (options.keepClock) R.string.st_on else R.string.st_off),
+            Modifier.weight(1f), active = options.keepClock) {
+            update(options.copy(keepClock = !options.keepClock))
+        }
+        LookButton(stringResource(R.string.atelier_lock_weather) + " · " +
+            stringResource(if (options.keepWeather) R.string.st_on else R.string.st_off),
+            Modifier.weight(1f), active = options.keepWeather) {
+            update(options.copy(keepWeather = !options.keepWeather))
+        }
     }
     BasicText(stringResource(R.string.atelier_tools_hint), style = Type.Caption.copy(color = Palette.SecondaryLabel))
     LookButton(stringResource(if (confirming) R.string.atelier_reset_ok else R.string.atelier_reset),
@@ -801,8 +850,22 @@ private fun LookOption(
             val preview = Modifier.fillMaxSize().padding(bottom = 25.dp).clip(RoundedCornerShape(10.dp))
                 .studioBackdrop(scenery, selection.outline, wallpaper)
             when (tab) {
-                LookTab.Sets, LookTab.Outline, LookTab.Schemes ->
-                    LookPlatePreview(selection.outline, selection.material, preview, selection.takeIf { isSet })
+                LookTab.Sets, LookTab.Schemes -> Column(preview) {
+                    SkySample(selection, Modifier.fillMaxWidth().weight(.43f))
+                    LookPlatePreview(selection.outline, selection.material, Modifier.fillMaxWidth().weight(.57f), selection)
+                }
+                LookTab.Outline -> LookPlatePreview(selection.outline, selection.material, preview)
+                LookTab.Clock -> Box(preview.padding(6.dp), contentAlignment = Alignment.Center) {
+                    ClockDigits("20:36", selection.clockStyle, Type.Clock.copy(fontSize = 60.sp, color = Color.White),
+                        Modifier.fitClock(), sample = true)
+                }
+                LookTab.Weather -> Box(preview.padding(4.dp), contentAlignment = Alignment.Center) {
+                    Row(Modifier.fitClock(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        weatherSamples.forEach { reading ->
+                            WeatherIcon(reading, 0, if (pine) 27.dp else 38.dp, { false }, style = selection.weatherStyle)
+                        }
+                    }
+                }
                 LookTab.Material -> LookPlatePreview(null, selection.material, preview)
                 LookTab.Icons -> LookIconSample(selection.iconStyle, preview)
                 LookTab.Focus -> if (filter == LookFilter.Status) {
@@ -863,6 +926,21 @@ private fun LookText(label: String, modifier: Modifier = Modifier, color: Color 
         maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
 }
+
+@Composable
+private fun SkySample(selection: LookSelection, modifier: Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Row(Modifier.padding(vertical = 1.dp, horizontal = 3.dp).fitClock(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            ClockDigits("20:36", selection.clockStyle, Type.Clock.copy(fontSize = 39.sp, color = Color.White), sample = true)
+            WeatherIcon(weatherSamples[1], 0, 24.dp, { false }, style = selection.weatherStyle)
+        }
+    }
+}
+
+// Fixed catalogue specimens make comparisons possible even on a TV without a weather feed.
+private val weatherSamples = listOf(WeatherNow(22, WeatherKind.Clear, true),
+    WeatherNow(18, WeatherKind.PartlyCloudy, false), WeatherNow(10, WeatherKind.Rain, true))
 
 @Composable
 private fun LookStatus(style: Int, modifier: Modifier = Modifier) {

@@ -75,13 +75,13 @@ sealed interface Overlay {
 }
 
 enum class CcPage {
-    Main, Inputs, InputSettings, Update, Setup, Looks, Quick, IconSize, ShelfSize, PanelOptions, Scenes;
+    Main, Inputs, InputSettings, Update, Setup, Looks, Quick, IconSize, ShelfSize, ClockSize, PanelOptions, Scenes;
 
-    val adjusting get() = this == IconSize || this == ShelfSize
+    val adjusting get() = this == IconSize || this == ShelfSize || this == ClockSize
     val livePreview get() = adjusting || this == Looks || this == Scenes
 }
 
-enum class ControlCenterFocus { Default, Personalize, Inputs, Network, Looks, Quick, IconSize, ShelfSize, Options, Scenes }
+enum class ControlCenterFocus { Default, Personalize, Inputs, Network, Looks, Quick, IconSize, ShelfSize, ClockSize, Options, Scenes }
 
 enum class WallpaperFocus { Default, HiddenApps, IconSize, ShelfSize, Saver, Update, Studio }
 

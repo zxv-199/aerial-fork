@@ -177,6 +177,12 @@ class LookStudioGridTest {
                     if (tab == R.string.look_outlines) {
                         text(labels.first()).requestFocus().assertIsFocused()
                         arrow(KeyEvent.KEYCODE_DPAD_LEFT)
+                    } else {
+                        text(IconStyle.Wings.label).assertIsFocused()
+                        for (i in IconStyle.Wings.ordinal downTo 0) {
+                            text(labels[i]).assertIsFocused()
+                            arrow(KeyEvent.KEYCODE_DPAD_LEFT)
+                        }
                     }
                     text(labels.last()).assertIsFocused()
                     assertLastGrid(labels)
@@ -314,8 +320,12 @@ class LookStudioGridTest {
                 compose.mainClock.advanceTimeBy(100)
             }
             text(PlateOutline.Frost.label).performClick().assertIsSelected()
+            text(PlateOutline.Frost.label).requestFocus()
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            compose.runOnIdle { assertEquals(PlateOutline.Chain, look.outline) }
             text(R.string.atelier_full).performClick()
             compose.waitForIdle()
+            compose.runOnIdle { assertEquals(PlateOutline.Frost, look.outline) }
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
             compose.runOnIdle { assertEquals(PlateOutline.Lantern, look.outline) }
             key(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.ACTION_DOWN)

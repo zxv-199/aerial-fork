@@ -33,7 +33,9 @@
     <string name="clock_center">Орта</string>
     <string name="clock_arrange">Өлшем мен орын</string>
     <string name="clock_reset_layout">Қалпына келтіру</string>
-    <string name="clock_resize_keys">← → Өлшем   OK — жылжыту   Артқа — дайын</string>
-    <string name="clock_move_keys">Бағытпен жылжыту   OK — өлшем   Артқа — дайын</string>
+    <string name="clock_resize_keys">← → Өлшем　OK — жылжыту　OK ұзақ — 100%　Артқа — дайын</string>
+    <string name="clock_move_keys">Бағытпен жылжыту　OK — өлшем　OK ұзақ — орнын қалпына келтіру　Артқа — дайын</string>
+    <string name="sofa_clock_size_hint">← → Өлшем　↑ ↓ Таңдау　OK Жылжыту　OK ұзақ 100%</string>
+    <string name="sofa_clock_move_hint">Бағытпен жылжыту　OK — өлшем　OK ұзақ — орнын қалпына келтіру　Артқа — сақтау</string>
     <string name="clock_adjust_help">ОК — реттеу · Артқа — аяқтау · Сақтау үшін қолдану</string>
 </resources>

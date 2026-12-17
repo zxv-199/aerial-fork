@@ -17,7 +17,7 @@ import java.time.LocalDateTime
 /** Keep the full dial in open corners, with a single-line header above shallower panels. */
 @Composable
 internal fun EditionClock(design: Edition, now: LocalDateTime, weatherActive: () -> Boolean) {
-    val display = AerialSettings.display
+    val display = LocalAssignedLook.current.display
     if (!display.on || (design.side && !display.right)) return
     val large = display.large && design.side
     val ink = brightCorner(LocalPanelFrost.current?.current, display.right, large)

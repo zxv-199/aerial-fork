@@ -33,7 +33,9 @@
     <string name="clock_center">Center</string>
     <string name="clock_arrange">Size and position</string>
     <string name="clock_reset_layout">Reset layout</string>
-    <string name="clock_resize_keys">← → Resize   OK to move   Back to finish</string>
-    <string name="clock_move_keys">Arrows to move   OK to resize   Back to finish</string>
+    <string name="clock_resize_keys">← → Size　OK to move　Hold OK for 100%　Back to finish</string>
+    <string name="clock_move_keys">Arrows to move　OK to resize　Hold OK to reset position　Back to finish</string>
+    <string name="sofa_clock_size_hint">← → Size　↑ ↓ Switch　OK Move　Hold OK 100%</string>
+    <string name="sofa_clock_move_hint">Arrows to move　OK to resize　Hold OK to reset position　Back to save</string>
     <string name="clock_adjust_help">OK to adjust on Home · Back to finish · Apply to save</string>
 </resources>

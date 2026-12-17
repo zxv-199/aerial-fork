@@ -90,7 +90,7 @@ internal fun DesignerClock(
     val width = if (round) height * (if (compact) 2.8f else 1f) else em * 2.84f
     val resources = LocalContext.current.resources
     val dial = remember(digits, previous, style, dark, compact, resources) {
-        if (style in Settings.CLOCK_STYLE_VEIL..Settings.CLOCK_STYLE_CRANE)
+        if (style in Settings.CLOCK_STYLE_VEIL..Settings.clockStyles.last)
             JewelDial(resources, digits, style, dark, compact)
         else DialPainter(digits, previous, style, dark, compact)
     }
