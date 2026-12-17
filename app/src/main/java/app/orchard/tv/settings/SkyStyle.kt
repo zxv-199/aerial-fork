@@ -37,7 +37,17 @@ internal enum class SkyStyle(
     SilverArc(45, PlateOutline.SilverArc, 0xFFFFF4EA, 0xFFDADFED, 0xFFE48848),
     Crane(18, PlateOutline.Crane, 0xFFF7FBFF, 0xFFD4DCE4, 0xFFCC1931),
     Filament(46, PlateOutline.Filament, 0xFFEDFFFF, 0xFF58F6FF, 0xFF207AC9),
-    Celadon(47, PlateOutline.Celadon, 0xFFFFF1D0, 0xFFB4F0E4, 0xFF478478);
+    Celadon(47, PlateOutline.Celadon, 0xFFFFF1D0, 0xFFB4F0E4, 0xFF478478),
+    Gravity(48, PlateOutline.Gravity, 0xFFFFF1D3, 0xFFFF9E49, 0xFF497DDE),
+    Whale(49, PlateOutline.Whale, 0xFFDBFFFF, 0xFF2BD8FF, 0xFF12479C),
+    Alpine(50, PlateOutline.Alpine, 0xFFFFF1D9, 0xFFFFA564, 0xFF294675),
+    Phoenix(51, PlateOutline.Phoenix, 0xFFFFF4C0, 0xFFFF932E, 0xFFC20D27),
+    Transit(52, PlateOutline.Transit, 0xFFE4F4FF, 0xFF56BEFF, 0xFF6336DB),
+    Grove(53, PlateOutline.Grove, 0xFFFBFFD1, 0xFF8ADE94, 0xFF08736B),
+    Metropolis(54, PlateOutline.Metropolis, 0xFFFFEAD8, 0xFFFF6287, 0xFF3737B7),
+    Shatter(55, PlateOutline.Shatter, 0xFFF1FDFF, 0xFF76BEFF, 0xFF305DCB),
+    Hanabi(56, PlateOutline.Hanabi, 0xFFFFF3DA, 0xFFFFAA65, 0xFFAB2747),
+    Dragons(57, PlateOutline.Dragons, 0xFFFFFADB, 0xFFFFBD49, 0xFF279BFF);
 
     companion object {
         fun of(id: Int) = entries.firstOrNull { it.id == id }

@@ -41,13 +41,13 @@ class SkyStyleTest {
         val base = LookSelection.defaults().copy(clockStyle = 7, weatherStyle = 0)
         val original = ClockDisplay(large = true, date = false, scale = 183, shiftX = -30, shiftY = 19,
             weather = WeatherMode.Off)
-        assertEquals(34, LookSet.entries.size)
+        assertEquals(44, LookSet.entries.size)
         assertEquals(IconStyle.entries.size, IconStyle.entries.map { it.id }.distinct().size)
         val library = LookLibrary(RuntimeEnvironment.getApplication())
         library.options = StudioOptions(keepIcon = true)
         assertTrue(LookLibrary(RuntimeEnvironment.getApplication()).options.keepIcon)
         assertEquals(PlateOutline.entries.toSet(), SkyStyle.entries.map { it.outline }.toSet())
-        assertEquals((14..47).toSet(), SkyStyle.entries.map { it.id }.toSet())
+        assertEquals((14..57).toSet(), SkyStyle.entries.map { it.id }.toSet())
         for (set in LookSet.entries) {
             val paired = set.wearing(base)
             assertEquals(set.outline, paired.iconStyle.pairedOutline)
@@ -64,7 +64,7 @@ class SkyStyleTest {
             assertEquals(0, base.withOutline(set.outline).weatherStyle)
         }
         assertNull(LookSelection.fromJson(base.toJson().put("weatherStyle", 8)))
-        assertNull(LookSelection.fromJson(base.toJson().put("clockStyle", 48)))
+        assertNull(LookSelection.fromJson(base.toJson().put("clockStyle", 58)))
         val legacy = base.toJson().apply { remove("clockStyle"); remove("weatherStyle") }
         val restored = requireNotNull(LookSelection.fromJson(legacy))
         assertEquals(AerialSettings.display.style, restored.clockStyle)
@@ -207,14 +207,15 @@ class SkyStyleTest {
 
     @Test fun allWeatherConditionsRenderAndReturnToRest() {
         val res = RuntimeEnvironment.getApplication().resources
-        val sheet = Bitmap.createBitmap(1880, 17 * 142, Bitmap.Config.ARGB_8888)
+        val rows = (SkyStyle.entries.size + 1) / 2
+        val sheet = Bitmap.createBitmap(1880, rows * 142, Bitmap.Config.ARGB_8888)
         val all = Canvas(sheet)
         all.drawColor(0xFF192844.toInt())
         val styleKeys = mutableSetOf<Int>()
         val silhouettes = mutableSetOf<Int>()
         for ((index, sky) in SkyStyle.entries.withIndex()) {
-            val x = (index / 17) * 940f
-            val y = (index % 17) * 142f
+            val x = (index / rows) * 940f
+            val y = (index % rows) * 142f
             all.save()
             all.translate(x + 12f, y + 27f)
             all.scale(1.18f, 1.18f)
@@ -253,9 +254,9 @@ class SkyStyleTest {
                 end.recycle()
             }
         }
-        save(sheet, "Sky-34")
-        assertEquals(34, styleKeys.size)
-        assertTrue("Only ${silhouettes.size} distinct weather shapes", silhouettes.size >= 30)
+        save(sheet, "Sky-${SkyStyle.entries.size}")
+        assertEquals(44, styleKeys.size)
+        assertTrue("Only ${silhouettes.size} distinct weather shapes", silhouettes.size >= 40)
         sheet.recycle()
     }
 

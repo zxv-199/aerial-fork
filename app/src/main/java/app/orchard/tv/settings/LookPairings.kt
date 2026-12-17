@@ -25,7 +25,12 @@ internal fun PlateOutline.harmony() = when (this) {
     PlateOutline.Koi -> Harmony.Leaf
     PlateOutline.Vinyl, PlateOutline.SilverArc -> Harmony.Gold
     PlateOutline.Crane, PlateOutline.Filament -> Harmony.Frost
-    PlateOutline.Celadon -> Harmony.Leaf
+    PlateOutline.Celadon, PlateOutline.Grove -> Harmony.Leaf
+    PlateOutline.Gravity -> Harmony.Orbit
+    PlateOutline.Alpine, PlateOutline.Phoenix -> Harmony.Gold
+    PlateOutline.Whale, PlateOutline.Shatter -> Harmony.Frost
+    PlateOutline.Hanabi -> Harmony.Bloom
+    PlateOutline.Transit, PlateOutline.Metropolis, PlateOutline.Dragons -> Harmony.Prism
     PlateOutline.Butterfly, PlateOutline.Rose, PlateOutline.Ruby -> Harmony.Bloom
 }
 

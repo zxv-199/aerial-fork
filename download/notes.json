@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "v": "1.0.27",
+      "zh": [
+        "试搭新增 10 套悬浮底板，现共 44 套。新款包括引力折叠、鲸跃极光、日照浮山、不死焰羽、时空列车、荧光雨林、蓝调天际线、零度裂变、云端花火和极夜风暴。",
+        "新增 10 种材质，可单独混搭。应用整套时，图标外观、焦点、时钟与天气会一起搭配，并保留已锁定的选项。",
+        "新底板按原图比例缩放，图标为鲸鱼、山峰和双龙等主体留出空间。透明边缘、接触阴影和随焦点移动的高光让底板与壁纸自然衔接。"
+      ],
+      "en": [
+        "Try On now offers 44 sets with 10 new floating docks. Explore Gravity Fold, Whale Aurora, Sunlit Peaks, Phoenix Plumes, Portal Express, Luminous Grove, Blue Hour, Ice Fracture, Sky Festival and Polar Storm.",
+        "Mix and match 10 new materials or apply a set for coordinated icons, focus effects, clock and weather. Locked choices stay in place.",
+        "The new docks scale proportionally, leaving room for details like the whale, mountain peaks and twin dragons. Soft edges, contact shadows and moving focus highlights blend the dock into your wallpaper."
+      ]
+    },
+    {
       "v": "1.0.26",
       "zh": [
         "试搭的 34 套搭配新增配套时钟、天气和图标外观。切换整套时可锁定原图标，保留习惯的样式。",

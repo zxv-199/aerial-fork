@@ -210,6 +210,8 @@ internal class GridMetrics(
     private val ringWidth = (shelfTileW + FocusFrameOutset * 2) * ringScale
     private val rowWidth = shelfRowW - shelfTileW + ringWidth
     private val sideSpace = rowWidth * outline.artwork.extraSide
+    // Shift only the app row into the clear span. A whale and a breaking wave are not mirror images.
+    val shelfOffset = rowWidth * outline.artwork.shift
     val clearanceH = shelfPadH + (shelfTileW - ringWidth) / 2 - sideSpace
     // Spread the available glass across the gaps. Keep a short row together and centre
     // it. The zoom slider still scales only the tiles and never changes their centres.
@@ -262,7 +264,7 @@ internal class GridMetrics(
     // must fit between the clock, the edge of the panel and the next row's preview.
     private val plateWidth = shelfPlate.right - shelfPlate.left
     private val plateHeight = shelfPlate.bottom - shelfPlate.top
-    private val outsets = outline.outsets(plateWidth.value, PlateClearance(clearanceH.value, clearanceV.value))
+    private val outsets = outline.outsets(plateWidth.value, PlateClearance(clearanceH.value, clearanceV.value), plateHeight.value)
     // The next row peeks by 12 dp and its enlarged icons can extend above their slots.
     val captionTop = screenH - (if (peek) 28.dp else 8.dp) - ShelfCaptionHeight
     private val bottomLimit = if (selectedName) captionTop - 4.dp else screenH - PlateMarginBottom
@@ -306,7 +308,7 @@ internal class GridMetrics(
 
     /** The shrunk top row's slot: centred on the plate, its tiles level with the row's middle. */
     fun shelfSlot(index: Int) = DpOffset(
-        (screenW - shelfTileW) / 2 + shelfPitch * ((index % columns) - (shelfCount - 1) / 2f),
+        (screenW - shelfTileW) / 2 + shelfOffset + shelfPitch * ((index % columns) - (shelfCount - 1) / 2f),
         topRowY + (tileH - shelfTileH + FocusLift) / 2,
     )
 
@@ -1251,8 +1253,9 @@ fun HomeScreen(
                 }
             }
             val rail = outline.artwork.rail
-            val row = remember(rail, metrics, iconSize, apps) {
-                if (rail == null) null else RailRow.forShelf(metrics, iconSize, apps.take(columns).map { it.art.tint })
+            val open = rail != null || outline.artwork.scene
+            val row = remember(open, metrics, iconSize, apps) {
+                if (!open) null else RailRow.forShelf(metrics, iconSize, apps.take(columns).map { it.art.tint })
             }
             val rimFocus = remember(rimTarget, travel, metrics, row, activeIndex) {
                 val pitch = metrics.shelfPitch / (metrics.shelfPlate.right - metrics.shelfPlate.left)
@@ -1307,7 +1310,7 @@ fun HomeScreen(
                     metrics, shelfZoom, activeIndex, travel,
                     label = { column -> apps.getOrNull(column)?.label?.takeIf { selectedName } },
                     accent = look.accent,
-                    openRail = rail != null,
+                    openRail = open,
                     reflections = reflections,
                     opacity = { if (saverAfterIdle) 0f else (1f - gridOpacity) * (1f - toSaver.value) },
                 )

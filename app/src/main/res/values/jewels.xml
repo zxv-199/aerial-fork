@@ -120,4 +120,24 @@
     <string name="spark_clasp_hint">Scarlet corner clasps around an icy blue rim</string>
     <string name="spark_pulse_hint">A star glints on the upper right of a cyan halo</string>
     <string name="spark_gilt_hint">A fine gold line set in soft porcelain light</string>
+    <string name="jewel_gravity">Gravity Fold</string>
+    <string name="glass_eventide">Spectral lens</string>
+    <string name="jewel_whale">Whale Aurora</string>
+    <string name="glass_abyss">Aqua crystal</string>
+    <string name="jewel_alpine">Sunlit Peaks</string>
+    <string name="glass_alpenglow">Mirror lake</string>
+    <string name="jewel_phoenix">Phoenix Plumes</string>
+    <string name="glass_cinder">Molten gold</string>
+    <string name="jewel_transit">Portal Express</string>
+    <string name="glass_wormhole">Electric veil</string>
+    <string name="jewel_grove">Luminous Grove</string>
+    <string name="glass_fireflies">Moss cascade</string>
+    <string name="jewel_metropolis">Blue Hour</string>
+    <string name="glass_afterglow">Twilight mirror</string>
+    <string name="jewel_shatter">Ice Fracture</string>
+    <string name="glass_cryolite">Clear ice</string>
+    <string name="jewel_hanabi">Sky Festival</string>
+    <string name="glass_vermilion">Vermilion lacquer</string>
+    <string name="jewel_dragons">Polar Storm</string>
+    <string name="glass_solstice">Gold filaments</string>
 </resources>

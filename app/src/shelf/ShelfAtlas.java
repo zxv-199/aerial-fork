@@ -29,6 +29,61 @@ public final class ShelfAtlas {
         this.output = new File(output, "drawable-nodpi");
     }
 
+    // The source is light photographed against black. Store the light as premultiplied
+    // colour plus local coverage. Black sky stays empty, coloured spray stays luminous,
+    // and nearby highlights lend density to dark rock, feathers and other solid details.
+    // Keep this at build time so neither full sheets nor pixel loops reach the launcher.
+    private void scene(String name, int top, int end, int x, int y, int w, int h) throws IOException {
+        var image = ImageIO.read(new File(input, "scenes/" + name + ".png"));
+        int width = image.getWidth(), height = end - top;
+        if ((width != 2021 && width != 2022) || image.getHeight() != 778)
+            throw new IOException("Unexpected scene: " + name);
+        var layer = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        boolean eventHorizon = name.equals("gravity");
+        int[] pixels = image.getRGB(0, top, width, height, null, 0, width);
+        int stride = width + 1;
+        int[] energy = new int[stride * (height + 1)];
+        for (int v = 0; v < height; v++) {
+            int sum = 0;
+            for (int u = 0; u < width; u++) {
+                int c = pixels[v * width + u];
+                int peak = max(c >> 16 & 255, max(c >> 8 & 255, c & 255));
+                sum += peak;
+                energy[(v + 1) * stride + u + 1] = sum + energy[v * stride + u + 1];
+            }
+        }
+        for (int v = 0; v < height; v++) for (int u = 0; u < width; u++) {
+            int i = v * width + u, c = pixels[i];
+            int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+            int peak = max(r, max(g, b));
+            int l = max(u - 9, 0), t = max(v - 9, 0), p = min(u + 10, width), q = min(v + 10, height);
+            double mean = (energy[q*stride+p] - energy[q*stride+l] - energy[t*stride+p] + energy[t*stride+l])
+                / (double)((p-l)*(q-t));
+            double solid = smooth((mean - 7) / 83) * .82;
+            // Only the central disc is solid black. Keep the bright strip across its middle.
+            if (eventHorizon && abs(u - 1012) <= 68 && abs(v + top - 451) <= 68) {
+                double radius = hypot(u - 1012, v + top - 451);
+                solid = max(solid, smooth((68 - radius) / 6));
+            }
+            int alpha = (int)round(peak + (255 - peak) * solid);
+            if (alpha <= 1) { pixels[i] = 0; continue; }
+            double fade = smooth(min(min(u, width-1-u), min(v, height-1-v)) / 10.0);
+            pixels[i] = rgba((r*255+alpha/2)/alpha, (g*255+alpha/2)/alpha, (b*255+alpha/2)/alpha,
+                (int)round(alpha*fade));
+        }
+        layer.setRGB(0, 0, width, height, pixels, 0, width);
+        ImageIO.write(layer, "png", new File(output, "scene_" + name + ".png"));
+
+        // Feather a small, separate clock / weather inlay. Never decode a desktop rail for a clock.
+        var emblem = layer.getSubimage(x, y - top, w, h);
+        for (int v = 0; v < h; v++) for (int u = 0; u < w; u++) {
+            int c = emblem.getRGB(u, v);
+            double edge = min(min(u, w-1-u), min(v, h-1-v)) / (min(w,h) * .13);
+            emblem.setRGB(u, v, (c & 0xffffff) | (int)round((c >>> 24) * smooth(edge)) << 24);
+        }
+        cut(emblem, name, 0, 0, w, h, null);
+    }
+
     private void load(String name) throws IOException {
         sheet = ImageIO.read(new File(input, name + ".png"));
         if (sheet.getWidth() != W || sheet.getHeight() != 1024) throw new IOException("Unexpected sheet: " + name);
@@ -37,6 +92,16 @@ public final class ShelfAtlas {
     private void render() throws IOException {
         if (!output.isDirectory() && !output.mkdirs()) throw new IOException(output.toString());
         moonDial();
+        scene("gravity", 220, 605, 800, 257, 425, 331);
+        scene("whale", 106, 590, 34, 114, 556, 348);
+        scene("alpine", 174, 579, 1420, 178, 574, 280);
+        scene("phoenix", 168, 600, 867, 366, 292, 217);
+        scene("transit", 198, 565, 1755, 209, 259, 311);
+        scene("grove", 198, 640, 8, 204, 424, 242);
+        scene("metropolis", 106, 690, 32, 111, 337, 305);
+        scene("shatter", 142, 562, 1475, 148, 538, 321);
+        scene("hanabi", 143, 570, 39, 163, 371, 293);
+        scene("dragons", 228, 662, 9, 243, 392, 331);
         originals();
         crane();
         celadon();

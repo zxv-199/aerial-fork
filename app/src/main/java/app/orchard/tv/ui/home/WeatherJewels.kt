@@ -13,7 +13,7 @@ import kotlin.math.sin
 internal class WeatherJewels(private val craft: SkyCraft) {
     private val sky = craft.sky
     private val symmetric = when (sky) {
-        Wings, Crane, Butterfly, Crown, Sapphire, Rose, Onyx, Moon, SilverArc, Filament, Celadon -> true
+        Dragons, Wings, Crane, Butterfly, Crown, Sapphire, Rose, Onyx, Moon, SilverArc, Filament, Celadon -> true
         else -> false
     }
     val offset = when {
@@ -60,6 +60,16 @@ internal class WeatherJewels(private val craft: SkyCraft) {
         SilverArc -> "M2 35Q47 61 92 35Q47 68 2 35Z"
         Filament -> "M1 37H12L16 25 19 47 23 37H35M61 37H71L75 25 78 47 82 37H93"
         Celadon -> "M4 26Q6 51 30 47M90 26Q88 51 64 47"
+        Gravity -> "M4 32Q18 26 27 33T69 37L90 34"
+        Whale -> "M2 40Q11 52 32 43T67 42T92 38"
+        Alpine -> "M2 45L14 30 23 38 33 24 52 45H85"
+        Phoenix -> "M1 29Q10 55 40 44M3 38Q11 50 22 48"
+        Transit -> "M1 43H37L52 34H91M3 49H30"
+        Grove -> "M3 41Q9 56 27 43Q38 33 46 44M7 28Q23 17 34 35"
+        Metropolis -> "M2 44H9V23H14V39H18V12H23V41H29V20H34V44H77"
+        Shatter -> "M4 43L16 23 11 40 29 19 21 43H58"
+        Hanabi -> "M2 45Q16 23 34 45M2 48Q16 32 34 48M9 43V50M27 43V50"
+        Dragons -> "M2 35Q11 58 46 42Q81 58 92 35"
     })
     private val wire = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = sky.light.toInt()
@@ -139,6 +149,16 @@ internal class WeatherJewels(private val craft: SkyCraft) {
             Crane -> pair(c, 16f, 32f, 31f, 35f)
             Filament -> pair(c, 14f, 33f, 24f, 27f)
             Celadon -> pair(c, 16f, 35f, 28f, 29f, 18f)
+            Gravity -> craft.stamp(c, 22f, 32f, 44f, 34f, 10f * swing)
+            Whale -> craft.stamp(c, 22f, 33f + swing, 46f, 29f, -4f * swing)
+            Alpine -> craft.stamp(c, 21f, 32f, 46f, 24f)
+            Phoenix -> craft.stamp(c, 19f, 30f + swing, 48f, 34f)
+            Transit -> craft.stamp(c, 17f, 29f, 32f, 40f)
+            Grove -> craft.stamp(c, 21f, 31f, 43f, 26f)
+            Metropolis -> craft.stamp(c, 20f, 28f, 38f, 35f)
+            Shatter -> craft.stamp(c, 20f, 33f, 43f, 28f)
+            Hanabi -> craft.stamp(c, 18f, 22f, 40f + 2f * swing, 31f + swing)
+            Dragons -> pair(c, 13f, 31f, 28f, 26f, 4f * swing)
         }
         if (craft.gemwork) c.drawCircle(15f, 23f, 1.7f + swing * .6f, bead)
     }

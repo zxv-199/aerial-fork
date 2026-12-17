@@ -45,7 +45,17 @@ enum class IconStyle(val id: Int, val label: Int, val cornerDp: Float, val paire
     SilverArc(PlateOutline.SilverArc, 12f),
     Crane(PlateOutline.Crane, 8f),
     Filament(PlateOutline.Filament, 16f),
-    Celadon(PlateOutline.Celadon, 17f);
+    Celadon(PlateOutline.Celadon, 17f),
+    Gravity(PlateOutline.Gravity, 17f),
+    Whale(PlateOutline.Whale, 16f),
+    Alpine(PlateOutline.Alpine, 12f),
+    Phoenix(PlateOutline.Phoenix, 12f),
+    Transit(PlateOutline.Transit, 9f),
+    Grove(PlateOutline.Grove, 19f),
+    Metropolis(PlateOutline.Metropolis, 9f),
+    Shatter(PlateOutline.Shatter, 10f),
+    Hanabi(PlateOutline.Hanabi, 15f),
+    Dragons(PlateOutline.Dragons, 13f);
 
     constructor(outline: PlateOutline, corner: Float) : this(1000 + outline.id, outline.label, corner, outline)
 

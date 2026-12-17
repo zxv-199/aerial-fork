@@ -26,7 +26,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ColorfulOutlineTest {
     private val designs = PlateOutline.entries
-    private val closed = designs.filter { it.artwork.rail == null }
+    private val closed = designs.filter { it.artwork.mask != 0 }
 
     @Test fun everyMaskAndRimShareOneDecodeBufferAtBothScales() {
         val resources = RuntimeEnvironment.getApplication().resources
@@ -113,7 +113,7 @@ class ColorfulOutlineTest {
     }
 
     @Test fun decorativeBandsScaleWithTheWidthOfTheOpening() {
-        assertEquals((301..318) + (331..336) + (343..348) + (355..358), designs.map { it.id }.sorted())
+        assertEquals((301..318) + (331..336) + (343..348) + (355..368), designs.map { it.id }.sorted())
         for (outline in designs) {
             val art = outline.artwork
             val gap = PlateClearance(-4f, -2f)

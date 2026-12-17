@@ -24,12 +24,12 @@ class StudioFinishTest {
     @Test fun setRoundTripsWithMatchedOrLockedIconAndKeepsStatus() {
         val base = LookSelection(PlateOutline.Aurora, PlateMaterial.Polar, IconStyle.Obsidian,
             FocusStyle.StarGlint, AerialSettings.FOCUS_CHAMPAGNE, SofaSettings.MINIMAL)
-        assertEquals(34, LookSet.entries.size)
+        assertEquals(44, LookSet.entries.size)
         assertEquals(FocusStyle.entries.toSet(), LookSet.entries.map { it.focus }.toSet())
         assertEquals(PlateOutline.entries.toSet(), LookSet.entries.map { it.outline }.toSet())
-        assertEquals(34, LookSet.entries.map { it.outline.matchingMaterial }.distinct().size)
+        assertEquals(44, LookSet.entries.map { it.outline.matchingMaterial }.distinct().size)
         assertEquals(24, PlateMaterial.entries.count { it.universal })
-        assertEquals((401..458).toList(), PlateMaterial.entries.map { it.id }.sorted())
+        assertEquals((401..468).toList(), PlateMaterial.entries.map { it.id }.sorted())
         for (material in PlateMaterial.entries) assertEquals(material, PlateMaterial.fromId(material.id))
         for (set in LookSet.entries) {
             val look = set.wearing(base)

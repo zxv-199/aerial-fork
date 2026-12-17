@@ -96,10 +96,11 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
         delay(105)
         phase.animateTo(1f, tween(1480 * 100 / finish.speed, easing = LinearEasing))
     }
+    val scene = outline.artwork.scene
     val family = outline.harmony()
     val start = (shelf.left - bounds.left + origin * shelf.width) / bounds.width
     val density = LocalDensity.current
-    val light = remember(family) { RimLight(family) }
+    val light = remember(outline) { RimLight(family, if (scene) outline.matchingMaterial.colors.last() else null) }
     val position = with(density) { Modifier.offset(bounds.left.toDp(), bounds.top.toDp()) }
     val width = bounds.width.roundToInt().toFloat()
     val opening = track.opening
@@ -121,6 +122,7 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
             // A short, continuous reflection follows the app on the two actual gem traces.
             // Clip to the rails even when the user mixes different focus shapes and frames.
             repeat(2) { rail ->
+                if (scene && rail == 0) return@repeat
                 val bottom = rail == 1
                 val limit = size.height * (if (bottom) opening.bottom else opening.top)
                 val at = Offset(size.width / 2, track.y(follow, bottom) * size.height)
@@ -142,7 +144,8 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
             repeat(2) { side ->
                 val end = if (side == 0) opening.left else opening.right
                 val duration = .25f + .37f * abs(start - end)
-                repeat(2) { rail ->
+                repeat(2) sweep@{ rail ->
+                    if (scene && rail == 0) return@sweep
                     val bottom = rail == 1
                     val p = (t - rail * .065f) / duration
                     if (p > 0f && p < 1f) {
@@ -156,7 +159,7 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
                     }
                 }
                 val arrival = (t - duration * .65f) / (1f - duration * .65f)
-                if (arrival > 0f) {
+                if (!scene && arrival > 0f) {
                     val cap = size.width * opening.left
                     val inset = cap * .52f
                     val center = Offset(if (side == 0) inset else size.width - inset, size.height * opening.center.y)
@@ -172,8 +175,8 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
 
 private const val RAY_RADIUS = 78f
 
-private class RimLight(private val family: Harmony) {
-    private val tint = FocusInk.color(family.accent)
+private class RimLight(private val family: Harmony, color: Color?) {
+    private val tint = color ?: FocusInk.color(family.accent)
     private val shine = Brush.radialGradient(
         0f to Color.White, .11f to Color.White.copy(.91f), .32f to tint.copy(.62f),
         1f to tint.copy(0f), center = Offset.Zero, radius = 1f,

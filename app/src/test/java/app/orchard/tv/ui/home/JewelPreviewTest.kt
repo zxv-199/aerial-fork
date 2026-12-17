@@ -42,7 +42,7 @@ class JewelPreviewTest {
         val resources = RuntimeEnvironment.getApplication().resources
         val output = System.getenv("FASTTV_PLATE_PREVIEWS")
         val glyphs = listOf(Glyph.Speaker, Glyph.Mic, Glyph.Folder, Glyph.Hdmi, Glyph.Play, Glyph.Photo)
-        LookSet.entries.chunked(3).forEachIndexed { page, sets ->
+        LookSet.entries.filterNot { it.outline.artwork.scene }.chunked(3).forEachIndexed { page, sets ->
             val sheet = Bitmap.createBitmap(1536, 1024, Bitmap.Config.ARGB_8888)
             val scope = CanvasDrawScope()
             val canvas = Canvas(sheet.asImageBitmap())

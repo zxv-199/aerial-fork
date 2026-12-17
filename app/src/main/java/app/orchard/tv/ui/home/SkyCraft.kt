@@ -40,6 +40,16 @@ internal class SkyCraft(resources: Resources, val sky: SkyStyle) {
         Koi -> R.drawable.crest_koi
         Vinyl -> R.drawable.crest_vinyl
         Crane -> R.drawable.inlay_crane
+        Gravity -> R.drawable.crest_gravity
+        Whale -> R.drawable.crest_whale
+        Alpine -> R.drawable.crest_alpine
+        Phoenix -> R.drawable.crest_phoenix
+        Transit -> R.drawable.crest_transit
+        Grove -> R.drawable.crest_grove
+        Metropolis -> R.drawable.crest_metropolis
+        Shatter -> R.drawable.crest_shatter
+        Hanabi -> R.drawable.crest_hanabi
+        Dragons -> R.drawable.crest_dragons
         Aurora, Veil, Moon, SilverArc, Filament, Celadon -> 0
     }
     private val gem = if (stamp == 0) null else prism(resources, stamp)
@@ -53,9 +63,9 @@ internal class SkyCraft(resources: Resources, val sky: SkyStyle) {
     }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val box = RectF()
-    val cut = sky == Onyx || sky == Crane || sky == Speedway || sky == Sapphire
+    val cut = sky == Shatter || sky == Transit || sky == Onyx || sky == Crane || sky == Speedway || sky == Sapphire
     val ink = sky == Plum || sky == Bamboo || sky == Koi || sky == Fan || sky == Delft || sky == Magnolia
-    val flowing = sky == Surge || sky == Manta || sky == Aurora || sky == Nebula || sky == Veil
+    val flowing = sky == Whale || sky == Phoenix || sky == Surge || sky == Manta || sky == Aurora || sky == Nebula || sky == Veil
     val gemwork = sky == Chain || sky == Wings || sky == Sapphire || sky == Aqua || sky == Ruby ||
         sky == Crown || sky == Rose || sky == Butterfly || sky == Frost || sky == Wisteria
     private fun ramp(x: Float, y: Float, vararg colors: Long) = LinearGradient(0f, 0f, x, y,
@@ -66,6 +76,11 @@ internal class SkyCraft(resources: Resources, val sky: SkyStyle) {
             Vinyl -> SweepGradient(size * .54f, size * .51f,
                 intArrayOf(0xff231b22.toInt(), 0xffa89180.toInt(), 0xff332936.toInt(), 0xff121523.toInt(),
                     0xff735544.toInt(), 0xff1d1f2b.toInt(), 0xff231b22.toInt()), null)
+            Gravity, Dragons -> ramp(size * 3.6f, 0f, body, light, edge, 0xFFC3F3FF)
+            Alpine -> ramp(0f, size, 0xFFFFA060, light, 0xFFB7D5FF, edge)
+            Phoenix, Hanabi -> ramp(0f, size, light, body, edge, body)
+            Grove -> ramp(size * .2f, size, 0xFFFFE590, light, body, edge)
+            Shatter, Whale -> ramp(size * .45f, size, edge, light, body, 0xFFF1FFFF, edge)
             Tide, Celadon, Moon, Rose -> RadialGradient(size * .36f, size * .28f, size * .9f,
                 intArrayOf(Color.WHITE, light.toInt(), body.toInt(), edge.toInt(), light.toInt()), null, Shader.TileMode.MIRROR)
             Onyx -> ramp(size * .23f, size, 0xFF111827, 0xFF46495B, 0xFF0B111C, 0xFF584938, 0xFF0D111B)
@@ -92,7 +107,7 @@ internal class SkyCraft(resources: Resources, val sky: SkyStyle) {
                 Frost, Plum, Bamboo, Magnolia, Ginkgo, Koi -> 96
                 Vinyl, Tide, Lantern, Manta, Crane -> 115
                 Delft, Fan, Peacock -> 164
-                else -> 202
+                else -> if (sky.outline.artwork.scene) 104 else 202
             }
             shader = BitmapShader(art, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR).apply {
                 setLocalMatrix(Matrix().apply {

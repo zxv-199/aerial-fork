@@ -20,11 +20,12 @@ class ShelfLayoutTest {
             val grid = GridMetrics(960.dp, 540.dp, 6, false, false, false, 6, outline, selectedName = true)
             val plate = grid.shelfPlate
             val gap = PlateClearance(grid.clearanceH.value, grid.clearanceV.value)
-            val edges = outline.outsets((plate.right - plate.left).value, gap)
+            val edges = outline.outsets((plate.right - plate.left).value, gap, (plate.bottom - plate.top).value)
             val zoom = grid.shelfZoom(112)
             val height = zoom.y(plate.bottom + edges.bottom.dp) - zoom.y(plate.top - edges.top.dp)
             val pixels = height.value * 2f // 1080p reference display
             val target = when {
+                outline.artwork.scene -> 265f..512f
                 outline.artwork.rail != null -> 196f..216f
                 outline == PlateOutline.Celadon -> 196f..216f
                 outline == PlateOutline.Crane -> 220f..241f
@@ -55,7 +56,7 @@ class ShelfLayoutTest {
         for (outline in PlateOutline.entries) for (columns in 3..7) for (names in listOf(false, true)) {
             val grid = GridMetrics(960.dp, 540.dp, columns, names, true, true, columns, outline, !names)
             val edge = outline.outsets(grid.shelfPlate.right.value - grid.shelfPlate.left.value,
-                PlateClearance(grid.clearanceH.value, grid.clearanceV.value))
+                PlateClearance(grid.clearanceH.value, grid.clearanceV.value), (grid.shelfPlate.bottom - grid.shelfPlate.top).value)
             val top = edge.top.dp
             val preview = grid.shelfZoom(grid.shelfMax, limit)
             assertTrue("$outline / $columns", preview.y(grid.shelfPlate.top - top) >= limit - .01.dp)
@@ -155,11 +156,11 @@ class ShelfLayoutTest {
                 val plate = grid.shelfPlate
                 val start = grid.shelfSlot(0).x + grid.shelfTileW / 2
                 val end = grid.shelfSlot(count - 1).x + grid.shelfTileW / 2
-                assertEquals(w.toFloat(), (start + end).value, .001f)
+                assertEquals(w + 2 * grid.shelfOffset.value, (start + end).value, .001f)
                 val ring = tileRingScale(grid.shelfTileW, grid.shelfGap, grid.iconMax)
                 val radius = (grid.shelfTileW / 2 + FocusFrameOutset) * ring
-                assertTrue(start - radius >= plate.left + grid.clearanceH - .001.dp)
-                assertTrue(end + radius <= plate.right - grid.clearanceH + .001.dp)
+                assertTrue(start - radius >= plate.left + grid.clearanceH + grid.shelfOffset - .001.dp)
+                assertTrue(end + radius <= plate.right - grid.clearanceH + grid.shelfOffset + .001.dp)
                 if (count > 1) {
                     val pitch = grid.shelfSlot(1).x - grid.shelfSlot(0).x
                     assertTrue(pitch >= grid.shelfTileW + grid.shelfGap - .001.dp)
@@ -203,7 +204,7 @@ class ShelfLayoutTest {
 
     @Test fun colorfulFramesFitTheFocusRingAndLabelsAtBothZoomLimits() {
         val frames = PlateOutline.entries
-        assertEquals(34, frames.size)
+        assertEquals(44, frames.size)
         for (outline in frames) for (columns in 3..7) {
             for (names in listOf(false, true)) for (peek in listOf(false, true)) {
                 val grid = GridMetrics(960.dp, 540.dp, columns, names, peek, true, columns, outline)
@@ -219,7 +220,7 @@ class ShelfLayoutTest {
                 if (names) assertTrue(room >= ring / 2 + grid.shelfTileH * focus / 2 + 34.dp)
 
                 val gap = PlateClearance(grid.clearanceH.value, grid.clearanceV.value)
-                val (side, top, bottom) = requireNotNull(outline.outsets((plate.right - plate.left).value, gap))
+                val (side, top, bottom) = requireNotNull(outline.outsets((plate.right - plate.left).value, gap, (plate.bottom - plate.top).value))
                 assertTrue(side + gap.horizontal > 0f)
                 assertTrue(top + gap.vertical > 0f && bottom + gap.vertical > 0f)
                 for (percent in listOf(AerialSettings.SHELF_SIZE_MIN, 98, grid.shelfMax)) {

@@ -120,4 +120,24 @@
     <string name="spark_clasp_hint">Червоні кутики на блакитній світловій рамці</string>
     <string name="spark_pulse_hint">Зірка на бірюзовій рамці праворуч угорі</string>
     <string name="spark_gilt_hint">Золота нитка в м’якому світлі порцеляни</string>
+    <string name="jewel_gravity">Вигин світла</string>
+    <string name="glass_eventide">Спектральна лінза</string>
+    <string name="jewel_whale">Кит і сяйво</string>
+    <string name="glass_abyss">Блакитний кришталь</string>
+    <string name="jewel_alpine">Осяяні вершини</string>
+    <string name="glass_alpenglow">Дзеркальне озеро</string>
+    <string name="jewel_phoenix">Крила фенікса</string>
+    <string name="glass_cinder">Рідке золото</string>
+    <string name="jewel_transit">Зоряний експрес</string>
+    <string name="glass_wormhole">Синя вуаль</string>
+    <string name="jewel_grove">Сяйливий гай</string>
+    <string name="glass_fireflies">Моховий каскад</string>
+    <string name="jewel_metropolis">Місто в сутінках</string>
+    <string name="glass_afterglow">Дзеркало сутінків</string>
+    <string name="jewel_shatter">Крижаний розлом</string>
+    <string name="glass_cryolite">Прозора крига</string>
+    <string name="jewel_hanabi">Феєрверк</string>
+    <string name="glass_vermilion">Червоний лак</string>
+    <string name="jewel_dragons">Полярна буря</string>
+    <string name="glass_solstice">Золоті нитки</string>
 </resources>

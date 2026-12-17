@@ -43,7 +43,17 @@ internal enum class LookSet(
     SilverArc(PlateOutline.SilverArc, FocusStyle.Ember),
     Crane(PlateOutline.Crane, FocusStyle.Clasp),
     Filament(PlateOutline.Filament, FocusStyle.Pulse),
-    Celadon(PlateOutline.Celadon, FocusStyle.Gilt);
+    Celadon(PlateOutline.Celadon, FocusStyle.Gilt),
+    Gravity(PlateOutline.Gravity, FocusStyle.Ember, AerialSettings.FOCUS_SUNSET),
+    Whale(PlateOutline.Whale, FocusStyle.Aqua, AerialSettings.FOCUS_CYAN),
+    Alpine(PlateOutline.Alpine, FocusStyle.Gilt, AerialSettings.FOCUS_CHAMPAGNE),
+    Phoenix(PlateOutline.Phoenix, FocusStyle.Ember, AerialSettings.FOCUS_SUNSET),
+    Transit(PlateOutline.Transit, FocusStyle.Pulse, AerialSettings.FOCUS_CYBER),
+    Grove(PlateOutline.Grove, FocusStyle.Ginkgo, AerialSettings.FOCUS_MINT),
+    Metropolis(PlateOutline.Metropolis, FocusStyle.TwinComet, AerialSettings.FOCUS_CYBER),
+    Shatter(PlateOutline.Shatter, FocusStyle.FrostBloom, AerialSettings.FOCUS_FROST),
+    Hanabi(PlateOutline.Hanabi, FocusStyle.Lantern, AerialSettings.FOCUS_SUNSET),
+    Dragons(PlateOutline.Dragons, FocusStyle.TwinComet, AerialSettings.FOCUS_CYAN);
 
     val sky get() = SkyStyle.forOutline(outline)
 

@@ -72,6 +72,16 @@ internal class CollectionDial(
         SilverArc -> "M4 51C17 81 116 65 142 70C168 65 267 81 280 51"
         Filament -> "M1 43H33L39 35 46 49 51 41H124 M160 41H231L238 34 246 51 251 43H283"
         Celadon -> "M2 61Q5 73 39 70H91Q129 70 142 58Q155 70 193 70H245Q279 73 282 61"
+        Gravity -> "M0 48C78 50 98 53 124 40Q142 26 160 40C183 52 212 48 284 48"
+        Whale -> "M4 63Q23 80 55 68T119 68 M164 67Q186 58 219 68T281 62"
+        Alpine -> "M2 70L24 54 36 62 45 59 68 71H111 M162 71H202L220 56 228 62 246 47 281 70"
+        Phoenix -> "M3 54C28 90 107 50 142 68C172 48 260 90 281 54 M9 64Q50 79 90 65 M194 65Q237 79 275 64"
+        Transit -> "M2 65H117L136 55 M167 65H262L280 56M16 70H108 M176 70H258"
+        Grove -> "M5 29Q0 66 28 68T104 67L121 73M167 71Q196 60 230 67T280 37"
+        Metropolis -> "M2 60H13V49H19V65H24V55H34V66H52V60H59V67H122M164 67H221V59H227V65H241V52H246V63H271V46H276V64H282"
+        Shatter -> "M1 47L17 65 9 61 30 71H112 M170 71H251L279 51 268 66 282 62"
+        Hanabi -> "M8 21Q36 -3 66 10T119 8M168 8Q193 19 228 8T278 19"
+        Dragons -> "M1 59Q23 78 74 64T139 69 M145 69Q165 58 203 64T283 59"
         else -> error("Inlaid clock")
     }.let(::path)
     private val lines = Path()
@@ -80,9 +90,9 @@ internal class CollectionDial(
 
     init {
         val face = when (sky) {
-            Speedway, Onyx, Sapphire, Vinyl -> "sans-serif-black"
-            SilverArc, Orbit, Filament, Tide, Nebula -> "sans-serif-light"
-            Lantern, Rose, Wisteria, Ginkgo, Ruby, Peacock, Crown -> "serif"
+            Transit, Metropolis, Shatter, Speedway, Onyx, Sapphire, Vinyl -> "sans-serif-black"
+            Gravity, Dragons, SilverArc, Orbit, Filament, Tide, Nebula -> "sans-serif-light"
+            Hanabi, Grove, Phoenix, Lantern, Rose, Wisteria, Ginkgo, Ruby, Peacock, Crown -> "serif"
             Frost, Wings, Aqua, Celadon -> "sans-serif-condensed"
             else -> if (craft.ink) "serif" else "sans-serif"
         }
@@ -95,17 +105,18 @@ internal class CollectionDial(
             })
         }
         val skew = when {
-            sky == Speedway -> -.19f
+            sky == Speedway || sky == Transit -> -.19f
             craft.flowing || sky == Ginkgo -> -.11f
             sky == Rose || sky == Bamboo -> -.06f
             else -> 0f
         }
         val top = when (sky) {
-            Crown, Aqua, Lantern, Ruby, Wisteria -> 15f
+            Hanabi, Crown, Aqua, Lantern, Ruby, Wisteria -> 15f
             Sapphire, Speedway, Delft -> 9f
             else -> 4f
         }
         val bottom = when (sky) {
+            Whale, Alpine, Phoenix, Transit, Grove, Metropolis, Shatter, Dragons,
             SilverArc, Celadon, Surge, Speedway, Fan, Sapphire, Delft -> 64f
             else -> 71f
         }
@@ -200,6 +211,15 @@ internal class CollectionDial(
             Surge -> craft.stamp(c, 142f, 43f, 55f, 52f)
             Peacock -> craft.stamp(c, 142f, 38f, 46f, 61f)
             Speedway -> craft.stamp(c, 142f, 38f, 37f, 38f, 180f)
+            Gravity -> craft.stamp(c, 142f, 40f, 61f, 48f)
+            Whale, Alpine -> craft.stamp(c, 142f, 37f, 57f, 34f)
+            Phoenix -> craft.stamp(c, 142f, 39f, 56f, 42f)
+            Grove -> craft.stamp(c, 142f, 37f, 56f, 34f)
+            Transit -> craft.stamp(c, 142f, 37f, 37f, 46f)
+            Shatter -> craft.stamp(c, 142f, 39f, 56f, 36f)
+            Metropolis -> craft.stamp(c, 142f, 37f, 46f, 43f)
+            Hanabi -> craft.stamp(c, 142f, 34f, 55f, 44f)
+            Dragons -> { craft.stamp(c, 142f, 38f, 51f, 43f); flare(153f, 38f, .65f) }
             else -> craft.stamp(c, 142f, 38f, 44f, 46f)
         }
         if (craft.gemwork || craft.flowing) {

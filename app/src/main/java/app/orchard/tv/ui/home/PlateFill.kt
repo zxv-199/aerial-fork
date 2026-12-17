@@ -50,11 +50,12 @@ internal fun paintPlateFill(
 /** Paint into an empty surface. Apply opacity once with the coverage mask after all coats. */
 internal fun paintPlateSurface(
     canvas: Canvas, surface: RectF, body: RectF, material: PlateMaterial, sample: PlateSample?, finish: Finish,
+    sampleBody: RectF = body,
 ) {
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     val frost = (material.frost * finish.frost / 100f + (finish.frost - 100).coerceAtLeast(0) / 100f).coerceIn(0f, 1f)
     if (sample != null && !sample.moving && frost > 0f) {
-        paint.shader = backdropShader(sample, body)
+        paint.shader = backdropShader(sample, sampleBody)
         paint.alpha = (255 * frost).roundToInt()
         canvas.drawRect(surface, paint)
     }
@@ -121,6 +122,28 @@ private fun drawInclusions(canvas: Canvas, bounds: RectF, body: RectF, material:
         }
     }
     when (material) {
+        PlateMaterial.Eventide, PlateMaterial.Solstice -> {
+            glow(.24f, .86f, .43f, .25f, 0x87FF921C.toInt(), -.17f)
+            glow(.79f, .82f, .42f, .19f, 0x9600B3FE.toInt(), .23f)
+            glow(.51f, .91f, .13f, .03f, 0xCCFFE7AC.toInt())
+        }
+        PlateMaterial.Abyss, PlateMaterial.Alpenglow, PlateMaterial.Fireflies -> {
+            for (i in 0..8) glow(i / 8f, .73f, .041f, .37f, 0x4544FFE3, (i - 4) * 1.7f)
+            glow(.41f, .94f, .58f, .031f, 0x8CCFFFFF.toInt())
+            if (material == PlateMaterial.Fireflies) flecks(85, 0xE4FF79, .37f)
+        }
+        PlateMaterial.Cinder, PlateMaterial.Vermilion -> {
+            silk(0x45FF3209, 0xA4FFAB38.toInt(), -.67f)
+            flecks(114, 0xFFB363, .32f)
+        }
+        PlateMaterial.Wormhole, PlateMaterial.Afterglow -> {
+            glow(.37f, .88f, .48f, .04f, 0xC782CFFF.toInt())
+            glow(.75f, .22f, .46f, .17f, 0x72FD61EB, -.32f)
+        }
+        PlateMaterial.Cryolite -> {
+            silk(0x5CD9F0FF, 0x99DCFFFF.toInt(), -3.8f)
+            flecks(174, 0xD4F4FF, .44f)
+        }
         PlateMaterial.Alloy -> {
             glow(.1f, .10f, .22f, .65f, 0x58FFF0F3)
             glow(.9f, .10f, .22f, .65f, 0x58FFF0F3)

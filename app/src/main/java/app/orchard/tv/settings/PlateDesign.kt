@@ -74,7 +74,27 @@ enum class PlateOutline(
     Filament(357, R.string.jewel_filament, PlateMaterial.Ion,
         PlateArtwork.open(Rail.Light, 32)),
     Celadon(358, R.string.jewel_celadon, PlateMaterial.Bisque,
-        PlateArtwork(R.drawable.jewel_celadon, R.drawable.mask_celadon, 194, 37, 16, 178, 0, compact = true));
+        PlateArtwork(R.drawable.jewel_celadon, R.drawable.mask_celadon, 194, 37, 16, 178, 0, compact = true)),
+    Gravity(359, R.string.jewel_gravity, PlateMaterial.Eventide,
+        PlateArtwork.scene(R.drawable.scene_gravity, 2021, 385, 112, 145, 0)),
+    Whale(360, R.string.jewel_whale, PlateMaterial.Abyss,
+        PlateArtwork.scene(R.drawable.scene_whale, 2021, 484, 398, 370, 127)),
+    Alpine(361, R.string.jewel_alpine, PlateMaterial.Alpenglow,
+        PlateArtwork.scene(R.drawable.scene_alpine, 2022, 405, 408, 292, -70)),
+    Phoenix(362, R.string.jewel_phoenix, PlateMaterial.Cinder,
+        PlateArtwork.scene(R.drawable.scene_phoenix, 2022, 432, 213, 249, 0)),
+    Transit(363, R.string.jewel_transit, PlateMaterial.Wormhole,
+        PlateArtwork.scene(R.drawable.scene_transit, 2022, 367, 182, 303, -82)),
+    Grove(364, R.string.jewel_grove, PlateMaterial.Fireflies,
+        PlateArtwork.scene(R.drawable.scene_grove, 2021, 442, 318, 241, 69)),
+    Metropolis(365, R.string.jewel_metropolis, PlateMaterial.Afterglow,
+        PlateArtwork.scene(R.drawable.scene_metropolis, 2022, 584, 233, 285, 111)),
+    Shatter(366, R.string.jewel_shatter, PlateMaterial.Cryolite,
+        PlateArtwork.scene(R.drawable.scene_shatter, 2022, 420, 368, 278, -76)),
+    Hanabi(367, R.string.jewel_hanabi, PlateMaterial.Vermilion,
+        PlateArtwork.scene(R.drawable.scene_hanabi, 2022, 427, 376, 365, 0)),
+    Dragons(368, R.string.jewel_dragons, PlateMaterial.Solstice,
+        PlateArtwork.scene(R.drawable.scene_dragons, 2022, 434, 382, 311, 0));
 
     companion object {
         fun fromId(id: Int) = entries.firstOrNull { it.id == id }
@@ -83,24 +103,31 @@ enum class PlateOutline(
 
 enum class Rail { Silver, Light }
 
-/** Native pixels in one 1536-wide band. Both bands use the same stretch seams. */
+/** Nine-slice frames use the 1536 atlas. Floating scenes keep their native aspect and a single waterline. */
 class PlateArtwork(
     val drawable: Int, val mask: Int, height: Int, inset: Int, upper: Int, lower: Int, sideRoom: Int,
     // Scale just the ornament above and below the protected app row. Keep the atlas seams fixed.
     val rimScaleY: Float = 1f,
     val compact: Boolean = false,
     val rail: Rail? = null,
+    val scene: Boolean = false, width: Int = 1536, offset: Int = 0,
 ) {
     // Use the clear part of each end for spacing, without changing the outer width.
     // The artwork and fill both stretch from the new edge of the unobstructed opening.
-    val extraSide = sideRoom.toFloat() / (1536 - 2 * inset)
-    val left = (inset - sideRoom) / 1536f
+    val extraSide = sideRoom.toFloat() / (width - 2 * inset)
+    val shift = offset.toFloat() / (width - 2 * inset)
+    val left = (inset - sideRoom).toFloat() / width
     val right = 1f - left
     val top = upper.toFloat() / height
     val bottom = lower.toFloat() / height
-    val frameAspect = 1536f / height
+    val frameAspect = width.toFloat() / height
 
     companion object {
+        // Inset and offset describe the safe span between asymmetric motifs in reference pixels.
+        fun scene(drawable: Int, width: Int, height: Int, inset: Int, seat: Int, offset: Int) =
+            PlateArtwork(drawable, 0, height, inset, maxOf(4, seat - 156), seat, 0,
+                compact = true, scene = true, width = width, offset = offset)
+
         // An open rail has no bitmap or backing sheet. Reserve its curved lip below the focus.
         fun open(rail: Rail, inset: Int) = PlateArtwork(0, 0, 198, inset, 4, 166, 0, compact = true, rail = rail)
     }
@@ -178,6 +205,26 @@ enum class PlateMaterial(
         listOf(Color(0xFF134577), Color(0xFF22C8FF), Color(0xFF83FFFF), Color(0xFF4095FF)), 155, .09f, horizontalGradient = true),
     Bisque(458, R.string.glass_bisque,
         listOf(Color(0xFF93D4DE), Color(0xFFB0D8FD), Color(0xFFFFF6E2), Color(0xFFBCDEF4), Color(0xFF9ADDCB)), 228, .41f, horizontalGradient = true),
+    Eventide(459, R.string.glass_eventide,
+        listOf(Color(0xFF2D1620), Color(0xFF92401F), Color(0xFF191831), Color(0xFF0C367F)), 202, .21f, horizontalGradient = true),
+    Abyss(460, R.string.glass_abyss,
+        listOf(Color(0xFF093567), Color(0xFF032241), Color(0xFF002D55), Color(0xFF006C91)), 177, .21f, horizontalGradient = true),
+    Alpenglow(461, R.string.glass_alpenglow,
+        listOf(Color(0xFF673749), Color(0xFFFDB376), Color(0xFF264675), Color(0xFF0F3553), Color(0xFF895939)), 183, .21f, horizontalGradient = true),
+    Cinder(462, R.string.glass_cinder,
+        listOf(Color(0xFF65091C), Color(0xFF240410), Color(0xFF5C091D), Color(0xFFC3430D)), 198, .21f, horizontalGradient = true),
+    Wormhole(463, R.string.glass_wormhole,
+        listOf(Color(0xFF09295F), Color(0xFF0B63BF), Color(0xFF041C48), Color(0xFF3337AD), Color(0xFF871CEB)), 171, .21f, horizontalGradient = true),
+    Fireflies(464, R.string.glass_fireflies,
+        listOf(Color(0xFF615318), Color(0xFF125847), Color(0xFF072E2B), Color(0xFF046155), Color(0xFFB3A642)), 189, .21f, horizontalGradient = true),
+    Afterglow(465, R.string.glass_afterglow,
+        listOf(Color(0xFFF56540), Color(0xFF751344), Color(0xFF211336), Color(0xFF232169), Color(0xFF0F6095)), 179, .21f, horizontalGradient = true),
+    Cryolite(466, R.string.glass_cryolite,
+        listOf(Color(0xFF81CAFF), Color(0xFF133A70), Color(0xFF061630), Color(0xFF355DAD), Color(0xFFAAD7FF)), 136, .21f, horizontalGradient = true),
+    Vermilion(467, R.string.glass_vermilion,
+        listOf(Color(0xFFA44423), Color(0xFF4E1A28), Color(0xFF0D1633), Color(0xFF1C2854), Color(0xFF8C2024)), 188, .21f, horizontalGradient = true),
+    Solstice(468, R.string.glass_solstice,
+        listOf(Color(0xFFBC5208), Color(0xFF6C330C), Color(0xFF231E25), Color(0xFF114581), Color(0xFF077BCA)), 171, .21f, horizontalGradient = true),
     Clear(419, R.string.glass_clear,
         listOf(Color(0xFFE0F7FF), Color(0xFFC9E9FF), Color(0xFFB8DBFF)), 22, 0.04f, universal = true),
     Mist(420, R.string.glass_mist,

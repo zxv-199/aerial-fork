@@ -116,6 +116,9 @@ private fun Modifier.scenery(atlas: ImageBitmap?, outline: PlateOutline, picture
         PlateOutline.SilverArc -> 3
         PlateOutline.Filament -> 4
         PlateOutline.Celadon -> 1
+        PlateOutline.Gravity, PlateOutline.Whale, PlateOutline.Alpine, PlateOutline.Phoenix,
+        PlateOutline.Transit, PlateOutline.Grove, PlateOutline.Metropolis, PlateOutline.Shatter,
+        PlateOutline.Hanabi, PlateOutline.Dragons -> -1
     }
     val shade = Brush.verticalGradient(listOf(Color(0x1608162B), Color(0x79061124)))
     val height = (atlas?.height ?: 0) / 6
@@ -125,17 +128,20 @@ private fun Modifier.scenery(atlas: ImageBitmap?, outline: PlateOutline, picture
             val crop = (picture.width * size.height / size.width.coerceAtLeast(1f)).roundToInt().coerceIn(1, picture.height)
             drawImage(picture, srcOffset = IntOffset(0, (picture.height - crop) / 2),
                 srcSize = IntSize(picture.width, crop), dstSize = target)
+        } else if (band < 0) {
+            drawRect(Color(0xFF02050A))
         } else if (atlas != null) {
             drawImage(atlas, srcOffset = IntOffset(0, band * height + 1),
                 srcSize = IntSize(atlas.width, height - 2), dstSize = target)
         } else drawRect(Color(0xFF263E56))
-        drawRect(shade)
+        if (band >= 0 || picture != null) drawRect(shade)
     }
 }
 
 private class LookPlateImage(
     val bitmap: ImageBitmap,
     val centerY: Float = bitmap.height / 2f,
+    val centerX: Float = bitmap.width / 2f,
     val opening: Size = Size(bitmap.width.toFloat(), bitmap.height.toFloat()),
 ) {
     // Fit the entire raster (including ornaments) before measuring the usable interior.
@@ -213,12 +219,14 @@ private fun renderLookPlate(resources: Resources, key: LookPlateKey, job: Job): 
     val outline = key.outline
     val art = outline?.artwork
     if (art != null) {
-        val shelf = Rect(0f, 0f, 260f, 49f)
+        val shelf = if (art.scene) Rect(0f, 0f, 480f, 66f) else Rect(0f, 0f, 260f, 49f)
         val clearance = PlateClearance(11f, 5f)
-        val edges = art.frameOutsets(shelf.width, clearance)
+        val edges = art.frameOutsets(shelf.width, clearance, shelf.height)
         val result = bakePlateArtwork(resources, art, key.material, shelf, clearance,
             edges.side, edges.top, edges.bottom, null, job = job)
-        return LookPlateImage(result, edges.top + shelf.height / 2f, shelf.opening(clearance))
+        val opening = shelf.opening(clearance)
+        return LookPlateImage(result, edges.top + shelf.height / 2f,
+            result.width / 2f + art.shift * opening.width, opening)
     }
     val bounds = RectF(0f, 0f, 164f, 42f)
     val bitmap = Bitmap.createBitmap(bounds.width().toInt(), bounds.height().toInt(), Bitmap.Config.ARGB_8888)
@@ -283,7 +291,8 @@ private fun TileSample(
         )
         val h = minOf(w * .57f, size.height * .7f)
         val center = size.height / 2f + if (frame == null) 0f else (frame.centerY - frame.bitmap.height / 2f) * scale
-        val mid = Rect((size.width - w) / 2, center - h / 2, (size.width + w) / 2, center + h / 2)
+        val x = size.width / 2f + if (frame == null) 0f else (frame.centerX - frame.bitmap.width / 2f) * scale
+        val mid = Rect(x - w / 2, center - h / 2, x + w / 2, center + h / 2)
         val tiles = if (frame != null) listOf(
             mid.translate(-1.2f * w, 0f) to Glyph.Photo,
             mid to Glyph.Play,

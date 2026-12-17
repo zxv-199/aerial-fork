@@ -120,4 +120,24 @@
     <string name="spark_clasp_hint">四角朱红铠片扣住冰蓝光框</string>
     <string name="spark_pulse_hint">青蓝光环右上角闪过一颗十字星</string>
     <string name="spark_gilt_hint">柔白瓷光托起一圈香槟金线</string>
+    <string name="jewel_gravity">引力折叠</string>
+    <string name="glass_eventide">冷暖折射</string>
+    <string name="jewel_whale">鲸跃极光</string>
+    <string name="glass_abyss">蓝光水晶</string>
+    <string name="jewel_alpine">日照浮山</string>
+    <string name="glass_alpenglow">镜面冰湖</string>
+    <string name="jewel_phoenix">不死焰羽</string>
+    <string name="glass_cinder">熔金流火</string>
+    <string name="jewel_transit">时空列车</string>
+    <string name="glass_wormhole">电蓝光幕</string>
+    <string name="jewel_grove">荧光雨林</string>
+    <string name="glass_fireflies">苔岩飞瀑</string>
+    <string name="jewel_metropolis">蓝调天际线</string>
+    <string name="glass_afterglow">暮色镜面</string>
+    <string name="jewel_shatter">零度裂变</string>
+    <string name="glass_cryolite">透明晶体</string>
+    <string name="jewel_hanabi">云端花火</string>
+    <string name="glass_vermilion">朱红漆桥</string>
+    <string name="jewel_dragons">极夜风暴</string>
+    <string name="glass_solstice">流金光丝</string>
 </resources>

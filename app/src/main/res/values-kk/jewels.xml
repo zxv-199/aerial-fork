@@ -120,4 +120,24 @@
     <string name="spark_clasp_hint">Көгілдір жиектегі төрт қызыл бекіткіш</string>
     <string name="spark_pulse_hint">Көгілдір жиектің оң жақ жоғарғы бұрышында жұлдыз жымыңдайды</string>
     <string name="spark_gilt_hint">Жұмсақ фарфор сәулесіндегі алтын жіп</string>
+    <string name="jewel_gravity">Жарық иілісі</string>
+    <string name="glass_eventide">Спектрлік линза</string>
+    <string name="jewel_whale">Кит пен шұғыла</string>
+    <string name="glass_abyss">Көгілдір кристалл</string>
+    <string name="jewel_alpine">Күн сүйген шыңдар</string>
+    <string name="glass_alpenglow">Айнадай көл</string>
+    <string name="jewel_phoenix">Самұрық қанаты</string>
+    <string name="glass_cinder">Балқыған алтын</string>
+    <string name="jewel_transit">Жұлдызды пойыз</string>
+    <string name="glass_wormhole">Көк перде</string>
+    <string name="jewel_grove">Жарқыраған тоғай</string>
+    <string name="glass_fireflies">Мүкті сарқырама</string>
+    <string name="jewel_metropolis">Ымырттағы қала</string>
+    <string name="glass_afterglow">Ымырт айнасы</string>
+    <string name="jewel_shatter">Мұз жарығы</string>
+    <string name="glass_cryolite">Мөлдір мұз</string>
+    <string name="jewel_hanabi">Отшашу</string>
+    <string name="glass_vermilion">Қызыл лак</string>
+    <string name="jewel_dragons">Полярлық дауыл</string>
+    <string name="glass_solstice">Алтын жіптер</string>
 </resources>

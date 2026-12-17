@@ -57,7 +57,7 @@ internal class TileFaceDrawing(
     private val bounds = Rect(0f, 0f, w.toFloat(), h.toFloat())
     private val contour = tileContour(bounds, style, unit).asAndroidPath()
     private val sky = style.pairedOutline?.let(SkyStyle::forOutline)
-    private val detail = if (resources == null || sky == null || sky == SkyStyle.Ruby || h < 22) null
+    private val detail = if (resources == null || sky == null || sky.outline.artwork.scene || sky == SkyStyle.Ruby || h < 22) null
         else SkyCraft(resources, sky)
     private val layers = mutableListOf<Pair<android.graphics.Path, Paint>>()
 
@@ -185,7 +185,7 @@ internal class TileFaceDrawing(
             layer(strip, shader)
         }
         when (theme) {
-            SkyStyle.Ruby, SkyStyle.Sapphire, SkyStyle.Chain, SkyStyle.Frost, SkyStyle.Crown, SkyStyle.Aqua -> {
+            SkyStyle.Shatter, SkyStyle.Ruby, SkyStyle.Sapphire, SkyStyle.Chain, SkyStyle.Frost, SkyStyle.Crown, SkyStyle.Aqua -> {
                 val cuts = android.graphics.Path()
                 val bevels = android.graphics.Path()
                 val planes = android.graphics.Path()
@@ -209,7 +209,7 @@ internal class TileFaceDrawing(
                 layer(bevels, shade(edge, light, edge, if (theme == SkyStyle.Ruby) body else light, diagonal = true))
                 layer(planes, shade(light.copy(.31f), clear, body.copy(.1f), light.copy(.27f)))
             }
-            SkyStyle.Crane, SkyStyle.Speedway, SkyStyle.Onyx, SkyStyle.Wings, SkyStyle.Fan -> {
+            SkyStyle.Transit, SkyStyle.Crane, SkyStyle.Speedway, SkyStyle.Onyx, SkyStyle.Wings, SkyStyle.Fan -> {
                 for (i in 0..2) {
                     val f = .055f * i
                     val strip = if (i == 1) shade(edge, body, edge) else glint
@@ -217,7 +217,7 @@ internal class TileFaceDrawing(
                     facet(floatArrayOf(1f,.74f-f, .76f-f,1f, .66f-f,1f, 1f,.70f-f), strip)
                 }
             }
-            SkyStyle.Moon, SkyStyle.Orbit, SkyStyle.Vinyl, SkyStyle.Nebula -> {
+            SkyStyle.Gravity, SkyStyle.Moon, SkyStyle.Orbit, SkyStyle.Vinyl, SkyStyle.Nebula -> {
                 val grooves = android.graphics.Path()
                 if (theme == SkyStyle.Vinyl) {
                     for (i in 0..6) grooves.addCircle(.50f*w,.50f*h, (.72f+.037f*i)*h, android.graphics.Path.Direction.CW)
@@ -227,7 +227,7 @@ internal class TileFaceDrawing(
                 }
                 stroke(grooves, if (theme == SkyStyle.Vinyl) .4f else .7f, glint)
             }
-            SkyStyle.Bamboo, SkyStyle.Ginkgo, SkyStyle.Plum, SkyStyle.Wisteria, SkyStyle.Magnolia,
+            SkyStyle.Grove, SkyStyle.Bamboo, SkyStyle.Ginkgo, SkyStyle.Plum, SkyStyle.Wisteria, SkyStyle.Magnolia,
             SkyStyle.Butterfly, SkyStyle.Peacock, SkyStyle.Delft -> {
                 val vine = android.graphics.Path().apply {
                     moveTo(0f, h*.69f)

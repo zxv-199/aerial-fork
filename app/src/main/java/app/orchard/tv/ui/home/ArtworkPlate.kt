@@ -78,8 +78,8 @@ internal fun ArtworkPlate(
     val sourceShelf = if (wallpaperSample == null || !usesGlass || moving) referenceShelf else shelf
     val sourceScale = sourceShelf.width / referenceShelf.width
     val clearance = PlateClearance(tileClearance.horizontal * sourceScale, tileClearance.vertical * sourceScale)
-    val (side, top, bottom) = artwork.frameOutsets(sourceShelf.width, clearance)
-    val row = rimFocus.row
+    val (side, top, bottom) = artwork.frameOutsets(sourceShelf.width, clearance, sourceShelf.height)
+    val row = rimFocus.row.takeIf { artwork.rail != null }
     val frame by produceState<PlacedPlate?>(null, resources, outline, material, sourceShelf, clearance, screen, wallpaperSample, moving, finish, row) {
         if (screen.width <= 0 || screen.height <= 0 || sourceShelf.width <= 0f || sourceShelf.height <= 0f) return@produceState
         if (artwork.rail != null && row != null) {
@@ -101,8 +101,9 @@ internal fun ArtworkPlate(
                     ensureActive()
                     val inset = (side + clearance.horizontal) / (sourceShelf.width + 2 * side)
                     val height = sourceShelf.height + top + bottom
-                    val opening = Rect(inset, (top + clearance.vertical) / height,
-                        1f - inset, 1f - (bottom + clearance.vertical) / height)
+                    val shift = artwork.shift * (1f - 2 * inset)
+                    val opening = Rect(inset + shift, (top + clearance.vertical) / height,
+                        1f - inset + shift, 1f - (bottom + clearance.vertical) / height)
                     val (spill, track) = plateSpill(image, opening, sample?.light?.mean ?: .5f)
                     glow = spill
                     ensureActive()
@@ -127,6 +128,9 @@ internal fun ArtworkPlate(
     val blend = rememberImageBlend(frame, Motion.PlateMs)
     val current = blend.current
     SideEffect { current?.place(outline, shelf) }
+    val contact = remember(artwork, material, rimFocus.row, finish.reflection) {
+        if (artwork.scene && rimFocus.row != null) SceneContact(rimFocus.row, material, finish.reflection) else null
+    }
     Canvas(Modifier.fillMaxSize().onSizeChanged { screen = it }) {
         val shown = current ?: return@Canvas
         if (distance >= fadeDistance) return@Canvas
@@ -138,7 +142,13 @@ internal fun ArtworkPlate(
         fun drawFrame(item: PlacedPlate, opacity: Float) {
             val base = item.shelf
             val rect = if (amount == 0f) base else lerp(base, expanded, amount)
-            drawPlate(item.layer, rect.translate(0f, -distance), opacity, rimFocus)
+            val body = rect.translate(0f, -distance)
+            drawPlate(item.layer, body, opacity, rimFocus)
+            val raster = item.layer as? PlateRaster
+            if (contact != null && raster?.outline == outline) {
+                val seat = body.bottom - body.width * clearance.vertical / sourceShelf.width
+                contact.draw(drawContext.canvas.nativeCanvas, body, seat, opacity)
+            }
         }
         val t = blend.progress
         if (t < 1f) blend.previous?.let { drawFrame(it, alpha * (1f - t)) }
@@ -150,7 +160,7 @@ internal fun ArtworkPlate(
         val dy = shelf.height / raster.height
         val bounds = Rect(shelf.left - dx, shelf.top - raster.top * dy,
             shelf.right + dx, shelf.bottom + raster.bottom * dy)
-        RimMotion(outline, raster.track, bounds, shelf, rimFocus) { blend.progress }
+        RimMotion(outline, raster.track, bounds, shelf, rimFocus) { blend.progress * (1f - toSaver()) }
     }
 }
 
@@ -173,13 +183,13 @@ private fun DrawScope.drawPlate(raster: PlateLayer, body: Rect, alpha: Float, fo
     }
     raster as PlateRaster
     val xScale = body.width / raster.width
-    val yScale = body.height / raster.height
+    val yScale = if (raster.outline.artwork.scene) xScale else body.height / raster.height
     // During expansion, squeezing the ends into the viewport would push them over the apps.
     val outerSide = raster.side * xScale
     val x = (body.left - outerSide).roundToInt()
-    val y = (body.top - raster.top * yScale).roundToInt()
+    val y = (body.bottom - (raster.height + raster.top) * yScale).roundToInt()
     val w = (body.width + 2f * outerSide).roundToInt()
-    val h = (body.height + (raster.top + raster.bottom) * yScale).roundToInt()
+    val h = ((raster.height + raster.top + raster.bottom) * yScale).roundToInt()
     val padX = (w * SPILL_PAD.toFloat() / (raster.spill.width - 2 * SPILL_PAD)).roundToInt()
     val padY = (h * SPILL_PAD.toFloat() / (raster.spill.height - 2 * SPILL_PAD)).roundToInt()
     drawImage(
@@ -246,15 +256,20 @@ internal data class PlateClearance(val horizontal: Float, val vertical: Float)
 
 internal data class PlateOutsets(val side: Float, val top: Float, val bottom: Float)
 
-internal fun PlateOutline.outsets(width: Float, gap: PlateClearance) = artwork.frameOutsets(width, gap)
+internal fun PlateOutline.outsets(width: Float, gap: PlateClearance, height: Float? = null) =
+    artwork.frameOutsets(width, gap, height)
 
 /** Match the atlas opening to the focused row. Only the middle band grows for app names. */
-internal fun PlateArtwork.frameOutsets(shelfWidth: Float, clearance: PlateClearance): PlateOutsets {
+internal fun PlateArtwork.frameOutsets(shelfWidth: Float, clearance: PlateClearance, shelfHeight: Float? = null): PlateOutsets {
     val width = (shelfWidth - 2f * clearance.horizontal) / (right - left)
     val height = width / frameAspect * rimScaleY
+    // Open scenes grow upwards from the seat. Never stretch the picture to fill a taller row.
+    val above = if (scene && shelfHeight != null)
+        maxOf(0f, height * bottom - shelfHeight + clearance.vertical)
+    else height * top - clearance.vertical
     return PlateOutsets(
         (width - shelfWidth) / 2f,
-        height * top - clearance.vertical,
+        above,
         height * (1f - bottom) - clearance.vertical,
     )
 }
@@ -279,6 +294,9 @@ internal fun bakePlateArtwork(
             Rect(side * scale, top * scale, (side + shelf.width) * scale, (top + shelf.height) * scale), 1, 0f, 1f)
         return out.asImageBitmap()
     }
+    if (artwork.scene) return bakeScene(resources, artwork, material, w, h,
+        RectF(side * scale, top * scale, (side + shelf.width) * scale, (top + shelf.height) * scale),
+        sample, finish, job)
     val options = BitmapFactory.Options().apply {
         inScaled = false
         inMutable = true
