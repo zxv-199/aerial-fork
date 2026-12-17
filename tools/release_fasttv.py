@@ -225,6 +225,12 @@ def publish(version, digest, notes):
     print(f"https://github.com/{REPO}/releases/tag/{tag}", flush=True)
 
 
+# The CDN rejects large APKs with HTTP 403. Keep testing the pinned feed on
+# those releases. The release asset and raw tagged mirror are always checked.
+def cdn_target(size):
+    return MIRROR if size <= 20 * 1024 * 1024 else VERSION
+
+
 def verify(version, digest, notes):
     tag = "v" + version
     raw = f"https://raw.githubusercontent.com/{REPO}"
@@ -256,8 +262,14 @@ def verify(version, digest, notes):
         download(f"{raw}/main/{NOTES.as_posix()}", lambda: json.loads(dest.read_bytes()) == json.loads(NOTES.read_bytes()))
         download(release, lambda: sha(dest) == digest)
         download(f"{raw}/{tag}/{MIRROR.as_posix()}", lambda: sha(dest) == digest)
-        cdn = f"jsdelivr.net/gh/{REPO}@{tag}/{MIRROR.as_posix()}"
-        download("https://fastly." + cdn, lambda: sha(dest) == digest, "https://cdn." + cdn)
+        target = cdn_target(MIRROR.stat().st_size)
+        if target == VERSION:
+            print("APK exceeds the 20 MB jsDelivr limit. Checking its version feed instead.", flush=True)
+        cdn = f"jsdelivr.net/gh/{REPO}@{tag}/{target.as_posix()}"
+        def matches_cdn():
+            return sha(dest) == digest if target == MIRROR else dest.read_text().strip() == version
+
+        download("https://fastly." + cdn, matches_cdn, "https://cdn." + cdn)
 
 
 def main():

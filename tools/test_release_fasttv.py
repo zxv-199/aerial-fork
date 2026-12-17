@@ -15,6 +15,10 @@ class ReleaseTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 release.number(version)
 
+    def test_cdn_file_limit(self):
+        self.assertEqual(release.cdn_target(14_345_165), release.MIRROR)
+        self.assertEqual(release.cdn_target(22_569_224), release.VERSION)
+
     def test_repeated_preparation_preserves_history(self):
         notes = "## 中文\n- 修复切换\n\n## English\n- Fix switching"
         history = [{"v": "1.0.9"}]
