@@ -117,7 +117,7 @@ private fun LocalFilms(
         // Release the wallpaper codec before prepare(), even when a dream starts in another window.
         VideoSaverFrames.active = true
         LiveFilm.onHome?.letDecoderGo()
-        HomeVideo.onHome?.player?.run { pause(); stop() }
+        HomeVideo.onHome?.yieldDecoder(rememberPosition = false)
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() {
                 playing = true

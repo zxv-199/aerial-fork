@@ -157,6 +157,79 @@ class TileFacePlanTest {
         }
     }
 
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun everySharedShellMatchesDirectRenderingAndKeepsBackgroundsSeparate() = runBlocking {
+        val res = org.robolectric.RuntimeEnvironment.getApplication().resources
+        val a = apps(1).first().art
+        val logo = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(0xffe68722.toInt())
+        }.asImageBitmap()
+        val b = TileArt(logo, a.back, Rect.Zero, Color.Yellow, logo)
+        val c = TileArt(a.back, logo, Rect.Zero, Color.Red, a.back)
+        TileFaces.trimMemory()
+        try {
+            for (style in IconStyle.entries) {
+                val x = TileFace(a, 180, 100, style, 1.5f)
+                val y = x.copy(art = b)
+                val z = x.copy(art = c)
+                val version = TileFaces.revisionOf(z)
+                TileFaces.prepare(setOf(x, y), res)
+                val paired = style.pairedOutline != null
+                val themed = paired || style !in listOf(IconStyle.Rounded, IconStyle.SoftGlass, IconStyle.Enamel)
+                assertEquals(style.name, paired, TileFaces.ready(x) === TileFaces.ready(y))
+                assertEquals(style.name, themed, TileFaces.ready(z) != null)
+                if (themed) {
+                    assertEquals(version + 1, TileFaces.revisionOf(z))
+                    assertSame(TileFaces.ready(y), TileFaces.ready(z))
+                }
+                TileFaces.prepare(setOf(z), res)
+                for (face in listOf(x, y, z)) {
+                    val reference = Bitmap.createBitmap(face.w, face.h, Bitmap.Config.ARGB_8888)
+                    face.painter(res).draw(Canvas(reference))
+                    val direct = Bitmap.createBitmap(face.w, face.h, Bitmap.Config.ARGB_8888)
+                    TileFaces.direct(face, res).draw(Canvas(direct))
+                    assertTrue("direct " + style.name, reference.sameAs(direct))
+                    direct.recycle()
+                    val cached = checkNotNull(TileFaces.ready(face)).asAndroidBitmap()
+                    assertTrue(style.name, reference.sameAs(cached))
+                    assertFalse(cached.isMutable)
+                    reference.recycle()
+                }
+                assertNull(TileFaces.ready(z.enlarged()))
+                TileFaces.retain(setOf(z))
+                assertEquals(themed, TileFaces.ready(y) != null)
+            }
+        } finally {
+            TileFaces.trimMemory()
+        }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun sixAppsShareTheShellAtEachSizeWithinTheExistingBudget() = runBlocking {
+        val apps = apps(6)
+        val metrics = grid(6, apps.size)
+        val res = org.robolectric.RuntimeEnvironment.getApplication().resources
+        val budget = 4 * 1024 * 1024
+        val plan = metrics.facePlan(apps, 0..0, 0, 2f, IconStyle.Metropolis, 1f, 1f, false, budget)
+        val before = plan.sumOf { it.bytes }
+        val after = plan.distinctBy { it.pixels }.sumOf { it.bytes }
+        assertTrue(before in 1..budget.toLong())
+        assertEquals(before, after * 6)
+        println("Six-column face plan: $before bytes per-app, $after bytes shared")
+        TileFaces.trimMemory()
+        try {
+            TileFaces.prepare(plan, res)
+            val images = plan.map { checkNotNull(TileFaces.ready(it)).asAndroidBitmap() }.distinct()
+            assertEquals(after, images.sumOf { it.allocationByteCount.toLong() })
+            TileFaces.trimMemory()
+            assertTrue(images.none { it.isRecycled })
+        } finally {
+            TileFaces.trimMemory()
+        }
+    }
+
     @Test fun prefetchTracksDirectionWithoutExpandingTheCachePlan() {
         val apps = apps(38)
         val metrics = grid(6, apps.size)

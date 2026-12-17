@@ -2,10 +2,23 @@ package app.orchard.tv.ui.home
 
 import androidx.compose.ui.geometry.Rect
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RimTrackTest {
     private val opening = Rect(.12f, .25f, .88f, .75f)
+
+    @Test fun sceneStopsOnlyAfterBothLowerRaysHaveExited() {
+        for (full in listOf(740, 1480, 2960)) for (i in 0..100) {
+            val start = i / 100f
+            assertEquals(full, rimSweepMillis(full, false, start, opening))
+            val end = rimSweepMillis(full, true, start, opening)
+            val longest = maxOf(kotlin.math.abs(start - opening.left), kotlin.math.abs(start - opening.right))
+            val last = (.25f + .37f * longest + .065f) * full
+            assertTrue(end >= last && end - 1 < last)
+            assertTrue(end < full)
+        }
+    }
 
     @Test fun followsIrregularHighlightsAndIgnoresPaddingAndBrightFill() {
         val pixels = IntArray(36 * 24) { -1 }

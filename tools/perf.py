@@ -6,6 +6,7 @@
 
 Scenarios: row, row_hold, grid, grid_hold, cc, wallpaper, menu, idle, saver, cold.
 Use 'compare' on the desktop for a JSONL version record (three cold launches and three rows).
+Use 'studio' from a focused suite or outline card for repeated horizontal preview sweeps.
 Use 'gallery' only after checking the navigation and starting state described in docs/PERFORMANCE.md.
 Per scenario it prints the system's own summary (frames, janky, p50/p90/p99, in whole ms, all
 frames since the reset) and, from the last 120 frames' timestamps: med / q90 / max (vsync to frame
@@ -182,6 +183,36 @@ def compare(version):
         record(version, "row", run=run + 1, **collect(), **memory())
 
 
+def studio(version, rounds):
+    """Start on a focused grid item. Move only, leaving the saved look untouched."""
+    guard()
+    pid = memory()["pid"]
+    began = time.monotonic()
+
+    def check():
+        guard()
+        if sh(f"pidof {PKG}").strip() != str(pid):
+            raise RuntimeError("FastTV restarted")
+
+    def sample(stage, frames=False):
+        check()
+        metrics = collect() if frames else {}
+        counters = memory()
+        if counters["pid"] != pid:
+            raise RuntimeError("FastTV restarted")
+        record(version, "studio", stage=stage, seconds=round(time.monotonic() - began, 1),
+               **counters, **metrics)
+
+    sample("start")
+    for run in range(rounds):
+        check()
+        sh(f"dumpsys gfxinfo {PKG} reset")
+        keys(["burst:22x5", "burst:22x4", "burst:21x4", "burst:21x5"], gap=.58)
+        sample(run + 1, frames=True)
+    time.sleep(7)
+    sample("settled")
+
+
 def gallery(version, rounds):
     """Horizontal tabs, video wallpaper, clock saver. D-pad and Back only, never apply."""
     pid = memory()["pid"]
@@ -219,18 +250,20 @@ def main():
     global S
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("serial")
-    parser.add_argument("scenarios", nargs="*", help="compare, gallery, cold or a scenario name")
+    parser.add_argument("scenarios", nargs="*", help="compare, gallery, studio, cold or a scenario name")
     parser.add_argument("--rounds", type=int, default=4)
     args = parser.parse_args()
     S = args.serial
     names = args.scenarios or list(SCENARIOS) + ["cold"]
-    if args.rounds < 1 or set(names) - set(SCENARIOS) - {"cold", "compare", "gallery"}:
+    if args.rounds < 1 or set(names) - set(SCENARIOS) - {"cold", "compare", "gallery", "studio"}:
         parser.error("Check the scenario names and positive round count")
-    if ("compare" in names or "gallery" in names) and len(names) != 1:
-        parser.error("Run compare and gallery separately, from their required starting screens")
+    if {"compare", "gallery", "studio"}.intersection(names) and len(names) != 1:
+        parser.error("Run compare, gallery and studio separately, from their required starting screens")
     version = re.search(r"versionName=(\S+)", sh(f"dumpsys package {PKG}"))[1]
     if names == ["compare"]:
         return compare(version)
+    if names == ["studio"]:
+        return studio(version, args.rounds)
     if names == ["gallery"]:
         return gallery(version, args.rounds)
     for name in names:

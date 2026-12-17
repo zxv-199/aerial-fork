@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
@@ -119,6 +120,7 @@ import app.orchard.tv.ui.theme.PanelTone
 import app.orchard.tv.ui.theme.TvUi
 import app.orchard.tv.ui.theme.Type
 import app.orchard.tv.update.Updates
+import app.orchard.tv.wallpaper.DisplayPictures
 import app.orchard.tv.wallpaper.PhoneServer
 import app.orchard.tv.wallpaper.Wallpaper
 import app.orchard.tv.wallpaper.WallpaperKind
@@ -636,6 +638,7 @@ internal fun WallpaperSheet(
             val trackPage = Modifier.onFocusChanged { pageHasFocus = it.hasFocus }.focusGroup()
             val session = editor
             if (gallery) {
+                DisposableEffect(Unit) { onDispose { DisplayPictures.cool() } }
                 val leave: () -> Unit = {
                     wallpaperAnchor = null
                     gallery = false

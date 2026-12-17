@@ -65,8 +65,9 @@ class HomeVideo {
     internal var player: ExoPlayer? = null
     private var previewReturn: Pair<String, Long>? = null
 
-    internal fun rememberPreviewPosition() {
-        spot()?.let { previewReturn = it }
+    internal fun yieldDecoder(rememberPosition: Boolean) {
+        if (rememberPosition) spot()?.let { previewReturn = it }
+        player?.run { pause(); stop() }
     }
 
     internal fun takePreviewPosition() = previewReturn.also { previewReturn = null }
@@ -179,7 +180,11 @@ fun VideoWallpaper(
     val lastInputNow by rememberUpdatedState(lastInputAt)
     val scope = rememberCoroutineScope()
 
+    var posterJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
     fun release() {
+        posterJob?.cancel()
+        posterJob = null
         player?.release()
         player = null
         home.player = null
@@ -234,12 +239,19 @@ fun VideoWallpaper(
                 // through every film after it (TCL MT9655, issue #1158). Each film's poster now.
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) return
+                    posterJob?.cancel()
                     val id = mediaItem?.mediaId ?: return
                     filmShapes[id]?.let { shape = it; videoScalingMode = scalingFor(it) }
                     if (copyGlassPossible || reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) return
-                    scope.launch {
+                    val owner = this@apply
+                    posterJob = scope.launch {
+                        fun current() = player === owner && owner.currentMediaItem?.mediaId == id
                         val poster = withContext(Dispatchers.IO) { Wallpapers.videoPoster(id, Wallpapers.screenW, Wallpapers.screenH) } ?: return@launch
-                        Wallpapers.useLiveFrame(poster, id, 0L)
+                        if (!current()) {
+                            poster.recycle()
+                            return@launch
+                        }
+                        if (!Wallpapers.useLiveFrame(poster, id, 0L, ::current) || !current()) return@launch
                         // And the plate's glass while it moves, made once from the first film's picture
                         // (sampleGlass): it kept that film's colours until Control Center was opened
                         // (issue #1158 on 1.81, the reporter on MT9655).

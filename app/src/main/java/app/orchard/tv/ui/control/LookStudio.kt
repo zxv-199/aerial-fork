@@ -279,6 +279,8 @@ internal fun LookStudio(
         onDispose {
             LookStudioState.end(owner)
             trimLookPreviews()
+            app.orchard.tv.ui.components.trimStudioSurfaces()
+            app.orchard.tv.ui.home.TileFaces.dropPainters()
         }
     }
     LaunchedEffect(page) { onTools(page != StudioPage.Browse) }
@@ -633,7 +635,10 @@ private fun StudioCards(
         return
     }
     val scenery = if (tab == LookTab.Outline || tab == LookTab.Sets || tab == LookTab.Schemes) {
-        rememberStudioScenery()
+        rememberStudioScenery((start until start + visible).any { slot ->
+            val look = cards[slot].selection
+            sceneryBand(look.outline) >= 0
+        })
     } else null
     val slots = remember(capacity) { List(capacity) { FocusRequester() } }
     var jump by remember { mutableIntStateOf(-1) }
@@ -929,7 +934,7 @@ private fun LookText(label: String, modifier: Modifier = Modifier, color: Color 
 
 @Composable
 private fun SkySample(selection: LookSelection, modifier: Modifier) {
-    Box(modifier, contentAlignment = Alignment.Center) {
+    Box(modifier.specimenLayer(), contentAlignment = Alignment.Center) {
         Row(Modifier.padding(vertical = 1.dp, horizontal = 3.dp).fitClock(),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             ClockDigits("20:36", selection.clockStyle, Type.Clock.copy(fontSize = 39.sp, color = Color.White), sample = true)

@@ -1,5 +1,6 @@
 package app.orchard.tv.ui.home
 
+import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -20,16 +21,14 @@ import app.orchard.tv.settings.LookLibrary
 import app.orchard.tv.settings.LookSelection
 import app.orchard.tv.settings.LookStudioState
 import app.orchard.tv.settings.SofaSettings
-import app.orchard.tv.wallpaper.Images
+import app.orchard.tv.wallpaper.bakeBackdrop
 import app.orchard.tv.wallpaper.WallpaperKind
 import app.orchard.tv.wallpaper.Wallpapers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
 
@@ -96,17 +95,20 @@ internal fun rememberStudioWallpaper(): StudioWallpaper? {
             return@produceState
         }
         delay(48)
-        value = withContext(Dispatchers.Default) {
-            renderer.withLock {
-                ensureActive()
-                val image = Wallpapers.picture(item, 960, 540, forShading = true) ?: return@withLock null
-                ensureActive()
-                val frost = Images.frost(image)
-                val home = if (item.kind == WallpaperKind.Video || item.kind == WallpaperKind.Live || Cover.find(id) != null) image
-                    else Images.shadeForHome(image)
-                StudioWallpaper(id, home.asImageBitmap(), frost.asImageBitmap())
-            }
+        renderer.withLock {
+            val shade = item.kind != WallpaperKind.Video && item.kind != WallpaperKind.Live && Cover.find(id) == null
+            renderStudioWallpaper(id, shade, decode = {
+                Wallpapers.picture(item, 960, 540, forShading = true)
+            }) { value = it }
         }
     }
     return result?.takeIf { id != null || it.id == Wallpapers.selectedId }
+}
+
+/** Own the decoded pixels until the main thread accepts them, even if dispatch back is cancelled. */
+internal suspend fun renderStudioWallpaper(
+    id: String, shade: Boolean, decode: () -> Bitmap?, publish: (StudioWallpaper?) -> Unit,
+) {
+    val (home, frost) = bakeBackdrop(Dispatchers.Default, shade, window = false, decode)
+    publish(if (home != null && frost != null) StudioWallpaper(id, home.asImageBitmap(), frost.asImageBitmap()) else null)
 }

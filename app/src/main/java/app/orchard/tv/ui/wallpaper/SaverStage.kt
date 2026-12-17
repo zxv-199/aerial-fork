@@ -52,10 +52,18 @@ internal fun rememberGalleryImage(item: Wallpaper?, full: Boolean, saver: Boolea
     val height = if (full) Wallpapers.screenH else width * 9 / 16
     // Never carry a bitmap across identities. Reuse it only for this card's full-screen upgrade.
     var poster by remember(source, version, crop, saver) {
-        mutableStateOf(Wallpapers.cachedThumbnail(source)?.let { Poster(0, it.asImageBitmap()) })
+        val cached = media?.let { Wallpapers.cachedDisplay(it, width, height, saver) }
+        mutableStateOf(cached?.let { Poster(width, it) }
+            ?: Wallpapers.cachedThumbnail(source)?.let { Poster(0, it.asImageBitmap()) })
     }
     LaunchedEffect(source, version, crop, width, height, running, saver) {
-        if (!running || (poster?.width ?: 0) >= width) return@LaunchedEffect
+        if (!running || poster?.width == width) return@LaunchedEffect
+        val cached = media?.let { Wallpapers.cachedDisplay(it, width, height, saver) }
+        if (cached != null) {
+            poster = Poster(width, cached)
+            return@LaunchedEffect
+        }
+        if ((poster?.width ?: 0) > width) return@LaunchedEffect
         if (poster == null) {
             val seed = DisplayPictures.card(source)
             if (seed != null) poster = Poster(0, seed)
@@ -119,7 +127,7 @@ internal fun PreviewFilm(id: String, full: Boolean, speed: Float = 1f) {
     var ready by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var aspect by remember { mutableFloatStateOf(16f / 9f) }
-    val source by produceState<MediaItem?>(null) {
+    val source by produceState<MediaItem?>(null, id) {
         delay(if (full) 120 else 540)
         value = withContext(Dispatchers.IO) {
             ScreensaverVideos.all(context).firstOrNull { Wallpapers.VIDEO_PREFIX + it.id == id }
@@ -136,8 +144,11 @@ internal fun PreviewFilm(id: String, full: Boolean, speed: Float = 1f) {
     val media = source ?: return
     val decoder = LocalGalleryDecoder.current
     DisposableEffect(decoder) {
-        HomeVideo.onHome?.rememberPreviewPosition()
-        decoder?.value = true
+        if (decoder != null) {
+            HomeVideo.onHome?.yieldDecoder(rememberPosition = true)
+            LiveFilm.onHome?.letDecoderGo()
+            decoder.value = true
+        }
         onDispose { decoder?.value = false }
     }
     // Let Home remove its player before requesting the hardware decoder on single-decoder TVs.

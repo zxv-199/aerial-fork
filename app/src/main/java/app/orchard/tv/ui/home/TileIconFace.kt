@@ -28,6 +28,8 @@ import app.orchard.tv.settings.IconStyle
 import app.orchard.tv.settings.SkyStyle
 import app.orchard.tv.ui.components.smoothRectPath
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.isActive
 import java.util.WeakHashMap
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -312,10 +314,22 @@ internal class TileFaceDrawing(
     }
 }
 
+/** Only a background supplied by an app or tinted with its own colour depends on that app.
+ * Collection shells never include the logo. Keep their cache keys free of catalog references. */
+internal data class ShellPixels(
+    val owner: TileArt?, val w: Int, val h: Int, val style: IconStyle, val unit: Float,
+)
+
 /** The frame cache and the direct painter must use identical dimensions and corner radii. */
 internal data class TileFace(
     val art: TileArt, val w: Int, val h: Int, val style: IconStyle, val unit: Float,
 ) {
+    private val shared = style.pairedOutline != null || (art.fore != null && when (style) {
+        IconStyle.Obsidian, IconStyle.Laminate, IconStyle.Nacre, IconStyle.Porcelain,
+        IconStyle.Titanium, IconStyle.AmberLens -> true
+        else -> false
+    })
+    val pixels = ShellPixels(if (shared) null else art, w, h, style, unit)
     val bytes: Long get() = w.toLong() * h * 4
 
     fun enlarged(): TileFace {
@@ -336,6 +350,7 @@ internal fun GridMetrics.facePlan(
 ): Set<TileFace> {
     if (apps.isEmpty() || !density.isFinite() || density <= 0f || budget <= 0) return emptySet()
     val wanted = linkedSetOf<TileFace>()
+    val charged = hashSetOf<ShellPixels>()
     var remaining = budget.toLong()
 
     fun include(index: Int, shelf: Boolean = false, focused: Boolean = false, single: Boolean = false) {
@@ -359,8 +374,12 @@ internal fun GridMetrics.facePlan(
             if (art.placeholder) continue
             val rest = TileFace(art, w, h, style, density)
             val face = if (large) rest.enlarged() else rest
-            if (face.bytes > remaining) break
-            if (wanted.add(face)) remaining -= face.bytes
+            if (face.pixels !in charged) {
+                if (face.bytes > remaining) continue
+                charged.add(face.pixels)
+                remaining -= face.bytes
+            }
+            wanted.add(face)
         }
     }
 
@@ -416,32 +435,80 @@ internal fun GridMetrics.leadingFaces(
 /** A bounded cache of pre-rendered faces. The original tile artwork is owned by the catalog. */
 object TileFaces {
     private const val CACHE_BYTES = 8 * 1024 * 1024
-    private val made = object : LruCache<TileFace, ImageBitmap>(CACHE_BYTES) {
-        override fun sizeOf(key: TileFace, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
+    private val made = object : LruCache<ShellPixels, ImageBitmap>(CACHE_BYTES) {
+        override fun sizeOf(key: ShellPixels, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
     }
     private var generation = 0
     // Main thread only. A miss tracks this app, not every bake in the grid. No bitmap
     // or strong reference to catalog artwork survives here when a package is removed.
     private val revisions = WeakHashMap<TileArt, MutableIntState>()
+    // Guarded by made. Visiting another row with a hot shell may still introduce new logos.
+    private val warmedLogos = WeakHashMap<TileArt, Boolean>()
     internal fun revisionOf(art: TileArt) = revisions.getOrPut(art) { mutableIntStateOf(0) }.intValue
+
+    // Misses for one common shell share a notification, including apps outside the warm plan.
+    private val sharedRevisions = java.util.EnumMap<IconStyle, MutableIntState>(IconStyle::class.java)
+    internal fun revisionOf(face: TileFace) = if (face.pixels.owner != null) revisionOf(face.art)
+        else sharedRevisions.getOrPut(face.style) { mutableIntStateOf(0) }.intValue
 
     internal val budget get() = made.maxSize()
     internal fun resize(bytes: Int) = made.resize(bytes)
 
+    // Keep no strong reference outside the byte-limited cache. Match shared shells
+    // by the cached bitmap so a style change cannot pin an old app or its logo.
+    private val returnRow = WeakHashMap<ImageBitmap, Boolean>()
+
+    internal fun markReturnRow(wanted: Set<TileFace>, row: Set<TileArt>) = synchronized(made) {
+        returnRow.clear()
+        for (face in wanted) if (face.art in row) ready(face)?.let { returnRow[it] = true }
+    }
+
     internal fun coolDown() = synchronized(made) {
         BannerMarks.trim()
+        dropPainters()
         generation++
-        made.trimToSize(made.maxSize() / 2)
+        val cached = made.snapshot()
+        if (cached.values.any { it in returnRow }) {
+            for ((key, value) in cached) if (value !in returnRow) made.remove(key)
+        } else {
+            made.trimToSize(made.maxSize() / 2)
+        }
     }
 
     fun trimMemory() = synchronized(made) {
         BannerMarks.trim()
+        dropPainters()
+        warmedLogos.clear()
+        returnRow.clear()
         generation++
         // A display list may still refer to an evicted bitmap.
         made.evictAll()
     }
 
-    internal fun ready(face: TileFace): ImageBitmap? = made.get(face)
+    internal fun ready(face: TileFace): ImageBitmap? = made.get(face.pixels)
+
+    // UI-thread only. While auditioning, the home thumbnail baker is asleep. The six
+    // cold draws can use one set of paths and shaders for each size, without a bitmap.
+    private val painters = object : LinkedHashMap<ShellPixels, TileFaceDrawing>(4, .75f, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<ShellPixels, TileFaceDrawing>?) = size > 4
+    }
+    private var painterResources: Resources? = null
+
+    internal fun direct(face: TileFace, resources: Resources): TileFaceDrawing {
+        if (face.pixels.owner != null) return face.painter(resources)
+        if (painterResources !== resources) {
+            painters.clear()
+            painterResources = resources
+        }
+        return painters.getOrPut(face.pixels) {
+            TileFaceDrawing(null, face.w, face.h, face.style, face.unit, resources)
+        }
+    }
+
+    internal fun dropPainters() {
+        painters.clear()
+        painterResources = null
+    }
 
     /** Reuse one private drawing surface per run of equal sizes. Only immutable copies
      * reach the renderer; an evicted image may still be referenced by a display list. */
@@ -471,42 +538,58 @@ object TileFaces {
 
     /** Discard old sizes and styles after navigation settles, without evicting the next row. */
     internal fun retain(wanted: Set<TileFace>) = synchronized(made) {
-        for (face in made.snapshot().keys) if (face !in wanted) made.remove(face)
+        val keep = wanted.mapTo(hashSetOf()) { it.pixels }
+        for (key in made.snapshot().keys) if (key !in keep) made.remove(key)
     }
 
     /** Protect warm entries before inserting new ones. Never queue multiple workers per row. */
     internal suspend fun prepare(wanted: Set<TileFace>, resources: Resources? = null) {
         val requestedGeneration = synchronized(made) { generation }
-        val todo = wanted.filter { made.get(it) == null }
+        val todo = synchronized(made) {
+            wanted.filter { ready(it) == null || (it.art.fore != null && it.art !in warmedLogos) }
+        }
         if (todo.isEmpty()) return
         val changed = mutableSetOf<TileArt>()
-        withContext(Dispatchers.Default) {
-            val buffer = FaceBuffer()
-            try {
-                for (face in todo) {
-                    ensureActive()
-                    if (synchronized(made) { generation != requestedGeneration }) break
-                    if (face.bytes > budget || made.get(face) != null) continue
-                    val bitmap = runCatching { buffer.render(face, resources) }.getOrNull() ?: continue
-                    val accepted = synchronized(made) {
-                        if (generation != requestedGeneration || made.get(face) != null) false
-                        else {
-                            made.put(face, bitmap.asImageBitmap())
-                            true
+        val shared = mutableSetOf<IconStyle>()
+        try {
+            withContext(Dispatchers.Default) {
+                val buffer = FaceBuffer()
+                try {
+                    for (face in todo) {
+                        ensureActive()
+                        if (synchronized(made) { generation != requestedGeneration }) break
+                        if (face.bytes > budget) continue
+                        face.art.fore?.let { logo ->
+                            if (synchronized(made) { warmedLogos.put(face.art, true) == null }) logo.prepareToDraw()
                         }
+                        val key = face.pixels
+                        if (made.get(key) != null) continue
+                        val bitmap = runCatching { buffer.render(face, resources) }.getOrNull() ?: continue
+                        val accepted = synchronized(made) {
+                            if (!isActive || generation != requestedGeneration || made.get(key) != null) false
+                            else {
+                                made.put(key, bitmap.asImageBitmap())
+                                true
+                            }
+                        }
+                        if (accepted) {
+                            if (key.owner == null) shared.add(face.style) else changed.add(face.art)
+                            bitmap.prepareToDraw()
+                        } else bitmap.recycle()
                     }
-                    if (accepted) {
-                        changed.add(face.art)
-                        bitmap.prepareToDraw()
-                        face.art.fore?.prepareToDraw()
-                    } else bitmap.recycle()
+                } finally {
+                    buffer.close()
                 }
-            } finally {
-                buffer.close()
             }
-        }
-        if (changed.isNotEmpty()) withContext(Dispatchers.Main.immediate) {
-            for (art in changed) revisions[art]?.let { it.intValue++ }
+        } finally {
+            // A row change can cancel the batch after a successful insert. Wake those misses
+            // even if the next plan finds every corresponding key already warm.
+            if (changed.isNotEmpty() || shared.isNotEmpty()) withContext(NonCancellable + Dispatchers.Main.immediate) {
+                if (synchronized(made) { requestedGeneration == generation }) {
+                    for (art in changed) revisions[art]?.let { it.intValue++ }
+                    for (style in shared) sharedRevisions[style]?.let { it.intValue++ }
+                }
+            }
         }
     }
 }

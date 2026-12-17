@@ -522,17 +522,17 @@ internal fun AppTile(
                 ) else null
                 val restLight = light(rest)
                 val largeLight = light(large)
-                val restPainter by lazy(LazyThreadSafetyMode.NONE) { rest.painter(resources) }
-                val focusPainter by lazy(LazyThreadSafetyMode.NONE) { large.painter(resources) }
+                val restPainter by lazy(LazyThreadSafetyMode.NONE) { TileFaces.direct(rest, resources) }
+                val focusPainter by lazy(LazyThreadSafetyMode.NONE) { TileFaces.direct(large, resources) }
                 onDrawBehind {
                     val face = if (enlarged) large else rest
                     val pw = face.w
                     val ph = face.h
                     val prepared = TileFaces.ready(face)
                     if (prepared == null) {
-                        // Redraw if this face becomes available. Cold sizes use the same
+                        // Observe a miss for this app or its shared shell. Cold sizes use the same
                         // artwork and shaders directly without making bitmaps on the UI thread.
-                        TileFaces.revisionOf(art)
+                        TileFaces.revisionOf(face)
                     }
                     scale(size.width / pw, size.height / ph, pivot = Offset.Zero) {
                         if (prepared != null) drawImage(prepared) else {

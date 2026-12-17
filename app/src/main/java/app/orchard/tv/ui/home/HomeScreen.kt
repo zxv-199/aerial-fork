@@ -476,6 +476,8 @@ private fun GridScrollEffects(
         // New key presses cancel speculative work. Fill the rest only after the spring settles.
         snapshotFlow { scroll.isRunning }.first { !it }
         TileFaces.prepare(wanted, resources)
+        val from = row * columns
+        TileFaces.markReturnRow(wanted, (from until minOf(from + columns, apps.size)).mapTo(hashSetOf()) { apps[it].art })
         if (!inGrid && warmShadow) {
             val width = with(density) { metrics.tileW.roundToPx() }
             val height = with(density) { metrics.tileH.roundToPx() }
@@ -1043,6 +1045,10 @@ fun HomeScreen(
         val clockVisible by remember { derivedStateOf { editionClock > 0f } }
         val statusHidden = !editingClock && overlay != Overlay.None && (ccPage != CcPage.Looks || previewTop > 0.dp)
         val statusFade by animateFloatAsState(if (statusHidden) 0f else 1f, backdropMotion, label = "panel-status")
+        // The studio hides the desktop readout. Keep the live dial during the fade
+        // and restore it in the same composition that opens the full-screen preview.
+        val shelfClockCovered by remember { derivedStateOf { clockFade >= 1f } }
+        val cornerClockCovered by remember { derivedStateOf { statusFade <= 0f } }
         ImmersiveTimer(vm) { normalHome && !inGrid && !pastShelf && !pillFocused && !dragged }
         // The timer resets when the saver takes over. Keep an already hidden dock
         // hidden for the entire hand-off, even if the film falls back to photos.
@@ -1314,7 +1320,7 @@ fun HomeScreen(
                     reflections = reflections,
                     opacity = { if (saverAfterIdle) 0f else (1f - gridOpacity) * (1f - toSaver.value) },
                 )
-                if ((display.on || display.showWeather) && display.large) {
+                if ((display.on || display.showWeather) && display.large && !(fitting && clockHidden && shelfClockCovered)) {
                     ShelfClock(
                         display = display,
                         now = now,
@@ -1373,7 +1379,8 @@ fun HomeScreen(
                                 focusRequester = requester(app.key),
                                 enabled = gridEnabled,
                                 moving = moving == app.key,
-                                drawTile = nearby.value || moving != null,
+                                drawTile = moving != null || (nearby.value &&
+                                    (!fitting || row == 0 || peek || gridOpacity > 0f)),
                                 opacity = { if (saverAfterIdle) 0f else 1f - saverFade() },
                                 onFocused = {
                                     if (focusedKey != app.key) menuGesture.cancel()
@@ -1490,7 +1497,7 @@ fun HomeScreen(
         Box(Modifier.fillMaxSize().graphicsLayer {
             alpha = if (editingClock) 1f else statusFade * foreground * (1f - (toSaver.value * 2f).coerceIn(0f, 1f))
         }) {
-            if (display.on && !display.large) {
+            if (display.on && !display.large && !(fitting && statusHidden && cornerClockCovered)) {
                 CornerClock(
                     display = display, now = now, darkInk = clockInk(panelFrost, display),
                     weatherActive = weatherActive, modifier = placement, toSaver = { toSaver.value },

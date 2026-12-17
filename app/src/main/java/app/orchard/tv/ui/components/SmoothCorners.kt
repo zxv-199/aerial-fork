@@ -175,6 +175,14 @@ private val bakes = object : LruCache<List<Any>, Any>(8 * 1024 * 1024) {
     }
 }
 
+/** Only discard older decorations, never invalidate pixels referenced by live draw nodes. */
+internal fun trimStudioSurfaces() = synchronized(bakes) {
+    val keys = bakes.snapshot().keys
+    for ((kind, keep) in listOf("focus-source" to 2, "clock-inlay" to 12, "tile-reflection" to 3)) {
+        keys.filter { it.firstOrNull() == kind }.dropLast(keep).forEach { bakes.remove(it) }
+    }
+}
+
 internal fun resizeSurfaceCache(bytes: Int) = bakes.resize(bytes)
 internal fun trimSurfaceCache(urgent: Boolean) = bakes.trimToSize(if (urgent) 0 else bakes.maxSize() / 2)
 

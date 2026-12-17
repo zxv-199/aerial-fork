@@ -31,6 +31,7 @@ import app.orchard.tv.settings.harmony
 import app.orchard.tv.ui.theme.Motion
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.delay
@@ -83,6 +84,16 @@ internal class RimFocus(
     val target: State<Float>, val row: RailRow?, val active: State<Int>, val offset: () -> Float,
 )
 
+private const val LOWER_RAIL_DELAY = .065f
+private fun railDuration(start: Float, end: Float) = .25f + .37f * abs(start - end)
+
+// Scene plates have no tip flare. End on the first empty frame without speeding up the sweep.
+internal fun rimSweepMillis(full: Int, scene: Boolean, start: Float, opening: Rect): Int {
+    if (!scene) return full
+    val last = maxOf(railDuration(start, opening.left), railDuration(start, opening.right)) + LOWER_RAIL_DELAY
+    return ceil(full * last).toInt().coerceIn(1, full)
+}
+
 /** A finite response to focus settling. Fast navigation cancels pending passes. */
 @Composable
 internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, shelf: Rect, focus: RimFocus, opacity: () -> Float) {
@@ -91,11 +102,6 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
     if (origin < 0f || bounds.isEmpty) return
     val finish = SceneProfiles.finish
     if (finish.glow == 0) return
-    val phase = remember(track, origin) { Animatable(0f) }
-    LaunchedEffect(phase, finish.speed) {
-        delay(105)
-        phase.animateTo(1f, tween(1480 * 100 / finish.speed, easing = LinearEasing))
-    }
     val scene = outline.artwork.scene
     val family = outline.harmony()
     val start = (shelf.left - bounds.left + origin * shelf.width) / bounds.width
@@ -104,6 +110,14 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
     val position = with(density) { Modifier.offset(bounds.left.toDp(), bounds.top.toDp()) }
     val width = bounds.width.roundToInt().toFloat()
     val opening = track.opening
+    val full = 1480 * 100 / finish.speed
+    val active = rimSweepMillis(full, scene, start, opening)
+    val endPhase = active.toFloat() / full
+    val phase = remember(track, origin) { Animatable(0f) }
+    LaunchedEffect(phase, full, active) {
+        delay(105)
+        phase.animateTo(endPhase, tween(active, easing = LinearEasing))
+    }
     val unit = width / 1000f
     val intensity = finish.glow / 100f
     fun travelOffset() = focus.offset() * shelf.width / bounds.width
@@ -139,15 +153,15 @@ internal fun RimMotion(outline: PlateOutline, track: RimTrack, bounds: Rect, she
     Spacer(rails.graphicsLayer().drawWithCache {
         onDrawBehind {
             val t = phase.value
-            if (t <= 0f || t >= 1f) return@onDrawBehind
+            if (t <= 0f || t >= endPhase) return@onDrawBehind
             val brightness = intensity * opacity()
             repeat(2) { side ->
                 val end = if (side == 0) opening.left else opening.right
-                val duration = .25f + .37f * abs(start - end)
+                val duration = railDuration(start, end)
                 repeat(2) sweep@{ rail ->
                     if (scene && rail == 0) return@sweep
                     val bottom = rail == 1
-                    val p = (t - rail * .065f) / duration
+                    val p = (t - rail * LOWER_RAIL_DELAY) / duration
                     if (p > 0f && p < 1f) {
                         val x = start + (end - start) * Motion.Glide.transform(p)
                         val y = track.y(x, bottom) * size.height

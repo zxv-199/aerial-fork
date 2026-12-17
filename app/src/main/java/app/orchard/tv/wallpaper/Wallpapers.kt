@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -456,23 +457,40 @@ object Wallpapers {
         else -> null
     }
 
+    // Compute the exact crop/fit identity without opening a file on the input thread.
+    private fun displayKey(wp: Wallpaper, w: Int, h: Int, saver: Boolean, revision: Int): DisplayPictures.Key? {
+        val photo = wp.kind == WallpaperKind.Photo
+        val whole = if (saver && photo) {
+            val portrait = DisplayPictures.isPortrait(wp.id, revision) ?: return null
+            portrait != (h > w)
+        } else false
+        return DisplayPictures.Key(wp.id, w, h, revision, if (photo && !saver) crop(wp.id) else Crop(), whole)
+    }
+
+    internal fun cachedDisplay(wp: Wallpaper, w: Int, h: Int, saver: Boolean): ImageBitmap? =
+        displayKey(wp, w, h, saver, pictureVersion)?.let(DisplayPictures::find)
+
     /** The same photo can be shared unless the wallpaper was reframed or the saver must fit it whole. */
     internal suspend fun displayPicture(wp: Wallpaper, w: Int, h: Int, saver: Boolean): ImageBitmap? {
         val revision = pictureVersion
         val file = if (wp.kind == WallpaperKind.Photo) fileFor(wp) else null
-        val whole = if (saver && file != null) withContext(Dispatchers.IO) {
-            // Library files were stored upright. Reading the header avoids a second full decode.
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(file.path, bounds)
-            (bounds.outHeight <= bounds.outWidth) != (h <= w)
-        } else false
-        val crop = if (!saver && file != null) crop(wp.id) else Crop()
-        val key = DisplayPictures.Key(wp.id, w, h, revision, crop, whole)
+        val key = displayKey(wp, w, h, saver, revision) ?: run {
+            if (file == null) return null
+            // Library files are upright. Cache only a valid orientation, never a failed probe.
+            val portrait = withContext(Dispatchers.IO) {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.path, bounds)
+                if (bounds.outHeight <= 0 || bounds.outWidth <= 0) return@withContext null
+                bounds.outHeight > bounds.outWidth
+            } ?: return null
+            DisplayPictures.orientation(wp.id, revision, portrait)
+            DisplayPictures.Key(wp.id, w, h, revision, Crop(), portrait != (h > w))
+        }
         return DisplayPictures.load(key) {
             when {
                 file == null -> picture(wp, w, h)
-                whole -> Images.decodeWhole(file, w, h)
-                else -> Images.decodeCover(file, w, h, crop = crop)
+                key.whole -> Images.decodeWhole(file, w, h)
+                else -> Images.decodeCover(file, w, h, crop = key.crop)
             }
         }
     }
@@ -577,9 +595,9 @@ object Wallpapers {
     }
 
     /** Keep the last few picker cards hot without holding a whole gallery on Home. */
-    internal fun coolThumbnails() = synchronized(thumbs) {
+    internal fun coolThumbnails(limit: Int = 4) = synchronized(thumbs) {
         val oldest = thumbs.keys.iterator()
-        while (thumbs.size > 4 && oldest.hasNext()) {
+        while (thumbs.size > limit && oldest.hasNext()) {
             oldest.next()
             oldest.remove()
         }
@@ -646,16 +664,9 @@ object Wallpapers {
             // swapping it again for a second decode only made the first frame change under the
             // owner's eyes (2026-12-04).
             if (key != null && key == bakedKey && backdrop != null) return@launch
-            val baked = withContext(backdropDecoder) {
-                val picture = wp?.let { picture(it, screenW, screenH, forShading = true) }
-                // Frosted from the picture before the home shading: the glass sits low on the
-                // screen, where the shading is darkest, and would read as a grey slab.
-                val frost = picture?.let(Images::frost)
-                // A film's picture is its frame as it was, as the film is not shaded (HomeBackground).
-                val home = if (wp?.kind == WallpaperKind.Live || wp?.kind == WallpaperKind.Video || Cover.find(wp?.id) != null) picture
-                else picture?.let(Images::shadeForHome)
-                // The window's copy comes from the shaded picture: it stands in for it.
-                Triple(home, frost, home?.let(Images::windowCopy))
+            val shade = wp?.kind != WallpaperKind.Live && wp?.kind != WallpaperKind.Video && Cover.find(wp?.id) == null
+            val baked = bakeBackdrop(backdropDecoder, shade, window = true) {
+                wp?.let { picture(it, screenW, screenH, forShading = true) }
             }
             backdrop = baked.first?.asImageBitmap()
             frosted = baked.second?.asImageBitmap()
@@ -774,10 +785,16 @@ object Wallpapers {
      * [frame] shows as the picture at once, before [useLiveFrame] has kept and frosted it: the
      * aerial film let go into an app shows its last frame rather than black (LiveWallpaper).
      */
+    // A captured frame may be shown immediately, then persisted with its glass.
+    // Keep the same Compose identity to avoid blending a bitmap with itself.
+    private fun displayFrame(frame: Bitmap) {
+        if (backdrop?.asAndroidBitmap() !== frame) backdrop = frame.asImageBitmap()
+    }
+
     fun showLiveFrame(frame: Bitmap) {
         if (!moves()) return
         backdropJob?.cancel()
-        backdrop = frame.asImageBitmap()
+        displayFrame(frame)
     }
 
     /** A frame of the aerial film made ready to be the picture ([prepareLiveFrame]), its glass made. */
@@ -804,7 +821,7 @@ object Wallpapers {
         prefs.edit { putString("${key}_film", film).putLong("${key}_at", atMs).remove("${key}_left_film").remove("${key}_left_at") }
         // The frame is both the film's own card and the card that plays them all in turn (useLiveFrame).
         synchronized(thumbs) { thumbs.remove(id); if (video) { thumbs.remove(VIDEOS); thumbs.remove(VIDEO_PREFIX + film) } }
-        backdrop = prepared.frame.asImageBitmap()
+        displayFrame(prepared.frame)
         frosted = prepared.frost.asImageBitmap()
         pictureVersion++
         val target = if (video) videoFrame else liveFrame
@@ -824,32 +841,38 @@ object Wallpapers {
         val id = selectedId
         val key = if (isVideo(id)) "video" else "live"
         val target = if (isVideo(id)) videoFrame else liveFrame
-        val part = File(target.path + ".part")
-        // The slow part first, the spot, the file and the picture after, all at once: written
-        // first, the spot had caught up while Home, back in between, still showed the old
-        // picture (0.5-1.5 s on TCL MT5879). [wanted] no longer, nothing changes.
-        val (bmp, frost) = withContext(Dispatchers.Default) {
-            runCatching { part.outputStream().use { frame.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
-                .onFailure { Log.w(TAG, "could not keep the film's frame", it) }
-            // Not shaded, as the film is not (HomeBackground).
-            Images.frost(frame).let { frost -> frame to frost }
-        }
-        if (!wanted() || selectedId != id) {
+        // A cancelled poster and the final paused frame can overlap. Never share a
+        // staging file or publish an old poster after the decoder has moved on.
+        val part = File(target.path + "." + java.util.UUID.randomUUID() + ".part")
+        var pending: Bitmap? = null
+        val frost = try {
+            val glass = withContext(Dispatchers.Default) {
+                runCatching { part.outputStream().use { frame.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
+                    .onFailure { Log.w(TAG, "could not keep the film's frame", it) }
+                ensureActive()
+                Images.frost(frame).also { pending = it }
+            }
+            if (!wanted() || selectedId != id) return false
+            if (isVideo(id)) withContext(Dispatchers.IO) {
+                videoFilms(VIDEOS).firstOrNull { it.id == film }?.let { keepPoster(it, frame) }
+            }
+            if (!wanted() || selectedId != id) return false
+            backdropJob?.cancel()
+            if (part.exists()) part.renameTo(target)
+            if (isVideo(id)) videoLeftHere = null else leftHere = null
+            prefs.edit { putString("${key}_film", film).putLong("${key}_at", atMs).remove("${key}_left_film").remove("${key}_left_at") }
+            pending = null
+            glass
+        } finally {
+            pending?.recycle()
             part.delete()
-            return false
         }
-        backdropJob?.cancel()
-        if (part.exists() && !part.renameTo(target)) part.delete()
-        if (isVideo(id)) videoLeftHere = null else leftHere = null
-        prefs.edit { putString("${key}_film", film).putLong("${key}_at", atMs).remove("${key}_left_film").remove("${key}_left_at") }
-        // The film's own card keeps a picture when another film is chosen.
-        if (isVideo(id)) withContext(Dispatchers.IO) { videoFilms(VIDEOS).firstOrNull { it.id == film }?.let { keepPoster(it, frame) } }
         // The frame is both the film's own card and the card that plays them all in turn.
         synchronized(thumbs) { thumbs.remove(id); if (isVideo(id)) { thumbs.remove(VIDEOS); thumbs.remove(VIDEO_PREFIX + film) } }
-        backdrop = bmp.asImageBitmap()
+        displayFrame(frame)
         frosted = frost.asImageBitmap()
         pictureVersion++
-        resolve(id)?.let { saveBaked(bakedKey(it), bmp, frost) }
+        resolve(id)?.let { saveBaked(bakedKey(it), frame, frost) }
         return true
     }
 

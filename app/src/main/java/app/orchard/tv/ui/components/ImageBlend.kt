@@ -3,7 +3,12 @@ package app.orchard.tv.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,14 +26,18 @@ internal class ImageBlend<T : Any>(initial: T?) {
     private var start by mutableStateOf(0f)
     val progress: Float get() = if (previous == null) 1f else start + (1f - start) * fade.value
 
+    fun settle(next: T?) {
+        previous = null
+        current = next
+    }
+
     suspend fun show(next: T?, duration: Int) {
         if (next === current && previous == null) return
         val old = current
         val t = progress
         val reverse = previous != null && next === previous
         if (next == null || old == null || duration == 0 || next === old) {
-            previous = null
-            current = next
+            settle(next)
             return
         }
         // A reversal reuses the exact two images. For a third choice keep the dominant one.
@@ -45,7 +54,20 @@ internal class ImageBlend<T : Any>(initial: T?) {
 internal fun <T : Any> rememberImageBlend(frame: T?, duration: Int = Motion.WallpaperMs): ImageBlend<T> {
     val blend = remember { ImageBlend(frame) }
     val reduced = LocalReducedMotion.current
-    LaunchedEffect(frame, reduced) { blend.show(frame, if (reduced) 0 else duration) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val latest by rememberUpdatedState(frame)
+    DisposableEffect(lifecycle, blend) {
+        // A paused frame clock cannot finish the fade. Drop its outgoing full-size image now.
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) blend.settle(latest)
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(frame, reduced, lifecycle) {
+        val visible = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        blend.show(frame, if (reduced || !visible) 0 else duration)
+    }
     return blend
 }
 

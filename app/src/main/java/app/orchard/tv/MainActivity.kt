@@ -296,6 +296,11 @@ class MainActivity : ComponentActivity() {
         AppNames.init(this)
         AerialSettings.init(this)
         app.orchard.tv.ui.home.RenderBudget.configure(this)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                app.orchard.tv.ui.home.RenderBudget.monitor(this@MainActivity)
+            }
+        }
         Restricted.init(this)
         KidsWatch.start(this)
         // After the settings: the artwork's size follows the number of apps a row.
@@ -474,6 +479,14 @@ class MainActivity : ComponentActivity() {
         releaseCaches(urgent = true)
     }
 
+    // Avoid cold opens for quick detours. After a longer switch, shed picker-only
+    // resources first. Keep Home's visible tiles and glass warm for the return.
+    private val coolPicker = Runnable {
+        Wallpapers.trimMemory()
+        app.orchard.tv.ui.control.releaseLookPreviews()
+        app.orchard.tv.ui.wallpaper.PersonalizationCache.clear()
+        app.orchard.tv.ui.components.trimStudioSurfaces()
+    }
     private val coolBackground = Runnable { releaseCaches(urgent = false) }
 
     private fun releaseCaches(urgent: Boolean) {
@@ -1062,6 +1075,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        idleHandler.removeCallbacks(coolPicker)
         idleHandler.removeCallbacks(coolBackground)
         if (locked) return
         startWork()
@@ -1239,7 +1253,9 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         if (locked) return
         // Keep the last shelf hot through quick input switches. Give the player room on long visits.
+        idleHandler.removeCallbacks(coolPicker)
         idleHandler.removeCallbacks(coolBackground)
+        idleHandler.postDelayed(coolPicker, 10_000L)
         idleHandler.postDelayed(coolBackground, 30_000L)
         DiagLog.i("onStop")
         // When the set took the screen away: a return from an input is told by this, see onResume.

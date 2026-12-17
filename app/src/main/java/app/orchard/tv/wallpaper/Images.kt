@@ -61,9 +61,14 @@ object Images {
     fun fitWhole(src: Bitmap, w: Int, h: Int): Bitmap {
         val back = cover(src, w, h)
         val frosted = frost(back)
-        if (back !== src) back.recycle()
-        // Release the full-screen crop before allocating the full-screen result.
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        // The blurred copy is independent. Reuse only our own full-size crop.
+        val out = if (back !== src && back.isMutable && back.config == Bitmap.Config.ARGB_8888 &&
+            back.width == w && back.height == h) {
+            back.apply { eraseColor(0) }
+        } else {
+            if (back !== src) back.recycle()
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        }
         val canvas = Canvas(out)
         val filter = Paint(Paint.FILTER_BITMAP_FLAG)
         canvas.drawBitmap(frosted, null, Rect(0, 0, w, h), filter)

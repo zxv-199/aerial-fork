@@ -28,11 +28,15 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -67,9 +71,11 @@ import kotlin.math.roundToInt
 
 /** One shared six-strip backdrop, independent of the live wallpaper and of plate rendering. */
 @Composable
-internal fun rememberStudioScenery(): ImageBitmap? {
+internal fun rememberStudioScenery(needed: Boolean): ImageBitmap? {
     val resources = LocalContext.current.resources
-    val atlas by produceState<ImageBitmap?>(null, resources) {
+    val atlas by produceState<ImageBitmap?>(null, resources, needed) {
+        // Keep an already loaded atlas for immediate reverse navigation within this tab.
+        if (!needed || value != null) return@produceState
         value = withContext(Dispatchers.Default) {
             BitmapFactory.decodeResource(resources, R.drawable.studio_landscapes).asImageBitmap().apply { prepareToDraw() }
         }
@@ -95,31 +101,33 @@ internal fun Modifier.studioBackdrop(atlas: ImageBitmap?, outline: PlateOutline,
     return scenery(atlas, outline, picture)
 }
 
+internal fun sceneryBand(outline: PlateOutline): Int = when (outline) {
+    PlateOutline.Frost, PlateOutline.Chain, PlateOutline.Aqua, PlateOutline.Crown -> 1
+    PlateOutline.Onyx, PlateOutline.Lantern, PlateOutline.Ruby, PlateOutline.Rose -> 2
+    PlateOutline.Aurora, PlateOutline.Wings, PlateOutline.Tide, PlateOutline.Veil -> 4
+    PlateOutline.Wisteria, PlateOutline.Butterfly -> 3
+    PlateOutline.Moon, PlateOutline.Sapphire, PlateOutline.Orbit, PlateOutline.Manta -> 5
+    PlateOutline.Ginkgo, PlateOutline.Bamboo, PlateOutline.Peacock -> 0
+    PlateOutline.Plum -> 2
+    PlateOutline.Nebula -> 3
+    PlateOutline.Surge -> 4
+    PlateOutline.Fan -> 2
+    PlateOutline.Magnolia -> 3
+    PlateOutline.Speedway -> 4
+    PlateOutline.Delft -> 1
+    PlateOutline.Koi -> 0
+    PlateOutline.Vinyl -> 2
+    PlateOutline.Crane -> 5
+    PlateOutline.SilverArc -> 3
+    PlateOutline.Filament -> 4
+    PlateOutline.Celadon -> 1
+    PlateOutline.Gravity, PlateOutline.Whale, PlateOutline.Alpine, PlateOutline.Phoenix,
+    PlateOutline.Transit, PlateOutline.Grove, PlateOutline.Metropolis, PlateOutline.Shatter,
+    PlateOutline.Hanabi, PlateOutline.Dragons -> -1
+}
+
 private fun Modifier.scenery(atlas: ImageBitmap?, outline: PlateOutline, picture: ImageBitmap?): Modifier = drawWithCache {
-    val band = when (outline) {
-        PlateOutline.Frost, PlateOutline.Chain, PlateOutline.Aqua, PlateOutline.Crown -> 1
-        PlateOutline.Onyx, PlateOutline.Lantern, PlateOutline.Ruby, PlateOutline.Rose -> 2
-        PlateOutline.Aurora, PlateOutline.Wings, PlateOutline.Tide, PlateOutline.Veil -> 4
-        PlateOutline.Wisteria, PlateOutline.Butterfly -> 3
-        PlateOutline.Moon, PlateOutline.Sapphire, PlateOutline.Orbit, PlateOutline.Manta -> 5
-        PlateOutline.Ginkgo, PlateOutline.Bamboo, PlateOutline.Peacock -> 0
-        PlateOutline.Plum -> 2
-        PlateOutline.Nebula -> 3
-        PlateOutline.Surge -> 4
-        PlateOutline.Fan -> 2
-        PlateOutline.Magnolia -> 3
-        PlateOutline.Speedway -> 4
-        PlateOutline.Delft -> 1
-        PlateOutline.Koi -> 0
-        PlateOutline.Vinyl -> 2
-        PlateOutline.Crane -> 5
-        PlateOutline.SilverArc -> 3
-        PlateOutline.Filament -> 4
-        PlateOutline.Celadon -> 1
-        PlateOutline.Gravity, PlateOutline.Whale, PlateOutline.Alpine, PlateOutline.Phoenix,
-        PlateOutline.Transit, PlateOutline.Grove, PlateOutline.Metropolis, PlateOutline.Shatter,
-        PlateOutline.Hanabi, PlateOutline.Dragons -> -1
-    }
+    val band = sceneryBand(outline)
     val shade = Brush.verticalGradient(listOf(Color(0x1608162B), Color(0x79061124)))
     val height = (atlas?.height ?: 0) / 6
     val target = IntSize(size.width.roundToInt(), size.height.roundToInt())
@@ -157,9 +165,16 @@ private val plateImages = object : LruCache<LookPlateKey, LookPlateImage>(3 * 10
     override fun sizeOf(key: LookPlateKey, value: LookPlateImage) = value.bitmap.width * value.bitmap.height * 4
 }
 
-internal fun trimLookPreviews() = plateImages.trimToSize(384 * 1024)
+@Volatile private var plateGeneration = 0L
+
+internal fun trimLookPreviews() = synchronized(plateImages) {
+    plateGeneration++
+    plateImages.trimToSize(384 * 1024)
+}
+
 internal fun resizeLookPreviews(bytes: Int) = plateImages.resize(bytes)
-internal fun releaseLookPreviews() {
+internal fun releaseLookPreviews() = synchronized(plateImages) {
+    plateGeneration++
     plateImages.evictAll()
 }
 
@@ -167,17 +182,29 @@ internal suspend fun prepareLookPreview(resources: Resources, outline: PlateOutl
     loadLookPlate(resources, LookPlateKey(outline, material))
 }
 
-private suspend fun loadLookPlate(resources: Resources, key: LookPlateKey): LookPlateImage =
-    plateImages.get(key) ?: withContext(Dispatchers.Default) {
+private suspend fun loadLookPlate(resources: Resources, key: LookPlateKey): LookPlateImage {
+    val generation = plateGeneration
+    return plateImages.get(key) ?: withContext(Dispatchers.Default) {
         plateRenderer.withLock {
-            plateImages.get(key) ?: renderLookPlate(resources, key, coroutineContext.job).also {
-                // A page may have been dismissed while decoding. Never repopulate its trimmed cache.
+            ensureActive()
+            plateImages.get(key)?.let { return@withLock it }
+            val image = renderLookPlate(resources, key, coroutineContext.job)
+            try {
                 ensureActive()
-                it.bitmap.prepareToDraw()
-                plateImages.put(key, it)
+                image.bitmap.prepareToDraw()
+                ensureActive()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                image.bitmap.asAndroidBitmap().recycle()
+                throw cancelled
             }
+            // A memory trim can happen in the middle of a render, even without cancellation.
+            synchronized(plateImages) {
+                if (generation == plateGeneration) plateImages.put(key, image)
+            }
+            image
         }
     }
+}
 
 private val plateRenderer = Mutex()
 @Composable
@@ -267,6 +294,23 @@ internal fun LookTiles(
     modifier: Modifier,
 ) = TileSample(icon, style, accent, modifier, null)
 
+// Both layers use the original fractional coordinates. Only the focus reads the animation.
+private fun Density.sampleBox(size: Size, frame: LookPlateImage?): Rect {
+    val scale = frame?.fit(size) ?: 1f
+    val w = if (frame == null) minOf(size.width * .76f, 53.dp.toPx()) else minOf(
+        62.dp.toPx(), scale * frame.opening.width / 4.1f, scale * frame.opening.height * .76f / .57f,
+    )
+    val h = minOf(w * .57f, size.height * .7f)
+    val center = size.height / 2f + if (frame == null) 0f else (frame.centerY - frame.bitmap.height / 2f) * scale
+    val x = size.width / 2f + if (frame == null) 0f else (frame.centerX - frame.bitmap.width / 2f) * scale
+    return Rect(x - w / 2, center - h / 2, x + w / 2, center + h / 2)
+}
+
+// Keep only small, static specimens on the GPU. No large buffer for a full preview.
+internal fun Modifier.specimenLayer() = graphicsLayer {
+    if (size.width * size.height <= 96 * 1024) compositingStrategy = CompositingStrategy.Offscreen
+}
+
 @Composable
 private fun TileSample(
     icon: IconStyle,
@@ -284,43 +328,47 @@ private fun TileSample(
             phase.animateTo(.74f, tween(1300, easing = Motion.EaseOut))
         } else phase.snapTo(.62f)
     }
-    Box(modifier.drawWithCache {
-        val scale = frame?.fit(size) ?: 1f
-        val w = if (frame == null) minOf(size.width * .76f, 53.dp.toPx()) else minOf(
-            62.dp.toPx(), scale * frame.opening.width / 4.1f, scale * frame.opening.height * .76f / .57f,
-        )
-        val h = minOf(w * .57f, size.height * .7f)
-        val center = size.height / 2f + if (frame == null) 0f else (frame.centerY - frame.bitmap.height / 2f) * scale
-        val x = size.width / 2f + if (frame == null) 0f else (frame.centerX - frame.bitmap.width / 2f) * scale
-        val mid = Rect(x - w / 2, center - h / 2, x + w / 2, center + h / 2)
-        val tiles = if (frame != null) listOf(
-            mid.translate(-1.2f * w, 0f) to Glyph.Photo,
-            mid to Glyph.Play,
-            mid.translate(1.2f * w, 0f) to Glyph.Gear,
-        ) else listOf(mid to Glyph.Play)
-        val unit = minOf(.5f * density, h / 48f)
-        val paths = tiles.map { (box, _) -> tileContour(box, icon, unit) }
-        val face = if (icon.pairedOutline != null && h >= 4f)
-            TileFaceDrawing(null, w.roundToInt(), h.roundToInt(), icon, unit, resources) else null
-        val fill = Brush.verticalGradient(listOf(Color(0xFF434E6A), Color(0xFF202B40)), mid.top, mid.bottom)
-        val glass = focusGlass(style, mid)
-        val effect = TileFocus(resources, style, icon, Rect(Offset.Zero, mid.size), unit, accent)
-        onDrawBehind {
-            tiles.forEachIndexed { index, (box, glyph) ->
-                if (face == null) drawPath(paths[index], fill)
-                else inset(box.left, box.top, size.width - box.right, size.height - box.bottom) {
-                    face.draw(drawContext.canvas.nativeCanvas)
-                }
-                if (box == mid && glass != null) drawPath(paths[index], glass)
-                val span = box.height * .56f
-                val start = box.center - Offset(span / 2, span / 2)
-                inset(start.x, start.y, size.width - start.x - span, size.height - start.y - span) {
-                    drawGlyph(glyph, Color.White)
+    Box(modifier) {
+        val still = if (frame == null) Modifier else Modifier.specimenLayer()
+        Box(Modifier.matchParentSize().then(still).drawWithCache {
+            val mid = sampleBox(size, frame)
+            val w = mid.width
+            val h = mid.height
+            val tiles = if (frame != null) listOf(
+                mid.translate(-1.2f * w, 0f) to Glyph.Photo,
+                mid to Glyph.Play,
+                mid.translate(1.2f * w, 0f) to Glyph.Gear,
+            ) else listOf(mid to Glyph.Play)
+            val unit = minOf(.5f * density, h / 48f)
+            val paths = tiles.map { (box, _) -> tileContour(box, icon, unit) }
+            val face = if (icon.pairedOutline != null && h >= 4f)
+                TileFaceDrawing(null, w.roundToInt(), h.roundToInt(), icon, unit, resources) else null
+            val fill = Brush.verticalGradient(listOf(Color(0xFF434E6A), Color(0xFF202B40)), mid.top, mid.bottom)
+            val glass = focusGlass(style, mid)
+            onDrawBehind {
+                tiles.forEachIndexed { index, (box, glyph) ->
+                    if (face == null) drawPath(paths[index], fill)
+                    else inset(box.left, box.top, size.width - box.right, size.height - box.bottom) {
+                        face.draw(drawContext.canvas.nativeCanvas)
+                    }
+                    if (box == mid && glass != null) drawPath(paths[index], glass)
+                    val span = box.height * .56f
+                    val start = box.center - Offset(span / 2, span / 2)
+                    inset(start.x, start.y, size.width - start.x - span, size.height - start.y - span) {
+                        drawGlyph(glyph, Color.White)
+                    }
                 }
             }
-            inset(mid.left, mid.top, size.width - mid.right, size.height - mid.bottom) {
-                effect.draw(this, phase.value)
+        })
+        Box(Modifier.matchParentSize().graphicsLayer().drawWithCache {
+            val mid = sampleBox(size, frame)
+            val unit = minOf(.5f * density, mid.height / 48f)
+            val effect = TileFocus(resources, style, icon, Rect(Offset.Zero, mid.size), unit, accent)
+            onDrawBehind {
+                inset(mid.left, mid.top, size.width - mid.right, size.height - mid.bottom) {
+                    effect.draw(this, phase.value)
+                }
             }
-        }
-    })
+        })
+    }
 }

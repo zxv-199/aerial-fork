@@ -36,40 +36,44 @@ internal fun bakeScene(
             else -> 1
         }
     })
+    val image = RectF(0f, h - w / art.frameAspect, w.toFloat(), h.toFloat())
+    val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = (255 * finish.opacity + 50) / 100 }
+    val result: Bitmap
+    val canvas: Canvas
     try {
         job?.ensureActive()
-        val result = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        try {
-            val canvas = Canvas(result)
-            val image = RectF(0f, h - w / art.frameAspect, w.toFloat(), h.toFloat())
-            val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = (255 * finish.opacity + 50) / 100 }
-            canvas.drawBitmap(source, null, image, paint)
-            val paired = PlateOutline.entries.first { it.artwork === art }.matchingMaterial
-            val water = RectF(image.left, image.top + image.height() * art.bottom,
-                image.right, image.bottom)
-            if (paired != material || finish.blend > 0 || finish.frost != 100) {
-                paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
-                if (paired == material && finish.frost == 100) {
-                    paint.shader = finish.tintGradient(water)
-                    paint.alpha = finish.blend * 255 / 100
-                    canvas.drawRect(image, paint)
-                } else {
-                    paint.alpha = if (paired == material) 68 else 186
-                    val layer = canvas.saveLayer(image, paint)
-                    paintPlateSurface(canvas, image, water, material, sample, finish, sampleBody = body)
-                    canvas.restoreToCount(layer)
-                }
-            }
-            // Sample only ambient illumination, never lay a still video frame across the scene.
-            lightPlate(canvas, body, sample, finish.reflection / 2)
-            job?.ensureActive()
-            return result.asImageBitmap()
-        } catch (failure: Throwable) {
-            result.recycle()
-            throw failure
-        }
+        result = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        canvas = Canvas(result)
+        canvas.drawBitmap(source, null, image, paint)
     } finally {
+        // The CPU canvas has consumed the original. Release it before allocating a material layer.
         source.recycle()
+    }
+    try {
+        job?.ensureActive()
+        val paired = PlateOutline.entries.first { it.artwork === art }.matchingMaterial
+        val water = RectF(image.left, image.top + image.height() * art.bottom,
+            image.right, image.bottom)
+        if (paired != material || finish.blend > 0 || finish.frost != 100) {
+            paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
+            if (paired == material && finish.frost == 100) {
+                paint.shader = finish.tintGradient(water)
+                paint.alpha = finish.blend * 255 / 100
+                canvas.drawRect(image, paint)
+            } else {
+                paint.alpha = if (paired == material) 68 else 186
+                val layer = canvas.saveLayer(image, paint)
+                paintPlateSurface(canvas, image, water, material, sample, finish, sampleBody = body)
+                canvas.restoreToCount(layer)
+            }
+        }
+        // Sample only ambient illumination, never lay a still video frame across the scene.
+        lightPlate(canvas, body, sample, finish.reflection / 2)
+        job?.ensureActive()
+        return result.asImageBitmap()
+    } catch (failure: Throwable) {
+        result.recycle()
+        throw failure
     }
 }
 

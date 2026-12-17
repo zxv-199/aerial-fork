@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "1.0.28",
+      "zh": [
+        "根据遥控器移动方向预加载应用图标，减少快速翻页和连续试搭时的重复绘制。",
+        "壁纸和屏保共用图片缓存，快速切换时取消过期任务。离开图库或切到后台后分阶段释放临时图片，保留返回桌面需要的图标。",
+        "根据可用内存调整缓存容量，保留原有分辨率和动画效果。切换视频预览时让桌面先释放解码器，避免旧视频封面覆盖当前画面。",
+        "增加标准版安装包的备用下载地址。"
+      ],
+      "en": [
+        "Preload app icons in the direction of navigation and cut redundant drawing during rapid scrolling and theme previews.",
+        "Share decoded images between wallpapers and the screensaver. Cancel stale requests and release temporary images in stages while keeping icons ready for the return to Home.",
+        "Adjust cache limits to available memory while keeping resolution and animations intact. Hand off the video decoder before starting previews and prevent stale posters from replacing the current frame.",
+        "Add a fallback download location for the standard APK."
+      ]
+    },
+    {
       "v": "1.0.27",
       "zh": [
         "试搭新增 10 套悬浮底板，现共 44 套。新款包括引力折叠、鲸跃极光、日照浮山、不死焰羽、时空列车、荧光雨林、蓝调天际线、零度裂变、云端花火和极夜风暴。",

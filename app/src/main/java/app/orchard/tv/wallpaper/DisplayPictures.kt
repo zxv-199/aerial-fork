@@ -21,16 +21,52 @@ internal object DisplayPictures {
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val cards = Dispatchers.IO.limitedParallelism(2)
     private val recent = LinkedHashMap<Key, ImageBitmap>(4, .75f, true)
-    private val large = LinkedHashMap<Key, WeakReference<ImageBitmap>>()
+    private val weak = LinkedHashMap<Key, WeakReference<ImageBitmap>>(4, .75f, true)
+    private val upright = LinkedHashMap<Pair<String, Int>, Boolean>(16, .75f, true)
     private var generation = 0L
+    private var maxRetained = 2
+
+    @Synchronized internal fun resize(limit: Int) {
+        maxRetained = limit.coerceIn(1, 2)
+        trimRecent()
+    }
+
+    private fun trimRecent() {
+        while (recent.size > maxRetained) {
+            val oldest = recent.keys.first()
+            recent.remove(oldest)?.let { rememberWeak(oldest, it) }
+        }
+    }
 
     @Synchronized fun clear() {
         generation++
         recent.clear()
-        large.clear()
+        weak.clear()
+        upright.clear()
     }
 
-    @Synchronized private fun find(key: Key): ImageBitmap? = recent[key] ?: large[key]?.get()
+    private fun rememberWeak(key: Key, image: ImageBitmap) {
+        weak[key] = WeakReference(image)
+        if (weak.size > 4) weak.remove(weak.keys.first())
+    }
+
+    // Keep a path back to images still held by the renderer, but never pin the gallery on exit.
+    @Synchronized fun cool() {
+        generation++
+        for ((key, image) in recent) rememberWeak(key, image)
+        recent.clear()
+    }
+
+    @Synchronized internal fun retainedBytes() = recent.values.sumOf { it.width.toLong() * it.height * 4 }
+
+    @Synchronized fun isPortrait(id: String, revision: Int): Boolean? = upright[id to revision]
+
+    @Synchronized fun orientation(id: String, revision: Int, portrait: Boolean) {
+        upright[id to revision] = portrait
+        if (upright.size > 32) upright.remove(upright.keys.first())
+    }
+
+    @Synchronized fun find(key: Key): ImageBitmap? = recent[key] ?: weak[key]?.get()
 
     @Synchronized private fun publish(key: Key, bitmap: Bitmap, epoch: Long): ImageBitmap {
         val image = bitmap.asImageBitmap()
@@ -38,10 +74,9 @@ internal object DisplayPictures {
             // At most two 1440x810 previews. Never pin full-resolution slides after a fade.
             if (bitmap.allocationByteCount <= 1440 * 810 * 4) {
                 recent[key] = image
-                if (recent.size > 2) recent.remove(recent.keys.first())
+                trimRecent()
             } else {
-                large[key] = WeakReference(image)
-                if (large.size > 2) large.remove(large.keys.first())
+                rememberWeak(key, image)
             }
         }
         return image
@@ -49,7 +84,12 @@ internal object DisplayPictures {
 
     /** Serialize large allocations. A cancelled waiter never starts a native decode. */
     suspend fun load(key: Key, decode: () -> Bitmap?): ImageBitmap? {
-        val epoch = synchronized(this) { generation }
+        // A hot preview need not wait behind a different full-resolution decode.
+        currentCoroutineContext().ensureActive()
+        val epoch = synchronized(this) {
+            find(key)?.let { return it }
+            generation
+        }
         return withContext(Dispatchers.IO) {
             gate.withLock {
                 ensureActive()

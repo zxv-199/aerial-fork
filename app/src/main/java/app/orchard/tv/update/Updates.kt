@@ -657,6 +657,8 @@ object Updates {
             "https://fastly.jsdelivr.net/gh/$REPO@$tag/download/$legacyName",
             "https://cdn.jsdelivr.net/gh/$REPO@$tag/download/$legacyName",
             "$PROJECT_URL/releases/download/$tag/$releaseName",
+            // The CDN rejects large files. This tagged mirror is checked against the release APK.
+            "https://raw.githubusercontent.com/$REPO/$tag/download/$legacyName",
             "$PROJECT_URL/releases/download/$tag/$legacyName",
         )
         for (url in sources) {
