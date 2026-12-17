@@ -231,6 +231,15 @@ def cdn_target(size):
     return MIRROR if size <= 20 * 1024 * 1024 else VERSION
 
 
+def fetch_latest(dest):
+    # Hosted runners share anonymous API limits. Only authenticate the metadata
+    # request. Both APK downloads and the public update feed stay anonymous.
+    if not os.environ.get("GH_TOKEN"):
+        return False
+    dest.write_text(json.dumps(api("releases/latest")), encoding="utf-8")
+    return True
+
+
 def verify(version, digest, notes):
     tag = "v" + version
     raw = f"https://raw.githubusercontent.com/{REPO}"
@@ -243,6 +252,11 @@ def verify(version, digest, notes):
                 time.sleep(delay)
                 if fallback and delay >= 12:
                     url = fallback
+                if url == f"https://api.github.com/repos/{REPO}/releases/latest" and fetch_latest(dest):
+                    if valid():
+                        print("Verified", url, flush=True)
+                        return
+                    continue
                 rc = subprocess.run(["curl", "-q", "--http1.1", "-fsSL", "--proto", "=https", "--connect-timeout",
                                      "15", "--max-time", "150", "-o", dest, url]).returncode
                 if rc == 0 and valid():

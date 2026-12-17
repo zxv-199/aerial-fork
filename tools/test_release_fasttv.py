@@ -15,6 +15,19 @@ class ReleaseTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 release.number(version)
 
+    def test_runner_fetches_only_latest_metadata_with_its_token(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        with TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True), \
+                patch.object(release, "api", return_value={"tag_name": "v1.0.28"}) as api:
+            dest = Path(tmp) / "latest"
+            self.assertFalse(release.fetch_latest(dest))
+            api.assert_not_called()
+            os.environ["GH_TOKEN"] = "test"
+            self.assertTrue(release.fetch_latest(dest))
+            api.assert_called_once_with("releases/latest")
+            self.assertEqual(release.json.loads(dest.read_bytes()), {"tag_name": "v1.0.28"})
+
     def test_cdn_file_limit(self):
         self.assertEqual(release.cdn_target(14_345_165), release.MIRROR)
         self.assertEqual(release.cdn_target(22_569_224), release.VERSION)
