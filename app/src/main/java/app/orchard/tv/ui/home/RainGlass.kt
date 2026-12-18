@@ -41,11 +41,19 @@ internal class RainGlass(power: Float, image: Bitmap?, light: Int) {
     private val matrix = Matrix()
     private val box = RectF()
     private val wet = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
-    private val sprites = Array(3) { material(it) }
+    private val atlas = Bitmap.createBitmap(192, 64, Bitmap.Config.ARGB_8888).also { target ->
+        for (i in 0..2) target.setPixels(material(i), 0, 64, i * 64, 0, 64, 64)
+    }
+    private val source = Rect()
+    private val sprites = RainSprites(atlas)
+    private val glints = RainStreaks()
+    private val refraction = image?.let { RainStreaks(it, light) }
+    private var batching = false
+    private var pixel = .5f
 
     // Lighting from a broad sky, a narrow highlight and a lower caustic.
     // Generated once at desktop entry. Transparent centres retain the scene.
-    private fun material(index: Int): Bitmap {
+    private fun material(index: Int): IntArray {
         val pixels = IntArray(64 * 64)
         for (j in 0..63) for (i in 0..63) {
             val y = (j - 31.5f) / 27f
@@ -64,7 +72,7 @@ internal class RainGlass(power: Float, image: Bitmap?, light: Int) {
             val tint = if (tone > 0f) 0xFFF7FCFF.toInt() else 0xFF011127.toInt()
             pixels[j * 64 + i] = (tint and 0xFFFFFF) or ((abs(tone) * 255).toInt().coerceAtMost(255) shl 24)
         }
-        return Bitmap.createBitmap(pixels, 64, 64, Bitmap.Config.ARGB_8888)
+        return pixels
     }
 
     /** A wet strip is anchored at its nucleation site. Its length increases
@@ -120,14 +128,21 @@ internal class RainGlass(power: Float, image: Bitmap?, light: Int) {
             lens.alpha = (alpha * 203f).toInt().coerceIn(0, 255)
             c.drawOval(x - .89f * radius, y - .92f * h, x + .89f * radius, y + .92f * h, lens)
         }
+        if (batching) {
+            sprites.add(c, x, y, radius * 1.18f, h * 1.18f, (alpha * 255).toInt().coerceIn(0, 255), type)
+            return
+        }
         box.set(x - radius * 1.18f, y - h * 1.18f, x + radius * 1.18f, y + h * 1.18f)
         sheen.alpha = (alpha * 255).toInt().coerceIn(0, 255)
-        c.drawBitmap(sprites[type], null, box, sheen)
+        source.set(type * 64, 0, (type + 1) * 64, 64)
+        c.drawBitmap(atlas, source, box, sheen)
     }
 
     val streamCount get() = tracks.size + showers.size / 3
 
-    fun draw(c: Canvas, elapsed: Long, opacity: Float, edge: RimPrecipitation? = null) {
+    fun draw(c: Canvas, elapsed: Long, opacity: Float, edge: RimPrecipitation? = null, unit: Float = .5f) {
+        batching = c.canBatchRain()
+        pixel = unit
         val ms = elapsed / 1000000L
         // Fine spray clings in place. It gradually condenses and is replaced in patches.
         for (i in beads.indices step 4) {
@@ -140,6 +155,7 @@ internal class RainGlass(power: Float, image: Bitmap?, light: Int) {
             val r = (.66f + 1.86f * beads[i + 3].pow(4)) * (.74f + .26f * u)
             bead(c, x, y, r, 1f + .17f * beads[i], opacity * envelope(u), i % 3)
         }
+        if (batching) sprites.flush(c)
         // Short exposure streaks beyond the glass. Their impact makes fine spray,
         // while the larger foreground droplets stick to the surface.
         for (i in showers.indices step 3) {
@@ -205,6 +221,12 @@ internal class RainGlass(power: Float, image: Bitmap?, light: Int) {
                 bead(c, x0 + drop.offsetAt(travel), y0 + travel, r / sqrt(h), h, a, if (t > 0f) 2 else 1)
             }
         }
+        if (batching) {
+            refraction?.flush(c)
+            glints.flush(c)
+            sprites.flush(c)
+            batching = false
+        }
     }
 
     private fun film(c: Canvas, x: Float, y: Float, distance: Float, r: Float, drop: Trail, t: Float, a: Float) {
@@ -229,24 +251,41 @@ internal class RainGlass(power: Float, image: Bitmap?, light: Int) {
                 val h = (pos + end) * .5f
                 val old = if (i == 0) width * .4f else last
                 val strength = a * film
-                if (concave != null && convex != null) {
-                    concave.alpha = (strength * 169f).toInt()
-                    convex.alpha = (strength * 159f).toInt()
-                    concave.strokeWidth = width
-                    convex.strokeWidth = width * .82f
-                    c.drawLine(left - old * .4f, y + pos, right - width * .4f, y + end, concave)
-                    c.drawLine(left + old * .46f, y + pos, right + width * .46f, y + end, convex)
+                if (batching) {
+                    val y1 = y + pos
+                    val y2 = y + end
+                    val ym = y + h
+                    val xm = mid - (old + width) * .41f
+                    refraction?.add(c, left - old * .4f, y1, right - width * .4f, y2, width,
+                        ((strength * 169).toInt() shl 24) or 0xFFFFFF, pixel, -7.5f)
+                    refraction?.add(c, left + old * .46f, y1, right + width * .46f, y2, width * .82f,
+                        ((strength * 159).toInt() shl 24) or 0xFFFFFF, pixel, 5.5f)
+                    glints.add(c, left + old * .75f, y1, right + width * .75f, y2, max(.47f, width * .32f),
+                        ((strength * 75).toInt() shl 24) or 0x061025, pixel)
+                    glints.add(c, left - old * .83f, y1, xm, ym, .51f,
+                        ((strength * 103).toInt() shl 24) or 0xE1F4FF, pixel)
+                    glints.add(c, xm, ym, right - width * .83f, y2, .51f,
+                        ((strength * 56).toInt() shl 24) or 0xE1F4FF, pixel)
+                } else {
+                    if (concave != null && convex != null) {
+                        concave.alpha = (strength * 169f).toInt()
+                        convex.alpha = (strength * 159f).toInt()
+                        concave.strokeWidth = width
+                        convex.strokeWidth = width * .82f
+                        c.drawLine(left - old * .4f, y + pos, right - width * .4f, y + end, concave)
+                        c.drawLine(left + old * .46f, y + pos, right + width * .46f, y + end, convex)
+                    }
+                    wet.strokeWidth = max(.47f, width * .32f)
+                    wet.color = 0xFF061025.toInt()
+                    wet.alpha = (strength * 75f).toInt()
+                    c.drawLine(left + old * .75f, y + pos, right + width * .75f, y + end, wet)
+                    wet.color = 0xFFE1F4FF.toInt()
+                    wet.strokeWidth = .51f
+                    wet.alpha = (strength * 103f).toInt()
+                    c.drawLine(left - old * .83f, y + pos, mid - (old + width) * .41f, y + h, wet)
+                    wet.alpha = (strength * 56f).toInt()
+                    c.drawLine(mid - (old + width) * .41f, y + h, right - width * .83f, y + end, wet)
                 }
-                wet.strokeWidth = max(.47f, width * .32f)
-                wet.color = 0xFF061025.toInt()
-                wet.alpha = (strength * 75f).toInt()
-                c.drawLine(left + old * .75f, y + pos, right + width * .75f, y + end, wet)
-                wet.color = 0xFFE1F4FF.toInt()
-                wet.strokeWidth = .51f
-                wet.alpha = (strength * 103f).toInt()
-                c.drawLine(left - old * .83f, y + pos, mid - (old + width) * .41f, y + h, wet)
-                wet.alpha = (strength * 56f).toInt()
-                c.drawLine(mid - (old + width) * .41f, y + h, right - width * .83f, y + end, wet)
             }
             last = width
             left = right

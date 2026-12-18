@@ -142,16 +142,16 @@ internal fun ArtworkPlate(
                 shelf.right + raster.side * sx, shelf.bottom + raster.bottom * sy)
         }
     }
-    if (weather != null) {
-        val surface = remember(current, bounds, screen, shelf, outline) {
-            val rail = current?.layer as? LiveRail
-            when {
-                screen.width <= 0 || screen.height <= 0 -> null
-                bounds != null && raster != null -> WeatherSurface(bounds, screen, raster.track, outline)
-                rail != null && artwork.rail != null -> WeatherSurface(shelf, screen, null, outline, rail)
-                else -> null
-            }
+    val surface = remember(current, bounds, screen, shelf, outline) {
+        val rail = current?.layer as? LiveRail
+        when {
+            screen.width <= 0 || screen.height <= 0 -> null
+            bounds != null && raster != null -> WeatherSurface(bounds, screen, raster.track, outline)
+            rail != null && artwork.rail != null -> WeatherSurface(shelf, screen, null, outline, rail)
+            else -> null
         }
+    }
+    if (weather != null) {
         SideEffect { weather.surface = surface }
     }
     val actor = remember(scene, raster, bounds, shelf) {

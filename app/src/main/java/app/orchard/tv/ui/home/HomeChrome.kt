@@ -278,6 +278,7 @@ internal fun HomeBackground(
     rimFocus: RimFocus,
     animateWallpaper: Boolean,
     ambientWallpaper: Boolean,
+    retainWallpaper: Boolean,
     minute: Int,
     foreground: () -> Float,
 ) {
@@ -300,12 +301,12 @@ internal fun HomeBackground(
         if (light < 100) Canvas(Modifier.fillMaxSize()) {
             drawRect(Color.Black, alpha = (1f - light / 100f) * (1f - toSaver()))
         }
-        val weather = if (ambientWallpaper) {
+        val weather = if (retainWallpaper) {
             rememberAtmosphere(minute, when {
                 shadeMoving || Wallpapers.moves() -> null
                 blur > 35 -> frosted
                 else -> backdrop ?: Wallpapers.windowBackdrop
-            }, light, animateWallpaper)
+            }, light, animateWallpaper, ambientWallpaper)
         } else null
         // Precipitation shares one glass plane with the dock, underneath the app row.
         val linked = plate != null && weather?.precipitation == true && AerialSettings.themeLink

@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "v": "1.0.30",
+      "zh": [
+        "优化雨境和雷雨的绘制，在支持的电视上批量处理雨幕、水珠和玻璃滑痕，让桌面动画和左右切换应用更流畅。",
+        "优化上下翻页。短时间内返回首排时复用雨滴和积雪状态，减少反复创建特效带来的停顿。",
+        "保留四档雨量、壁纸折射和底板挂水效果。离开首排后暂停特效和雨声，离开桌面时释放相关资源。"
+      ],
+      "en": [
+        "Batch rain streaks, droplets and wet trails on supported TVs for smoother wallpaper animation and horizontal app navigation in Rain and Storm.",
+        "Reuse droplet and snow state on quick returns to the first row to reduce hitches during vertical navigation.",
+        "Keep all four intensity levels, wallpaper refraction and water on the dock. Effects and rain audio pause off the first row, and resources are released when leaving the desktop."
+      ]
+    },
+    {
       "v": "1.0.29",
       "zh": [
         "时钟和天气图标可独立选择关闭、间歇或持续动效。开启主题联动后，蝶影流光等十款搭配会在时钟和底板之间呈现专属动画。",

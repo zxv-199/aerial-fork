@@ -156,6 +156,33 @@ class ThemeSceneTest {
         assertTrue(AtmospherePainter(Atmosphere.Storm, 100, null).precipitation)
     }
 
+    @Test fun largeRainBatchesKeepTheirCoverageAcrossBufferBoundaries() {
+        val out = Bitmap.createBitmap(160, 100, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        val lines = RainStreaks()
+        repeat(1025) { i ->
+            val x = when (i) { 0 -> 10f; 512 -> 20f; 1024 -> 30f; else -> 50f }
+            lines.add(c, x, 10f, x, 50f, 3f, 0x80C0E0FF.toInt(), 1f)
+        }
+        lines.flush(c)
+        for (x in listOf(10, 20, 30)) {
+            val pixel = out.getPixel(x, 20)
+            assertTrue((pixel ushr 24) in 125..131)
+            assertTrue((pixel and 255) > 245)
+        }
+        val atlas = Bitmap.createBitmap(192, 64, Bitmap.Config.ARGB_8888)
+        atlas.eraseColor(0xFF31BAE0.toInt())
+        val beads = RainSprites(atlas)
+        repeat(577) { beads.add(c, if (it == 576) 50f else 10f, 75f, 4f, 4f, 255, it % 3) }
+        beads.flush(c)
+        assertEquals(atlas.getPixel(4, 4), out.getPixel(50, 75))
+        out.eraseColor(0)
+        beads.flush(c)
+        lines.flush(c)
+        assertEquals(0, out.getPixel(50, 75))
+        assertEquals(0, out.getPixel(20, 20))
+    }
+
     @Test fun snowCannotGrowWithoutLandings() {
         val track = RimTrack(IntArray(80 * 20) { -1 }, 80, 20, 0, Rect(.2f, .1f, .8f, .9f))
         val surface = WeatherSurface(Rect(100f, 410f, 860f, 480f), IntSize(960, 540), track, PlateOutline.Chain)

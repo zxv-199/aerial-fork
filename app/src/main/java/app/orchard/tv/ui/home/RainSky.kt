@@ -31,6 +31,7 @@ internal class RainSky(power: Float, storm: Boolean) {
         shader = LinearGradient(0f, 0f, 0f, 530f,
             if (storm) 0x88101A38.toInt() else 0x41112A48, 0x091B3659, Shader.TileMode.CLAMP)
     }
+    private val streaks = RainStreaks()
     private val layers = arrayOf(
         Sheet(209, 1390, 9f, .52f, 51), Sheet(123, 869, 16f, .74f, 72), Sheet(46, 553, 25f, 1.04f, 88)
     )
@@ -49,7 +50,10 @@ internal class RainSky(power: Float, storm: Boolean) {
         private val tails = FloatArray(n * 4)
         private val heads = FloatArray(n * 4)
 
-        fun draw(c: Canvas, ms: Long, opacity: Float, wind: Float) {
+        fun draw(c: Canvas, ms: Long, opacity: Float, wind: Float, unit: Float) {
+            val batch = c.canBatchRain()
+            val tail = ((alpha * opacity * .45f).toInt() shl 24) or 0xE1F1FF
+            val head = ((alpha * opacity).toInt() shl 24) or 0xE1F1FF
             for (i in 0 until n) {
                 val time = ms + start[i]
                 val period = periodMs[i]
@@ -59,6 +63,14 @@ internal class RainSky(power: Float, storm: Boolean) {
                 val lean = wind + drift[i]
                 val x = 1050f * v - 4f - y * lean
                 val len = extent[i]
+                if (batch && (y < 0f || y - len > 540f || x > 962f || x + len * lean < -2f)) continue
+                if (batch) {
+                    val mx = x + len * .38f * lean
+                    val my = y - len * .38f
+                    streaks.add(c, x + len * lean, y - len, mx, my, pen.strokeWidth, tail, unit)
+                    streaks.add(c, mx, my, x, y, pen.strokeWidth, head, unit)
+                    continue
+                }
                 val j = i * 4
                 tails[j] = x + len * lean
                 tails[j + 1] = y - len
@@ -69,6 +81,7 @@ internal class RainSky(power: Float, storm: Boolean) {
                 heads[j + 2] = x
                 heads[j + 3] = y
             }
+            if (batch) return
             pen.alpha = (alpha * opacity * .45f).toInt()
             c.drawLines(tails, pen)
             pen.alpha = (alpha * opacity).toInt()
@@ -76,12 +89,13 @@ internal class RainSky(power: Float, storm: Boolean) {
         }
     }
 
-    fun draw(c: Canvas, ms: Long, opacity: Float, storm: StormSky?) {
+    fun draw(c: Canvas, ms: Long, opacity: Float, storm: StormSky?, unit: Float) {
         shade.alpha = (opacity * 255f).toInt()
         c.drawRect(0f, 0f, 960f, 540f, shade)
         val gust = .039f + .018f * wave(ms % 8700L / 8700f) + .008f * wave(ms % 3640L / 3640f)
         storm?.draw(c, ms, opacity)
-        for (plane in layers) plane.draw(c, ms, opacity, if (storm == null) gust else gust * 1.35f)
+        for (plane in layers) plane.draw(c, ms, opacity, if (storm == null) gust else gust * 1.35f, unit)
+        streaks.flush(c)
     }
 }
 

@@ -1197,8 +1197,9 @@ fun HomeScreen(
             }
             if (vm.launchingTile == launching) vm.launchingTile = null
         }
-        val onShelf = normalHome && windowFocused && !reduced && !editingClock && !inGrid &&
-            !pastShelf && launching == null && !carrying
+        val allowWeather = normalHome && windowFocused && !reduced && !editingClock &&
+            launching == null && !carrying
+        val onShelf = allowWeather && !inGrid && !pastShelf
         val sceneReady = onShelf && !dragged && !scroll.isRunning
         val scene = rememberThemeScene(
             display, outline, now.minute, sceneReady && !hideHome && apps.isNotEmpty(),
@@ -1284,6 +1285,7 @@ fun HomeScreen(
                 rimFocus = rimFocus,
                 animateWallpaper = sceneReady,
                 ambientWallpaper = onShelf,
+                retainWallpaper = allowWeather,
                 minute = now.minute,
                 referencePlate = referencePlate,
                 expandedPlate = expandedPlate,

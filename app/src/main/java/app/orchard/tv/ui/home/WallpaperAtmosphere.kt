@@ -1,6 +1,7 @@
 package app.orchard.tv.ui.home
 
 import android.graphics.Canvas
+import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalContext
 import app.orchard.tv.system.Sounds
 import android.graphics.LinearGradient
@@ -27,7 +28,7 @@ import kotlin.random.Random
 
 @Composable
 internal fun rememberAtmosphere(
-    minute: Int, backdrop: ImageBitmap?, light: Int, drawing: Boolean,
+    minute: Int, backdrop: ImageBitmap?, light: Int, drawing: Boolean, onShelf: Boolean,
 ): AtmospherePainter? {
     val choice = AerialSettings.atmosphere
     if (choice == Off) return null
@@ -39,20 +40,30 @@ internal fun rememberAtmosphere(
     if (kind == Off) return null
     val level = AerialSettings.atmospherePower
     val sample = backdrop.takeIf { kind == Storm || kind == Rain }
+    // A quick jump to the next row must not rebuild shaders, the droplet atlas
+    // and all contact data on the return key. No ticks or audio while hidden.
+    var warm by remember(kind, level) { mutableStateOf(false) }
+    LaunchedEffect(onShelf, kind, level) {
+        if (!onShelf) delay(1800)
+        warm = onShelf
+    }
+    if (!onShelf && !warm) return null
     val painter = remember(kind, level, sample, light) { AtmospherePainter(kind, level, sample, light) }
+    if (!onShelf) return null
     // The rain loop belongs to the desktop, independent of the backdrop
     // bitmap, the moving dock and which side of it draws the glass.
     val current by rememberUpdatedState(painter)
     val context = LocalContext.current.applicationContext
     LaunchedEffect(kind, level) {
         val epoch = withFrameNanos { it }
+        val resumed = current.ticks.longValue
         var sound: RainSound? = null
         var nextCheck = 400L
         try {
             while (true) withFrameNanos { frame ->
                 val active = current
                 val ns = frame - epoch
-                active.ticks.longValue = ns
+                active.ticks.longValue = resumed + ns
                 val intensity = active.rainLevel ?: return@withFrameNanos
                 val ms = ns / 1_000_000L
                 if (ms >= nextCheck) {
@@ -64,7 +75,7 @@ internal fun rememberAtmosphere(
                         sound = null
                     }
                 }
-                val strike = active.storm?.takeIf { it.tick(ms) }
+                val strike = active.storm?.takeIf { it.tick((resumed + ns) / 1_000_000L) }
                 sound?.tick(ms, strike)
             }
         } finally {
@@ -174,7 +185,7 @@ internal class AtmospherePainter(private val mode: Atmosphere, level: Int, image
     fun drawSky(c: Canvas, w: Float, h: Float) = c.withSave {
         val ns = ticks.longValue
         scale(w / 960f, h / 540f)
-        sky?.draw(this, ns / 1_000_000L, opacity(ns), storm)
+        sky?.draw(this, ns / 1_000_000L, opacity(ns), storm, 960f / w)
     }
 
     fun render(c: Canvas, w: Float, h: Float, elapsed: Long, visibility: Float = 1f, skyBehind: Boolean = false) = c.withSave {
@@ -187,8 +198,8 @@ internal class AtmospherePainter(private val mode: Atmosphere, level: Int, image
         val edge = contact
         edge?.advance(elapsed, visibility * smooth(elapsed / 650000000f))
         if (rain != null) {
-            if (!skyBehind) sky?.draw(this, elapsed / 1_000_000L, alpha / 255f, storm)
-            rain.draw(this, elapsed, alpha / 255f, edge)
+            if (!skyBehind) sky?.draw(this, elapsed / 1_000_000L, alpha / 255f, storm, 960f / w)
+            rain.draw(this, elapsed, alpha / 255f, edge, 960f / w)
             edge?.draw(this)
             return@withSave
         }
