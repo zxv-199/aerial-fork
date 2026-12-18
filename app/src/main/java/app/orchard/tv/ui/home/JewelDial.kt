@@ -17,15 +17,18 @@ import app.orchard.tv.settings.AerialSettings as Settings
 import app.orchard.tv.settings.SkyStyle
 
 /** A 284 × 76 dial. The two middle ornaments replace the colon, never the numerals.
- * Paths and shaders live for the full minute. No second hand or idle animation is needed. */
+ * Paths and shaders live for the full minute. Only the ornaments need a frame clock. */
 internal class JewelDial(resources: Resources, time: String, style: Int, dark: Boolean, compact: Boolean) :
-    ClockPainter by when (style) {
+    LayeredDial by when (style) {
         Settings.CLOCK_STYLE_MOON -> MoonDial(resources, time, dark, compact)
         in Settings.CLOCK_STYLE_VEIL..Settings.CLOCK_STYLE_CRANE -> InlaidDial(resources, time, style, dark, compact)
         else -> CollectionDial(resources, time, requireNotNull(SkyStyle.of(style)), dark, compact)
     }
 
-private class InlaidDial(resources: Resources, time: String, style: Int, dark: Boolean, compact: Boolean) : ClockPainter {
+private class InlaidDial(resources: Resources, time: String, style: Int, dark: Boolean, compact: Boolean) : LayeredDial {
+    private val sky = requireNotNull(SkyStyle.of(style))
+    private var split = Int.MAX_VALUE
+    private var track: Path? = null
     override val width = 284f
     override val height = 76f
     private val shapes = mutableListOf<Pair<Path, Paint>>()
@@ -148,6 +151,8 @@ private class InlaidDial(resources: Resources, time: String, style: Int, dark: B
                     val crest = path("M121 24 L142 34 163 24 156 41 142 53 128 41Z")
                     layer(crest, outline, 1.6f)
                     layer(crest, ink, tint = ramp(0f, 17f, 0xFFEF3940, 0xFF65030F, 0xFFFF4852))
+                    track = path("M3 9L62 2H111L124 10 M281 67L222 74H173L160 68")
+                    split = shapes.size
                     inlay(wing, 120f, 16f, 143f, 43f)
                     inlay(wing, 164f, 16f, 141f, 43f)
                     layer(path("M128 47 L142 54 156 47 142 61Z"), ink, tint = metal)
@@ -161,6 +166,7 @@ private class InlaidDial(resources: Resources, time: String, style: Int, dark: B
                         inlay(wing, x - 5f, y - 7f, x + 1f, y + 6f)
                         inlay(wing, x + 5f, y - 7f, x - 1f, y + 6f)
                     }
+                    split = shapes.size
                     inlay(wing, 118f, 13f, 143f, 63f)
                     inlay(wing, 166f, 13f, 141f, 63f)
                     star(142f, 38f, 6f)
@@ -169,6 +175,7 @@ private class InlaidDial(resources: Resources, time: String, style: Int, dark: B
                 Settings.CLOCK_STYLE_CHAIN -> {
                     val gem = sample(R.drawable.inlay_chain)
                     val thread = path("M5 9Q67 49 142 19Q217 -11 279 29 M5 47Q67 87 142 57Q217 27 279 67")
+                    track = thread
                     layer(thread, outline, 1.7f)
                     layer(thread, ink, .8f, metal)
                     for (y in listOf(0f, 38f)) for (i in 1..11) {
@@ -180,6 +187,7 @@ private class InlaidDial(resources: Resources, time: String, style: Int, dark: B
                         if (i % 3 == 0) inlay(gem, x-7f, cy-7f, x+7f, cy+7f)
                         else star(x, cy, if (i % 2 == 0) 2.4f else 3.3f)
                     }
+                    split = shapes.size
                     inlay(gem, 123f, 1f, 161f, 38f)
                     inlay(gem, 123f, 38f, 161f, 75f)
                     star(142f, 21f, 4f)
@@ -192,6 +200,8 @@ private class InlaidDial(resources: Resources, time: String, style: Int, dark: B
                     layer(folds, ink, tint = texture)
                     layer(folds, ink, .7f)
                     layer(path("M5 33Q82 97 142 38T279 43"), 0xC2F9F7FF, .95f)
+                    track = path("M1 50C41 91 99 72 141 33C179 -3 248 -3 283 23")
+                    split = shapes.size
                     star(146f, 35f, 8f)
                     star(126f, 21f, 4f)
                     star(155f, 56f, 5f)
@@ -200,11 +210,22 @@ private class InlaidDial(resources: Resources, time: String, style: Int, dark: B
         }
     }
 
-    override fun draw(c: Canvas, second: Int, fraction: Float) {
-        for (i in shapes.indices) {
-            val (path, paint) = shapes[i]
-            c.drawPath(path, paint)
-        }
+    private fun paint(c: Canvas, i: Int) {
+        val (path, paint) = shapes[i]
+        c.drawPath(path, paint)
+    }
+
+    override fun drawFace(c: Canvas) {
+        for (i in 0 until minOf(split, shapes.size)) paint(c, i)
+    }
+
+    private val action by lazy(LazyThreadSafetyMode.NONE) { InlayMotion(sky, track, ::paint) }
+
+    override fun drawAccent(c: Canvas, t: Float) {
+        if (split >= shapes.size) return
+        if (t <= 0f || t >= 1f) {
+            for (i in split until shapes.size) paint(c, i)
+        } else action.draw(c, t, split)
     }
 
     /** Seven bevelled segments, cut to the same angles as the white armour. */

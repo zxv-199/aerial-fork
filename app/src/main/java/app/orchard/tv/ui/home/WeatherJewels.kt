@@ -96,6 +96,7 @@ internal class WeatherJewels(private val craft: SkyCraft) {
 
     fun inlay(c: Canvas, t: Float) {
         val swing = sin(2 * PI * t).toFloat()
+        val lift = .5f - .5f * cosine(t)
         when (sky) {
             Frost -> craft.stamp(c, 20f, 32f, 38f, 42f, swing * 5f)
             Lantern -> {
@@ -106,7 +107,7 @@ internal class WeatherJewels(private val craft: SkyCraft) {
                 c.withSave { scale(-1f, 1f, 75f, 13f); craft.stamp(c, 68f, 13f, 13f, 16f, -43f) }
                 repeat(3) { c.drawLine(71f + 4 * it, 44f, 71f + 4 * it + swing, 56f, shade) }
             }
-            Aurora -> craft.stamp(c, 21f, 31f, 38f, 48f, -12f)
+            Aurora -> craft.stamp(c, 21f, 31f, 38f, 48f, -12f + 10f * swing)
             Chain -> {
                 craft.stamp(c, 19f, 32f, 32f, 35f, swing * 6f)
                 craft.stamp(c, 8f, 9f, 12f, 12f)
@@ -114,15 +115,18 @@ internal class WeatherJewels(private val craft: SkyCraft) {
             }
             Wings -> pair(c, 15f, 32f, 30f, 32f, 8f * swing)
             Veil -> craft.stamp(c, 20f, 33f, 33f, 35f, 40f + swing * 7f)
-            Moon -> pair(c, 12f, 32f, 15f, 21f)
+            Moon -> pair(c, 12f, 32f - 4f * lift, 15f, 21f, swing * 7f)
             Bamboo -> craft.stamp(c, 26f, 29f, 51f, 52f, 5f * swing)
-            Butterfly -> pair(c, 16f, 35f, 29f - swing * 2f, 44f)
-            Crown -> craft.stamp(c, 47f, 13f, 41f, 25f)
-            Sapphire -> pair(c, 13f, 32f, 23f, 36f)
-            Rose -> pair(c, 14f, 31f, 21f, 27f, 20f)
+            Butterfly -> {
+                val fold = 11f * (.5f - .5f * cosine(6f * t)) * envelope(t)
+                pair(c, 16f + fold / 2, 35f - 3f * lift, 29f - fold, 44f - fold * .36f, 6f * swing)
+            }
+            Crown -> craft.stamp(c, 47f, 13f - 2f * lift, 41f, 25f)
+            Sapphire -> pair(c, 13f, 32f, 23f - 7f * lift, 36f)
+            Rose -> pair(c, 14f, 31f, 21f, 27f, 20f + swing * 11f)
             Ruby -> craft.stamp(c, 74f + swing, 31f, 28f, 40f, -4f * swing)
             Aqua -> craft.stamp(c, 74f + swing, 32f, 28f, 28f, -45f - swing * 4f)
-            Onyx -> pair(c, 14f, 34f, 26f, 32f)
+            Onyx -> pair(c, 14f - 2f * lift, 34f, 26f, 32f)
             Tide -> {
                 craft.stamp(c, 20f, 38f, 33f, 33f)
                 craft.stamp(c, 9f, 15f + swing, 11f, 11f)
@@ -130,35 +134,56 @@ internal class WeatherJewels(private val craft: SkyCraft) {
             Wisteria -> craft.stamp(c, 28f + swing, 28f, 55f, 54f, -2f * swing)
             Ginkgo -> craft.stamp(c, 21f, 31f, 40f, 44f, 7f + swing * 4f)
             Orbit -> craft.stamp(c, 72f, 27f + swing, 44f, 32f)
-            Nebula -> craft.stamp(c, 68f, 26f, 53f, 27f, -19f)
+            Nebula -> craft.stamp(c, 68f, 26f, 53f, 27f, -19f + 10f * swing)
             Plum -> {
-                craft.stamp(c, 19f, 27f, 34f, 32f)
+                craft.stamp(c, 19f, 27f, 34f, 32f, 17f * swing)
                 craft.stamp(c, 12f, 48f, 17f, 16f)
                 craft.stamp(c, 34f, 11f, 17f, 15f)
             }
             Surge -> craft.stamp(c, 23f, 33f + swing, 43f, 46f)
             Manta -> craft.stamp(c, 22f, 31f - swing, 44f, 38f)
             Peacock -> craft.stamp(c, 22f, 29f, 44f, 51f, swing * 3f)
-            Fan -> craft.stamp(c, 21f, 33f, 37f, 48f, -8f)
+            Fan -> craft.stamp(c, 21f, 33f, 37f, 48f - 13f * lift, -8f)
             Magnolia -> craft.stamp(c, 21f, 31f, 41f, 39f, swing * 5f)
-            Speedway -> craft.stamp(c, 18f, 32f, 32f, 35f, 180f)
-            Delft -> craft.stamp(c, 20f, 33f, 36f, 36f)
+            Speedway -> craft.stamp(c, 18f + 5f * lift, 32f, 32f, 35f, 180f)
+            Delft -> craft.stamp(c, 20f, 33f, 36f, 36f, 8f * swing)
             Koi -> craft.stamp(c, 21f + swing, 29f, 38f, 47f, -4f * swing)
-            Vinyl -> craft.stamp(c, 21f, 32f, 40f, 40f)
-            SilverArc -> pair(c, 15f, 34f, 27f, 32f)
-            Crane -> pair(c, 16f, 32f, 31f, 35f)
-            Filament -> pair(c, 14f, 33f, 24f, 27f)
-            Celadon -> pair(c, 16f, 35f, 28f, 29f, 18f)
+            Vinyl -> craft.stamp(c, 21f, 32f, 40f, 40f, 360f * smooth(t))
+            SilverArc -> pair(c, 15f, 34f - 4f * lift, 27f, 32f)
+            Crane -> pair(c, 16f, 32f, 31f, 35f, 14f * lift)
+            Filament -> pair(c, 14f, 33f, 24f, 27f + 6f * wave(3f * t))
+            Celadon -> pair(c, 16f, 35f, 28f, 29f, 18f - 13f * lift)
             Gravity -> craft.stamp(c, 22f, 32f, 44f, 34f, 10f * swing)
-            Whale -> craft.stamp(c, 22f, 33f + swing, 46f, 29f, -4f * swing)
+            Whale -> craft.stamp(c, 22f, 33f - 6f * lift, 46f, 29f, -12f * swing)
             Alpine -> craft.stamp(c, 21f, 32f, 46f, 24f)
-            Phoenix -> craft.stamp(c, 19f, 30f + swing, 48f, 34f)
+            Phoenix -> craft.stamp(c, 19f, 30f - 4f * lift, 48f, 34f + 4f * swing)
             Transit -> craft.stamp(c, 17f, 29f, 32f, 40f)
             Grove -> craft.stamp(c, 21f, 31f, 43f, 26f)
             Metropolis -> craft.stamp(c, 20f, 28f, 38f, 35f)
             Shatter -> craft.stamp(c, 20f, 33f, 43f, 28f)
             Hanabi -> craft.stamp(c, 18f, 22f, 40f + 2f * swing, 31f + swing)
             Dragons -> pair(c, 13f, 31f, 28f, 26f, 4f * swing)
+        }
+        if (t > 0f && t < 1f) {
+            val a = envelope(t)
+            when (sky) {
+                Transit -> {
+                    val x = 6f + t * 42f
+                    c.drawLine(x, 45f, x + 8f, 45f, wire)
+                    c.drawCircle(x + 9f, 45f, 3f * a, bead)
+                }
+                Hanabi -> for (i in 0..8) {
+                    val r = 17f * lift
+                    c.drawCircle(20f + r * cosine(i / 9f), 21f + r * wave(i / 9f), 2f * a, bead)
+                }
+                Grove, Metropolis -> for (i in 0..3) {
+                    val y = if (sky == Grove) 24f + 14f * wave(t + i * .22f) else 28f + i % 2 * 9f
+                    c.drawCircle(9f + 7f * i, y, (1.6f + wave(t + i * .23f)) * a, bead)
+                }
+                Alpine -> c.drawCircle(22f, 20f - 11f * lift, 5f * a, bead)
+                Shatter -> for (i in 0..2) c.drawCircle(8f + 8f * i, 38f - 23f * lift, a * 2f, bead)
+                else -> Unit
+            }
         }
         if (craft.gemwork) c.drawCircle(15f, 23f, 1.7f + swing * .6f, bead)
     }

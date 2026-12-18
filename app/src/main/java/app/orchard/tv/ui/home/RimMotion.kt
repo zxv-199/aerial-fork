@@ -44,7 +44,26 @@ internal class RimTrack(
     private val upper: FloatArray
     private val lower: FloatArray
 
+    // The brightest facet is often inside the crystal. For deposits trace the
+    // first solid pixels from outside, ignoring the much dimmer halo.
+    val roof = FloatArray(width) { Float.NaN }
+    val lip = FloatArray(width) { Float.NaN }
+
     init {
+        val stride = width + 2 * padding
+        for (x in roof.indices) {
+            val first = padding * stride + padding + x
+            var peak = 0
+            for (y in 0 until height) peak = maxOf(peak, pixels[first + y * stride] ushr 24)
+            if (peak < 14) continue
+            val threshold = maxOf(10, peak * 2 / 5)
+            var a = 0
+            var b = height - 1
+            while ((pixels[first + a * stride] ushr 24) < threshold) a++
+            while ((pixels[first + b * stride] ushr 24) < threshold) b--
+            roof[x] = (a + .22f) / height
+            lip[x] = (b + .78f) / height
+        }
         fun trace(bottom: Boolean): FloatArray {
             val depth = if (bottom) 1f - opening.bottom else opening.top
             val rows = (height * depth).roundToInt().coerceIn(1, height)
@@ -81,7 +100,7 @@ internal class RimTrack(
 
 /** Destination changes once per key. Only the drawing pass reads the shared shelf spring. */
 internal class RimFocus(
-    val target: State<Float>, val row: RailRow?, val active: State<Int>, val offset: () -> Float,
+    val target: State<Float>, val row: RailRow?, val active: State<Int>, val scene: ThemeScene?, val offset: () -> Float,
 )
 
 private const val LOWER_RAIL_DELAY = .065f

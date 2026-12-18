@@ -6,13 +6,9 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -21,41 +17,35 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.core.graphics.withSave
+import app.orchard.tv.settings.SkyMotion
 import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.SkyStyle
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
 import app.orchard.tv.weather.WeatherKind
 import app.orchard.tv.weather.WeatherNow
-import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** A short performance on arrival and on the existing minute tick. No idle frame loop. */
+/** The weather glyph stays visible in all modes, including reduced motion. */
 @Composable
 internal fun WeatherIcon(
     reading: WeatherNow, minute: Int, side: Dp, active: () -> Boolean, modifier: Modifier = Modifier,
-    style: Int = 0,
+    style: Int = 0, afterClock: Int = 0,
 ) {
     val resources = LocalContext.current.resources
     val sky = SkyStyle.of(style)
     val art = remember(reading.kind, reading.day, sky, resources) {
         WeatherArt(reading.kind, reading.day, sky, resources)
     }
-    val progress = remember { Animatable(0f) }
-    val play = !LocalReducedMotion.current && !AerialSettings.lite && active()
-    LaunchedEffect(art, minute, play) {
-        progress.snapTo(0f)
-        if (!play) return@LaunchedEffect
-        delay(360)
-        progress.animateTo(1f, tween(4800, easing = LinearEasing))
-    }
+    val progress = if (AerialSettings.weatherMotion != SkyMotion.Off && !LocalReducedMotion.current)
+        skyPhase(minute, art, active, AerialSettings.weatherMotion, 4800, afterClock) else null
     Spacer(modifier.size(side * art.aspect, side).graphicsLayer().drawBehind {
         drawContext.canvas.nativeCanvas.withSave {
             val scale = minOf(size.width / (64f * art.aspect), size.height / 64f)
             translate((size.width - 64f * scale * art.aspect) / 2, (size.height - 64f * scale) / 2)
             scale(scale, scale)
-            art.draw(this, progress.value)
+            art.draw(this, progress?.value ?: 0f)
         }
     })
 }

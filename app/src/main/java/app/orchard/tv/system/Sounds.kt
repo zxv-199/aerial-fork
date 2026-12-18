@@ -42,6 +42,12 @@ object Sounds {
     @Volatile private var soundEffectsOn = true
     private var watchingSoundEffects = false
 
+    internal fun allowsAmbient() = when (AerialSettings.uiSounds) {
+        UiSounds.Off -> false
+        UiSounds.Tv -> soundEffectsOn
+        UiSounds.Aerial -> true
+    }
+
     fun init(context: Context) {
         if (audio == null) audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         if (app == null) app = context.applicationContext

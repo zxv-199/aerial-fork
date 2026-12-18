@@ -276,6 +276,9 @@ internal fun HomeBackground(
     panelDepth: () -> Float,
     plateClearance: PlateClearance,
     rimFocus: RimFocus,
+    animateWallpaper: Boolean,
+    ambientWallpaper: Boolean,
+    minute: Int,
     foreground: () -> Float,
 ) {
     val shade = remember { Images.homeShade.asImageBitmap() }
@@ -297,6 +300,17 @@ internal fun HomeBackground(
         if (light < 100) Canvas(Modifier.fillMaxSize()) {
             drawRect(Color.Black, alpha = (1f - light / 100f) * (1f - toSaver()))
         }
+        val weather = if (ambientWallpaper) {
+            rememberAtmosphere(minute, when {
+                shadeMoving || Wallpapers.moves() -> null
+                blur > 35 -> frosted
+                else -> backdrop ?: Wallpapers.windowBackdrop
+            }, light, animateWallpaper)
+        } else null
+        // Precipitation shares one glass plane with the dock, underneath the app row.
+        val linked = plate != null && weather?.precipitation == true && AerialSettings.themeLink
+        if (weather?.sky != null) DistantRain(weather)
+        if (weather != null && !linked) WallpaperAtmosphere(weather)
         if (saverImage != null) {
             val tone = Wallpapers.saverOptions
             val soft = softLayer(saverImage, tone.blur > 0)
@@ -327,10 +341,11 @@ internal fun HomeBackground(
                 ArtworkPlate(
                     look.outline, material,
                     plate, referencePlate ?: plate, expandedPlate ?: plate, plateClearance, sample, moving,
-                    plateProgress, scroll, collapse, toSaver, rimFocus,
+                    plateProgress, scroll, collapse, toSaver, rimFocus, weather.takeIf { linked },
                 )
             }
         }
+        if (weather != null && linked) WallpaperAtmosphere(weather, foreground)
     }
 }
 
@@ -539,6 +554,7 @@ internal fun ShelfClock(
     saving: Boolean = false,
     /** The screensaver is carrying Home's wallpaper on: the date and weather go before the time moves. */
     away: Boolean = false,
+    scene: ThemeScene? = null,
     /** False with the clock's position set to Off: the date and time go, the weather stays. */
     showTime: Boolean = true,
 ) {
@@ -651,7 +667,7 @@ internal fun ShelfClock(
                 { layout: TextLayoutResult -> timeLayout.value = layout }
             }
             ClockDigits(timeText(now, display.hours), style, timeStyle, timeModifier,
-                sample = saving || away, active = weatherActive, onLayout = onTimeLayout)
+                sample = saving || away, active = weatherActive, onLayout = onTimeLayout, scene = scene)
         }
         val atMs = now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         if (sky != null && showTime) {
@@ -797,9 +813,10 @@ internal fun CornerClock(
     saving: Boolean = false,
     /** False with the clock's position set to Off: the weather stays, the time goes. */
     showTime: Boolean = true,
+    scene: ThemeScene? = null,
 ) {
     if (showTime && SkyStyle.of(display.style) != null) {
-        ShelfClock(display, now, modifier, display.right, darkInk, weatherActive, toSaver, saving, away = saving)
+        ShelfClock(display, now, modifier, display.right, darkInk, weatherActive, toSaver, saving, away = saving, scene = scene)
         return
     }
     val digitSize = Type.Title.fontSize * (display.scale / 100f)

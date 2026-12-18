@@ -64,6 +64,24 @@ internal class LiveRail(
     private val white = pool(0xFFFFFF)
     private val shade = pool(0x151528)
 
+    private var bend = 0f
+    private var halfSpan = 0f
+
+    // Use the position of the last drawn spring, including the arched tips.
+    fun heightAt(body: Rect, at: Float, bottom: Boolean): Float {
+        val scale = body.width * (1f + side * 2) / 1536f
+        val x = (at - body.left + body.width * side) / scale
+        if (x !in 2f..1534f) return Float.NaN
+        val end = minOf(x, 1536f - x)
+        val focus = if (halfSpan > 0f) smooth(1f - kotlin.math.abs(x - bend) / halfSpan) else 0f
+        val offset = when {
+            !silver -> 22f - 21f * focus
+            bottom -> 28f + 17f * focus - 48f * (1f - end / 104f).coerceAtLeast(0f).let { it * it }
+            else -> 8f - 28f * (1f - end / 92f).coerceAtLeast(0f).let { it * it }
+        }
+        return body.top + body.height * row.baseline + scale * offset
+    }
+
     fun draw(canvas: Canvas, body: Rect, active: Int, travel: Float, alpha: Float) {
         val scale = body.width * (1f + side * 2) / 1536f
         if (scale <= 0f || alpha <= 0f) return
@@ -72,6 +90,8 @@ internal class LiveRail(
         val selected = active in row.tints.indices
         val x = (first + active * spacing + travel * body.width / scale).coerceIn(95f, 1441f)
         val radius = minOf(145f, spacing * .65f, x - 65f, 1471f - x)
+        bend = x
+        halfSpan = if (selected) radius else 0f
         val k = alpha * opacity
         fun coat(shader: Shader, strength: Float, stroke: Float = 0f) {
             paint.shader = shader

@@ -67,6 +67,7 @@ internal fun ArtworkPlate(
     collapse: Float,
     toSaver: () -> Float,
     rimFocus: RimFocus,
+    weather: AtmospherePainter? = null,
 ) {
     val resources = LocalContext.current.resources
     var screen by remember { mutableStateOf(IntSize.Zero) }
@@ -131,6 +132,32 @@ internal fun ArtworkPlate(
     val contact = remember(artwork, material, rimFocus.row, finish.reflection) {
         if (artwork.scene && rimFocus.row != null) SceneContact(rimFocus.row, material, finish.reflection) else null
     }
+    val raster = current?.layer as? PlateRaster
+    val scene = rimFocus.scene
+    val bounds = remember(raster, shelf, outline) {
+        if (raster == null || raster.outline != outline) null else {
+            val sx = shelf.width / raster.width
+            val sy = if (artwork.scene) sx else shelf.height / raster.height
+            Rect(shelf.left - raster.side * sx, shelf.bottom - (raster.height + raster.top) * sy,
+                shelf.right + raster.side * sx, shelf.bottom + raster.bottom * sy)
+        }
+    }
+    if (weather != null) {
+        val surface = remember(current, bounds, screen, shelf, outline) {
+            val rail = current?.layer as? LiveRail
+            when {
+                screen.width <= 0 || screen.height <= 0 -> null
+                bounds != null && raster != null -> WeatherSurface(bounds, screen, raster.track, outline)
+                rail != null && artwork.rail != null -> WeatherSurface(shelf, screen, null, outline, rail)
+                else -> null
+            }
+        }
+        SideEffect { weather.surface = surface }
+    }
+    val actor = remember(scene, raster, bounds, shelf) {
+        if (scene == null || raster == null || bounds == null) null
+        else SceneActor(scene, raster.image, raster.track, bounds, shelf)
+    }
     Canvas(Modifier.fillMaxSize().onSizeChanged { screen = it }) {
         val shown = current ?: return@Canvas
         if (distance >= fadeDistance) return@Canvas
@@ -143,7 +170,9 @@ internal fun ArtworkPlate(
             val base = item.shelf
             val rect = if (amount == 0f) base else lerp(base, expanded, amount)
             val body = rect.translate(0f, -distance)
-            drawPlate(item.layer, body, opacity, rimFocus)
+            if (actor != null && item.layer === raster && amount == 0f && distance == 0f) {
+                actor.drawBase(drawContext.canvas.nativeCanvas) { drawPlate(item.layer, body, opacity, rimFocus) }
+            } else drawPlate(item.layer, body, opacity, rimFocus)
             val raster = item.layer as? PlateRaster
             if (contact != null && raster?.outline == outline) {
                 val seat = body.bottom - body.width * clearance.vertical / sourceShelf.width
@@ -154,7 +183,7 @@ internal fun ArtworkPlate(
         if (t < 1f) blend.previous?.let { drawFrame(it, alpha * (1f - t)) }
         drawFrame(shown, alpha * t)
     }
-    val raster = current?.layer as? PlateRaster
+    if (actor != null) SceneLayer(actor) { if (progress() > 0f || distance > 0f) 0f else blend.progress * (1f - toSaver()) }
     if (raster != null && raster.outline == outline) {
         val dx = minOf(raster.side * shelf.width / raster.width, shelf.left, screen.width - shelf.right)
         val dy = shelf.height / raster.height
@@ -212,7 +241,7 @@ private data class PlateRaster(
 private const val SPILL_PAD = 12
 
 /** Bake the actual silhouette at low resolution. No live blur or rectangular drop shadow. */
-private fun plateSpill(image: ImageBitmap, opening: Rect, brightness: Float): Pair<ImageBitmap, RimTrack> {
+internal fun plateSpill(image: ImageBitmap, opening: Rect, brightness: Float): Pair<ImageBitmap, RimTrack> {
     val width = minOf(384, image.width)
     val height = (image.height * width.toFloat() / image.width).roundToInt().coerceAtLeast(1)
     val w = width + 2 * SPILL_PAD

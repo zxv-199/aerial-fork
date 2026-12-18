@@ -29,6 +29,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.orchard.tv.settings.SkyMotion
 import app.orchard.tv.settings.AerialSettings as Settings
 import app.orchard.tv.ui.theme.LocalReducedMotion
 import app.orchard.tv.ui.theme.Motion
@@ -38,11 +39,14 @@ import app.orchard.tv.ui.theme.Motion
 internal fun ClockDigits(
     text: String, style: Int, base: TextStyle, modifier: Modifier = Modifier,
     sample: Boolean = false, active: () -> Boolean = { true }, saver: Boolean = false,
+    scene: ThemeScene? = null,
     onLayout: (TextLayoutResult) -> Unit = {},
 ) {
-    val still = LocalReducedMotion.current || sample
+    // The analogue second hand remains a live time reading.
+    val hand = style == Settings.CLOCK_STYLE_SWISS || style == Settings.CLOCK_STYLE_ORBIT
+    val still = LocalReducedMotion.current || sample || (!hand && Settings.clockMotion == SkyMotion.Off)
     if (style in Settings.CLOCK_STYLE_LIQUID..Settings.clockStyles.last) {
-        DesignerClock(text, style, base, modifier, still, active, saver)
+        DesignerClock(text, style, base, modifier, still, active, saver, scene)
         return
     }
     val face = when (style) {
@@ -51,7 +55,7 @@ internal fun ClockDigits(
         Settings.CLOCK_STYLE_FLIP -> base.copy(color = Color.White, fontWeight = FontWeight.SemiBold, shadow = null)
         Settings.CLOCK_STYLE_NEON -> {
             // Animate only on a minute change. A static clock has no frame callback.
-            val shift = remember { Animatable(0f) }
+            val shift = remember(still) { Animatable(0f) }
             val last = remember { arrayOf(text) }
             LaunchedEffect(text, still) {
                 if (!still && last[0] != text) {

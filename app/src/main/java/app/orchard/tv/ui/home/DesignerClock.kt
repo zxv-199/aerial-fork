@@ -12,7 +12,10 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.core.graphics.PathParser
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
@@ -22,6 +25,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -31,7 +35,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import app.orchard.tv.settings.SkyMotion
 import app.orchard.tv.settings.AerialSettings as Settings
+import app.orchard.tv.settings.SkyStyle
 import app.orchard.tv.ui.theme.Motion
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -57,11 +63,11 @@ private fun secondHand(active: () -> Boolean): IntState {
 
 @Composable
 internal fun DesignerClock(
-    text: String, style: Int, base: TextStyle, modifier: Modifier, still: Boolean, active: () -> Boolean, saver: Boolean,
+    text: String, style: Int, base: TextStyle, modifier: Modifier, still: Boolean, active: () -> Boolean, saver: Boolean, scene: ThemeScene?,
 ) {
     val swiss = style == Settings.CLOCK_STYLE_SWISS
     val orbit = style == Settings.CLOCK_STYLE_ORBIT
-    val compact = !saver && base.fontSize < 32.sp
+    val compact = scene == null && !saver && base.fontSize < 32.sp
     val hand = if (!still && (swiss || orbit)) secondHand(active) else null
     val digits = text.padStart(5, '0')
     val dark = base.color.luminance() < .36f
@@ -94,11 +100,26 @@ internal fun DesignerClock(
             JewelDial(resources, digits, style, dark, compact)
         else DialPainter(digits, previous, style, dark, compact)
     }
+    val animated = !compact && !still && !round && !flip
     // The ink face clips 126 brush strokes to the digits. Rasterise them once on
     // the GPU per minute, not for every focus frame. Bound the layer to 2 MiB.
     val inkLayer = if (style == Settings.CLOCK_STYLE_BRUSH && !compact) Modifier.graphicsLayer {
         if (size.width * size.height <= 512 * 1024) compositingStrategy = CompositingStrategy.Offscreen
     } else Modifier
+    if (animated) {
+        val sky = SkyStyle.of(style)
+        val phase = scene?.phase ?: skyPhase(digits, style, active, Settings.clockMotion, sky?.accentMs ?: 3600)
+        val anchor = if (scene == null) Modifier else Modifier.onGloballyPositioned(scene::locateClock)
+        // Keep the numbers in their own display list. Only the ornament layer
+        // reads the frame clock, even at 200% desktop scale.
+        Box(modifier.size(width, height).semantics { contentDescription = text }) {
+            Spacer(Modifier.matchParentSize().then(inkLayer).graphicsLayer().dialLayer(dial) { dial.drawFace(it) })
+            Spacer(Modifier.matchParentSize().then(anchor).graphicsLayer().dialLayer(dial) {
+                if (scene == null) dial.drawAccent(it, phase.value) else scene.dial(it, dial)
+            })
+        }
+        return
+    }
     Box(modifier.size(width, height).semantics { contentDescription = text }.then(inkLayer).drawWithCache {
         val scale = minOf(size.width / dial.width, size.height / dial.height)
         onDrawBehind {
@@ -112,6 +133,58 @@ internal fun DesignerClock(
     })
 }
 
+internal val SkyStyle.accentMs: Int get() = when (this) {
+    SkyStyle.Butterfly -> 8600
+    SkyStyle.Koi, SkyStyle.Manta, SkyStyle.Hanabi, SkyStyle.Whale, SkyStyle.Grove -> 5400
+    SkyStyle.Crane, SkyStyle.Speedway, SkyStyle.Filament, SkyStyle.Transit -> 3400
+    else -> 4400
+}
+
+/** A minute rollover replaces the digits but never restarts a flight mid-air.
+ * A hidden screen has no frame callback. Read phase only inside the draw layer. */
+@Composable
+internal fun skyPhase(
+    tick: Any, design: Any, active: () -> Boolean, mode: SkyMotion, duration: Int, after: Int = 0,
+): State<Float> {
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val resumed = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    val ready = resumed && active()
+    val repeat = mode == SkyMotion.Continuous
+    val phase = remember(if (repeat) null else tick, design, mode, resumed, after) { Animatable(0f) }
+    LaunchedEffect(phase, ready) {
+        if (!ready) {
+            if (phase.value > 0f) phase.snapTo(if (repeat) 0f else 1f)
+        } else if (phase.value == 0f) {
+            delay(420L + if (repeat) 0 else after)
+            val cycle = tween<Float>(duration, easing = LinearEasing)
+            if (repeat) phase.animateTo(1f, infiniteRepeatable(cycle))
+            else phase.animateTo(1f, cycle)
+        }
+    }
+    return phase.asState()
+}
+
+private fun Modifier.dialLayer(dial: LayeredDial, paint: (Canvas) -> Unit) = drawWithCache {
+    val ratio = minOf(size.width / dial.width, size.height / dial.height)
+    onDrawBehind {
+        val c = drawContext.canvas.nativeCanvas
+        c.save()
+        c.translate((size.width - dial.width * ratio) / 2, (size.height - dial.height * ratio) / 2)
+        c.scale(ratio, ratio)
+        paint(c)
+        c.restore()
+    }
+}
+
+internal interface LayeredDial : ClockPainter {
+    fun drawFace(c: Canvas)
+    fun drawAccent(c: Canvas, t: Float)
+    override fun draw(c: Canvas, second: Int, fraction: Float) {
+        drawFace(c)
+        drawAccent(c, fraction)
+    }
+}
+
 internal interface ClockPainter {
     val width: Float
     val height: Float
@@ -121,7 +194,7 @@ internal interface ClockPainter {
 /** Geometry, type outlines and gradients are rebuilt only on a face, time or size change. */
 private class DialPainter(
     private val time: String, previous: String, private val style: Int, private val dark: Boolean, private val compact: Boolean,
-) : ClockPainter {
+) : LayeredDial {
     private val swiss = style == Settings.CLOCK_STYLE_SWISS
     private val orbit = style == Settings.CLOCK_STYLE_ORBIT
     private val split = style == Settings.CLOCK_STYLE_SPLIT
@@ -216,6 +289,47 @@ private class DialPainter(
             brush -> drawInk(c, requireNotNull(numerals))
             else -> drawDigits(c, requireNotNull(numerals))
         }
+    }
+
+    override fun drawFace(c: Canvas) = draw(c, 7, 1f)
+
+    override fun drawAccent(c: Canvas, t: Float) {
+        val path = numerals ?: return
+        if (t <= 0f || t >= 1f) return
+        val a = envelope(t)
+        c.save()
+        if (brush) {
+            // A second impression of the vermilion seal dries to a fine edge.
+            val d = 4f * (1f - t)
+            c.drawRoundRect(259f - d, 45f - d, 279f + d, 70f + d, 2f, 2f,
+                line(0xffee5035.toInt(), 1.4f).apply { alpha = (210f * a).toInt() })
+        } else {
+            c.clipPath(path)
+            if (thin) {
+                // The two points of the colon exchange light.
+                c.clipRect(127f, 0f, 157f, height)
+                c.drawPath(path, fill(if (dark) 0xff0d2554.toInt() else Color.WHITE).apply {
+                    alpha = (a * 190f).toInt()
+                })
+                c.drawCircle(142f, 38f - 22f * cosine(t), 13f,
+                    fill(if (dark) 0xff117f94.toInt() else 0xff64faff.toInt()).apply { alpha = (a * 255).toInt() })
+            } else {
+                val x = t * 360f - 38f
+                val slope = if (glass) -27f else if (gold) 17f else 33f
+                for (i in 0..5) {
+                    val color = when {
+                        gold -> 0xffffefaf.toInt()
+                        prism && i % 2 == 0 -> 0xff91ffff.toInt()
+                        prism -> 0xffffbbef.toInt()
+                        else -> Color.WHITE
+                    }
+                    c.drawLine(x, 0f, x + slope, 76f, line(color, 34f - 6.5f * i).apply {
+                        alpha = ((if (i == 5) 175f else 32f) * a).toInt()
+                    })
+                }
+            }
+        }
+        c.restore()
     }
 
     private fun drawDigits(c: Canvas, path: Path) {

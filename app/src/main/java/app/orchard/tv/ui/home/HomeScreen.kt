@@ -1197,6 +1197,13 @@ fun HomeScreen(
             }
             if (vm.launchingTile == launching) vm.launchingTile = null
         }
+        val onShelf = normalHome && windowFocused && !reduced && !editingClock && !inGrid &&
+            !pastShelf && launching == null && !carrying
+        val sceneReady = onShelf && !dragged && !scroll.isRunning
+        val scene = rememberThemeScene(
+            display, outline, now.minute, sceneReady && !hideHome && apps.isNotEmpty(),
+            metrics, minOf(columns, apps.size),
+        )
         Box(
             Modifier
                 .fillMaxSize()
@@ -1263,9 +1270,9 @@ fun HomeScreen(
             val row = remember(open, metrics, iconSize, apps) {
                 if (!open) null else RailRow.forShelf(metrics, iconSize, apps.take(columns).map { it.art.tint })
             }
-            val rimFocus = remember(rimTarget, travel, metrics, row, activeIndex) {
+            val rimFocus = remember(rimTarget, travel, metrics, row, activeIndex, scene) {
                 val pitch = metrics.shelfPitch / (metrics.shelfPlate.right - metrics.shelfPlate.left)
-                RimFocus(rimTarget, row, activeIndex) { travel() * pitch }
+                RimFocus(rimTarget, row, activeIndex, scene) { travel() * pitch }
             }
             HomeBackground(
                 // The chosen wallpaper; in "Follow App" mode, light from the focused app.
@@ -1275,6 +1282,9 @@ fun HomeScreen(
                 panelDepth = { homeFrost },
                 plate = plate,
                 rimFocus = rimFocus,
+                animateWallpaper = sceneReady,
+                ambientWallpaper = onShelf,
+                minute = now.minute,
                 referencePlate = referencePlate,
                 expandedPlate = expandedPlate,
                 plateProgress = { shelfK },
@@ -1322,6 +1332,7 @@ fun HomeScreen(
                 )
                 if ((display.on || display.showWeather) && display.large && !(fitting && clockHidden && shelfClockCovered)) {
                     ShelfClock(
+                        scene = scene,
                         display = display,
                         now = now,
                         weatherActive = weatherActive,
@@ -1499,6 +1510,7 @@ fun HomeScreen(
         }) {
             if (display.on && !display.large && !(fitting && statusHidden && cornerClockCovered)) {
                 CornerClock(
+                    scene = scene,
                     display = display, now = now, darkInk = clockInk(panelFrost, display),
                     weatherActive = weatherActive, modifier = placement, toSaver = { toSaver.value },
                     saving = vm.screensaverVisible,

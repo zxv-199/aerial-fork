@@ -94,6 +94,8 @@ import app.orchard.tv.settings.Restricted
 import app.orchard.tv.settings.RestrictedKind
 import app.orchard.tv.settings.IdleDisplay
 import app.orchard.tv.settings.SofaSettings
+import app.orchard.tv.settings.Atmosphere
+import app.orchard.tv.settings.SkyMotion
 import app.orchard.tv.settings.UiSounds
 import app.orchard.tv.system.HomeStatus
 import app.orchard.tv.system.Sounds
@@ -512,6 +514,43 @@ internal fun WallpaperSheet(
                             AerialSettings.BACK_FIRST_APP to R.string.ss_back_first,
                         ),
                         AerialSettings.backChoice, AerialSettings::chooseBackChoice,
+                    )
+                    val modes = listOf(
+                        SkyMotion.Off to R.string.st_off, SkyMotion.Minute to R.string.st_motion_minute,
+                        SkyMotion.Continuous to R.string.st_motion_continuous,
+                    )
+                    Choices(
+                        R.string.st_clock_motion, stringResource(R.string.st_clock_motion_hint), note,
+                        modes, AerialSettings.clockMotion, AerialSettings::chooseClockMotion,
+                    )
+                    Choices(
+                        R.string.st_weather_motion, stringResource(R.string.st_weather_motion_hint), note,
+                        modes, AerialSettings.weatherMotion, AerialSettings::chooseWeatherMotion,
+                    )
+                    val themeRow = remember { FocusRequester() }
+                    val wallpaperRow = remember { FocusRequester() }
+                    val strengthRow = remember { FocusRequester() }
+                    Choices(
+                        R.string.st_theme_link, stringResource(R.string.st_theme_link_hint), note,
+                        listOf(false to R.string.st_off, true to R.string.st_on),
+                        AerialSettings.themeLink, AerialSettings::chooseThemeLink,
+                        selectedFocus = themeRow, nextRow = wallpaperRow,
+                    )
+                    Choices(
+                        R.string.st_atmosphere, stringResource(R.string.st_atmosphere_hint), note,
+                        listOf(
+                            Atmosphere.Off to R.string.st_off, Atmosphere.Weather to R.string.st_atmo_weather,
+                            Atmosphere.Breeze to R.string.st_atmo_breeze, Atmosphere.Stars to R.string.st_atmo_stars,
+                            Atmosphere.Rain to R.string.st_atmo_rain, Atmosphere.Snow to R.string.st_atmo_snow,
+                            Atmosphere.Rays to R.string.st_atmo_rays, Atmosphere.Storm to R.string.st_atmo_storm,
+                        ), AerialSettings.atmosphere, AerialSettings::chooseAtmosphere, compact = true, singleStrip = true,
+                        selectedFocus = wallpaperRow, previousRow = themeRow, nextRow = strengthRow,
+                    )
+                    Choices(
+                        R.string.st_atmo_power, null, note,
+                        listOf(25, 50, 75, 100).map { it to "$it%" },
+                        AerialSettings.atmospherePower, AerialSettings::chooseAtmospherePower, compact = true,
+                        selectedFocus = strengthRow, previousRow = wallpaperRow,
                     )
                     Choices(
                         R.string.st_effects, null, note,
@@ -980,6 +1019,7 @@ private fun SettingRow(
     note: (String?) -> Unit,
     first: Boolean = false,
     height: Dp = LocalSettingHeight.current,
+    singleStrip: Boolean = false,
     control: @Composable () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -1005,14 +1045,15 @@ private fun SettingRow(
             style = Type.Body.copy(color = if (focused) accent else Palette.Label,
                 fontSize = if (themed) 14.sp else Type.Body.fontSize,
                 fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal),
-            modifier = if (themed) Modifier.width(when {
+            modifier = if (themed || singleStrip) Modifier.width(when {
+                singleStrip && title.length <= 4 -> 78.dp
                 !Editions.current.side -> 172.dp
                 title.length <= 4 -> 70.dp
                 else -> 110.dp
             }) else Modifier.weight(1f),
             maxLines = if (themed) 2 else 1, overflow = TextOverflow.Ellipsis,
         )
-        if (themed) {
+        if (themed || singleStrip) {
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
                 horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { control() }
         } else control()
@@ -1038,18 +1079,22 @@ private fun <T> Choices(
     compact: Boolean = false,
     /** Chips per line; more than one line when the row offers many values. */
     perLine: Int = 0,
+    singleStrip: Boolean = false,
+    selectedFocus: FocusRequester? = null,
+    previousRow: FocusRequester? = null,
+    nextRow: FocusRequester? = null,
 ) {
     var focusedValue by remember { mutableStateOf<T?>(null) }
     val rowHint = if (hintOf != null) hintOf(focusedValue ?: current) else hint
     val lines = if (perLine > 0) options.chunked(perLine) else listOf(options)
     SettingRow(
-        label, rowHint, note, first,
+        label, rowHint, note, first, singleStrip = singleStrip,
         height = if (lines.size > 1) 44.dp * lines.size + 8.dp * (lines.size - 1) + 18.dp else LocalSettingHeight.current,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(TvUi.gap)) {
             var seen = 0
             lines.forEach { line ->
-                Row(horizontalArrangement = Arrangement.spacedBy(if (Editions.current.side) 4.dp else 10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(if (Editions.current.side || singleStrip) 4.dp else 10.dp)) {
                     line.forEachIndexed { inLine, (value, text) ->
                         val index = seen + inLine
                         Chip(
@@ -1057,9 +1102,14 @@ private fun <T> Choices(
                             on = current == value,
                             onFocused = if (hintOf != null) ({ focusedValue = value }) else null,
                             rowStart = inLine == 0,
-                            focusRequester = if (index == 0) focusRequester else null,
+                            focusRequester = if (selectedFocus != null && value == current) selectedFocus
+                                else if (index == 0) focusRequester else null,
+                            modifier = if (previousRow == null && nextRow == null) Modifier else Modifier.focusProperties {
+                                if (previousRow != null) up = previousRow
+                                if (nextRow != null) down = nextRow
+                            },
                             rowEnd = inLine == line.lastIndex,
-                            compact = compact,
+                            compact = compact, singleStrip = singleStrip,
                         ) { choose(value) }
                     }
                 }
@@ -1117,6 +1167,7 @@ private fun Chip(
     onFocused: (() -> Unit)? = null,
     focusRequester: FocusRequester? = null,
     compact: Boolean = false,
+    singleStrip: Boolean = false,
     rowStart: Boolean = false,
     rowEnd: Boolean = false,
     modifier: Modifier = Modifier,
@@ -1137,6 +1188,7 @@ private fun Chip(
         Row(
             face.paint(Modifier).height(TvUi.chipHeight)
                 .padding(horizontal = when {
+                    singleStrip -> if (Editions.current.side) 5.dp else 8.dp
                     Editions.current.side && compact -> 5.dp
                     Editions.current.side -> 7.dp
                     Editions.current.custom -> 9.dp

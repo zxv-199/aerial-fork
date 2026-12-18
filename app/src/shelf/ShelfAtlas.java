@@ -335,7 +335,9 @@ public final class ShelfAtlas {
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
         g.scale(scale, scale);
         g.translate(-x, -y);
-        g.setPaint(new java.awt.TexturePaint(image, new java.awt.Rectangle(0, 0, W, image.getHeight())));
+        // Scene emblems are already cropped. Mapping them back to the full
+        // sheet width samples only their left edge in the clock and weather.
+        g.setPaint(new java.awt.TexturePaint(image, new java.awt.Rectangle(0, 0, image.getWidth(), image.getHeight())));
         g.fill(shape);
         g.dispose();
         ImageIO.write(sprite, "png", new File(output, "crest_" + name + ".png"));

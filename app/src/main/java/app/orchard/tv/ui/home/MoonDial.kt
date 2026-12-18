@@ -69,7 +69,7 @@ private class OrbitInk(resources: Resources, dark: Boolean) {
     private val dest = Rect(0, 0, 204, 300)
 }
 
-internal class MoonDial(resources: Resources, time: String, dark: Boolean, compact: Boolean) : ClockPainter {
+internal class MoonDial(resources: Resources, time: String, dark: Boolean, compact: Boolean) : LayeredDial {
     override val width = 284f
     override val height = 76f
     private val ink = OrbitInk(resources, dark)
@@ -91,7 +91,7 @@ internal class MoonDial(resources: Resources, time: String, dark: Boolean, compa
         color = Color.WHITE
     }
     private val outline = if (dark) Paint(silver).apply { color = 0xA2262A53.toInt(); strokeWidth = 8f } else null
-    override fun draw(c: Canvas, second: Int, fraction: Float) = c.withSave {
+    override fun drawFace(c: Canvas) = c.withSave {
         val ratio = this@MoonDial.width / 1252f
         scale(ratio, ratio)
         translate(-108f, -206f)
@@ -115,6 +115,24 @@ internal class MoonDial(resources: Resources, time: String, dark: Boolean, compa
         ink.glint(this, 783f, 310f, 27f)
         ink.glint(this, 747f, 344f, 14f)
         ink.glint(this, 865f, 344f, 10f)
+    }
+
+    private val satellites by lazy(LazyThreadSafetyMode.NONE) { LightTrack(orbit) }
+
+    override fun drawAccent(c: Canvas, t: Float) {
+        if (t <= 0f || t >= 1f) return
+        c.withSave {
+            val ratio = this@MoonDial.width / 1252f
+            scale(ratio, ratio)
+            translate(-108f, -206f)
+            // One comet on each actual orbit, travelling in opposite directions.
+            for (i in 0..1) for (j in 0..7) {
+                val f = (t * 1.16f - i * .09f - j * .008f)
+                if (f <= 0f || f >= 1f) continue
+                satellites.at(i, if (i == 0) f else 1f - f)
+                ink.glint(this, satellites.x, satellites.y, envelope(f) * (if (j == 0) 26f else 9f - j))
+            }
+        }
     }
 }
 

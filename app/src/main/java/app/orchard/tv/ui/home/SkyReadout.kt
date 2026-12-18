@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.orchard.tv.R
+import app.orchard.tv.settings.SkyMotion
+import app.orchard.tv.settings.AerialSettings
 import app.orchard.tv.settings.ClockDisplay
 import app.orchard.tv.settings.SkyStyle
 import app.orchard.tv.settings.WeatherMode
@@ -121,7 +123,9 @@ internal fun SkyReadout(
                     .background(Color(theme?.light ?: 0xFFE4F3FF).copy(.85f)))
             }
             if (weather != null) {
-                WeatherIcon(weather, now.minute, unit * .396f, active, style = display.weatherStyle)
+                WeatherIcon(weather, now.minute, unit * .396f, active, style = display.weatherStyle,
+                    afterClock = if (theme != null && em >= 32.sp && AerialSettings.clockMotion == SkyMotion.Minute)
+                        theme.accentMs + 120 else 0)
                 if (display.weather != WeatherMode.Icon) {
                     FacetLabel(stringResource(R.string.weather_degrees, weather.celsius), weatherTheme,
                         em * .26f, dark, number = true)

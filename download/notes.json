@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "v": "1.0.29",
+      "zh": [
+        "时钟和天气图标可独立选择关闭、间歇或持续动效。开启主题联动后，蝶影流光等十款搭配会在时钟和底板之间呈现专属动画。",
+        "壁纸新增微风、星尘、雨境、初雪、流光和雷雨，可跟随天气切换，支持四档强度。",
+        "雪花落在底板上逐渐堆积，雨滴沿玻璃滑落并在边缘汇聚。雨声采用真实降雨录音，随强度变化，雷雨还会出现闪电和延迟雷声。声音跟随「按键声音」设置。",
+        "优化雨滴反光和挂水的绘制，修复长时间开启雨水联动时内存持续增长的问题。离开桌面后释放天气音频资源。"
+      ],
+      "en": [
+        "Set clock and weather animations independently to off, intermittent or continuous. Enable theme interactions for coordinated clock and dock animations across ten matching themes.",
+        "Choose Breeze, Stardust, Rain, Snow, Light Rays or Storm for the wallpaper, with four intensity levels and an option to follow local weather.",
+        "Snow builds up on the dock as it falls. Raindrops slide down the glass and gather along the edge. Field recordings follow rain intensity, with lightning and delayed thunder in Storm. Audio follows the key sound setting.",
+        "Reuse highlights and water shapes to fix growing memory use during prolonged rain on the dock. Weather audio resources are released when you leave the desktop."
+      ]
+    },
+    {
       "v": "1.0.28",
       "zh": [
         "根据遥控器移动方向预加载应用图标，减少快速翻页和连续试搭时的重复绘制。",

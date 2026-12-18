@@ -28,6 +28,14 @@ enum class UiSounds(val key: String) {
     }
 }
 
+enum class SkyMotion(val key: String) {
+    Off("off"), Minute("minute"), Continuous("continuous");
+
+    companion object {
+        fun of(value: String?) = entries.firstOrNull { it.key == value } ?: Continuous
+    }
+}
+
 /**
  * How much of the interface's light and motion to draw. Full is every effect — glass panels, a
  * focused tile's sheen, parallax, shadow — and the panel's highest refresh rate: effect first.
@@ -377,6 +385,16 @@ object AerialSettings {
     /** Which of Apple's files the aerial screensaver plays; Auto is the best this TV decodes (issues #198, #217). */
     var aerialQuality by mutableStateOf(AerialQuality.Auto); private set
 
+    var themeLink by mutableStateOf(true)
+        private set
+    var atmosphere by mutableStateOf(Atmosphere.Off)
+        private set
+    var atmospherePower by mutableIntStateOf(50)
+        private set
+    var clockMotion by mutableStateOf(SkyMotion.Continuous)
+        private set
+    var weatherMotion by mutableStateOf(SkyMotion.Continuous)
+        private set
     var effects by mutableStateOf(Effects.Auto); private set
 
     /** This TV counts as low-end for [Effects.Auto]; see DeviceClass. */
@@ -438,6 +456,11 @@ object AerialSettings {
         )
         screensaverMinutes = prefs.getInt("screensaver_minutes", DEFAULT_SCREENSAVER_MINUTES)
         aerialQuality = AerialQuality.of(prefs.getString("aerial_quality", null))
+        themeLink = prefs.getBoolean("theme_link", true)
+        atmosphere = Atmosphere.of(prefs.getString("atmosphere", null))
+        atmospherePower = Atmosphere.power(prefs.getInt("atmosphere_power", 50))
+        clockMotion = SkyMotion.of(prefs.getString("clock_motion_mode", null))
+        weatherMotion = SkyMotion.of(prefs.getString("weather_motion_mode", null))
         effects = Effects.of(prefs.getString("effects", null))
         lowEnd = DeviceClass.lowEnd(app)
     }
@@ -715,6 +738,31 @@ object AerialSettings {
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putStringSet("pinned_sources", pinnedSources) }
     }
 
+
+    fun chooseThemeLink(enabled: Boolean) {
+        themeLink = enabled
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean("theme_link", enabled) }
+    }
+
+    fun chooseAtmosphere(effect: Atmosphere) {
+        atmosphere = effect
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("atmosphere", effect.key) }
+    }
+
+    fun chooseAtmospherePower(value: Int) {
+        atmospherePower = Atmosphere.power(value)
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putInt("atmosphere_power", atmospherePower) }
+    }
+
+    fun chooseClockMotion(mode: SkyMotion) {
+        clockMotion = mode
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("clock_motion_mode", mode.key) }
+    }
+
+    fun chooseWeatherMotion(mode: SkyMotion) {
+        weatherMotion = mode
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString("weather_motion_mode", mode.key) }
+    }
 
     fun chooseEffects(choice: Effects) {
         effects = choice

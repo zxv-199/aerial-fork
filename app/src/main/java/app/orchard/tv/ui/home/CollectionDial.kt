@@ -11,7 +11,7 @@ import app.orchard.tv.settings.SkyStyle.*
  * ornament through the numerals without tying that geometry to a particular time. */
 internal class CollectionDial(
     resources: Resources, time: String, private val sky: SkyStyle, dark: Boolean, compact: Boolean,
-) : ClockPainter {
+) : LayeredDial {
     override val width = 284f
     override val height = 76f
     private val craft = SkyCraft(resources, sky)
@@ -157,7 +157,7 @@ internal class CollectionDial(
         drawPath(star, white)
     }
 
-    override fun draw(c: Canvas, second: Int, fraction: Float) = with(c) {
+    override fun drawFace(c: Canvas) = with(c) {
         if (!threadOnTop) drawPath(trail, thread)
         drawPath(digits, outline)
         drawPath(digits, rim)
@@ -166,6 +166,19 @@ internal class CollectionDial(
         if (!lines.isEmpty) withSave { clipPath(digits); drawPath(lines, strand) }
         drawPath(digits, edge)
         if (threadOnTop) drawPath(trail, thread)
+    }
+
+    private val action by lazy(LazyThreadSafetyMode.NONE) { CollectionMotion(craft, trail, ::ornament) }
+
+    override fun drawAccent(c: Canvas, t: Float) {
+        if (t <= 0f || t >= 1f) ornament(c) else action.draw(c, t)
+        if (craft.gemwork || craft.flowing) {
+            c.flare(48f, 12f, .68f)
+            c.flare(244f, 63f, .78f)
+        }
+    }
+
+    private fun ornament(c: Canvas) = with(c) {
         when (sky) {
             Lantern -> {
                 drawRoundRect(127f, 21f, 157f, 51f, 14f, 12f, body)
@@ -221,10 +234,6 @@ internal class CollectionDial(
             Hanabi -> craft.stamp(c, 142f, 34f, 55f, 44f)
             Dragons -> { craft.stamp(c, 142f, 38f, 51f, 43f); flare(153f, 38f, .65f) }
             else -> craft.stamp(c, 142f, 38f, 44f, 46f)
-        }
-        if (craft.gemwork || craft.flowing) {
-            flare(48f, 12f, .68f)
-            flare(244f, 63f, .78f)
         }
     }
 }
